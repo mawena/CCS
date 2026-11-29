@@ -4,6 +4,7 @@ import { clear, confirmSheet, el, toast } from "./dom.js";
 import { offerInstall } from "./install.js";
 import { showLogin } from "./login.js";
 import { machineName, machineSheet, otherMachines, pickMachine } from "./machines.js";
+import { QuotaBadge } from "./quota-badge.js";
 import { RootWatch } from "./root.js";
 import { VIEWS } from "./views.js";
 
@@ -113,6 +114,8 @@ function buildNav() {
 function stopRoot() {
   state.root?.stop();
   state.root = null;
+  state.quota?.stop();
+  state.quota = null;
 }
 
 function start(user) {
@@ -140,6 +143,7 @@ function start(user) {
   // mot de passe root demandé par la machine pilotée : fenêtre au premier plan, bandeau « gardé »
   stopRoot();
   state.root = new RootWatch(state.api).start();
+  state.quota = new QuotaBadge(state.api).start();
   state.api.connect();
   showMachine();
   buildNav();

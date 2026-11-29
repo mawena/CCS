@@ -91,6 +91,9 @@ DEFAULTS = {
         # type et le projet seulement) ; reply_topic : sujet secret où le téléphone répond.
         "show_content": False,
         "reply_topic": "",
+        # mode : tout | questions | long (voir phone.py) ; long_min : durée d'un « long travail ».
+        "mode": "tout",
+        "long_min": 10,
     },
     "archive": {"enabled": True, "idle_days": 1, "max_age_days": 0},
     "sessions": {"idle_hours": 2},
@@ -139,6 +142,7 @@ def _merge(base, override):
 
 # Bornes (min, max) des nombres, là où le code en suppose ; ailleurs : 0 à 100 000.
 BOUNDS = {
+    "phone.long_min": (1, 1440),
     "auto_switch.threshold": (1, 100),
     "auto_switch.target_max_session": (0, 100),
     "auto_switch.target_max_weekly": (0, 100),
@@ -173,6 +177,7 @@ INTEGERS = {"alerts.weekly_report_hour", "alerts.monthly_report_hour", "advisor.
             "archive.max_age_days", "context_alert.threshold_tokens",
             "chat.idle_suspend_min", "git.fetch_minutes", "jarvis.port"}
 CHOICES = {
+    "phone.mode": tuple(m for m, _ in phone.MODES),
     # Mode de Claude Code, ou mot des droits de `ccs task` (converti à la lecture).
     "chat.rights": launch_options.PERMISSION_MODE_VALUES + launch_options.RIGHTS_WORDS,
     "files.layout": ("A", "B"),

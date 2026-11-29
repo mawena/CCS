@@ -27,8 +27,8 @@ import tempfile
 from contextlib import nullcontext
 from pathlib import Path
 
-from . import (archive, budget, core, project_accounts, project_list, sessions, tasks,
-               terminal_store)
+from . import (archive, budget, core, project_accounts, project_list, project_marks, sessions,
+               tasks, terminal_store)
 
 NAME = re.compile(r"[^/\0]{1,120}")
 PATH_KEYS = {"cwd", "path", "dir", "root", "folder", "project"}
@@ -328,7 +328,7 @@ def rename(old, name, busy=(), proc="/proc"):
         deep = lambda d: _deep(d, old, new)  # noqa: E731
         for path, lock in ((project_list.path(), None), (project_accounts.path(), project_accounts._locked),
                            (budget.path(), budget._locked), (terminal_store.path(), None),
-                           (tasks.path(), tasks._locked)):
+                           (tasks.path(), tasks._locked), (project_marks.path(), None)):
             u = _rewrite(path, deep, lock)
             if u:
                 undos.append(u)

@@ -12,7 +12,14 @@ hasard (`new_topic`) ; il n'est jamais écrit dans le journal.
 
 Réglages (`settings["phone"]`, repli sur `DEFAULTS` clé par clé) :
     {"enabled": false, "server": "https://ntfy.sh", "topic": "",
-     "events": {"waiting": true, "task": true, "switch": true, "exhausted": true}}
+     "events": {"waiting": true, "task": true, "switch": true, "exhausted": true},
+     "mode": "tout", "long_min": 10}
+
+`mode` affine les événements de Claude (en plus des interrupteurs `events`) : « tout » (tout ce
+qui est coché), « questions » (seulement quand Claude pose une question ou attend ton
+autorisation : ni fin de réponse ni tâche finie), « long » (les questions, plus la fin d'un
+travail d'au moins `long_min` minutes ; une fin de réponse de durée inconnue compte comme
+courte, une tâche de la file comme longue). Bascule et comptes épuisés ne sont pas filtrés.
 """
 
 import base64
@@ -33,7 +40,14 @@ DEFAULTS = {
     "events": {"waiting": True, "task": True, "switch": True, "exhausted": True},
     "show_content": False,
     "reply_topic": "",
+    "mode": "tout",
+    "long_min": 10,
 }
+MODES = (
+    ("tout", "Tout ce qui est coché"),
+    ("questions", "Seulement les questions de Claude"),
+    ("long", "Les questions et les longs travaux finis"),
+)
 EVENTS = (
     ("waiting", "Session qui attend ta réponse"),
     ("task", "Tâche finie ou échouée"),
@@ -72,6 +86,11 @@ def config(settings=None):
     cfg["show_content"] = raw.get("show_content") is True
     reply = raw.get("reply_topic")
     cfg["reply_topic"] = reply if isinstance(reply, str) and valid_topic(reply) else ""
+    mode = raw.get("mode")
+    cfg["mode"] = mode if mode in dict(MODES) else DEFAULTS["mode"]
+    long_min = raw.get("long_min")
+    ok = isinstance(long_min, (int, float)) and not isinstance(long_min, bool) and 0 < long_min <= 1440
+    cfg["long_min"] = long_min if ok else DEFAULTS["long_min"]
     return cfg
 
 
@@ -227,10 +246,30 @@ def deliver(cfg, msg, urlopen=None, actions=None, click=None):
         return False, reason
 
 
-def decide(alert, settings=None, now=None, project=None):
+def filtered_by_mode(alert, cfg, duration=None):
+    """Vrai si le mode (`cfg["mode"]`) écarte `alert`. `duration` : durée du travail fini, en
+    secondes (None : inconnue). Seules la fin de réponse (`fin:`) et la tâche finie sont
+    filtrées ; les questions (`attente:`, `rappel:`) passent toujours."""
+    mode = cfg.get("mode", "tout")
+    if mode == "tout":
+        return False
+    prefix = str(alert.key).split(":", 1)[0]
+    if prefix in ("attente", "rappel"):
+        return False
+    if prefix == "fin":
+        if mode == "questions":
+            return True
+        return duration is None or duration < cfg.get("long_min", DEFAULTS["long_min"]) * 60
+    if prefix in ("tache", "task"):
+        return mode == "questions"
+    return False
+
+
+def decide(alert, settings=None, now=None, project=None, duration=None):
     """(message | None, raison) : ce qu'il faut envoyer pour `alert`, sans rien envoyer.
+    `duration` : durée en secondes du travail qui vient de finir (mode « long »).
     Raisons de non-envoi : « désactivé », « canal manquant », « sans objet », « événement
-    coupé », « ne pas déranger »."""
+    coupé », « mode », « ne pas déranger »."""
     cfg = config(settings)
     if not cfg["enabled"]:
         return None, "désactivé"
@@ -241,6 +280,8 @@ def decide(alert, settings=None, now=None, project=None):
         return None, "sans objet"
     if not cfg["events"].get(msg.event, True):
         return None, "événement coupé"
+    if filtered_by_mode(alert, cfg, duration):
+        return None, "mode"
     try:
         from . import quiet
         if quiet.should_hold(alert, now, settings):
@@ -250,12 +291,12 @@ def decide(alert, settings=None, now=None, project=None):
     return msg, ""
 
 
-def send(alert, settings=None, now=None, project=None, urlopen=None, run=None):
+def send(alert, settings=None, now=None, project=None, urlopen=None, run=None, duration=None):
     """Envoie `alert` au téléphone, dans un fil (le service n'attend pas). Renvoie le fil
     lancé, ou None si rien n'est à envoyer. Ne lève jamais. `run(fonction)` : exécuteur
     injectable (tests : appel direct, sans fil)."""
     try:
-        msg, _why = decide(alert, settings, now, project)
+        msg, _why = decide(alert, settings, now, project, duration)
         if msg is None:
             return None
         cfg = config(settings)

@@ -666,3 +666,11 @@ class ChatTabsTest(HomeTestCase):
         self.assertTrue(terminal.is_waiting_for_user(tab))
         tab.state = "idle"
         self.assertFalse(terminal.is_waiting_for_user(tab))
+
+    def test_turn_duration(self):
+        tab = self.chat(state="waiting", state_since=700.0)
+        self.assertIsNone(terminal.turn_duration(tab))
+        tab.busy_since = 100.0
+        self.assertEqual(terminal.turn_duration(tab), 600.0)
+        tab.busy_since = 800.0                                   # nouveau tour pas encore fini
+        self.assertIsNone(terminal.turn_duration(tab))

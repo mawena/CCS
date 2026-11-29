@@ -16,8 +16,9 @@ import time
 from datetime import datetime, timezone
 from pathlib import Path
 
-from .. import (conversations, core, costs, file_tree, pause, preview, project_accounts,
-               project_list, project_rename, roadmap, session_hub, sessions, tasks, transcripts, trash)
+from .. import (conv_search, conversations, core, costs, file_tree, pause, preview, project_accounts,
+               project_list, project_marks, project_rename, roadmap, session_hub, sessions, tasks,
+               transcripts, trash)
 from ..store import Store
 from . import rpc
 
@@ -99,6 +100,8 @@ class DataApi:
             "projects.account": self.project_account, "files.image": self.files_image,
             "files.search": self.files_search, "conversations.rename": self.rename,
             "conversations.cost": self.cost, "roadmap.prompt": self.roadmap_task_prompt,
+            "conversations.search_all": self.search_all,
+            "projects.mark": self.project_mark,
         })
 
     # ---- projets et conversations ----------------------------------------------------
@@ -114,7 +117,8 @@ class DataApi:
                                      listing=project_list.load())
             return {"entries": _plain(view.entries), "sessions": _plain(view.sessions),
                     "conversations": _plain(view.conversations[:MAX_CONVERSATIONS]),
-                    "total": view.total, "projects": view.projects}
+                    "total": view.total, "projects": view.projects,
+                    "marks": project_marks.load(), "colors": list(project_marks.COLORS)}
         return await asyncio.to_thread(work)
 
     async def project_add(self, _conn, params):
@@ -142,6 +146,24 @@ class DataApi:
             if not target.is_dir():
                 raise rpc.RpcError("introuvable", "Dossier introuvable.")
         return {"cwd": await asyncio.to_thread(project_list.add, str(target))}
+
+    async def project_mark(self, _conn, params):
+        """Épingler un projet, lui donner une couleur ou une étiquette (absent : inchangé).
+        Gardé par CCS : tous les appareils connectés voient la même chose."""
+        cwd = params.get("cwd")
+        if not isinstance(cwd, str) or not os.path.isabs(cwd):
+            raise rpc.RpcError("invalide", "Dossier invalide.")
+        pinned = params.get("pinned")
+        color = params.get("color")
+        label = params.get("label")
+        if pinned is not None and not isinstance(pinned, bool):
+            raise rpc.RpcError("invalide", "Épinglage invalide.")
+        if color is not None and (not isinstance(color, str) or (color and color not in project_marks.COLORS)):
+            raise rpc.RpcError("invalide", "Couleur inconnue.")
+        if label is not None and (not isinstance(label, str) or len(label) > 200):
+            raise rpc.RpcError("invalide", "Étiquette invalide.")
+        mark = await asyncio.to_thread(project_marks.set_mark, cwd, pinned=pinned, color=color, label=label)
+        return {"cwd": os.path.normpath(cwd), "mark": mark}
 
     async def project_remove(self, _conn, params):
         """Retiré de la liste seulement : le dossier et les conversations restent."""
@@ -408,6 +430,16 @@ class DataApi:
         if not needle:
             return {"entries": [], "truncated": False}
         return await asyncio.to_thread(work)
+
+    async def search_all(self, _conn, params):
+        """Recherche dans le texte de toutes les conversations (bornée en temps et en nombre)."""
+        query = params.get("query") if isinstance(params.get("query"), str) else ""
+        if len(query) > 200:
+            raise rpc.RpcError("invalide", "Recherche trop longue.")
+        limit = params.get("limit")
+        limit = min(limit, 200) if isinstance(limit, int) and not isinstance(limit, bool) and limit > 0 else conv_search.LIMIT
+        project = params.get("cwd") if isinstance(params.get("cwd"), str) and params.get("cwd") else None
+        return await asyncio.to_thread(conv_search.search_all, query, limit=limit, project=project)
 
     async def files_write(self, _conn, params):
         path = safe_path(params.get("path"))

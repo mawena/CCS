@@ -1664,7 +1664,8 @@ class TerminalsPage(Gtk.Box):
         except Exception:  # noqa: BLE001
             cfg = None
         try:
-            self.phoner(alert, cfg, datetime.now(timezone.utc), project=project)
+            self.phoner(alert, cfg, datetime.now(timezone.utc), project=project,
+                        duration=terminal.turn_duration(tab.state))
         except Exception:  # noqa: BLE001 — l'alerte ne doit jamais gêner l'interface
             pass
         in_thread(lambda: self.notifier(alert), lambda _r: None)

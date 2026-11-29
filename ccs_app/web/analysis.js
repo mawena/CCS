@@ -25,7 +25,8 @@ export function mountAnalysis(root, api) {
   let days = 7;
   const tabs = el("div", { class: "seg", role: "group", "aria-label": "Période" });
   const body = el("div", { class: "analysis" });
-  root.append(el("div", { class: "page-head" }, el("h2", {}, "Analyse")), tabs, body);
+  root.append(el("div", { class: "page-head" }, el("h2", {}, "Analyse"),
+    el("a", { class: "button small flat", href: "#/quota" }, "Tableau de bord du quota")), tabs, body);
   let token = 0;
 
   function drawTabs() {

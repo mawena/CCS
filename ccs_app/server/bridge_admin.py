@@ -14,7 +14,7 @@ import re
 import urllib.request
 from datetime import datetime, timezone
 
-from .. import account_colors, core, daemon, doctor, phone, settings, task_runner, tasks
+from .. import account_colors, core, daemon, distant_jobs, doctor, phone, settings, task_runner, tasks
 from ..forecast import weekly_forecast_text
 from . import rpc, totp
 
@@ -121,12 +121,31 @@ def _card(a, color, now):
             "details": details, "fetched_at": a.get("fetched_at"), "has_data": bool(limits)}
 
 
+def quota_brief(state, now, jobs=0):
+    """Résumé léger du quota du compte actif (indicateur du haut, tableau de bord) : session 5 h,
+    semaine (la plus haute des limites hebdomadaires), avis de prévision et travaux distants actifs.
+    Lit seulement l'état écrit par le démon : rien n'est demandé à Anthropic."""
+    accounts = [a for a in (state.get("accounts") or []) if isinstance(a, dict) and a.get("name")]
+    active = next((a for a in accounts if a.get("active")), None) \
+        or next((a for a in accounts if a.get("name") == state.get("active")), None)
+    out = {"account": None, "session": None, "week": None, "status": None,
+           "updated_at": state.get("updated_at"), "jobs": jobs}
+    if active is None:
+        return out
+    limits = [_gauge(lim, now) for lim in (active.get("limits") or []) if isinstance(lim, dict)]
+    weeks = [g for g in limits if str(g["kind"] or "").startswith("weekly")]
+    out.update(account=active["name"], status=status_of(active, now),
+               session=next((g for g in limits if g["kind"] == "session"), None),
+               week=max(weeks, key=lambda g: g["percent"]) if weeks else None)
+    return out
+
+
 class AdminApi:
     def __init__(self, bridge, urlopen=None):
         self.bridge = bridge
         self._urlopen = urlopen or urllib.request.urlopen
         bridge.add_handlers({
-            "accounts.cards": self.cards, "doctor.run": self.doctor_run,
+            "accounts.cards": self.cards, "quota.brief": self.quota_brief, "doctor.run": self.doctor_run,
             "tasks.log": self.task_log, "tasks.remove": self.task_remove,
             "phone.test": self.phone_test, "phone.renew": self.phone_new_topic,
             "phone.qr": self.phone_qr,
@@ -153,6 +172,12 @@ class AdminApi:
         out["running_chats"] = sum(1 for c in (chat.chats.values() if chat else ())
                                    if c.engine is not None and c.engine.state in ("starting", "busy", "permission"))
         return out
+
+    async def quota_brief(self, _conn, _params):
+        def work():
+            jobs = sum(c["running"] + c["waiting"] for c in distant_jobs.counts().values())
+            return quota_brief(core.load_json(daemon.state_path()), datetime.now(timezone.utc), jobs)
+        return await asyncio.to_thread(work)
 
     # ---- bilan de santé --------------------------------------------------------------
 

@@ -1,0 +1,79 @@
+// Indicateur du quota dans la barre du haut, à droite de « Déconnexion » : % de la session 5 h et
+// de la semaine du compte actif, coloré selon le niveau, et le nombre de travaux distants en cours.
+// Un seul appel léger (« quota.brief » lit l'état du démon) par minute, seulement page visible.
+// Un toucher ouvre le tableau de bord du quota.
+import { clear, el } from "./dom.js";
+import { level, threshold } from "./quota.js";
+
+export const PERIOD = 60000;
+
+// Ce que montre l'indicateur : texte large, texte réduit (téléphone), niveau, info-bulle.
+export function badgeParts(brief, limit = 80) {
+  const s = brief?.session ? Math.round(brief.session.percent) : null;
+  const w = brief?.week ? Math.round(brief.week.percent) : null;
+  const jobs = Number(brief?.jobs) || 0;
+  const known = [s, w].filter((v) => v !== null);
+  if (!known.length && !jobs) return null;
+  const top = known.length ? Math.max(...known) : null;
+  const full = [s !== null ? `5 h ${s} %` : "", w !== null ? `sem. ${w} %` : ""].filter(Boolean).join(" · ");
+  const tip = [s !== null ? `Session 5 h : ${s} %` : "", w !== null ? `Semaine (${brief.week.label}) : ${w} %` : "",
+    jobs ? `${jobs} travail(s) distant(s) en cours` : "", brief?.account ? `Compte : ${brief.account}` : ""].filter(Boolean).join("\n");
+  return { full, short: top !== null ? `${top} %` : "", jobs, level: top !== null ? level(top, limit) : "ok", tip };
+}
+
+export class QuotaBadge {
+  constructor(api) {
+    this.api = api;
+    this.timer = null;
+    this.onVisible = () => { if (!document.hidden) this.refresh(); };
+  }
+
+  node() {
+    let a = document.getElementById("quota-badge");
+    if (!a) {
+      a = el("a", { id: "quota-badge", class: "quota-badge", href: "#/quota", hidden: true });
+      document.getElementById("logout")?.after(a);
+    }
+    return a;
+  }
+
+  start() {
+    this.on = true;
+    this.refresh();
+    this.timer = setInterval(() => { if (!document.hidden) this.refresh(); }, PERIOD);
+    document.addEventListener("visibilitychange", this.onVisible);
+    return this;
+  }
+
+  stop() {
+    this.on = false;
+    clearInterval(this.timer);
+    this.timer = null;
+    document.removeEventListener("visibilitychange", this.onVisible);
+    const a = document.getElementById("quota-badge");
+    if (a) a.hidden = true;
+  }
+
+  async refresh() {
+    if (this.busy) return;
+    this.busy = true;
+    let b = null;
+    try { b = await this.api.call("quota.brief", {}); } catch { b = null; } finally { this.busy = false; }
+    if (!this.on) return;                     // arrêté pendant l'appel
+    this.show(b);
+  }
+
+  show(brief) {
+    const a = this.node();
+    const p = badgeParts(brief, threshold());
+    a.hidden = !p;
+    if (!p) return;
+    a.className = `quota-badge ${p.level}`;
+    a.title = p.tip;
+    a.setAttribute("aria-label", `Quota : ${p.tip.replaceAll("\n", ", ")}. Ouvrir le tableau de bord.`);
+    clear(a).append(
+      p.full ? el("span", { class: "qb-full" }, p.full) : "",
+      p.short ? el("span", { class: "qb-short" }, p.short) : "",
+      p.jobs ? el("span", { class: "qb-jobs" }, `⇅ ${p.jobs}`) : "");
+  }
+}

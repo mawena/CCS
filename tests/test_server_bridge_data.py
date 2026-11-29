@@ -238,6 +238,26 @@ class DataBridgeTest(unittest.IsolatedAsyncioTestCase):
         r = await self.c.call("conversations.messages", path=str(journal), limit=50)
         self.assertEqual([m["text"] for m in r["messages"]], ["avant", "après"])
 
+    async def test_conversations_search_all(self):
+        """Recherche dans le texte de toutes les conversations : extrait, marques, msg_id ; requête bornée."""
+        import json
+        d = self.home / ".claude" / "projects" / "-p"
+        d.mkdir(parents=True)
+        (d / "abc.jsonl").write_text(json.dumps({"type": "user", "timestamp": "2026-11-15T10:00:00Z", "uuid": "u1",
+                                                 "cwd": str(self.project), "sessionId": "abc",
+                                                 "message": {"role": "user", "content": "Où est le Déploiement ?"}}) + "\n")
+        r = await self.c.call("conversations.search_all", query="deploiement")
+        self.assertEqual(r["count"], 1)
+        hit = r["results"][0]["hits"][0]
+        self.assertEqual((hit["msg_id"], hit["excerpt"][slice(*hit["marks"][0])]), ("u1", "Déploiement"))
+        r = await self.c.call("conversations.search_all", query="deploiement", cwd="/ailleurs")
+        self.assertEqual(r["count"], 0)
+        with self.assertRaises(rpc.RpcError) as cm:
+            await self.c.call("conversations.search_all", query="x" * 201)
+        self.assertEqual(cm.exception.code, "invalide")
+        r = await self.c.call("conversations.search_all", query=3)
+        self.assertEqual(r["results"], [])
+
     async def test_conversation_images(self):
         """Les images jointes à un message se relisent du journal par son uuid."""
         import json
@@ -329,6 +349,23 @@ class ProjectsAndTrashBridgeTest(DataBridgeTest):
         listed = await self.c.call("projects.list")
         self.assertNotIn(str(self.home / "neuf"), [e["cwd"] for e in listed["entries"]])
         self.assertTrue((self.home / "neuf").is_dir())          # rien n'est effacé
+
+    async def test_project_marks_are_shared_in_the_list(self):
+        cwd = str(self.project)
+        r = await self.c.call("projects.mark", cwd=cwd, pinned=True, color="rouge")
+        self.assertEqual((r["cwd"], r["mark"]["color"]), (cwd, "rouge"))
+        await self.c.call("projects.mark", cwd=cwd, label="client")
+        listed = await self.c.call("projects.list")
+        self.assertEqual(listed["marks"][cwd]["label"], "client")
+        self.assertTrue(listed["marks"][cwd]["pinned"])
+        self.assertIn("violet", listed["colors"])
+        r = await self.c.call("projects.mark", cwd=cwd, pinned=False, color="", label="")
+        self.assertEqual(r["mark"], {})
+        for bad in ({"cwd": "relatif", "pinned": True}, {"cwd": cwd, "pinned": "oui"},
+                    {"cwd": cwd, "color": "fuchsia"}, {"cwd": cwd, "label": 5}):
+            with self.assertRaises(rpc.RpcError) as cm:
+                await self.c.call("projects.mark", **bad)
+            self.assertEqual(cm.exception.code, "invalide")
 
     async def test_add_accepts_tilde(self):
         """Le web tape « ~/projet » comme ailleurs dans CCS : ~ est le dossier personnel."""
