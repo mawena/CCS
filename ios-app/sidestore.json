@@ -14,6 +14,15 @@
       "category": "developer",
       "versions": [
         {
+          "version": "1.25.0",
+          "buildVersion": "51",
+          "date": "2026-11-29",
+          "localizedDescription": "Visionneuse plein écran (images, vidéo, son, PDF) et renommage des projets.",
+          "downloadURL": "https://github.com/mawena/CCS/releases/download/v1.25.0/CCS-1.25.0.ipa",
+          "size": 2637371,
+          "minOSVersion": "17.0"
+        },
+        {
           "version": "1.23.0",
           "buildVersion": "50",
           "date": "2026-11-25",
