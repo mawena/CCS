@@ -21,6 +21,16 @@
 .project-open-btn { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; justify-items: start; background: transparent; font-weight: 400; text-align: left;
   min-width: 0; padding: 6px 10px; min-height: 52px; }
 .project-open-btn strong, .project-open-btn .subtle { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* projets épinglés, couleur et étiquette (project-marks.js) */
+.project-name { display: flex; align-items: center; gap: 6px; max-width: 100%; min-width: 0; }
+.project-name strong { min-width: 0; }
+.project-pin { flex: none; font-size: .8em; }
+.project-dot { flex: none; width: 10px; height: 10px; border-radius: 50%; background: #8b8d98; }
+.dot-rouge { background: #e5484d; } .dot-orange { background: #f76b15; } .dot-jaune { background: #e2a336; }
+.dot-vert { background: #30a46c; } .dot-bleu { background: #3e63dd; } .dot-violet { background: #8e4ec6; } .dot-gris { background: #8b8d98; }
+.project-label { flex: none; max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .75em;
+  padding: 1px 6px; border-radius: 999px; border: 1px solid currentColor; opacity: .75; }
+.project-item.pinned { box-shadow: inset 3px 0 0 var(--accent, #3e63dd); }
 .item.conv { flex-direction: row; padding: 0; gap: 0; align-items: stretch; }
 .conv-main { flex: 1; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; justify-items: start; background: transparent; font-weight: 400;
   text-align: left; padding: 6px 4px 6px 10px; min-height: 52px; }

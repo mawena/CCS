@@ -16,6 +16,7 @@ import { RootWatch } from "./root.js";
 import { newSession } from "./sessions-new.js";
 import { getMode, MODES, move, setMode, sortEntries } from "./sessions-order.js";
 import { HANDOFF } from "./search-all.js";
+import { markItems, markSigns, sortPinned } from "./project-marks.js";
 import { isOpen, loadTree, parseProject, projectSub, roots, saveTree, splitKey, tabKey } from "./sessions-tree.js";
 import { TerminalView } from "./terminal.js";
 
@@ -592,7 +593,8 @@ export function mountSessions(root, api, ctx = {}) {
     const query = search.value.trim();
     const capi = c.api;
     const m = c.id;
-    const projects = (c.data.entries || []).filter((p) => p.cwd);
+    const marks = c.data.marks || {};
+    const projects = sortPinned((c.data.entries || []).filter((p) => p.cwd), marks);
     const convs = c.data.conversations || [];
     const reload = () => loadList(c, { quiet: true });
     if (!projects.length && !convs.length) {
@@ -606,16 +608,18 @@ export function mountSessions(root, api, ctx = {}) {
         onclick: () => addProject(capi, { folders: projects.map((p) => p.cwd), onDone: reload }) }, "+ Ajouter")));
     if (!foldP && !projects.length) body.append(el("p", { class: "subtle" }, "Aucun projet ne correspond."));
     for (const p of foldP ? [] : projects.slice(0, c.shownProjects)) {
-      body.append(el("div", { class: "item project-item", oncontextmenu: (e) => contextMenu(e, [
+      body.append(el("div", { class: `item project-item${marks[p.cwd]?.pinned ? " pinned" : ""}`, oncontextmenu: (e) => contextMenu(e, [
         { label: "Ouvrir le projet", run: () => showProject(m, p.cwd, { push: true }) },
         { label: "Nouveau chat", disabled: !p.exists, run: () => askNewSession(m, p.cwd) },
         { label: "Terminal", disabled: !p.exists, run: () => openTerm(c, p.cwd) },
         { label: "Copier le chemin", run: () => copy(p.cwd) },
         null,
+        ...markItems(capi, p, marks[p.cwd], reload),
+        null,
         { label: "Retirer de la liste…", danger: true, run: () => removeProject(capi, p, { onDone: reload }) },
       ]) },
         el("button", { class: "project-open-btn grow", "aria-label": `Ouvrir le projet ${p.name}`, onclick: () => showProject(m, p.cwd, { push: true }) },
-          el("strong", {}, p.name), el("span", { class: "subtle" }, `${p.total} conversation(s)${p.open ? ` · ${p.open} ouverte(s)` : ""}`)),
+          el("span", { class: "project-name" }, ...markSigns(marks[p.cwd]), el("strong", {}, p.name)), el("span", { class: "subtle" }, `${p.total} conversation(s)${p.open ? ` · ${p.open} ouverte(s)` : ""}`)),
         p.exists ? el("button", { class: "small flat icon-btn", title: "Nouveau chat", "aria-label": `Nouveau chat dans ${p.name}`, onclick: () => askNewSession(m, p.cwd) }, "+") : null,
         p.exists ? el("button", { class: "small flat icon-btn", title: "Terminal dans ce projet", "aria-label": `Terminal dans ${p.name}`, onclick: () => openTerm(c, p.cwd) }, "▸_") : null,
         el("button", { class: "small flat icon-btn", title: "Retirer de la liste", "aria-label": `Retirer ${p.name} de la liste`,

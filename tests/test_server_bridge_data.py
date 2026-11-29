@@ -350,6 +350,23 @@ class ProjectsAndTrashBridgeTest(DataBridgeTest):
         self.assertNotIn(str(self.home / "neuf"), [e["cwd"] for e in listed["entries"]])
         self.assertTrue((self.home / "neuf").is_dir())          # rien n'est effacé
 
+    async def test_project_marks_are_shared_in_the_list(self):
+        cwd = str(self.project)
+        r = await self.c.call("projects.mark", cwd=cwd, pinned=True, color="rouge")
+        self.assertEqual((r["cwd"], r["mark"]["color"]), (cwd, "rouge"))
+        await self.c.call("projects.mark", cwd=cwd, label="client")
+        listed = await self.c.call("projects.list")
+        self.assertEqual(listed["marks"][cwd]["label"], "client")
+        self.assertTrue(listed["marks"][cwd]["pinned"])
+        self.assertIn("violet", listed["colors"])
+        r = await self.c.call("projects.mark", cwd=cwd, pinned=False, color="", label="")
+        self.assertEqual(r["mark"], {})
+        for bad in ({"cwd": "relatif", "pinned": True}, {"cwd": cwd, "pinned": "oui"},
+                    {"cwd": cwd, "color": "fuchsia"}, {"cwd": cwd, "label": 5}):
+            with self.assertRaises(rpc.RpcError) as cm:
+                await self.c.call("projects.mark", **bad)
+            self.assertEqual(cm.exception.code, "invalide")
+
     async def test_add_accepts_tilde(self):
         """Le web tape « ~/projet » comme ailleurs dans CCS : ~ est le dossier personnel."""
         r = await self.c.call("projects.add", cwd="~/projet")
