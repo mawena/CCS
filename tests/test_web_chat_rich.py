@@ -102,19 +102,32 @@ out = { n: cards.length, img: cards[0].querySelector("img").getAttribute("src"),
                                "href": "https://ex.com/v", "target": "_blank", "site": "https://ex.com",
                                "badLinks": 0, "sent": ["Plus sur le vélo"]})
 
-    def test_image_opens_lightbox(self):
+    def test_image_opens_viewer_gallery(self):
         out = self.run_js("""
-const root = el("p", {}, el("img", { src: "https://ex.com/a.png", alt: "Capture" }));
+const root = el("div", {}, el("p", {}, el("img", { src: "https://ex.com/a.png", alt: "Capture" })),
+  el("p", {}, el("img", { src: "https://ex.com/b.png", alt: "b.png" })));
 enrich(root, ctx);
-const img = root.querySelector("img.rich-img");
-img.click();
-const dlg = document.body.querySelector("dialog.lightbox");
-out = { src: img.getAttribute("src"), open: dlg.open, big: dlg.querySelector("img").getAttribute("src") };
-dlg.click();
+const imgs = root.querySelectorAll("img.rich-img");
+imgs[1].click();
+await settle(5);
+const dlg = document.body.querySelector("dialog.viewer");
+out = { open: dlg.open, big: dlg.querySelector("img.viewer-img").getAttribute("src"),
+  name: dlg.querySelector(".viewer-name").textContent, dots: dlg.querySelector(".viewer-dots").children.length };
+dlg.querySelector(".viewer-close").click();
 out.closed = !dlg.open;
 """)
-        self.assertEqual(out, {"src": "https://ex.com/a.png", "open": True, "big": "https://ex.com/a.png",
-                               "closed": True})
+        self.assertEqual(out, {"open": True, "big": "https://ex.com/b.png", "name": "b.png", "dots": 2, "closed": True})
+
+    def test_video_has_expand_button(self):
+        out = self.run_js("""
+const root = el("p", {}, el("img", { src: "https://ex.com/film.mp4", alt: "Film" }));
+enrich(root, ctx);
+root.querySelector("button.rich-expand").click();
+await settle(5);
+const dlg = document.body.querySelector("dialog.viewer");
+out = { open: dlg.open, video: dlg.querySelector("video.viewer-video").getAttribute("src") };
+""")
+        self.assertEqual(out, {"open": True, "video": "https://ex.com/film.mp4"})
 
     def test_local_image_read_by_explorer(self):
         out = self.run_js("""
@@ -160,6 +173,7 @@ out = { audio: root.querySelectorAll("audio").length, video: root.querySelectorA
         self.assertIn('"/chat-rich.js"', (WEB / "sw.js").read_text(encoding="utf-8"))
         self.assertIn("img-src 'self' data: blob: https:", web.CSP)
         self.assertIn("media-src 'self' blob: https:", web.CSP)
+        self.assertIn("frame-src 'self' blob:", web.CSP)
         self.assertNotIn("innerHTML", (WEB / "chat-rich.js").read_text(encoding="utf-8"))
 
 

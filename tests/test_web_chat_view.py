@@ -306,7 +306,10 @@ await settle();
 const [old, lost, other] = msgs(view);
 const img = old.querySelector("img.bubble-image");
 img.click();
-out = { old: img.getAttribute("src"), big: img.classList.contains("big"),
+await settle(5);
+const vw = document.body.querySelector("dialog.viewer");
+out = { old: img.getAttribute("src"),
+        big: !!vw?.open && vw.querySelector("img.viewer-img")?.getAttribute("src") === "data:image/png;base64,AAAA",
         lost: lost.querySelector(".bubble-images").textContent,
         other: other.querySelector("img.bubble-image")?.getAttribute("src") || null };
 """)

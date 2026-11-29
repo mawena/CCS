@@ -4,7 +4,10 @@
 // composants : choix, formulaire, carte, cartes. Format : docs/chat-riche.md.
 // Tout est construit par el(), jamais en HTML brut ; un bloc ccs invalide reste un bloc de code.
 import { el } from "./dom.js";
-import { fromBase64 } from "./files-manage.js";
+import { fromBase64, icon } from "./files-manage.js";
+import { openViewer } from "./viewer.js";
+
+const baseOf = (src) => String(src || "").split(/[?#]/)[0].split("/").filter(Boolean).pop() || "";
 
 export const AUDIO = ["mp3", "ogg", "wav", "m4a", "opus"];
 export const VIDEO = ["mp4", "webm", "mov"];
@@ -90,23 +93,45 @@ function load(node, where, ctx, fallback) {
     (e) => node.replaceWith(el("span", { class: "rich-missing", title: e.message || "" }, fallback || where.path)));
 }
 
-function lightbox(src, alt) {
-  const dlg = el("dialog", { class: "lightbox", "aria-label": alt || "Image" },
-    el("img", { src, alt: alt || "" }));
-  dlg.addEventListener("click", () => dlg.close());
-  dlg.addEventListener("close", () => dlg.remove());
-  document.body.append(dlg);
-  dlg.showModal();
-  return dlg;
+// Élément de la visionneuse pour un média du chat : l'adresse déjà chargée si possible (pas de
+// seconde lecture), le chemin pour « Télécharger » et « Ouvrir dans Fichiers ».
+const ITEMS = new WeakMap();                        // img / video → { where, label }
+function viewItem(node) {
+  const { where, label } = ITEMS.get(node) || {};
+  const src = node.getAttribute("src") || where?.url || "";
+  return { name: label && !/\s/.test(label) ? label : undefined, src: src || undefined, path: where?.path,
+    kind: node.tagName === "VIDEO" ? "video" : "image" };
+}
+
+function viewerOpts(ctx) {
+  return { api: ctx.api, onOpenFile: ctx.openFile ? (it) => ctx.openFile(it.path, { line: it.line }) : null };
+}
+
+// Clic sur une image : la visionneuse, avec en galerie toutes les images de la même réponse.
+function openImage(img, ctx) {
+  let root = img.parentNode;                        // la racine marquée par enrich (la réponse entière)
+  for (let n = root; n; n = n.parentNode) if (n.dataset && "rich" in n.dataset) { root = n; break; }
+  const imgs = [...root.querySelectorAll("img.rich-img")].filter((i) => i.getAttribute("src"));
+  if (!imgs.includes(img)) return;
+  openViewer(imgs.map(viewItem), imgs.indexOf(img), viewerOpts(ctx));
 }
 
 function image(src, alt, ctx) {
   const where = resolveSrc(src, ctx.cwd);
   if (!where) return el("span", { class: "rich-missing" }, alt || str(src));
   const img = el("img", { class: "rich-img", alt: alt || "", loading: "lazy", title: "Agrandir" });
-  img.addEventListener("click", () => { const s = img.getAttribute("src"); if (s) lightbox(s, alt); });
+  ITEMS.set(img, { where, label: alt });
+  img.addEventListener("click", () => openImage(img, ctx));
   load(img, where, ctx, alt);
   return img;
+}
+
+// Lecteur dans le fil, avec un bouton « Agrandir » pour les vidéos (visionneuse plein écran).
+function media(p, ctx) {
+  if (p.tagName !== "VIDEO") return el("div", { class: "rich-media" }, p);
+  const expand = el("button", { type: "button", class: "rich-expand", title: "Agrandir", "aria-label": "Agrandir",
+    onclick: () => { p.pause?.(); openViewer([viewItem(p)], 0, viewerOpts(ctx)); } }, icon("fit"));
+  return el("div", { class: "rich-media" }, p, expand);
 }
 
 export function player(src, ctx, label = "") {
@@ -114,6 +139,7 @@ export function player(src, ctx, label = "") {
   const where = resolveSrc(src, ctx.cwd);
   if (!kind || !where) return null;
   const node = el(kind, { class: `rich-${kind}`, controls: true, preload: "metadata", title: label || str(src) });
+  ITEMS.set(node, { where, label: label || baseOf(src) });
   load(node, where, ctx, label);
   return node;
 }
@@ -194,6 +220,7 @@ export function component(spec, ctx) {
 
 // ---- passage sur une réponse rendue -----------------------------------------------------------
 export function enrich(root, ctx) {
+  root.dataset.rich = "";
   for (const code of root.querySelectorAll("pre > code")) {
     if (!/(^|\s)language-ccs(\s|$)/.test(code.className)) continue;
     const spec = parseBlock(code.textContent);
@@ -203,19 +230,20 @@ export function enrich(root, ctx) {
     if (img.classList.contains("rich-img") || img.closest(".rich, dialog")) continue;
     const src = img.getAttribute("src") || img.dataset.path || "";
     const alt = img.getAttribute("alt") || "";
-    img.replaceWith(player(src, ctx, alt) || image(src, alt, ctx));
+    const p = player(src, ctx, alt);
+    img.replaceWith(p ? media(p, ctx) : image(src, alt, ctx));
   }
   // liens et chemins de sons ou de vidéos : un lecteur juste après
   for (const a of root.querySelectorAll("a")) {
     if (a.closest(".rich") || a.nextSibling?.classList?.contains("rich-media")) continue;
     const src = a.classList.contains("file-link") ? a.dataset.path || a.textContent : a.getAttribute("href");
     const p = player(src, ctx, a.textContent);
-    if (p) a.after(el("div", { class: "rich-media" }, p));
+    if (p) a.after(media(p, ctx));
   }
   for (const code of root.querySelectorAll("code")) {
     if (code.closest("pre, a, .rich") || code.nextSibling?.classList?.contains("rich-media")) continue;
     const p = player(code.textContent.trim(), ctx);
-    if (p) code.after(el("div", { class: "rich-media" }, p));
+    if (p) code.after(media(p, ctx));
   }
   return root;
 }
