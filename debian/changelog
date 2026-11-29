@@ -1,3 +1,13 @@
+ccs (1.25.0) noble; urgency=medium
+
+  * Web : galerie de la conversation, vignettes dans Fichiers, diff, recherche
+    et documents bureautiques dans la visionneuse.
+  * Recherche dans toutes les conversations, projets epingles, notifications
+    plus fines, tableau de bord et indicateur du quota.
+  * Applis mobiles : visionneuse plein ecran et renommage des projets.
+
+ -- Charles GAMLIGO <gamligocharles3@gmail.com>  Sat, 05 Dec 2026 04:00:00 +0100
+
 ccs (1.24.0) noble; urgency=medium
 
   * Web : visionneuse plein ecran commune (images, videos, sons, PDF, textes,
