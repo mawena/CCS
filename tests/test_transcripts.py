@@ -83,6 +83,14 @@ class AggregateTest(unittest.TestCase):
         self.assertEqual(len(r.by_hour), 24)
         self.assertAlmostEqual(r.by_hour[10], 2010)
 
+    def test_aggregate_by_local_day(self):
+        rows = self.rows() + [UsageRow(T0 + 86400, "App", "opus", 10, 0, 0, 0)]
+        r = aggregate(rows, [], days=7)
+        day = lambda ts: datetime.fromtimestamp(ts).strftime("%Y-%m-%d")
+        self.assertEqual(len(r.by_day), 2)
+        self.assertAlmostEqual(r.by_day[day(T0 + 86400)], 10)
+        self.assertAlmostEqual(sum(r.by_day.values()), r.total)
+
     def test_aggregate_attributes_accounts_from_periods(self):
         periods = [(T0 - 1, T0 + 3000, "perso"), (T0 + 3000, T0 + 4000, "pro")]
         r = aggregate(self.rows(), periods, days=7)

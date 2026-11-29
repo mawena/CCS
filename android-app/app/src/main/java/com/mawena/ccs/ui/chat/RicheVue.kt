@@ -72,12 +72,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import com.mawena.ccs.logique.ChatRiche
 import com.mawena.ccs.logique.Markdown
+import com.mawena.ccs.logique.Visionneuse
 import com.mawena.ccs.reseau.CcsClient
 import com.mawena.ccs.ui.fichiers.Transferts
+import com.mawena.ccs.ui.visionneuse.GalerieImages
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -106,6 +106,9 @@ class Riche(
 
 /** Présent seulement dans le chat : ailleurs (fichiers .md…), le Markdown reste simple. */
 val LocalRiche = compositionLocalOf<Riche?> { null }
+
+/** Sources des images de la conversation, dans l'ordre du fil : la galerie plein écran les fait défiler. */
+val LocalGalerie = compositionLocalOf<List<String>> { emptyList() }
 
 /** Fichiers des médias (https ou serveur) gardés dans le cache, et images décodées en mémoire. */
 private object CacheRiche {
@@ -215,7 +218,7 @@ private fun Manque(texte: String) {
     Text("image indisponible : $texte", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
-/** Image Markdown : taille limitée, agrandie d'un toucher (un autre la ferme). */
+/** Image Markdown : taille limitée ; un toucher ouvre la galerie plein écran des images du fil. */
 @Composable
 fun ImageRiche(src: String, alt: String, modifier: Modifier = Modifier, hauteurMax: Dp = 300.dp) {
     val r = LocalRiche.current
@@ -240,19 +243,16 @@ fun ImageRiche(src: String, alt: String, modifier: Modifier = Modifier, hauteurM
     }
     val ib = remember(bmp) { bmp.asImageBitmap() }
     var grand by remember { mutableStateOf(false) }
+    val images = LocalGalerie.current
     Image(
         ib, alt,
         modifier.widthIn(max = 360.dp).heightIn(max = hauteurMax).clip(RoundedCornerShape(8.dp)).clickable { grand = true },
         contentScale = ContentScale.Fit,
     )
     if (grand) {
-        Dialog(onDismissRequest = { grand = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-            Box(
-                Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.92f)).clickable { grand = false },
-                contentAlignment = Alignment.Center,
-            ) {
-                Image(ib, alt, Modifier.fillMaxWidth(), contentScale = ContentScale.Fit)
-            }
+        val (liste, depart) = remember(images, src) { Visionneuse.galerie(images, src) }
+        GalerieImages(liste, depart, fermer = { grand = false }) { s ->
+            if (s == src) bmp else ChatRiche.resoudre(s, r.cwd)?.let { CacheRiche.image(r, it) }
         }
     }
 }

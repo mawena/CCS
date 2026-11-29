@@ -9,7 +9,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from ccs_app import core, project_accounts, project_list, project_rename, sessions, tasks
+from ccs_app import core, project_accounts, project_list, project_marks, project_rename, sessions, tasks
 from tests.helpers import HomeTestCase
 
 
@@ -50,6 +50,8 @@ class ProjectRenameTest(HomeTestCase):
         sub = self.claude_dir(self.old / "sub", "s2")
         _write(project_list.path(), {"version": 1, "added": {str(self.old): 1}, "removed": {}})
         _write(project_accounts.path(), {str(self.old): "perso", "/ailleurs": "pro"})
+        mark = {"pinned": 5, "color": "vert", "label": "x"}
+        _write(project_marks.path(), {"version": 1, "marks": {str(self.old): mark}})
         _write(tasks.path(), {"items": [{"id": "t", "cwd": str(self.old / "sub"), "text": str(self.old)}]})
         g = core.paths().global_json
         data = json.loads(g.read_text())
@@ -75,6 +77,7 @@ class ProjectRenameTest(HomeTestCase):
         self.assertEqual(json.loads(project_list.path().read_text())["added"], {str(self.new): 1})
         self.assertEqual(json.loads(project_accounts.path().read_text()),
                          {str(self.new): "perso", "/ailleurs": "pro"})
+        self.assertEqual(json.loads(project_marks.path().read_text())["marks"], {str(self.new): mark})
         item = json.loads(tasks.path().read_text())["items"][0]
         self.assertEqual(item["cwd"], str(self.new / "sub"))
         self.assertEqual(item["text"], str(self.old))           # texte libre : pas touché

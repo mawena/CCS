@@ -5,6 +5,7 @@
 import { clear, confirmSheet, el, errorState, loading, setHtml, toast } from "./dom.js";
 import { clipboard, download, FileManager, icon, kindOf, label } from "./files-manage.js";
 import { openViewer, viewKind } from "./viewer.js";
+import { Thumbs } from "./files-thumbs.js";
 
 export { icon, kindOf, label };
 
@@ -31,6 +32,7 @@ export class FilesPanel {
       "aria-label": "Chercher un fichier", autocapitalize: "off", autocomplete: "off", spellcheck: "false" });
     this.search.addEventListener("input", () => { clearTimeout(this.timer); this.timer = setTimeout(() => this.find(), 300); });
     this.manager = new FileManager(api, root, opts.extra || null);
+    this.thumbs = new Thumbs(api, (rel) => this.manager.abs(rel));
     const top = (name, text, run) => el("button", { type: "button", class: "small file-tool", title: text,
       onclick: async () => { if (await run()) this.expand(this.tree, ""); } }, icon(name), label(text));
     this.tools = el("div", { class: "file-tools", role: "toolbar", "aria-label": "Actions sur ce dossier" },
@@ -58,6 +60,7 @@ export class FilesPanel {
 
   async expand(ul, rel) {
     this.syncPaste();
+    if (ul === this.tree) this.thumbs.reset();     // nouveau rendu : vignettes précédentes rendues
     clear(ul).append(el("li", {}, loading()));
     let r;
     try { r = await this.api.call("files.list", { root: this.root, rel }); } catch (e) {
@@ -93,7 +96,7 @@ export class FilesPanel {
       } else {
         ul.append(el("li", {}, el("div", { class: `tree-line${entry.path === this.selected ? " current" : ""}`, dataset: { path: entry.path } },
           el("button", { class: "tree-row", onclick: () => this.open(entry.path) },
-            el("span", { class: "twisty" }), typeIcon(entry.name), name, mark),
+            el("span", { class: "twisty" }), this.thumbs.wrap(entry, typeIcon(entry.name)), name, mark),
           this.save(entry), this.more(entry, () => this.expand(ul, rel)))));
       }
     }
@@ -107,7 +110,7 @@ export class FilesPanel {
     return el("li", { class: `file-tile${entry.dir ? " dir" : ""}${entry.path === this.selected ? " current" : ""}`, dataset: { path: entry.path } },
       el("button", { type: "button", class: "tile-main", title: entry.name,
         onclick: () => (entry.dir ? this.enter(entry.path) : this.open(entry.path)) },
-      typeIcon(entry.name, entry.dir), el("span", { class: "tile-name" }, entry.name), mark),
+      this.thumbs.wrap(entry, typeIcon(entry.name, entry.dir)), el("span", { class: "tile-name" }, entry.name), mark),
       this.more(entry, reload, () => this.enter(entry.path)));
   }
 

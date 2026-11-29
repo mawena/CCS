@@ -12,7 +12,8 @@ from ccs_app.server import web
 
 WEB = Path(web.WEB_DIR)
 MINE = ["home.js", "settings.js", "analysis.js", "git.js", "pages-util.js", "pages-health.js",
-        "pages-tasks.js", "pages-phone.js"]
+        "pages-tasks.js", "pages-phone.js", "search-all.js",
+        "project-marks.js", "quota.js", "quota-badge.js"]
 
 
 def text(name):
@@ -98,6 +99,13 @@ class PagesTest(unittest.TestCase):
         for method in ("phone.test", "phone.qr", "phone.renew"):
             self.assertIn(method, src)
         self.assertIn("Enregistré.", text("pages-util.js"))
+
+    def test_phone_mode_choices_match_the_module(self):
+        from ccs_app import phone
+        src = text("pages-phone.js")
+        self.assertIn('"phone.long_min"', src)
+        block = src[src.index('path: "phone.mode"'):src.index('"phone.long_min"')]
+        self.assertEqual(re.findall(r'\["([a-z]+)", "', block), [m for m, _ in phone.MODES])
 
     def test_theme_kept_in_browser_and_css_overrides(self):
         src = text("settings.js")

@@ -136,6 +136,29 @@ class DecideTest(HomeTestCase):
         msg, why = phone.decide(alert, settings(), NOW)
         self.assertEqual((msg.event, why), ("waiting", ""))
 
+    def test_mode_questions_and_long(self):
+        ask, fin = waiting(), Alert("fin:42:1", "App : Claude a fini de répondre", "b", 0)
+        task, sw = Alert("tache:7:fini", "Tâche finie", "b", 0), Alert("switch:1", "x", "y", 1)
+        q = settings(mode="questions")
+        self.assertIsNotNone(phone.decide(ask, q, NOW)[0])
+        self.assertIsNotNone(phone.decide(Alert("rappel:42:1", "App attend toujours ta réponse", "b", 1), q, NOW)[0])
+        self.assertEqual(phone.decide(fin, q, NOW, duration=3600)[1], "mode")
+        self.assertEqual(phone.decide(task, q, NOW)[1], "mode")
+        self.assertIsNotNone(phone.decide(sw, q, NOW)[0])       # bascule : hors du mode
+        long = settings(mode="long", long_min=5)
+        self.assertIsNotNone(phone.decide(ask, long, NOW)[0])
+        self.assertEqual(phone.decide(fin, long, NOW, duration=120)[1], "mode")
+        self.assertEqual(phone.decide(fin, long, NOW)[1], "mode")   # durée inconnue : courte
+        self.assertIsNotNone(phone.decide(fin, long, NOW, duration=300)[0])
+        self.assertIsNotNone(phone.decide(task, long, NOW)[0])
+        self.assertIsNotNone(phone.decide(fin, settings(), NOW)[0])  # « tout » : comme avant
+
+    def test_mode_config_falls_back(self):
+        cfg = phone.config({"phone": {"mode": "rien", "long_min": -3}})
+        self.assertEqual((cfg["mode"], cfg["long_min"]), ("tout", 10))
+        cfg = phone.config({"phone": {"mode": "long", "long_min": 30}})
+        self.assertEqual((cfg["mode"], cfg["long_min"]), ("long", 30))
+
     def test_quiet_hours_hold_everything_but_waiting(self):
         s = settings()
         s["alerts"]["quiet"]["allow_waiting"] = True

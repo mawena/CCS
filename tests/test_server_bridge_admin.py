@@ -97,6 +97,26 @@ class AdminBridgeTest(unittest.IsolatedAsyncioTestCase):
         r = await self.c.call("accounts.cards")
         self.assertEqual(r["running_chats"], 0)
 
+    async def test_quota_brief_active_account_session_and_highest_week(self):
+        r = await self.c.call("quota.brief")
+        self.assertEqual((r["account"], r["session"], r["week"], r["jobs"]), (None, None, None, 0))
+        soon = (datetime.now(timezone.utc) + timedelta(hours=2)).isoformat()
+        self.write_state([
+            {"name": "pro", "active": False, "limits": [{"kind": "session", "label": "S", "percent": 99}]},
+            {"name": "perso", "active": True, "error": None,
+             "limits": [{"kind": "session", "label": "Session", "percent": 72.5, "resets_at": soon},
+                        {"kind": "weekly_all", "label": "Semaine", "percent": 30},
+                        {"kind": "weekly_opus", "label": "Opus", "percent": 64}],
+             "forecast": {"verdict": "limit", "eta": soon, "rate_per_min": 1, "minutes_before_reset": 20}},
+        ], updated_at=123.0)
+        r = await self.c.call("quota.brief")
+        self.assertEqual(r["account"], "perso")
+        self.assertEqual(r["session"]["percent"], 72.5)
+        self.assertTrue(r["session"]["reset"].startswith("réinitialisation"))
+        self.assertEqual((r["week"]["label"], r["week"]["percent"]), ("Opus", 64.0))
+        self.assertEqual(r["status"]["kind"], "warning")
+        self.assertEqual(r["updated_at"], 123.0)
+
     # ---- bilan de santé --------------------------------------------------------------
 
     async def test_doctor_errors_first_with_command(self):

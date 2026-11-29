@@ -5,7 +5,9 @@ import { el } from "./dom.js";
 import { mountFiles } from "./files-browser.js";
 import { mountHome } from "./home.js";
 import { mountJarvis } from "./jarvis.js";
+import { mountQuota } from "./quota.js";
 import { mountReseau } from "./reseau.js";
+import { mountSearchAll } from "./search-all.js";
 import { mountSon } from "./son.js";
 import { mountSessions } from "./sessions.js";
 import { mountSettings } from "./settings.js";
@@ -23,4 +25,6 @@ export const VIEWS = {
   jarvis: { title: "Jarvis", icon: "🎙", mount: mountJarvis },
   analyse: { title: "Analyse", icon: "▤", mount: mountAnalysis },
   reglages: { title: "Réglages", icon: "⚙", mount: mountSettings },
+  quota: { title: "Quota", icon: "◔", mount: mountQuota, hidden: true, parent: "analyse" },
+  recherche: { title: "Recherche", icon: "🔎", mount: mountSearchAll, hidden: true, parent: "sessions" },
 };

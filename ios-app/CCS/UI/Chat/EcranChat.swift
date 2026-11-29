@@ -272,7 +272,11 @@ private struct FilChatVue: View {
         }
         .environment(\.liensFichiers, liens)
         // chat riche : chemins relatifs au dossier ; boutons des blocs ccs actifs dans le fil principal seulement
-        .environment(\.chatRiche, ChatRiche(cwd: mc.cwd, envoyer: mc.vue.agentVu == nil ? { t in mc.envoyerTexte(t) } : nil))
+        // images du fil lues au toucher : la galerie plein écran passe de l'une à l'autre
+        .environment(\.chatRiche, ChatRiche(cwd: mc.cwd, envoyer: mc.vue.agentVu == nil ? { t in mc.envoyerTexte(t) } : nil, images: {
+            let v = mc.vue
+            return Visionneuse.imagesDesTextes(Visionneuse.textesDuFil(v.agentVu == nil ? v.lignes : v.lignesAgent))
+        }))
         .environment(\.openURL, OpenURLAction { u in
             guard let f = LiensFichiers.lire(u) else { return .systemAction }
             naviguer(.fichier(chemin: f.chemin, ligne: f.ligne))

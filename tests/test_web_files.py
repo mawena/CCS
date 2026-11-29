@@ -288,5 +288,59 @@ out.closed = sockets[0].readyState;
         self.assertEqual(out["remembered"], "lp-work")
         self.assertEqual(out["closed"], 3)
 
+    def test_lazy_thumbnails(self):
+        out = run("""
+const watched = [];
+globalThis.IntersectionObserver = class { constructor(cb) { this.cb = cb; }
+  observe(n) { watched.push([this, n]); } unobserve() {} disconnect() {} };
+const revoked = [];
+URL.revokeObjectURL = (u) => revoked.push(u);
+for (const f of ["a.png", "b.png", "c.png", "film.mp4"]) store.set("/p/" + f, new Uint8Array([1, 2]));
+entries = [{ name: "src", path: "src", dir: true }, { name: "a.png", path: "a.png", size: 2 },
+  { name: "b.png", path: "b.png", size: 2 }, { name: "c.png", path: "c.png", size: 2 },
+  { name: "film.mp4", path: "film.mp4", size: 2 }, { name: "gros.png", path: "gros.png", size: 5e6 },
+  { name: "vide.png", path: "vide.png", size: 0 }, { name: "a.txt", path: "a.txt", size: 3 }];
+const panel = new FilesPanel(root, api, "/p");
+await settle();
+out = { boxes: root.querySelectorAll(".file-thumb").map((b) => b.dataset.path),
+  before: named("files.download").length, watched: watched.length };
+let live = 0, peak = 0;
+const call = api.call;
+api.call = async (meth, p) => { if (meth !== "files.download") return call(meth, p);
+  live++; peak = Math.max(peak, live); await settle(); try { return await call(meth, p); } finally { live--; } };
+for (const [io, n] of watched) io.cb([{ isIntersecting: true, target: n }]);
+for (let i = 0; i < 8; i++) await settle();
+out.loaded = named("files.download").map((d) => d.path).sort();
+out.peak = peak;
+out.img = root.querySelectorAll(".file-thumb.ready img.file-thumb-media").length;
+const vid = root.querySelector(".file-thumb video.file-thumb-media");
+out.video = vid ? vid.getAttribute("preload") : null;
+out.urls = panel.thumbs.urls.size;
+panel.thumbs.reset();
+out.revoked = revoked.length;
+api.call = call;
+""")
+        self.assertEqual(out["boxes"], ["a.png", "b.png", "c.png", "film.mp4"])
+        self.assertEqual(out["before"], 0)          # rien avant d'être vu
+        self.assertEqual(out["watched"], 4)
+        self.assertEqual(out["loaded"], ["/p/a.png", "/p/b.png", "/p/c.png", "/p/film.mp4"])
+        self.assertLessEqual(out["peak"], 2)
+        self.assertEqual(out["img"], 3)
+        self.assertEqual(out["video"], "metadata")
+        self.assertEqual(out["urls"], 4)
+        self.assertEqual(out["revoked"], 4)
+
+    def test_thumbnails_without_observer(self):
+        out = run("""
+delete globalThis.IntersectionObserver;
+store.set("/p/a.png", new Uint8Array([1]));
+entries = [{ name: "a.png", path: "a.png", size: 1 }, { name: "gros.mp4", path: "gros.mp4", size: 9e6 }];
+new FilesPanel(root, api, "/p");
+for (let i = 0; i < 6; i++) await settle();
+out = { loaded: named("files.download").map((d) => d.path),
+  img: root.querySelectorAll("img.file-thumb-media").length, boxes: root.querySelectorAll(".file-thumb").length };
+""")
+        self.assertEqual(out, {"loaded": ["/p/a.png"], "img": 1, "boxes": 1})
+
 if __name__ == "__main__":
     unittest.main()

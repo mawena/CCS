@@ -14,6 +14,10 @@ export function phoneGroup(api, s, reload) {
     { path: "phone.events.task", label: "Une tâche se termine", type: "bool" },
     { path: "phone.events.switch", label: "Bascule de compte", type: "bool" },
     { path: "phone.events.exhausted", label: "Tous les comptes sont épuisés", type: "bool" },
+    { path: "phone.mode", label: "Me prévenir", type: [["tout", "De tout ce qui est coché"],
+      ["questions", "Seulement quand Claude pose une question"], ["long", "Questions et longs travaux finis"]],
+      hint: "« Questions » : ni fin de réponse ni tâche finie. « Longs travaux » : une fin de réponse seulement après la durée ci-dessous." },
+    { path: "phone.long_min", label: "Un long travail dure au moins (minutes)", type: "number", min: 1, max: 1440 },
     { path: "phone.show_content", label: "Montrer la commande", type: "bool",
       hint: "La notification d'autorisation affiche la commande exacte (sinon : le type et le projet seulement)." },
   ];

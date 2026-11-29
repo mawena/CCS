@@ -62,6 +62,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.mawena.ccs.logique.Visionneuse
 import com.mawena.ccs.logique.Citation
 import com.mawena.ccs.logique.ElementFil
 import com.mawena.ccs.logique.LigneFil
@@ -178,7 +179,17 @@ fun EcranChat(
             if (enSousAgent) null else { t: String -> mc.envoyerTexte(t) },
         )
     }
-    CompositionLocalProvider(LocalOuvreFichier provides ouvre, LocalRiche provides riche) {
+    // galerie plein écran : les images Markdown du fil, dans l'ordre
+    val galerie = remember(vue.lignes) {
+        Visionneuse.imagesDesTextes(vue.lignes.mapNotNull { l ->
+            when (val e = (l as? LigneFil.Seul)?.element) {
+                is ElementFil.MsgClaude -> e.texte
+                is ElementFil.MsgToi -> e.texte
+                else -> null
+            }
+        })
+    }
+    CompositionLocalProvider(LocalOuvreFichier provides ouvre, LocalRiche provides riche, LocalGalerie provides galerie) {
     Column(Modifier.fillMaxSize().imePadding()) {
         BarreHaut(
             titre, ETATS[vue.etat]?.takeIf { vue.pret } ?: Format.base(mc.cwd), retour = retour,

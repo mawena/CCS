@@ -53,11 +53,14 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mawena.ccs.logique.EtatChat
 import com.mawena.ccs.logique.Format
+import com.mawena.ccs.logique.Renommage
 import com.mawena.ccs.reseau.ChatOuvert
 import com.mawena.ccs.reseau.EtatConnexion
 import com.mawena.ccs.reseau.ListeChats
 import com.mawena.ccs.reseau.ListeProjets
 import com.mawena.ccs.reseau.Projet
+import com.mawena.ccs.reseau.ProjetRenomme
+import com.mawena.ccs.reseau.RpcException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonObject
@@ -107,6 +110,7 @@ fun EcranSessions(
     var aRetirer by remember { mutableStateOf<Projet?>(null) }
     var aFermer by remember { mutableStateOf<ChatOuvert?>(null) }
     val actions = remember { EtatActions() }
+    val demandes = remember { Demandes() }
     val connecte = etat is EtatConnexion.Connecte
 
     suspend fun chargerChats() {
@@ -128,6 +132,24 @@ fun EcranSessions(
     }
 
     fun relire() { portee.launch { charger() } }
+
+    fun renommer(p: Projet) {
+        val cwd = p.cwd ?: return
+        portee.launch {
+            val nom = demandes.nom("Renommer le projet", p.name, "Renommer", Renommage::verifier) ?: return@launch
+            if (Renommage.inchange(nom, p.name)) return@launch
+            try {
+                val r = client.appeler("projects.rename", ProjetRenomme.serializer(), Renommage.params(cwd, nom))
+                avis.dire(Renommage.reussite(r.cwd.ifEmpty { nom }))
+                charger()
+                chargerChats()
+            } catch (e: RpcException) {
+                avis.dire(Renommage.message(e.code, e.message), long = true)
+            } catch (e: Exception) {
+                avis.dire(e.texte())
+            }
+        }
+    }
 
     val autres by modele.autresSessions.collectAsStateWithLifecycle()
     LaunchedEffect(connecte) {
@@ -239,6 +261,7 @@ fun EcranSessions(
                                 surOuvrir = { ouvrirProjet(p.cwd!!) },
                                 surNouveauChat = { nouvelleDans = p.cwd!!; nouvelle = true },
                                 surRetirer = { aRetirer = p },
+                                surRenommer = { renommer(p) },
                             )
                         }
                         if (projets.size > montresProjets) item {
@@ -303,6 +326,7 @@ fun EcranSessions(
         )
     }
     if (ajouter) DialogueAjouterProjet(modele, fermer = { ajouter = false }, ajoute = { ajouter = false; relire() })
+    VueDemandes(demandes)
     if (corbeille) DialogueCorbeille(modele, fermer = { corbeille = false }, changee = { relire() })
     aRetirer?.let { p ->
         Confirmation(
@@ -360,7 +384,7 @@ private fun LigneChat(ch: ChatOuvert, etat: String, surFermer: (() -> Unit)?, su
 }
 
 @Composable
-private fun LigneProjet(p: Projet, surOuvrir: () -> Unit, surNouveauChat: () -> Unit, surRetirer: () -> Unit) {
+private fun LigneProjet(p: Projet, surOuvrir: () -> Unit, surNouveauChat: () -> Unit, surRetirer: () -> Unit, surRenommer: () -> Unit) {
     var menu by remember { mutableStateOf(false) }
     ListItem(
         headlineContent = {
@@ -381,6 +405,7 @@ private fun LigneProjet(p: Projet, surOuvrir: () -> Unit, surNouveauChat: () -> 
                 Box {
                     IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, "Actions pour ${p.name}") }
                     DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                        if (p.exists && p.cwd != null) DropdownMenuItem(text = { Text("Renommer") }, onClick = { menu = false; surRenommer() })
                         DropdownMenuItem(text = { Text("Retirer de la liste") }, onClick = { menu = false; surRetirer() })
                     }
                 }

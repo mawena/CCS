@@ -305,3 +305,28 @@ h2.job-cmd { font-size: 1em; white-space: normal; overflow-wrap: anywhere; }
 .son-keys { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
 .son-key { min-width: 36px; justify-content: center; }
 .son-volume { flex: 1 1 120px; min-width: 90px; max-width: 220px; }
+
+/* Tableau de bord du quota */
+.quota-now { display: grid; gap: 10px; margin-bottom: 14px; }
+.quota-alert { border-left: 4px solid var(--error); font-weight: 600; }
+.quota-chart { margin: 0; display: grid; gap: 2px; }
+.quota-chart svg { width: 100%; height: 110px; display: block; }
+.quota-chart .qbar { fill: var(--accent); }
+.quota-chart .qbar.peak { fill: var(--warning); }
+.quota-axis { display: flex; justify-content: space-between; font-size: 0.85em; }
+.page-head a.button { text-decoration: none; }
+
+/* Indicateur du quota (barre du haut, à droite de « Déconnexion ») */
+.quota-badge { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 10px; border-radius: 99px;
+  font-size: 0.85em; font-weight: 700; white-space: nowrap; text-decoration: none;
+  color: var(--success); background: color-mix(in srgb, var(--success) 16%, transparent); }
+.quota-badge[hidden] { display: none; }
+.quota-badge.warn { color: var(--warning); background: color-mix(in srgb, var(--warning) 18%, transparent); }
+.quota-badge.danger { color: var(--error); background: color-mix(in srgb, var(--error) 16%, transparent); }
+.quota-badge .qb-short { display: none; }
+.quota-badge .qb-jobs { color: var(--fg); font-weight: 600; }
+@media (max-width: 719px) {
+  .quota-badge { padding: 0 8px; gap: 4px; }
+  .quota-badge .qb-full { display: none; }
+  .quota-badge .qb-short { display: inline; }
+}
