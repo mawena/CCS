@@ -109,6 +109,11 @@ class MarkdownViewTest(unittest.TestCase):
                                 lambda target, daemon=None: mock.Mock(start=target))
         fil.start()
         self.addCleanup(fil.stop)
+        # Retour appliqué sur-le-champ aussi : dans la suite complète sous Xvfb, l'idle n'était
+        # parfois pas servi dans le délai (deux échecs de suite au make deb de la 1.24.0).
+        idle = mock.patch.object(mv.GLib, "idle_add", lambda f, *a: f(*a))
+        idle.start()
+        self.addCleanup(idle.stop)
         self.addCleanup(mv._photos.clear)
         return fetched
 
