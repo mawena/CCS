@@ -16,7 +16,7 @@ import time
 from datetime import datetime, timezone
 from pathlib import Path
 
-from .. import (conversations, core, costs, file_tree, pause, preview, project_accounts,
+from .. import (conv_search, conversations, core, costs, file_tree, pause, preview, project_accounts,
                project_list, roadmap, session_hub, sessions, tasks, transcripts, trash)
 from ..store import Store
 from . import rpc
@@ -98,6 +98,7 @@ class DataApi:
             "projects.account": self.project_account, "files.image": self.files_image,
             "files.search": self.files_search, "conversations.rename": self.rename,
             "conversations.cost": self.cost, "roadmap.prompt": self.roadmap_task_prompt,
+            "conversations.search_all": self.search_all,
         })
 
     # ---- projets et conversations ----------------------------------------------------
@@ -371,6 +372,16 @@ class DataApi:
         if not needle:
             return {"entries": [], "truncated": False}
         return await asyncio.to_thread(work)
+
+    async def search_all(self, _conn, params):
+        """Recherche dans le texte de toutes les conversations (bornée en temps et en nombre)."""
+        query = params.get("query") if isinstance(params.get("query"), str) else ""
+        if len(query) > 200:
+            raise rpc.RpcError("invalide", "Recherche trop longue.")
+        limit = params.get("limit")
+        limit = min(limit, 200) if isinstance(limit, int) and not isinstance(limit, bool) and limit > 0 else conv_search.LIMIT
+        project = params.get("cwd") if isinstance(params.get("cwd"), str) and params.get("cwd") else None
+        return await asyncio.to_thread(conv_search.search_all, query, limit=limit, project=project)
 
     async def files_write(self, _conn, params):
         path = safe_path(params.get("path"))

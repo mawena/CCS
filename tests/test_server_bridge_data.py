@@ -238,6 +238,26 @@ class DataBridgeTest(unittest.IsolatedAsyncioTestCase):
         r = await self.c.call("conversations.messages", path=str(journal), limit=50)
         self.assertEqual([m["text"] for m in r["messages"]], ["avant", "après"])
 
+    async def test_conversations_search_all(self):
+        """Recherche dans le texte de toutes les conversations : extrait, marques, msg_id ; requête bornée."""
+        import json
+        d = self.home / ".claude" / "projects" / "-p"
+        d.mkdir(parents=True)
+        (d / "abc.jsonl").write_text(json.dumps({"type": "user", "timestamp": "2026-11-15T10:00:00Z", "uuid": "u1",
+                                                 "cwd": str(self.project), "sessionId": "abc",
+                                                 "message": {"role": "user", "content": "Où est le Déploiement ?"}}) + "\n")
+        r = await self.c.call("conversations.search_all", query="deploiement")
+        self.assertEqual(r["count"], 1)
+        hit = r["results"][0]["hits"][0]
+        self.assertEqual((hit["msg_id"], hit["excerpt"][slice(*hit["marks"][0])]), ("u1", "Déploiement"))
+        r = await self.c.call("conversations.search_all", query="deploiement", cwd="/ailleurs")
+        self.assertEqual(r["count"], 0)
+        with self.assertRaises(rpc.RpcError) as cm:
+            await self.c.call("conversations.search_all", query="x" * 201)
+        self.assertEqual(cm.exception.code, "invalide")
+        r = await self.c.call("conversations.search_all", query=3)
+        self.assertEqual(r["results"], [])
+
     async def test_conversation_images(self):
         """Les images jointes à un message se relisent du journal par son uuid."""
         import json

@@ -15,6 +15,7 @@ import { describe, knownMachines, machineName, otherMachines } from "./machines.
 import { RootWatch } from "./root.js";
 import { newSession } from "./sessions-new.js";
 import { getMode, MODES, move, setMode, sortEntries } from "./sessions-order.js";
+import { HANDOFF } from "./search-all.js";
 import { isOpen, loadTree, parseProject, projectSub, roots, saveTree, splitKey, tabKey } from "./sessions-tree.js";
 import { TerminalView } from "./terminal.js";
 
@@ -39,6 +40,9 @@ export function mountSessions(root, api, ctx = {}) {
   const conns = new Map();        // machine → { id, api, own, data, shownProjects, shownConvs, status, body, offs, root }
   let machines = roots(P, knownMachines(), machineName(api));
   const search = el("input", { type: "search", placeholder: "Rechercher une conversation", "aria-label": "Rechercher" });
+  // recherche dans le texte de toutes les conversations (écran Recherche, search-all.js)
+  const deepSearch = el("button", { type: "button", class: "flat small deep-search", title: "Chercher dans le texte de toutes les conversations",
+    onclick: () => { location.hash = `#/recherche/${encodeURIComponent(search.value.trim())}`; } }, "🔎 Dans le texte des conversations");
   const running = el("div", { class: "running", hidden: true });
   const list = el("div", { class: "session-list" });
   const tree_ = () => machines.length > 1;   // arbre seulement s'il y a d'autres machines
@@ -48,7 +52,7 @@ export function mountSessions(root, api, ctx = {}) {
   const back = el("button", { class: "flat back", onclick: () => (history.state?.fromList ? history.back() : show(null)) }, "← Sessions");
   const newBtn = el("button", { class: "primary new-session-btn", onclick: () => askNewSession() }, "Nouvelle session");
   // Le cadre ne défile pas : la poignée de redimensionnement reste visible pendant le défilement.
-  const side = el("aside", { class: "side" }, el("div", { class: "side-body" }, newBtn, running, search, list));
+  const side = el("aside", { class: "side" }, el("div", { class: "side-body" }, newBtn, running, search, deepSearch, list));
   resizable(side, "sessions-side", { min: 220, max: 600 });
   // Grand écran : masquer / réafficher la liste des sessions (choix gardé).
   const sideToggle = el("button", { class: "flat side-toggle", "aria-label": "Masquer ou afficher la liste des sessions",
@@ -721,7 +725,30 @@ export function mountSessions(root, api, ctx = {}) {
     return false;
   }
 
+  // Écran Recherche → « #/sessions/reprendre » : la conversation choisie (sessionStorage) est ouverte,
+  // ou retrouvée si elle l'est déjà, puis le fil va au message trouvé.
+  async function reprendre() {
+    let want;
+    try { want = JSON.parse(sessionStorage.getItem(HANDOFF) || "null"); } catch { want = null; }
+    sessionStorage.removeItem(HANDOFF);
+    if (!want?.session_id) { show(null); return; }
+    const c = ensureConn(P);
+    const found = () => [...tabs].find(([, t]) => !t.term && t.m === P && t.sessionId === want.session_id);
+    if (!found()) await sync(c);
+    let hit = found();
+    if (hit) show(hit[0]);
+    else {
+      if (!(await open(c, want.cwd, { session_id: want.session_id, cwd: want.cwd, title: want.title, path: want.path }))) return;
+      hit = found();
+    }
+    const view = hit?.[1].view;
+    if (!view) return;
+    if (want.msg_id && view.jumpTo) view.jumpTo(want.msg_id);
+    else if (want.query && view.findbar) { view.findbar.input.value = want.query; view.findbar.show(); view.findbar.run(); }
+  }
+
   async function restore() {
+    if (ctx.sub === "reprendre") { await sync(); await reprendre(); return; }
     await sync();
     // machines dont des onglets étaient ouverts, ou dépliées : rattachées sans les attendre
     const asked = ctx.sub ? decodeURIComponent(ctx.sub) : null;
@@ -805,6 +832,7 @@ export function mountSessions(root, api, ctx = {}) {
     // ou « projet~<machine>/<chemin> »
     route: (sub) => {
       const id = sub ? decodeURIComponent(sub) : null;
+      if (id === "reprendre") { reprendre(); return; }
       if (id && (parseProject(P, id) || !tabs.has(id))) {
         goTo(id).then((done) => { if (!done) show(tabs.has(id) ? id : null); });
         return;

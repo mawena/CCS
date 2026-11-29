@@ -12,7 +12,7 @@ from ccs_app.server import web
 
 WEB = Path(web.WEB_DIR)
 MINE = ["home.js", "settings.js", "analysis.js", "git.js", "pages-util.js", "pages-health.js",
-        "pages-tasks.js", "pages-phone.js"]
+        "pages-tasks.js", "pages-phone.js", "search-all.js"]
 
 
 def text(name):
