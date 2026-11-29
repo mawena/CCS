@@ -2,6 +2,7 @@
 // d'actions (« Répondre »). Les boutons n'ont pas de texte dans la page (icône, libellé posé par la
 // feuille de style) : la recherche dans le fil lit le texte des messages.
 import { el } from "./dom.js";
+import { openViewer } from "./viewer.js";
 import { CLAUDE, ME, QUOTE_MAX, SELECTION_MAX, SHOWN, excerpt, sourceText, split } from "./chat-quote.js";
 
 const SVG = "http://www.w3.org/2000/svg";
@@ -73,16 +74,18 @@ function messageNode(kind, author, content, actions, msgId = "") {
 
 // Images jointes à une bulle : `images` est la liste des images ({ media_type, data } en base64)
 // ou leur nombre ; avec un nombre, `load()` les relit (journal) et leur place reste réservée.
-// Un clic agrandit une image, un second la réduit.
+// Un clic ouvre la visionneuse, avec les autres images de la bulle en galerie.
 export function imageStrip(images, load = null) {
   const n = Array.isArray(images) ? images.length : images;
   if (!n) return null;
   const strip = el("div", { class: "bubble-images" });
   const show = list => {
-    strip.replaceChildren(...list.map(img => {
-      const node = el("img", { class: "bubble-image", alt: "Image jointe", loading: "lazy",
-        src: `data:${img.media_type};base64,${img.data}` });
-      node.addEventListener("click", () => node.classList.toggle("big"));
+    const ext = (t) => (String(t).split("/")[1] || "png").replace("jpeg", "jpg").replace(/\+.*/, "");
+    const items = list.map((img, i) => ({ kind: "image", src: `data:${img.media_type};base64,${img.data}`,
+      name: `Image jointe ${i + 1}.${ext(img.media_type)}` }));
+    strip.replaceChildren(...items.map((it, i) => {
+      const node = el("img", { class: "bubble-image", alt: "Image jointe", loading: "lazy", src: it.src, title: "Agrandir" });
+      node.addEventListener("click", () => openViewer(items, i));
       return node;
     }));
   };

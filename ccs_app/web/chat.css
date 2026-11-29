@@ -219,9 +219,11 @@ dialog.saved { width: min(520px, calc(100vw - 24px)); }
 .rich-audio { width: min(100%, 420px); }
 .rich-video { max-width: min(100%, 520px); max-height: 360px; border-radius: var(--radius); background: #000; }
 .rich-missing { color: var(--subtle); font-style: italic; }
-dialog.lightbox { padding: 0; border: none; background: transparent; max-width: 96vw; max-height: 96vh; cursor: zoom-out; }
-dialog.lightbox::backdrop { background: rgb(0 0 0 / 0.8); }
-dialog.lightbox img { display: block; max-width: 96vw; max-height: 96vh; object-fit: contain; }
+.rich-media { position: relative; width: fit-content; max-width: 100%; }
+.rich-expand { position: absolute; top: 8px; right: 8px; min-height: 36px; width: 36px; padding: 0; border-radius: 10px;
+  background: rgb(0 0 0 / 0.55); color: #fff; backdrop-filter: blur(6px); opacity: 0.85; }
+.rich-expand:hover { opacity: 1; }
+.bubble-image, .file-img { cursor: zoom-in; }
 .rich { margin: 8px 0; }
 .rich-title { margin: 0 0 6px; font-weight: 600; }
 .rich-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }

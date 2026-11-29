@@ -4,6 +4,7 @@
 // (créer, envoyer, renommer, supprimer, télécharger : files-manage.js).
 import { clear, confirmSheet, el, errorState, loading, setHtml, toast } from "./dom.js";
 import { clipboard, download, FileManager, icon, kindOf, label } from "./files-manage.js";
+import { openViewer, viewKind } from "./viewer.js";
 
 export { icon, kindOf, label };
 
@@ -238,10 +239,15 @@ export class FileView {
     this.stamp = r.stamp;
     if (r.kind === "image") { await this.loadImage(); return; }
     if (r.kind !== "text") {
-      clear(this.state).append(el("div", { class: "state empty file-unseen" }, icon(kindOf(this.path.split("/").pop()), "big"),
-        el("p", {}, r.kind === "binary" ? "Fichier binaire : il n'est pas affiché." : "Fichier trop gros pour être affiché ici."),
+      const name = this.path.split("/").pop();
+      const viewable = ["image", "video", "audio", "pdf"].includes(viewKind(name));
+      clear(this.state).append(el("div", { class: "state empty file-unseen" }, icon(kindOf(name), "big"),
+        el("p", {}, viewable ? "Ce fichier s'ouvre dans la visionneuse."
+          : r.kind === "binary" ? "Fichier binaire : il n'est pas affiché." : "Fichier trop gros pour être affiché ici."),
         el("div", { class: "state-actions" },
+          viewable ? el("button", { class: "small primary", onclick: () => this.view() }, icon("fit"), label("Ouvrir")) : null,
           el("button", { class: "small", onclick: () => download(this.api, this.path) }, icon("download"), label("Télécharger")))));
+      if (viewable) this.view();
       return;
     }
     clear(this.state);
@@ -259,8 +265,15 @@ export class FileView {
     let r;
     try { r = await this.api.call("files.image", { path: this.path }); } catch (e) { this.fail(e.message); return; }
     clear(this.state);
-    clear(this.image).append(el("img", { src: `data:${r.mime};base64,${r.data}`, alt: this.path.split("/").pop(), class: "file-img" }));
+    const img = el("img", { src: `data:${r.mime};base64,${r.data}`, alt: this.path.split("/").pop(), class: "file-img", title: "Agrandir" });
+    img.addEventListener("click", () => this.view(img.getAttribute("src")));
+    clear(this.image).append(img);
     this.image.hidden = false;
+  }
+
+  // Visionneuse plein écran pour le fichier ouvert (image, vidéo, son, PDF).
+  view(src = null) {
+    openViewer([{ name: this.path.split("/").pop(), path: this.path, src: src || undefined }], 0, { api: this.api });
   }
 
   // Lecture à une ligne donnée : numéros de ligne, la ligne cherchée marquée et amenée à l'écran.
