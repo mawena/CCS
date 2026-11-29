@@ -5,7 +5,18 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnage
 
 ## [Non publié]
 
-## [1.24.0] — 2026-12-04
+### Ajouté
+
+- **Galerie de la conversation** (menu « Galerie ») : images, vidéos, sons et fichiers cités, filtres Tout / Médias / Fichiers, ouverture dans la visionneuse.
+- **Fichiers** : vignettes des images et des vidéos, chargées seulement quand elles arrivent à l'écran.
+- **Visionneuse** : diff avant/après en couleurs avec numéros de ligne, depuis les modifications du chat (« Voir en grand ») et le panneau Git (« Agrandir ») ; recherche dans les textes et les diffs (Ctrl+F ou « Chercher ») avec compteur, suivant et précédent ; documents bureautiques (Word, Excel, PowerPoint, OpenDocument) convertis en PDF par LibreOffice sur le serveur, avec cache et délai, sinon « aperçu indisponible » et Télécharger.
+- **Recherche dans toutes les conversations** : extrait surligné, ouverture au bon message.
+- **Projets** : épingler en haut, couleur et étiquette, gardés par CCS pour tous les appareils et suivis au renommage.
+- **Notifications** : mode « questions seulement » ou « longs travaux » (seuil réglable) pour le téléphone.
+- **Quota** : tableau de bord (jauges session 5 h et semaine, alerte à 60/70/80/90 %, usage par jour en graphique, par projet).
+- **Barre du haut** : indicateur compact du quota à droite de Déconnexion (vert, orange, rouge), avec le nombre de travaux distants en cours ; un toucher ouvre le tableau de bord.
+
+## [1.24.0] — 2026-11-29
 
 ### Ajouté
 

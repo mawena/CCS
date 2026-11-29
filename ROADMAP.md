@@ -287,3 +287,12 @@ projets et conversations ; les onglets de plusieurs machines restent ouverts cô
 - [x] 2. Câblée dans le chat (médias, liens de fichiers, images jointes) et dans Fichiers
 - [x] 3. Renommer un projet proprement (dossier, sessions, réglages)
 - [x] 4. Release 1.24.0 et installation partout
+
+## Phase 60 — Visionneuse étendue, confort web et applis mobiles
+- [x] 1. Galerie de la conversation, vignettes dans Fichiers
+- [x] 2. Visionneuse : diff, recherche, documents bureautiques (LibreOffice)
+- [x] 3. Recherche dans toutes les conversations
+- [x] 4. Projets épinglés, couleur et étiquette
+- [x] 5. Notifications plus fines, tableau de bord et indicateur du quota
+- [ ] 6. Applis mobiles : visionneuse native, renommage des projets, partage vers CCS
+- [ ] 7. Release 1.25.0 et installation partout

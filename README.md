@@ -1071,6 +1071,15 @@ l'onglet Fichiers. Elle montre les images (zoom, glisser), les vidéos, les sons
 textes et le code (numéros de ligne, ligne visée surlignée), et propose pour le reste
 « Télécharger ». Les médias d'une même réponse forment une galerie (flèches, points, touches ←
 et →) ; « Ouvrir dans Fichiers » mène au fichier, Échap ferme.
+Elle affiche aussi les diffs (avant/après en couleurs, depuis le chat et le panneau Git), cherche
+dans les textes et les diffs (Ctrl+F), et convertit les documents Word, Excel, PowerPoint et
+OpenDocument en PDF par LibreOffice sur le serveur (`soffice`, paquet `libreoffice` conseillé).
+Le menu « Galerie » du chat rassemble les médias et fichiers cités dans la conversation ;
+l'onglet Fichiers montre des vignettes des images et vidéos.
+
+Autres aides de la version web : recherche dans toutes les conversations, projets épinglés
+(couleur et étiquette, partagés entre appareils), notifications « questions seulement » ou
+« longs travaux », tableau de bord du quota et indicateur compact à droite de Déconnexion.
 
 Les réponses peuvent aussi contenir :
 - des **composants** écrits en blocs de code `ccs` (JSON) :
