@@ -7,7 +7,7 @@
 import { Api } from "./api.js";
 import { ChatView, savedOptions } from "./chat.js";
 import { clear, confirmSheet, contextMenu, el, emptyState, errorState, loading, promptSheet, resizable, toast } from "./dom.js";
-import { addProject, openTrash, removeProject, trashConversation } from "./sessions-manage.js";
+import { addProject, openTrash, removeProject, renameProject, trashConversation } from "./sessions-manage.js";
 import { baseName as base, ProjectScreen } from "./project.js";
 import { convRow, copy, renameConversation } from "./sessions-conv.js";
 import { rememberProject } from "./calcul.js";
@@ -608,6 +608,7 @@ export function mountSessions(root, api, ctx = {}) {
         { label: "Terminal", disabled: !p.exists, run: () => openTerm(c, p.cwd) },
         { label: "Copier le chemin", run: () => copy(p.cwd) },
         null,
+        { label: "Renommer…", disabled: !p.exists, run: () => renameProject(capi, p, { onDone: reload }) },
         { label: "Retirer de la liste…", danger: true, run: () => removeProject(capi, p, { onDone: reload }) },
       ]) },
         el("button", { class: "project-open-btn grow", "aria-label": `Ouvrir le projet ${p.name}`, onclick: () => showProject(m, p.cwd, { push: true }) },

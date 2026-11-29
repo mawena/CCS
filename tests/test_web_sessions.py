@@ -211,7 +211,7 @@ class ManageProjectsAndTrashTest(unittest.TestCase):
         """Web (phase 15) : ajouter un projet (dossier existant ou nouveau, git init), le retirer
         de la liste, supprimer une conversation (corbeille 30 jours) et la restaurer."""
         js = (WEB / "sessions-manage.js").read_text(encoding="utf-8")
-        for rpc_name in ("projects.add", "projects.remove", "conversations.trash",
+        for rpc_name in ("projects.add", "projects.remove", "projects.rename", "conversations.trash",
                          "trash.list", "trash.restore"):
             self.assertIn(f'"{rpc_name}"', js)
         sessions = (WEB / "sessions.js").read_text(encoding="utf-8")
@@ -242,6 +242,59 @@ def run_dom(body):
         return json.loads(r.stdout.strip().splitlines()[-1])
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
+
+
+@unittest.skipUnless(NODE, "node absent")
+class RenameProjectWebTest(unittest.TestCase):
+    def test_rename_project_calls_bridge_and_shows_errors(self):
+        """« Renommer… » : nom vide refusé sur place, erreur du pont affichée dans la fenêtre,
+        puis projects.rename avec le chemin et le nouveau nom ; onDone reçoit le nouveau chemin."""
+        out = run_dom("""
+const calls = [];
+let fail = true;
+const api = { call: async (m, p) => { calls.push([m, p]);
+  if (fail) { fail = false; throw new Error("Ce projet est en cours d'utilisation : 1 chat(s) ouvert(s)."); }
+  return { cwd: "/w/neuf", old: p.path }; } };
+const { renameProject } = await import("./sessions-manage.js");
+let done = null;
+const promise = renameProject(api, { cwd: "/w/vieux", name: "vieux" }, { onDone: (c) => { done = c; } });
+await settle();
+const input = document.querySelector("dialog.sheet form.rename input");
+const form = document.querySelector("dialog.sheet form.rename");
+const msg = () => document.querySelector("dialog.sheet p.message").textContent;
+const first = input.value;
+input.value = "   ";
+form.dispatchEvent(new Event("submit"));
+await settle();
+const empty = msg();
+input.value = " neuf ";
+form.dispatchEvent(new Event("submit"));
+await settle();
+const busy = msg();
+form.dispatchEvent(new Event("submit"));
+const cwd = await promise;
+out = { first, empty, busy, cwd, done, calls, open: !!document.querySelector("dialog.sheet") };
+""")
+        self.assertEqual(out["first"], "vieux")
+        self.assertEqual(out["empty"], "Donne un nom au dossier.")
+        self.assertIn("en cours d'utilisation", out["busy"])
+        self.assertEqual(out["cwd"], "/w/neuf")
+        self.assertEqual(out["done"], "/w/neuf")
+        self.assertEqual(out["calls"], [["projects.rename", {"path": "/w/vieux", "name": "neuf"}]] * 2)
+        self.assertFalse(out["open"])
+
+    def test_same_name_does_nothing(self):
+        """Nom inchangé : la fenêtre se ferme sans appeler le pont."""
+        out = run_dom("""
+const calls = [];
+const api = { call: async (m) => { calls.push(m); return {}; } };
+const { renameProject } = await import("./sessions-manage.js");
+const promise = renameProject(api, { cwd: "/w/vieux", name: "vieux" });
+await settle();
+document.querySelector("dialog.sheet form.rename").dispatchEvent(new Event("submit"));
+out = { cwd: await promise, calls };
+""")
+        self.assertEqual(out, {"cwd": None, "calls": []})
 
 
 @unittest.skipUnless(NODE, "node absent")

@@ -1,7 +1,8 @@
 // Gérer projets et conversations (phase 15) : ajouter un projet (dossier existant ou nouveau,
 // git init en option), le retirer de la liste (rien n'est effacé), supprimer une conversation
-// (corbeille CCS, restaurable 30 jours) et la corbeille elle-même.
-import { ago, clear, confirmSheet, el, errorState, loading, toast } from "./dom.js";
+// (corbeille CCS, restaurable 30 jours) et la corbeille elle-même. Renommer un projet : son
+// dossier sur le disque et tout ce qui y renvoie (projects.rename côté pont).
+import { ago, clear, confirmSheet, el, errorState, loading, promptSheet, toast } from "./dom.js";
 import { sheet, titleOf } from "./sessions-conv.js";
 
 const base = (p) => (p || "").split("/").filter(Boolean).pop() || p;
@@ -54,6 +55,25 @@ export async function removeProject(api, p, { onDone }) {
     toast(`« ${p.name} » retiré de la liste.`, { kind: "success" });
     onDone?.();
   } catch (e) { toast(e.message, { kind: "error" }); }
+}
+
+// ---- renommer un projet ------------------------------------------------------------------------
+
+// Renomme le dossier du projet (même dossier parent) ; le pont déplace aussi les conversations
+// et la mémoire de Claude, et refuse si une session ou un terminal tourne dedans. Promesse : le
+// nouveau chemin, ou null (annulé ou nom inchangé).
+export async function renameProject(api, p, { onDone } = {}) {
+  const cwd = await promptSheet({ title: `Renommer « ${p.name} »`, value: p.name, label: "Nouveau nom du dossier",
+    confirm: "Renommer", maxlength: 120, check: async (v) => {
+      const name = v.trim();
+      if (!name) throw new Error("Donne un nom au dossier.");
+      if (name === p.name) return null;
+      return (await api.call("projects.rename", { path: p.cwd, name })).cwd;
+    } });
+  if (!cwd) return null;
+  toast(`Projet renommé : ${base(cwd)}`, { kind: "success" });
+  onDone?.(cwd);
+  return cwd;
 }
 
 // ---- supprimer une conversation (corbeille) ------------------------------------------------------
