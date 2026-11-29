@@ -111,6 +111,7 @@ class Report:
     by_model: dict = field(default_factory=dict)
     by_hour: list = field(default_factory=lambda: [0.0] * 24)
     by_account: dict = field(default_factory=dict)
+    by_day: dict = field(default_factory=dict)    # "AAAA-MM-JJ" (heure locale) → pondéré
     cache_read: int = 0
     fresh_input: int = 0
     days: int = 7
@@ -126,7 +127,10 @@ def aggregate(rows, periods, days):
         r.total += w
         r.by_project[row.project] = r.by_project.get(row.project, 0) + w
         r.by_model[row.model] = r.by_model.get(row.model, 0) + w
-        r.by_hour[datetime.fromtimestamp(row.ts).hour] += w
+        when = datetime.fromtimestamp(row.ts)
+        r.by_hour[when.hour] += w
+        day = when.strftime("%Y-%m-%d")
+        r.by_day[day] = r.by_day.get(day, 0) + w
         account = next((name for start, end, name in periods if start <= row.ts < end), "inconnu")
         r.by_account[account] = r.by_account.get(account, 0) + w
         r.cache_read += row.cache_read
