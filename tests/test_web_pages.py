@@ -99,6 +99,13 @@ class PagesTest(unittest.TestCase):
             self.assertIn(method, src)
         self.assertIn("Enregistré.", text("pages-util.js"))
 
+    def test_phone_mode_choices_match_the_module(self):
+        from ccs_app import phone
+        src = text("pages-phone.js")
+        self.assertIn('"phone.long_min"', src)
+        block = src[src.index('path: "phone.mode"'):src.index('"phone.long_min"')]
+        self.assertEqual(re.findall(r'\["([a-z]+)", "', block), [m for m, _ in phone.MODES])
+
     def test_theme_kept_in_browser_and_css_overrides(self):
         src = text("settings.js")
         self.assertIn("localStorage", src)

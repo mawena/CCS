@@ -188,7 +188,7 @@ class SessionsPageTest(HomeTestCase):
         self.addCleanup(self.window.destroy)
         self.notified, self.phoned = [], []
         self.page.notifier = lambda alert: self.notified.append(alert)
-        self.page.phoner = lambda alert, cfg, now, project=None: self.phoned.append((alert, project))
+        self.page.phoner = lambda alert, cfg, now, project=None, duration=None: self.phoned.append((alert, project))
         self.addCleanup(self.page.view_cleanup) if hasattr(self.page, "view_cleanup") else None
         self.addCleanup(self.stop_saving)
         spin(lambda: False, 0.1)

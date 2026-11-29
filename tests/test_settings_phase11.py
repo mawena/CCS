@@ -45,7 +45,8 @@ class Phase11SettingsTest(HomeTestCase):
     def test_invalid_values_fall_back_to_defaults(self):
         s = self.load({
             "tasks": {"enabled": "oui", "night": {"start": "25:00", "end": "7h"}, "max_attempts": 0},
-            "phone": {"enabled": 1, "server": "ftp://x", "topic": "court", "events": {"waiting": "non"}},
+            "phone": {"enabled": 1, "server": "ftp://x", "topic": "court", "events": {"waiting": "non"},
+                      "mode": "rien", "long_min": 0},
             "archive": {"enabled": None, "idle_days": -1, "max_age_days": 1.5},
             "sessions": {"idle_hours": 0},
             "context_alert": {"enabled": [], "threshold_tokens": 10, "auto_compact": "oui"},
@@ -58,7 +59,7 @@ class Phase11SettingsTest(HomeTestCase):
         self.assertEqual(s["context_alert"], d["context_alert"])
         self.assertEqual(s["budget"], d["budget"])
         for key in ("tasks.max_attempts", "tasks.night.start", "phone.server", "phone.topic",
-                    "phone.events.waiting", "archive.max_age_days", "context_alert.threshold_tokens",
+                    "phone.events.waiting", "phone.mode", "phone.long_min", "archive.max_age_days", "context_alert.threshold_tokens",
                     "context_alert.auto_compact", "budget.alert_pcts", "sessions.idle_hours"):
             self.assertIn(key, settings.problems())
 

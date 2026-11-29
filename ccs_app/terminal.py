@@ -585,6 +585,14 @@ def waiting_alert_key(tab):
     return f"{prefix}:{tab.session_id or tab.pid or tab.cwd}:{since}"
 
 
+def turn_duration(tab):
+    """Durée (s) du tour de travail qui vient de finir, du début du travail au début de
+    l'attente ; None si l'un des deux manque (notifications « longs travaux »)."""
+    if tab.busy_since is None or tab.state_since is None or tab.state_since < tab.busy_since:
+        return None
+    return tab.state_since - tab.busy_since
+
+
 def is_waiting_for_user(tab):
     """Un chat qui attend ta réponse : fin de réponse ou demande d'autorisation."""
     return tab.kind == "claude" and tab.chat and tab.state == "waiting"
