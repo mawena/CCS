@@ -83,6 +83,46 @@ dialog.viewer::backdrop { background: rgb(8 9 12 / 0.9); backdrop-filter: blur(1
 .viewer-body.wrap .viewer-code { min-width: 0; }
 .viewer-markdown { padding: 20px 28px; line-height: 1.6; }
 
+/* Diff avant/après : ajouts en vert, retraits en rouge, numéros avant et après. */
+.viewer-diff .viewer-no { width: 3.6em; padding-right: 8px; }
+.viewer-diff .viewer-no + .viewer-no { border-right: 1px solid var(--line); }
+.viewer-sign { flex: none; width: 1.6em; text-align: center; user-select: none; color: var(--subtle); }
+.viewer-line.add { background: color-mix(in srgb, var(--success) 16%, transparent); }
+.viewer-line.add .viewer-sign { color: var(--success); }
+.viewer-line.del { background: color-mix(in srgb, var(--error) 16%, transparent); }
+.viewer-line.del .viewer-sign { color: var(--error); }
+.viewer-line.hunk { color: var(--subtle); background: color-mix(in srgb, var(--accent) 10%, transparent);
+  padding: 2px 16px; margin: 6px 0; font-style: italic; }
+
+/* Recherche dans le texte (Ctrl+F). */
+.viewer-find { display: flex; align-items: center; gap: 6px; padding: 6px 12px; background: var(--v-glass);
+  border-bottom: 1px solid var(--v-line); backdrop-filter: blur(12px); z-index: 2; color: var(--v-subtle); }
+.viewer-find[hidden] { display: none; }
+.viewer-find-input { flex: 1; min-width: 0; max-width: 420px; background: rgb(255 255 255 / 0.08); color: var(--v-fg);
+  border: 1px solid var(--v-line); border-radius: 8px; padding: 6px 10px; }
+.viewer-find-count { font-size: 0.82em; font-variant-numeric: tabular-nums; min-width: 4.5em; }
+mark.viewer-mark { background: color-mix(in srgb, #facc15 45%, transparent); color: inherit; border-radius: 2px; }
+mark.viewer-mark.on { background: #f59e0b; color: #111; box-shadow: 0 0 0 2px #f59e0b; }
+
+/* Galerie de la conversation (chat-gallery.js). */
+dialog.gallery { width: min(96vw, 980px); max-height: 88dvh; padding: 0; border: 1px solid var(--line); border-radius: 16px;
+  background: var(--card); color: var(--fg); }
+dialog.gallery::backdrop { background: rgb(8 9 12 / 0.6); }
+.gallery-bar { display: flex; align-items: center; gap: 10px; padding: 12px 16px; border-bottom: 1px solid var(--line); }
+.gallery-bar h2 { flex: 1; margin: 0; font-size: 1.05em; }
+.gallery-tabs { display: flex; gap: 6px; padding: 10px 16px 0; flex-wrap: wrap; }
+.gallery-tabs button.on { background: var(--accent); color: #fff; }
+.gallery-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 8px; padding: 12px 16px 16px;
+  overflow: auto; max-height: calc(88dvh - 110px); }
+.gallery-cell { position: relative; aspect-ratio: 1; padding: 0; border-radius: 10px; overflow: hidden; background: var(--bg);
+  border: 1px solid var(--line); color: var(--fg); display: flex; flex-direction: column; align-items: center;
+  justify-content: center; gap: 6px; font-weight: 400; }
+.gallery-cell img, .gallery-cell video { width: 100%; height: 100%; object-fit: cover; display: block; }
+.gallery-cell .gallery-name { font-size: 0.78em; padding: 0 8px; max-width: 100%; overflow: hidden; text-overflow: ellipsis;
+  white-space: nowrap; }
+.gallery-cell .gallery-badge { position: absolute; right: 6px; bottom: 6px; background: rgb(0 0 0 / 0.55); color: #fff;
+  border-radius: 6px; padding: 1px 5px; font-size: 0.72em; }
+
 .viewer-nav { position: absolute; top: 50%; transform: translateY(-50%); width: 48px; height: 48px; border-radius: 50%;
   padding: 0; background: rgb(255 255 255 / 0.12); color: #fff; backdrop-filter: blur(8px); z-index: 1; }
 .viewer-nav:hover { background: rgb(255 255 255 / 0.22); filter: none; }

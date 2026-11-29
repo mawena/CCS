@@ -111,12 +111,13 @@ export function kindOf(name, dir = false) {
 }
 
 // Tout le fichier, morceau par morceau ; `progress(reçu, total)` après chaque morceau.
-// `archive` : jeton d'une archive préparée par `files.archive` (au lieu d'un chemin).
-export async function fetchFile(api, path, progress = null, { archive = null } = {}) {
+// `archive` : jeton d'une archive préparée par `files.archive` (au lieu d'un chemin) ; `method` :
+// autre route au même format (« files.office » : le document converti en PDF).
+export async function fetchFile(api, path, progress = null, { archive = null, method = "files.download" } = {}) {
   const parts = [];
   let got = 0;
   for (;;) {
-    const r = await api.call("files.download", archive ? { archive, offset: got } : { path, offset: got });
+    const r = await api.call(method, archive ? { archive, offset: got } : { path, offset: got });
     const bytes = fromBase64(r.data);
     parts.push(bytes);
     got += bytes.length;

@@ -130,6 +130,7 @@ export function mountFiles(container, api, ctx) {
     const clean = path && state.roots.some((r) => under(path, r)) ? path.replace(/(.)\/+$/, "$1") : state.home;
     state.path = clean;
     drawCrumbs(clean);
+    state.panel?.thumbs?.reset();                 // adresses blob: des vignettes rendues
     state.panel = new FilesPanel(clear(holder), state.api, clean,
       { extra, grid, enter: (rel) => go(`${clean.replace(/\/$/, "")}/${rel}`) });
   }

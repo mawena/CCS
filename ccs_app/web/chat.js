@@ -14,6 +14,7 @@ import { CLAUDE, ME, compose, oneLine, sourceText } from "./chat-quote.js";
 import { openTagSheet, TAG_ICON, TagsPanel, tagChips } from "./chat-tags.js";
 import { openSavedSheet } from "./chat-saved.js";
 import { FindBar } from "./chat-search.js";
+import { openGallery } from "./chat-gallery.js";
 import { FilesPanel } from "./files.js";
 import { GitPanel } from "./git.js";
 import { RoadmapPanel } from "./roadmap.js";
@@ -194,6 +195,7 @@ export class ChatView {
       { label: "Changements", run: () => this.openDrawer("changes") },
       { label: "Étiquettes", run: () => this.openDrawer("tags") },
       { label: "Chercher", run: () => this.findbar.show() },
+      { label: "Galerie", run: () => this.openGallery() },
     ];
     const actions = el("div", { class: "chat-actions" });
     for (const it of items) {
@@ -690,6 +692,11 @@ export class ChatView {
     let known = this.panels.get("files");
     if (this.drawer.hidden || this.drawer.dataset.kind !== "files") { this.drawer.hidden = true; this.openDrawer("files"); known = this.panels.get("files"); }
     return known.panel.openFile(path, { line });
+  }
+
+  // Galerie : tous les médias et fichiers cités de la conversation, ouverts dans la visionneuse.
+  openGallery() {
+    return openGallery(this.thread, { cwd: this.cwd, api: this.api, openFile: (p, o) => this.openFile(p, o) });
   }
 
   // Fichier cité dans une réponse : la visionneuse, avec en galerie les autres fichiers de la même

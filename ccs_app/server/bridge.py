@@ -372,13 +372,13 @@ def build(user, key, local=False, chat=None, **kwargs):
     (projets, fichiers, feuille de route, tâches, analyse) et terminaux. `chat` : options du
     moteur de chat (`claude`, `environ`), pour le banc d'essai."""
     from . import (bridge_admin, bridge_audio, bridge_chat, bridge_data, bridge_files, bridge_git,
-                   bridge_jarvis, bridge_machines, bridge_market, bridge_network, bridge_pilot, bridge_root,
+                   bridge_jarvis, bridge_machines, bridge_market, bridge_network, bridge_office, bridge_pilot, bridge_root,
                    bridge_term, bridge_work)
     b = Bridge(user, key, local=local, **kwargs)
     b.hubs = {"chat": bridge_chat.ChatHub(b, **(chat or {})), "data": bridge_data.DataApi(b),
               "term": bridge_term.TermHub(b), "work": bridge_work.WorkApi(b),
               "admin": bridge_admin.AdminApi(b), "git": bridge_git.GitApi(b),
-              "files": bridge_files.FileOps(b), "machines": bridge_machines.MachinesApi(b),
+              "files": bridge_files.FileOps(b), "office": bridge_office.OfficeApi(b), "machines": bridge_machines.MachinesApi(b),
               "root": bridge_root.RootApi(b),
               "network": bridge_network.NetworkApi(b), "jarvis": bridge_jarvis.JarvisApi(b),
               "audio": bridge_audio.AudioApi(b)}
