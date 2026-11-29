@@ -315,3 +315,18 @@ h2.job-cmd { font-size: 1em; white-space: normal; overflow-wrap: anywhere; }
 .quota-chart .qbar.peak { fill: var(--warning); }
 .quota-axis { display: flex; justify-content: space-between; font-size: 0.85em; }
 .page-head a.button { text-decoration: none; }
+
+/* Indicateur du quota (barre du haut, à droite de « Déconnexion ») */
+.quota-badge { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 10px; border-radius: 99px;
+  font-size: 0.85em; font-weight: 700; white-space: nowrap; text-decoration: none;
+  color: var(--success); background: color-mix(in srgb, var(--success) 16%, transparent); }
+.quota-badge[hidden] { display: none; }
+.quota-badge.warn { color: var(--warning); background: color-mix(in srgb, var(--warning) 18%, transparent); }
+.quota-badge.danger { color: var(--error); background: color-mix(in srgb, var(--error) 16%, transparent); }
+.quota-badge .qb-short { display: none; }
+.quota-badge .qb-jobs { color: var(--fg); font-weight: 600; }
+@media (max-width: 719px) {
+  .quota-badge { padding: 0 8px; gap: 4px; }
+  .quota-badge .qb-full { display: none; }
+  .quota-badge .qb-short { display: inline; }
+}
