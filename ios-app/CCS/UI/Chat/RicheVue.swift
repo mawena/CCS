@@ -14,6 +14,8 @@ struct ChatRiche {
     var cwd: String
     /// Envoie un message comme si l'utilisateur l'avait tapé ; nil : boutons inactifs (sous-agent).
     var envoyer: ((String) -> Void)?
+    /// Images du fil, dans l'ordre (galerie plein écran) ; nil : l'image touchée s'ouvre seule.
+    var images: (() -> [String])? = nil
 }
 
 private struct CleChatRiche: EnvironmentKey {
@@ -96,7 +98,7 @@ struct ImageRiche: View {
 
     @State private var locale: UIImage? = nil
     @State private var echec: String? = nil
-    @State private var enGrand = false
+    @State private var ouverture: OuvertureGalerie? = nil
 
     var body: some View {
         let source = Riche.resoudre(src, cwd: riche?.cwd ?? "")
@@ -111,7 +113,7 @@ struct ImageRiche: View {
                         img.resizable().scaledToFit()
                             .frame(maxHeight: hauteurMax, alignment: .leading)
                             .clipShape(RoundedRectangle(cornerRadius: 8))
-                            .onTapGesture { enGrand = true }
+                            .onTapGesture { ouvrir() }
                     case .failure:
                         MediaManquant(texte: alt.isEmpty ? src : alt)
                     default:
@@ -123,7 +125,7 @@ struct ImageRiche: View {
                     Image(uiImage: img).resizable().scaledToFit()
                         .frame(maxHeight: hauteurMax, alignment: .leading)
                         .clipShape(RoundedRectangle(cornerRadius: 8))
-                        .onTapGesture { enGrand = true }
+                        .onTapGesture { ouvrir() }
                 } else if let e = echec {
                     MediaManquant(texte: alt.isEmpty ? e : "\(alt) — \(e)")
                 } else {
@@ -133,9 +135,15 @@ struct ImageRiche: View {
             }
         }
         .accessibilityLabel(alt.isEmpty ? "Image" : alt)
-        .fullScreenCover(isPresented: $enGrand) {
-            ImageEnGrand(source: source, locale: locale, alt: alt)
+        .fullScreenCover(item: $ouverture) { o in
+            GalerieImages(images: o.images, depart: o.depart, cwd: riche?.cwd ?? "", client: modele.client)
         }
+    }
+
+    /// Plein écran, en galerie avec les autres images du fil.
+    private func ouvrir() {
+        let g = Visionneuse.galerie(riche?.images?() ?? [], src)
+        ouverture = OuvertureGalerie(images: g.images, depart: g.depart)
     }
 
     private func charger(_ chemin: String) async {
@@ -148,43 +156,6 @@ struct ImageRiche: View {
             }
         } catch {
             echec = error.localizedDescription
-        }
-    }
-}
-
-/// Image en plein écran (fond noir, pincer pour agrandir) ; un toucher ou « Fermer » la referme.
-private struct ImageEnGrand: View {
-    @Environment(\.dismiss) private var fermer
-    let source: Riche.Source?
-    let locale: UIImage?
-    let alt: String
-    @State private var echelle: CGFloat = 1
-
-    private var adresse: URL? {
-        if case .some(.url(let u)) = source { return u }
-        return nil
-    }
-
-    var body: some View {
-        ZStack(alignment: .topTrailing) {
-            Color.black.ignoresSafeArea()
-            Group {
-                if let img = locale {
-                    Image(uiImage: img).resizable().scaledToFit()
-                } else if let u = adresse {
-                    AsyncImage(url: u) { img in img.resizable().scaledToFit() } placeholder: { ProgressView() }
-                }
-            }
-            .scaleEffect(echelle)
-            .gesture(MagnificationGesture().onChanged { echelle = max(1, min($0, 5)) })
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .onTapGesture { fermer() }
-            .accessibilityLabel(alt.isEmpty ? "Image" : alt)
-            Button { fermer() } label: {
-                Image(systemName: "xmark.circle.fill").font(.title).foregroundStyle(.white.opacity(0.85))
-            }
-            .padding()
-            .accessibilityLabel("Fermer")
         }
     }
 }

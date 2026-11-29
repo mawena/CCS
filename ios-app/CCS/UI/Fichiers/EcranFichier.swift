@@ -1,10 +1,13 @@
 import SwiftUI
 import UIKit
+import PDFKit
 
 /**
  * Fichier ouvert (`FileView` de `web/files.js`) : code coloré numéroté (ligne citée en évidence),
  * Markdown rendu (« Aperçu »), images (zoom à deux doigts), édition et enregistrement avec conflit
  * signalé, enregistrer dans Fichiers, partager. Quitter avec des modifications est confirmé.
+ * Vidéo, son et PDF sont téléchargés puis lus par le lecteur natif (AVKit, PDFKit) ; les autres
+ * fichiers ont une fiche Enregistrer / Partager (`Visionneuse`).
  */
 @MainActor
 struct EcranFichier: View {
@@ -28,12 +31,18 @@ struct EcranFichier: View {
     @State private var progres: Double? = nil
     @State private var local: FichierLocal? = nil
     @State private var abandon = false
+    @State private var media: URL? = nil
+    @State private var pdf: PDFDocument? = nil
+    @State private var mediaRefus: String? = nil
 
     /// Connexion de l'appareil ouvert dans l'onglet Fichiers, sinon celle de la machine pilotée.
     private var client: CcsClient { return modele.fichiers.clientPour(appareilFichiers) }
     private var nom: String { return Fichiers.nom(chemin) }
     private var modifie: Bool { return edition && champ != original }
     private var estTexte: Bool { return lu?.kind == "text" }
+    private var genreVue: Visionneuse.Vue { return Visionneuse.vue(nom) }
+    /// Vidéo, son, PDF : lus depuis une copie locale, sans `files.read`.
+    private var direct: Bool { return Visionneuse.telechargeAvant(genreVue) }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -104,8 +113,20 @@ struct EcranFichier: View {
         }
         .toolbar(.hidden, for: .tabBar)
         .task(id: client.etat.estConnecte) {
-            guard client.etat.estConnecte, lu == nil else { return }
-            await charger()
+            guard client.etat.estConnecte else { return }
+            if direct {
+                guard media == nil, mediaRefus == nil else { return }
+                await chargerMedia()
+            } else {
+                guard lu == nil else { return }
+                await charger()
+            }
+        }
+        .onDisappear {
+            // la copie locale ne sert qu'à l'aperçu
+            ChargeurVue.effacer(media)
+            media = nil
+            pdf = nil
         }
         .confirmationDialog("Abandonner les modifications ?", isPresented: $abandon, titleVisibility: .visible) {
             Button("Abandonner", role: .destructive) {
@@ -121,7 +142,9 @@ struct EcranFichier: View {
 
     @ViewBuilder
     private var contenu: some View {
-        if let l = lu {
+        if direct {
+            contenuMedia
+        } else if let l = lu {
             switch l.kind {
             case "text":
                 if edition {
@@ -147,14 +170,8 @@ struct EcranFichier: View {
                     Spacer()
                 }
             default:
-                VStack(spacing: 12) {
-                    Text(l.kind == "binary" ? "Fichier binaire : il n'est pas affiché." : "Fichier trop gros pour être affiché ici.")
-                        .foregroundStyle(.secondary)
-                    Button("Enregistrer dans Fichiers") { recuperer(enregistrer: true) }.buttonStyle(.bordered)
-                    Button("Partager") { recuperer(enregistrer: false) }.buttonStyle(.bordered)
-                    Spacer()
-                }
-                .padding(24)
+                FicheFichier(nom: nom, message: l.kind == "too_big" ? "Trop gros pour être affiché ici." : "Pas d'aperçu pour ce type de fichier.",
+                             enregistrer: { recuperer(enregistrer: true) }, partager: { recuperer(enregistrer: false) })
             }
         } else if let e = erreur {
             EtatErreur(message: e) { Task { await charger() } }
@@ -162,6 +179,51 @@ struct EcranFichier: View {
         } else {
             Chargement()
             Spacer()
+        }
+    }
+
+    @ViewBuilder
+    private var contenuMedia: some View {
+        if let r = mediaRefus {
+            FicheFichier(nom: nom, message: r, enregistrer: { recuperer(enregistrer: true) }, partager: { recuperer(enregistrer: false) })
+        } else if let u = media {
+            if let d = pdf {
+                VuePdf(document: d)
+            } else {
+                VueMedia(url: u, son: genreVue == .son)
+            }
+        } else if let e = erreur {
+            EtatErreur(message: e) { Task { await chargerMedia() } }
+            Spacer()
+        } else {
+            Spacer()
+        }
+    }
+
+    private func chargerMedia() async {
+        guard travail == nil else { return }
+        erreur = nil
+        travail = "Chargement de l'aperçu…"
+        progres = nil
+        defer {
+            travail = nil
+            progres = nil
+        }
+        do {
+            guard let u = try await ChargeurVue.telecharger(client, chemin, progres: { p in progres = p }) else {
+                mediaRefus = "Trop gros pour l'aperçu (plus de 100 Mo) : enregistre-le ou partage-le."
+                return
+            }
+            ChargeurVue.effacer(media)
+            if genreVue == .pdf {
+                pdf = PDFDocument(url: u)
+                if pdf == nil { mediaRefus = "PDF illisible ici : enregistre-le ou partage-le." }
+            }
+            media = u
+        } catch is CancellationError {
+            return
+        } catch {
+            erreur = texteErreur(error)
         }
     }
 
@@ -332,13 +394,33 @@ struct VueCode: View {
 }
 
 /// Image avec zoom à deux doigts et déplacement une fois zoomée ; double toucher : taille normale.
+/// En galerie, le glissement à taille normale est laissé à la galerie (image suivante).
 @MainActor
 struct ImageZoom: View {
     let image: UIImage
+    var galerie = false
     @State private var echelle: CGFloat = 1
     @State private var base: CGFloat = 1
     @State private var decalage: CGSize = .zero
     @State private var decalageBase: CGSize = .zero
+
+    private var pincement: some Gesture {
+        MagnificationGesture()
+            .onChanged { v in echelle = min(8, max(1, base * v)) }
+            .onEnded { _ in
+                base = echelle
+                if echelle == 1 { decalage = .zero; decalageBase = .zero }
+            }
+    }
+
+    private var deplacement: some Gesture {
+        DragGesture()
+            .onChanged { v in
+                guard echelle > 1 else { return }
+                decalage = CGSize(width: decalageBase.width + v.translation.width, height: decalageBase.height + v.translation.height)
+            }
+            .onEnded { _ in decalageBase = decalage }
+    }
 
     var body: some View {
         GeometryReader { g in
@@ -348,20 +430,9 @@ struct ImageZoom: View {
                 .frame(width: g.size.width, height: g.size.height)
                 .scaleEffect(echelle)
                 .offset(decalage)
-                .gesture(
-                    MagnificationGesture()
-                        .onChanged { v in echelle = min(8, max(1, base * v)) }
-                        .onEnded { _ in
-                            base = echelle
-                            if echelle == 1 { decalage = .zero; decalageBase = .zero }
-                        }
-                        .simultaneously(with: DragGesture()
-                            .onChanged { v in
-                                guard echelle > 1 else { return }
-                                decalage = CGSize(width: decalageBase.width + v.translation.width, height: decalageBase.height + v.translation.height)
-                            }
-                            .onEnded { _ in decalageBase = decalage })
-                )
+                .contentShape(Rectangle())
+                .simultaneousGesture(pincement)
+                .gesture(deplacement, including: (galerie && echelle <= 1) ? .subviews : .all)
                 .onTapGesture(count: 2) {
                     echelle = 1
                     base = 1
