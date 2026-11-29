@@ -918,6 +918,11 @@ Sur **Ce poste**, mêmes outils : « Ajouter un projet » et « Corbeille » dan
 « ⋮ » d'une conversation. Un onglet distant a le panneau de gauche (Fichiers, Feuille de route,
 Git) comme un onglet local.
 
+**Renommer un projet** : « Renommer… » dans le menu du projet (web et bureau). Le dossier change
+de nom avec ses conversations et la mémoire de Claude ; listes, comptes, budget, terminaux,
+tâches, archive, `~/.claude.json` et worktrees git suivent. Refusé tant qu'un chat, un terminal
+ou un processus utilise le projet ; en cas d'erreur, tout est remis en état.
+
 Réseau coupé : un bandeau l'indique, la reconnexion est automatique et les messages tapés
 attendent. Après un redémarrage du serveur (mise à jour), l'onglet se rebranche tout seul ;
 une autorisation donnée ailleurs (web, téléphone) se fige aussi au bureau.
