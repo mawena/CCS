@@ -33,6 +33,7 @@ struct EcranSessions: View {
     @State private var aRetirer: Projet? = nil
     @State private var aFermer: ChatOuvert? = nil
     @State private var actions = EtatActions()
+    @State private var demandes = Demandes()
 
     private var client: CcsClient { return modele.client }
 
@@ -92,6 +93,7 @@ struct EcranSessions: View {
             }
         }
         .actionsConversation(actions) { Task { await charger() } }
+        .demandes(demandes)
         .sheet(isPresented: $nouvelle) {
             FeuilleNouvelleSession(connus: (liste?.projets ?? []).filter { $0.exists }.compactMap { $0.cwd }, initial: nouvelleDans) { r, chemin in
                 nouvelle = false
@@ -239,7 +241,7 @@ struct EcranSessions: View {
                 LigneProjet(p: p, surNouveauChat: {
                     nouvelleDans = p.cwd ?? ""
                     nouvelle = true
-                }, surRetirer: { aRetirer = p })
+                }, surRetirer: { aRetirer = p }, surRenommer: { renommer(p) })
             }
             if projets.count > montresProjets {
                 Button("Voir plus de projets (\(projets.count - montresProjets))") { montresProjets += 40 }
@@ -306,6 +308,27 @@ struct EcranSessions: View {
         }
     }
 
+    /// Renomme le dossier du projet (`projects.rename`) : conversations et mémoire suivent.
+    private func renommer(_ p: Projet) {
+        guard let cwd = p.cwd, p.exists else { return }
+        let ancien = Fichiers.nom(cwd)
+        Task { @MainActor in
+            guard let nom = await demandes.nom("Renommer « \(ancien) »", initial: ancien, bouton: "Renommer",
+                                               verifier: Renommage.verifier) else { return }
+            if Renommage.inchange(nom, ancien) { return }
+            do {
+                let r = try await client.appeler("projects.rename", Renommage.params(cwd, nom), delai: 60)
+                modele.avis.dire(Renommage.reussite(r["cwd"]?.chaine ?? Fichiers.joindre(Fichiers.parent(cwd), nom)))
+                await charger()
+                await chargerChats()
+            } catch let e as RpcErreur {
+                modele.avis.dire(Renommage.message(e.code, e.message), long: true)
+            } catch {
+                modele.avis.dire(texteErreur(error), long: true)
+            }
+        }
+    }
+
     private func fermerChat(_ ch: ChatOuvert) {
         Task { @MainActor in
             _ = try? await client.appeler("chat.close", ["chat_id": .chaine(ch.chatId)])
@@ -320,6 +343,7 @@ private struct LigneProjet: View {
     let p: Projet
     let surNouveauChat: () -> Void
     let surRetirer: () -> Void
+    let surRenommer: () -> Void
 
     var body: some View {
         HStack(spacing: 12) {
@@ -349,6 +373,11 @@ private struct LigneProjet: View {
             }
         }
         .contextMenu {
+            if p.exists && p.cwd != nil {
+                Button(action: surRenommer) {
+                    Label("Renommer", systemImage: "pencil")
+                }
+            }
             Button(role: .destructive, action: surRetirer) {
                 Label("Retirer de la liste", systemImage: "minus.circle")
             }
