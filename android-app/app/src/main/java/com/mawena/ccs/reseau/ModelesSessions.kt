@@ -96,6 +96,10 @@ data class Cout(val short: String = "", val text: String = "", val dollars: Doub
 @Serializable
 data class Renomme(val title: String = "")
 
+/** Réponse de `projects.rename` : nouveau et ancien chemin. */
+@Serializable
+data class ProjetRenomme(val cwd: String = "", val old: String = "")
+
 @Serializable
 data class MiseCorbeille(@SerialName("trash_id") val trashId: String = "")
 

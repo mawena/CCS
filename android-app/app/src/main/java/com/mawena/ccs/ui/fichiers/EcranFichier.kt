@@ -2,12 +2,8 @@ package com.mawena.ccs.ui.fichiers
 
 import android.graphics.BitmapFactory
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.rememberTransformableState
-import androidx.compose.foundation.gestures.transformable
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -37,11 +33,11 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -51,11 +47,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.AnnotatedString
@@ -66,7 +58,9 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.mawena.ccs.donnees.Telechargements
 import com.mawena.ccs.logique.Fichiers
+import com.mawena.ccs.logique.Visionneuse
 import com.mawena.ccs.reseau.CcsClient
 import com.mawena.ccs.reseau.EtatConnexion
 import com.mawena.ccs.reseau.FichierEcrit
@@ -87,21 +81,32 @@ import com.mawena.ccs.ui.chat.MarkdownVue
 import com.mawena.ccs.ui.chat.colorer
 import com.mawena.ccs.ui.chat.couleursCode
 import com.mawena.ccs.ui.texte
+import com.mawena.ccs.ui.visionneuse.FicheFichier
+import com.mawena.ccs.ui.visionneuse.ImageZoom
+import com.mawena.ccs.ui.visionneuse.VueMedia
+import com.mawena.ccs.ui.visionneuse.VuePdf
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+import java.io.File
 import java.util.Base64
 
 private const val TAILLE_COLORATION = 200     // lignes colorées ensemble (la coloration s'arrête à 30 000 caractères)
 private const val CLE_RETOUR = "fichiers:retour-ligne"
 
+/** Arrête le téléchargement d'un média trop gros pour l'aperçu. */
+private class TropGros : Exception()
+
 /**
  * Fichier ouvert (`FileView` de `web/files.js`) : code coloré numéroté (ligne citée en évidence),
  * Markdown rendu (« Aperçu »), images (zoom à deux doigts), édition et enregistrement avec conflit
- * signalé, télécharger, partager. Quitter avec des modifications non enregistrées est confirmé.
+ * signalé, télécharger, partager. Vidéo, son et PDF passent par la visionneuse native (fichier
+ * téléchargé dans le cache, effacé en sortant) ; les autres fichiers ont une fiche Télécharger / Partager.
+ * Quitter avec des modifications non enregistrées est confirmé.
  */
 @Composable
 fun EcranFichier(
@@ -135,6 +140,11 @@ fun EcranFichier(
     var travail by remember { mutableStateOf<String?>(null) }
     var progres by remember { mutableFloatStateOf(-1f) }
     val modifie = edition && champ.text != original
+    val genreVue = remember(nom) { Visionneuse.vue(nom) }
+    val direct = Visionneuse.telechargeAvant(genreVue)
+    var media by remember { mutableStateOf<File?>(null) }
+    var mediaRefus by remember { mutableStateOf<String?>(null) }
+    var mediaProgres by remember { mutableFloatStateOf(-1f) }
 
     suspend fun charger() {
         erreur = null
@@ -162,7 +172,39 @@ fun EcranFichier(
             erreur = e.texte()
         }
     }
-    LaunchedEffect(connecte, chemin) { if (connecte && lu == null) charger() }
+
+    /** Vidéo, son, PDF : téléchargés dans le cache pour le lecteur natif (100 Mo au plus). */
+    suspend fun chargerMedia() {
+        erreur = null
+        mediaRefus = null
+        mediaProgres = -1f
+        val dossier = File(contexte.cacheDir, "visionneuse")
+        val base = "${Integer.toHexString(chemin.hashCode())}-${Telechargements.nettoyer(nom)}"
+        val part = File(dossier, "$base.part")
+        val fin = File(dossier, base)
+        try {
+            withContext(Dispatchers.IO) { dossier.mkdirs() }
+            Transferts.telecharger(client, chemin, part) { recu, total ->
+                if (Visionneuse.tropGros(total) || Visionneuse.tropGros(recu)) throw TropGros()
+                mediaProgres = if (total > 0) (recu.toFloat() / total).coerceIn(0f, 1f) else -1f
+            }
+            withContext(Dispatchers.IO) { fin.delete(); if (!part.renameTo(fin)) part.copyTo(fin, overwrite = true) }
+            media = fin
+        } catch (e: TropGros) {
+            mediaRefus = "Trop gros pour l'aperçu (plus de ${Visionneuse.MAX_VUE / (1024 * 1024)} Mo) : télécharge-le ou partage-le."
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            erreur = e.texte()
+        } finally {
+            withContext(kotlinx.coroutines.NonCancellable + Dispatchers.IO) { part.delete() }
+        }
+    }
+    suspend fun recharger() = if (direct) chargerMedia() else charger()
+    LaunchedEffect(connecte, chemin) {
+        if (connecte && lu == null && media == null && mediaRefus == null) recharger()
+    }
+    DisposableEffect(chemin) { onDispose { media?.delete() } }
 
     fun quitter() {
         if (!modifie) { retour(); return }
@@ -244,8 +286,23 @@ fun EcranFichier(
             }
         }
         val l = lu
+        val m = media
+        val telechargerIci = {
+            agir("Téléchargement…") { avis.dire("« ${Transferts.versTelechargements(contexte, client, chemin, progresDe)} » enregistré dans Téléchargements.") }
+        }
+        val partagerIci = { agir("Préparation du partage…") { Transferts.partager(contexte, client, chemin, progresDe) } }
         when {
-            l == null && erreur != null -> EtatErreur(erreur!!) { portee.launch { charger() } }
+            direct && mediaRefus != null -> FicheFichier(nom, mediaRefus!!, telechargerIci, partagerIci)
+            direct && m != null && genreVue == Visionneuse.Vue.Pdf -> VuePdf(m)
+            direct && m != null -> VueMedia(m, son = genreVue == Visionneuse.Vue.Son)
+            direct && erreur != null -> EtatErreur(erreur!!) { portee.launch { recharger() } }
+            direct -> Column(Modifier.fillMaxWidth().padding(24.dp)) {
+                Text("${genreVue.libelle} : téléchargement pour l'aperçu…", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                val p = mediaProgres
+                if (p >= 0f) LinearProgressIndicator(progress = { p }, Modifier.fillMaxWidth().padding(top = 8.dp))
+                else LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 8.dp))
+            }
+            l == null && erreur != null -> EtatErreur(erreur!!) { portee.launch { recharger() } }
             l == null -> Chargement()
             l.kind == "text" && edition -> TextField(
                 champ, { champ = it }, Modifier.fillMaxSize(),
@@ -258,16 +315,11 @@ fun EcranFichier(
                 val b = image
                 if (b != null) ImageZoom(b) else EtatVide(imageErreur ?: "Chargement de l'image…")
             }
-            else -> Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(
-                    if (l.kind == "binary") "Fichier binaire : il n'est pas affiché." else "Fichier trop gros pour être affiché ici.",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                OutlinedButton(onClick = {
-                    agir("Téléchargement…") { avis.dire("« ${Transferts.versTelechargements(contexte, client, chemin, progresDe)} » enregistré dans Téléchargements.") }
-                }) { Text("Télécharger") }
-                OutlinedButton(onClick = { agir("Préparation du partage…") { Transferts.partager(contexte, client, chemin, progresDe) } }) { Text("Partager") }
-            }
+            else -> FicheFichier(
+                nom,
+                if (l.kind == "binary") "Fichier binaire : il n'est pas affiché." else "Fichier trop gros pour être affiché ici.",
+                telechargerIci, partagerIci,
+            )
         }
     }
     VueDemandes(demandes)
@@ -325,22 +377,5 @@ private fun VueCode(texte: String, langue: String, ligne: Int?, retourLigne: Boo
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun ImageZoom(b: android.graphics.Bitmap) {
-    var echelle by remember { mutableFloatStateOf(1f) }
-    var decalage by remember { mutableStateOf(Offset.Zero) }
-    val etat = rememberTransformableState { zoom, pan, _ ->
-        echelle = (echelle * zoom).coerceIn(1f, 8f)
-        decalage = if (echelle == 1f) Offset.Zero else decalage + pan
-    }
-    val im = remember(b) { b.asImageBitmap() }
-    Box(Modifier.fillMaxSize().transformable(etat), contentAlignment = Alignment.Center) {
-        Image(
-            im, null,
-            Modifier.fillMaxWidth().padding(8.dp).graphicsLayer(scaleX = echelle, scaleY = echelle, translationX = decalage.x, translationY = decalage.y),
-        )
     }
 }
