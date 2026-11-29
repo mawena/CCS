@@ -1057,8 +1057,17 @@ ccs audio disable
 ## Chat riche
 
 Dans le chat (web et bureau), les réponses de Claude peuvent contenir :
-- des **images** : sur le web, elles s'ouvrent en grand d'un clic ;
+- des **images** : sur le web, un clic les ouvre dans la **visionneuse** ;
 - des **lecteurs** pour les liens et chemins de sons et de vidéos ;
+- des **liens de fichiers** : un clic ouvre le fichier dans la visionneuse, à la ligne citée.
+
+La **visionneuse** de la version web est une fenêtre plein écran sombre, commune au chat et à
+l'onglet Fichiers. Elle montre les images (zoom, glisser), les vidéos, les sons, les PDF, les
+textes et le code (numéros de ligne, ligne visée surlignée), et propose pour le reste
+« Télécharger ». Les médias d'une même réponse forment une galerie (flèches, points, touches ←
+et →) ; « Ouvrir dans Fichiers » mène au fichier, Échap ferme.
+
+Les réponses peuvent aussi contenir :
 - des **composants** écrits en blocs de code `ccs` (JSON) :
   - `choix` : boutons qui envoient un message ;
   - `carte` ou `cartes` : fiches avec photo, prix, lien et actions ;

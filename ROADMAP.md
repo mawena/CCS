@@ -281,3 +281,9 @@ projets et conversations ; les onglets de plusieurs machines restent ouverts cô
 - [x] 2. iOS : une section par machine dans Sessions ; toucher une session pilote sa machine puis l'ouvre
 - [x] 3. Android : même chose
 - [x] 4. Release 1.23.0 et installation partout
+
+## Phase 59 — Visionneuse et renommage des projets
+- [x] 1. Visionneuse web commune (images, vidéos, sons, PDF, textes, fichiers), galerie, zoom, ligne visée
+- [x] 2. Câblée dans le chat (médias, liens de fichiers, images jointes) et dans Fichiers
+- [ ] 3. Renommer un projet proprement (dossier, sessions, réglages)
+- [ ] 4. Release 1.24.0 et installation partout

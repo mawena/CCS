@@ -5,6 +5,10 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnage
 
 ## [Non publié]
 
+### Ajouté
+
+- **Visionneuse de la version web** : images, vidéos, sons, PDF, textes et fichiers s'ouvrent dans une fenêtre plein écran sombre, commune au chat (images et vidéos des réponses, liens de fichiers, images jointes) et à l'onglet Fichiers. Galerie avec flèches, points et touches ← →, zoom des images, ligne visée surlignée, « Ouvrir dans Fichiers », « Télécharger », « Réessayer » en cas d'erreur. Elle remplace l'ancienne image agrandie.
+
 ## [1.23.0] — 2026-12-03
 
 ### Ajouté
