@@ -12,7 +12,7 @@ import types
 from ..server import protocol
 
 # Méthodes de gestion permises (le reste du pont n'est pas exposé en local par ce biais).
-METHODS = ("projects.add", "projects.remove", "projects.folders", "conversations.trash",
+METHODS = ("projects.add", "projects.remove", "projects.rename", "projects.folders", "conversations.trash",
            "trash.list", "trash.restore")
 
 

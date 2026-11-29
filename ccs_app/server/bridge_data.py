@@ -17,7 +17,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from .. import (conversations, core, costs, file_tree, pause, preview, project_accounts,
-               project_list, roadmap, session_hub, sessions, tasks, transcripts, trash)
+               project_list, project_rename, roadmap, session_hub, sessions, tasks, transcripts, trash)
 from ..store import Store
 from . import rpc
 
@@ -86,6 +86,7 @@ class DataApi:
         self.bridge = bridge
         bridge.add_handlers({
             "projects.add": self.project_add, "projects.remove": self.project_remove,
+            "projects.rename": self.project_rename,
             "conversations.trash": self.trash, "trash.list": self.trash_list,
             "trash.restore": self.restore,
             "projects.list": self.projects, "conversations.messages": self.messages,
@@ -148,6 +149,42 @@ class DataApi:
         if not isinstance(cwd, str) or not os.path.isabs(cwd):
             raise rpc.RpcError("invalide", "Dossier invalide.")
         return {"cwd": await asyncio.to_thread(project_list.remove, cwd)}
+
+    def _busy_in(self, root):
+        """Chats et terminaux du pont ouverts dans `root` (ou dessous), en français."""
+        hubs = getattr(self.bridge, "hubs", {})
+        chat, term = hubs.get("chat"), hubs.get("term")
+        reasons = []
+        n = sum(1 for c in (chat.chats.values() if chat else ())
+                if project_rename.under(c.cwd, root) and c.engine.state != "stopped")
+        if n:
+            reasons.append(f"{n} chat(s) ouvert(s)")
+        n = sum(1 for t in (term.terms.values() if term else ())
+                if project_rename.under(t.cwd, root) and not t.closed)
+        if n:
+            reasons.append(f"{n} terminal(aux) ouvert(s)")
+        return reasons
+
+    async def project_rename(self, _conn, params):
+        """Renomme le dossier du projet `path` en `name` (même parent) et tout ce qui y renvoie
+        (dossiers de Claude, mémoire, listes et réglages de CCS) ; refusé si quelque chose
+        tourne dedans. Retour arrière complet si une étape échoue."""
+        path = safe_path(_tilde(params.get("path")))
+        name = params.get("name")
+        try:
+            name = project_rename.check_name(name)
+        except project_rename.RenameError as e:
+            raise rpc.RpcError(e.code, str(e)) from None
+        old = str(path)
+        # le dossier personnel lui-même (parent hors des dossiers permis) n'est pas renommé
+        if not allowed_path(os.path.join(os.path.dirname(old), name)):
+            raise rpc.RpcError("refuse", "Ce dossier ne peut pas être renommé.")
+        busy = self._busy_in(old)
+        try:
+            new = await asyncio.to_thread(project_rename.rename, old, name, busy)
+        except project_rename.RenameError as e:
+            raise rpc.RpcError(e.code, str(e)) from None
+        return {"cwd": new, "old": old}
 
     def _running(self, session_id):
         hub = getattr(self.bridge, "hubs", {}).get("chat")

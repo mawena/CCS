@@ -194,7 +194,8 @@ class SessionsPage(Adw.BreakpointBin):
                 ("rename", "(ss)", lambda v: self.rename(*v.unpack())),
                 ("preview", "(ss)", lambda v: self.preview(*v.unpack())),
                 ("new", "s", lambda v: self.window.new_session(v.get_string())),
-                ("remove", "s", lambda v: self.remove_project(v.get_string()))):
+                ("remove", "s", lambda v: self.remove_project(v.get_string())),
+                ("rename-project", "s", lambda v: self.rename_project(v.get_string()))):
             a = Gio.SimpleAction.new(name, GLib.VariantType.new(kind))
             a.connect("activate", lambda _a, v, h=handler: h(v))
             actions.add_action(a)
@@ -524,6 +525,16 @@ class SessionsPage(Adw.BreakpointBin):
                                       lambda: (self.choose(hub.ALL) if self.selected == cwd else None,
                                                self.load_history()))
 
+    def rename_project(self, cwd):
+        """« Renommer… » : le dossier du projet ; on suit le projet sous son nouveau chemin."""
+        name = os.path.basename(cwd.rstrip("/")) or cwd
+
+        def done(new):
+            if self.selected == cwd:
+                self.choose(new)
+            self.load_history()
+        manage_dialogs.rename_project(self, self.local_ops, self.window.toast, cwd, name, done)
+
     def trash_conversation(self, conv):
         title = self.titles.get(conv.session_id) or conv.title or conv.first_prompt or ""
         manage_dialogs.trash_conversation(self, self.local_ops, self.window.toast,
@@ -594,7 +605,7 @@ class SessionsPage(Adw.BreakpointBin):
         if embedded:
             entries.append(("Dans un terminal externe", "sess.external", pair(e.cwd)))
         entries += [("Terminal ici", "sess.terminal", cwd), ("Ouvrir le dossier", "sess.folder", cwd),
-                    ("Retirer de la liste…", "sess.remove", cwd)]
+                    ("Renommer…", "sess.rename-project", cwd), ("Retirer de la liste…", "sess.remove", cwd)]
         for label, action, target in entries:
             item = Gio.MenuItem.new(label, None)
             item.set_action_and_target_value(action, target)
