@@ -5,6 +5,8 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnage
 
 ## [Non publié]
 
+## [1.25.0] — 2026-11-29
+
 ### Ajouté
 
 - **Galerie de la conversation** (menu « Galerie ») : images, vidéos, sons et fichiers cités, filtres Tout / Médias / Fichiers, ouverture dans la visionneuse.
@@ -15,6 +17,8 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnage
 - **Notifications** : mode « questions seulement » ou « longs travaux » (seuil réglable) pour le téléphone.
 - **Quota** : tableau de bord (jauges session 5 h et semaine, alerte à 60/70/80/90 %, usage par jour en graphique, par projet).
 - **Barre du haut** : indicateur compact du quota à droite de Déconnexion (vert, orange, rouge), avec le nombre de travaux distants en cours ; un toucher ouvre le tableau de bord.
+- **Applis Android et iOS : visionneuse plein écran.** Les images de la conversation s'ouvrent en galerie (glisser, pincer pour agrandir) ; vidéo et son dans le lecteur natif, PDF, texte en chasse fixe ; fiche Enregistrer / Partager pour les autres fichiers ou au-delà de 100 Mo. Depuis le chat et depuis la liste des fichiers.
+- **Applis Android et iOS : renommer un projet** depuis son menu (dossier, conversations et mémoire suivent).
 
 ## [1.24.0] — 2026-11-29
 

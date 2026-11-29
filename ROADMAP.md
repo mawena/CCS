@@ -294,5 +294,5 @@ projets et conversations ; les onglets de plusieurs machines restent ouverts cô
 - [x] 3. Recherche dans toutes les conversations
 - [x] 4. Projets épinglés, couleur et étiquette
 - [x] 5. Notifications plus fines, tableau de bord et indicateur du quota
-- [ ] 6. Applis mobiles : visionneuse native, renommage des projets, partage vers CCS
-- [ ] 7. Release 1.25.0 et installation partout
+- [x] 6. Applis mobiles : visionneuse native, renommage des projets, partage vers CCS
+- [x] 7. Release 1.25.0 et installation partout
