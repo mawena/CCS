@@ -8,7 +8,7 @@ import { Completer } from "./chat-complete.js";
 import { contextAlert, contextLevel, fmtTokens, usageSummary } from "./chat-context.js";
 import { diffCard, editDiffs } from "./chat-diff.js";
 import { linkify } from "./chat-links.js";
-import { enrich } from "./chat-rich.js";
+import { enrich, resolveSrc } from "./chat-rich.js";
 import { claudeNode, icon, quoteOf, REPLY_ICON, selectionIn, userNode } from "./chat-message.js";
 import { CLAUDE, ME, compose, oneLine, sourceText } from "./chat-quote.js";
 import { openTagSheet, TAG_ICON, TagsPanel, tagChips } from "./chat-tags.js";
@@ -17,6 +17,7 @@ import { FindBar } from "./chat-search.js";
 import { FilesPanel } from "./files.js";
 import { GitPanel } from "./git.js";
 import { RoadmapPanel } from "./roadmap.js";
+import { openViewer } from "./viewer.js";
 import { autoRead, canDictate, canSpeak, dictate, dictationError, speak, speakingKey, stopSpeaking, unlockSpeech } from "./voice.js";
 
 // Paramètres de lancement de chaque conversation (modèle, effort, droits, fournisseur…), gardés
@@ -691,6 +692,21 @@ export class ChatView {
     return known.panel.openFile(path, { line });
   }
 
+  // Fichier cité dans une réponse : la visionneuse, avec en galerie les autres fichiers de la même
+  // réponse ; « Ouvrir dans Fichiers » mène au volet Fichiers, à la ligne citée.
+  viewFile(path, { line = null } = {}, node = null) {
+    const item = (p, l) => ({ name: p.split("/").pop(), path: resolveSrc(p, this.cwd)?.path || p, rel: p, line: l || null });
+    const seen = new Map();
+    for (const a of node ? node.querySelectorAll("a.file-link") : []) {
+      const p = a.dataset.path;
+      if (p && !seen.has(p)) seen.set(p, item(p, Number(a.dataset.line) || null));
+    }
+    seen.set(path, item(path, line));               // le lien cliqué garde sa ligne
+    const items = [...seen.values()];
+    openViewer(items, items.findIndex((i) => i.rel === path),
+      { api: this.api, onOpenFile: (it) => this.openFile(it.rel, { line: it.line }) });
+  }
+
   async call(method, params = {}) {
     try { return await this.api.call(method, { chat_id: this.chatId, ...params }); } catch (e) {
       this.notice(e.message, "error");
@@ -910,10 +926,11 @@ export class ChatView {
       const follow = this.follow;
       setHtml(node, r.html);
       addCopyButtons(node);
-      linkify(node, this.cwd, (await this.fileIndex()).set, (p, o) => this.openFile(p, o));
+      linkify(node, this.cwd, (await this.fileIndex()).set, (p, o) => this.viewFile(p, o, node));
       // images, lecteurs et blocs ```ccs ; le cache des fichiers locaux sert à tous les rendus
       this.richCache ||= new Map();
-      enrich(node, { api: this.api, cwd: this.cwd, send: (t) => this.sendText(t), cache: this.richCache });
+      enrich(node, { api: this.api, cwd: this.cwd, send: (t) => this.sendText(t), cache: this.richCache,
+        openFile: (p, o) => this.openFile(p, o) });
       if (follow) this.toBottom();
     } catch { if (!node.firstChild) node.textContent = markdown; }
   }

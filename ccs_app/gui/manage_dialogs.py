@@ -1,5 +1,5 @@
 """Fenêtres de gestion de la page Sessions, pour « Ce poste » comme pour un serveur :
-ajouter un projet (dossier existant ou nouveau, `git init` en option), le retirer de la liste,
+ajouter un projet (dossier existant ou nouveau, `git init` en option), le renommer, le retirer de la liste,
 mettre une conversation à la corbeille (avec « Annuler ») et la corbeille elle-même.
 
 `ops` : `remote.manage.LocalOps` ou `RemoteOps` (même interface `call(method, done, **params)`).
@@ -80,6 +80,36 @@ def remove_project(parent, ops, notify, cwd, title, on_done):
         if error is None:
             on_done()
     dialog.connect("response", lambda _d, r: r == "remove" and ops.call("projects.remove", done, cwd=cwd))
+    dialog.present(parent)
+    return dialog
+
+
+def rename_project(parent, ops, notify, cwd, title, on_done):
+    """« Renommer… » : renomme le dossier du projet (même parent) ; le pont déplace aussi les
+    conversations et la mémoire de Claude, et refuse si une session ou un terminal tourne dedans.
+    `on_done(nouveau_chemin)` après succès."""
+    dialog = Adw.AlertDialog(heading=f"Renommer « {title} »",
+                             body="Le dossier est renommé sur le disque ; conversations et mémoire suivent.")
+    entry = Gtk.Entry(text=title, hexpand=True, activates_default=True, max_length=120)
+    dialog.set_extra_child(entry)
+    dialog.add_response("cancel", "Annuler")
+    dialog.add_response("rename", "Renommer")
+    dialog.set_response_appearance("rename", Adw.ResponseAppearance.SUGGESTED)
+    dialog.set_default_response("rename")
+
+    def done(result, error):
+        if error is not None:
+            notify(f"Renommage impossible : {message(error)}")
+            return
+        new = (result or {}).get("cwd") or cwd
+        notify(f"Projet renommé : {os.path.basename(new.rstrip('/'))}")
+        on_done(new)
+
+    def response(_d, r):
+        name = entry.get_text().strip()
+        if r == "rename" and name and name != title:
+            ops.call("projects.rename", done, path=cwd, name=name)
+    dialog.connect("response", response)
     dialog.present(parent)
     return dialog
 

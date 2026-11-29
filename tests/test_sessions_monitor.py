@@ -40,7 +40,7 @@ class SessionsMonitorTest(unittest.TestCase):
         with self.lock:
             return self.calls
 
-    def wait_for(self, predicate, timeout=5.0):
+    def wait_for(self, predicate, timeout=15.0):   # large : machine chargée pendant make deb
         end = time.monotonic() + timeout
         while time.monotonic() < end:
             if predicate():

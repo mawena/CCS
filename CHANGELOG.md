@@ -5,6 +5,13 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnage
 
 ## [Non publié]
 
+## [1.24.0] — 2026-12-04
+
+### Ajouté
+
+- **Visionneuse de la version web** : images, vidéos, sons, PDF, textes et fichiers s'ouvrent dans une fenêtre plein écran sombre, commune au chat (images et vidéos des réponses, liens de fichiers, images jointes) et à l'onglet Fichiers. Galerie avec flèches, points et touches ← →, zoom des images, ligne visée surlignée, « Ouvrir dans Fichiers », « Télécharger », « Réessayer » en cas d'erreur. Elle remplace l'ancienne image agrandie.
+- **Renommer un projet** (« Renommer… » dans le menu du projet, web et bureau) : le dossier est renommé, avec les conversations et la mémoire de Claude, et les références sont mises à jour : liste des projets, comptes, budget, terminaux, tâches, archive, `~/.claude.json`, worktrees git. Le renommage est refusé si le projet est en cours d'utilisation (chat, terminal, processus) ; en cas d'erreur, tout est remis en état.
+
 ## [1.23.0] — 2026-12-03
 
 ### Ajouté

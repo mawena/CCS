@@ -918,6 +918,11 @@ Sur **Ce poste**, mêmes outils : « Ajouter un projet » et « Corbeille » dan
 « ⋮ » d'une conversation. Un onglet distant a le panneau de gauche (Fichiers, Feuille de route,
 Git) comme un onglet local.
 
+**Renommer un projet** : « Renommer… » dans le menu du projet (web et bureau). Le dossier change
+de nom avec ses conversations et la mémoire de Claude ; listes, comptes, budget, terminaux,
+tâches, archive, `~/.claude.json` et worktrees git suivent. Refusé tant qu'un chat, un terminal
+ou un processus utilise le projet ; en cas d'erreur, tout est remis en état.
+
 Réseau coupé : un bandeau l'indique, la reconnexion est automatique et les messages tapés
 attendent. Après un redémarrage du serveur (mise à jour), l'onglet se rebranche tout seul ;
 une autorisation donnée ailleurs (web, téléphone) se fige aussi au bureau.
@@ -1057,8 +1062,17 @@ ccs audio disable
 ## Chat riche
 
 Dans le chat (web et bureau), les réponses de Claude peuvent contenir :
-- des **images** : sur le web, elles s'ouvrent en grand d'un clic ;
+- des **images** : sur le web, un clic les ouvre dans la **visionneuse** ;
 - des **lecteurs** pour les liens et chemins de sons et de vidéos ;
+- des **liens de fichiers** : un clic ouvre le fichier dans la visionneuse, à la ligne citée.
+
+La **visionneuse** de la version web est une fenêtre plein écran sombre, commune au chat et à
+l'onglet Fichiers. Elle montre les images (zoom, glisser), les vidéos, les sons, les PDF, les
+textes et le code (numéros de ligne, ligne visée surlignée), et propose pour le reste
+« Télécharger ». Les médias d'une même réponse forment une galerie (flèches, points, touches ←
+et →) ; « Ouvrir dans Fichiers » mène au fichier, Échap ferme.
+
+Les réponses peuvent aussi contenir :
 - des **composants** écrits en blocs de code `ccs` (JSON) :
   - `choix` : boutons qui envoient un message ;
   - `carte` ou `cartes` : fiches avec photo, prix, lien et actions ;

@@ -102,6 +102,18 @@ class MarkdownViewTest(unittest.TestCase):
         fetched, old = [], mv._fetch
         mv._fetch = lambda url: (fetched.append(url), result)[1]
         self.addCleanup(setattr, mv, "_fetch", old)
+        # Fil lancé sur-le-champ : dans la suite complète, les fils laissés par d'autres tests
+        # rendaient l'attente aléatoire. Le retour passe toujours par GLib.idle_add.
+        from unittest import mock
+        fil = mock.patch.object(mv.threading, "Thread",
+                                lambda target, daemon=None: mock.Mock(start=target))
+        fil.start()
+        self.addCleanup(fil.stop)
+        # Retour appliqué sur-le-champ aussi : dans la suite complète sous Xvfb, l'idle n'était
+        # parfois pas servi dans le délai (deux échecs de suite au make deb de la 1.24.0).
+        idle = mock.patch.object(mv.GLib, "idle_add", lambda f, *a: f(*a))
+        idle.start()
+        self.addCleanup(idle.stop)
         self.addCleanup(mv._photos.clear)
         return fetched
 

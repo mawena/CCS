@@ -30,7 +30,8 @@ export function findRefs(text, cwd, files) {
 }
 
 function link(ref, label, onOpen) {
-  return el("a", { href: "#", class: "file-link", title: `Ouvrir ${ref.path}`, onclick: (e) => {
+  return el("a", { href: "#", class: "file-link", title: `Ouvrir ${ref.path}`,
+    dataset: { path: ref.path, line: ref.line ?? "" }, onclick: (e) => {
     e.preventDefault();
     onOpen(ref.path, { line: ref.line });
   } }, label);

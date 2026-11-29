@@ -132,7 +132,10 @@ class RootPromptTest(unittest.TestCase):
         self.emit("root.resolved", {"id": "r1", "ok": True})
         self.assertIsNone(self.guard.dialog)
         self.emit("root.ask", dict(ASK, id="r2", expires_at=1))
-        self.guard.dialog._check_expiry()
+        # Déjà expirée : sur une machine chargée, la minuterie d'une seconde peut l'avoir
+        # fermée pendant emit() ; sinon on la fait passer tout de suite.
+        if self.guard.dialog is not None:
+            self.guard.dialog._check_expiry()
         flush()
         self.assertIsNone(self.guard.dialog)
 
