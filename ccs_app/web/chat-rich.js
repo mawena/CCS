@@ -96,7 +96,7 @@ function load(node, where, ctx, fallback) {
 // Élément de la visionneuse pour un média du chat : l'adresse déjà chargée si possible (pas de
 // seconde lecture), le chemin pour « Télécharger » et « Ouvrir dans Fichiers ».
 const ITEMS = new WeakMap();                        // img / video → { where, label }
-function viewItem(node) {
+export function viewItem(node) {
   const { where, label } = ITEMS.get(node) || {};
   const src = node.getAttribute("src") || where?.url || "";
   return { name: label && !/\s/.test(label) ? label : undefined, src: src || undefined, path: where?.path,

@@ -3,9 +3,20 @@
 // (push forcé gardé par une confirmation), derniers commits par pages de 50. Volet ouvert depuis
 // le chat (bouton « Git ») et depuis l'écran Projet ; les méthodes `git.*` sont dans bridge_git.py.
 import { ago, clear, confirmSheet, el, emptyState, loading, toast } from "./dom.js";
+import { openViewer } from "./viewer.js";
 
 const MARKS = { M: "modifié", T: "type changé", A: "ajouté", D: "supprimé", R: "renommé", C: "copié", U: "en conflit", "?": "non suivi" };
 const markClass = (c) => (c === "?" ? "q" : c);
+
+// Diff de git.diff pour la visionneuse : en-têtes de blocs puis lignes numérotées avant/après.
+export function diffItem(path, d) {
+  const lines = [];
+  for (const h of d.hunks || []) {
+    lines.push({ t: "@", s: h.header });
+    for (const l of h.lines) lines.push({ t: l.kind === "+" || l.kind === "-" ? l.kind : " ", s: l.text, a: l.old_no ?? null, b: l.new_no ?? null });
+  }
+  return { kind: "diff", name: path.split("/").pop(), lines };
+}
 
 export class GitPanel {
   constructor(container, api, cwd) {
@@ -224,6 +235,8 @@ export class GitPanel {
       }
     });
     if (d.truncated) box.append(el("p", { class: "subtle" }, "Diff tronqué : seules les premières lignes sont montrées."));
+    box.append(el("div", { class: "row" }, this.btn("Agrandir", () => openViewer([diffItem(f.path, d)]),
+      { cls: "flat", aria: `Agrandir le diff de ${f.path}` })));
     return box;
   }
 

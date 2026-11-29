@@ -401,6 +401,13 @@ a.button.portier[hidden] { display: none; }
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .file-tile .mark { position: absolute; top: 6px; left: 6px; }
 .file-tile .tree-more { position: absolute; top: 2px; right: 2px; width: 36px; min-width: 36px; min-height: 36px; }
+/* Vignettes (files-thumbs.js) : l'icône tient la place jusqu'au chargement. */
+.file-thumb { display: inline-grid; place-items: center; flex: none; overflow: hidden; border-radius: 4px; }
+.tree-row .file-thumb.ready { width: 22px; height: 22px; }
+.tile-main .file-thumb { width: 40px; height: 40px; }
+.tile-main .file-thumb > .ico { width: 40px; height: 40px; }
+.tile-main .file-thumb.ready { width: 100%; max-width: 132px; height: 84px; border-radius: 8px; background: var(--soft); }
+.file-thumb-media { width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; }
 @media (hover: hover) {
   .file-tile .tree-more { opacity: 0; }
   .file-tile:hover .tree-more, .file-tile .tree-more:focus-visible { opacity: 1; }

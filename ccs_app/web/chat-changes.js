@@ -2,6 +2,7 @@
 // fichier, retour à l'état d'avant un message. Toute écriture passe par une carte de confirmation.
 import { clear, confirmSheet, el, emptyState, errorState, loading, toast } from "./dom.js";
 import { diffBlock, parseUnified, statBadges } from "./chat-diff.js";
+import { openViewer } from "./viewer.js";
 
 const KINDS = { created: "créé", deleted: "supprimé", modified: "modifié" };
 
@@ -63,6 +64,8 @@ export class ChangesPanel {
       f.too_big ? el("p", { class: "subtle" }, "Fichier trop gros pour être montré")
         : f.binary ? el("p", { class: "subtle" }, "Fichier binaire : pas de diff.") : diffBlock(lines),
       el("div", { class: "tool-actions" },
+        lines.length ? el("button", { type: "button", class: "small", title: "Ouvrir le diff dans la visionneuse",
+          onclick: () => openViewer([{ kind: "diff", name, lines }]) }, "Voir en grand") : null,
         f.kind === "deleted" ? null : el("button", { type: "button", class: "small", onclick: () => this.actions.openFile?.(f.path) }, "Ouvrir le fichier"),
         el("button", { type: "button", class: "small danger", onclick: () => this.undo(f) }, "Annuler ce fichier")));
     return card;
