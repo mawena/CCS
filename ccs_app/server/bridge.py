@@ -305,7 +305,7 @@ class Bridge:
         return {"ok": getattr(res, "returncode", 1) == 0}
 
     async def accounts_remove(self, _conn, params):
-        """Supprime un profil (jamais l'actif) ; la synchro l'efface aussi des autres machines."""
+        """Supprime un profil (l'actif aussi : `ccs remove` bascule ou déconnecte) ; la synchro l'efface aussi des autres machines."""
         name = params.get("name")
         profiles = await asyncio.to_thread(core.list_profiles)
         if name not in [p.name for p in profiles]:

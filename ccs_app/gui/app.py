@@ -575,7 +575,9 @@ class Window(Adw.ApplicationWindow):
     def delete(self, name):
         d = Adw.AlertDialog(heading=f"Supprimer le profil « {name} » ?",
                             body="Le compte n'est pas déconnecté chez Anthropic, "
-                                 "mais il faudra le rajouter pour l'utiliser ici.")
+                                 "mais il faudra le rajouter pour l'utiliser ici. "
+                                 "Si c'est le compte actif, CCS bascule sur un autre compte, "
+                                 "ou déconnecte Claude Code si c'est le dernier.")
         d.add_response("cancel", "Annuler")
         d.add_response("delete", "Supprimer")
         d.set_response_appearance("delete", Adw.ResponseAppearance.DESTRUCTIVE)
