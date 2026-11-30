@@ -1,3 +1,10 @@
+ccs (1.26.0) noble; urgency=medium
+
+  * Retirer un compte meme actif, meme le dernier : bascule sur un autre
+    compte, ou deconnexion locale de Claude Code.
+
+ -- Charles GAMLIGO <gamligocharles3@gmail.com>  Sun, 06 Dec 2026 04:00:00 +0100
+
 ccs (1.25.0) noble; urgency=medium
 
   * Web : galerie de la conversation, vignettes dans Fichiers, diff, recherche

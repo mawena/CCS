@@ -5,6 +5,12 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnage
 
 ## [Non publié]
 
+## [1.26.0] — 2026-11-30
+
+### Modifié
+
+- **Retirer n'importe quel compte**, même l'actif, même le dernier (`ccs remove`, web, bureau) : CCS bascule d'abord sur un autre compte connecté ; s'il n'en reste aucun, il déconnecte Claude Code localement (sans révoquer le jeton, serveurs MCP gardés).
+
 ## [1.25.0] — 2026-11-29
 
 ### Ajouté
