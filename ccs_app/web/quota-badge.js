@@ -1,5 +1,6 @@
 // Indicateur du quota dans la barre du haut, à droite de « Déconnexion » : % de la session 5 h et
-// de la semaine du compte actif, coloré selon le niveau, et le nombre de travaux distants en cours.
+// de la semaine du compte actif, chacun avec un anneau de progression coloré selon son niveau (comme
+// l'indicateur de la version bureau), et le nombre de travaux distants en cours.
 // Un seul appel léger (« quota.brief » lit l'état du démon) par minute, seulement page visible.
 // Un toucher ouvre le tableau de bord du quota.
 import { clear, el } from "./dom.js";
@@ -18,7 +19,12 @@ export function badgeParts(brief, limit = 80) {
   const full = [s !== null ? `5 h ${s} %` : "", w !== null ? `sem. ${w} %` : ""].filter(Boolean).join(" · ");
   const tip = [s !== null ? `Session 5 h : ${s} %` : "", w !== null ? `Semaine (${brief.week.label}) : ${w} %` : "",
     jobs ? `${jobs} travail(s) distant(s) en cours` : "", brief?.account ? `Compte : ${brief.account}` : ""].filter(Boolean).join("\n");
-  return { full, short: top !== null ? `${top} %` : "", jobs, level: top !== null ? level(top, limit) : "ok", tip };
+  const rings = [s !== null ? { label: "5 h", percent: s } : null, w !== null ? { label: "sem.", percent: w } : null]
+    .filter(Boolean).map((r) => ({ ...r, level: level(r.percent, limit), top: r.percent === top }));
+  // Sur téléphone, un seul anneau (le plus haut) reste visible.
+  const first = rings.find((r) => r.top);
+  rings.forEach((r) => { r.top = r === first; });
+  return { full, short: top !== null ? `${top} %` : "", jobs, level: top !== null ? level(top, limit) : "ok", tip, rings };
 }
 
 export class QuotaBadge {
@@ -72,8 +78,9 @@ export class QuotaBadge {
     a.title = p.tip;
     a.setAttribute("aria-label", `Quota : ${p.tip.replaceAll("\n", ", ")}. Ouvrir le tableau de bord.`);
     clear(a).append(
-      p.full ? el("span", { class: "qb-full" }, p.full) : "",
-      p.short ? el("span", { class: "qb-short" }, p.short) : "",
+      ...p.rings.map((r) => el("span", { class: `qb-item ${r.level}${r.top ? " top" : ""}` },
+        el("span", { class: "qb-ring", style: `--p:${Math.max(0, Math.min(100, r.percent))}`, "aria-hidden": "true" }),
+        el("span", { class: "qb-label" }, `${r.label} `), `${r.percent} %`)),
       p.jobs ? el("span", { class: "qb-jobs" }, `⇅ ${p.jobs}`) : "");
   }
 }
