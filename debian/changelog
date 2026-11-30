@@ -1,3 +1,9 @@
+ccs (1.27.0) noble; urgency=medium
+
+  * Indicateur du quota web : anneau de progression comme sur le bureau.
+
+ -- Charles GAMLIGO <gamligocharles3@gmail.com>  Sun, 06 Dec 2026 05:00:00 +0100
+
 ccs (1.26.0) noble; urgency=medium
 
   * Retirer un compte meme actif, meme le dernier : bascule sur un autre

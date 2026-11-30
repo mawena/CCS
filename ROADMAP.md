@@ -301,3 +301,7 @@ projets et conversations ; les onglets de plusieurs machines restent ouverts cô
 - [x] 1. `ccs remove` du compte actif : bascule, ou déconnexion locale si c'est le dernier
 - [x] 2. Web et bureau : « Supprimer » sur le compte actif, confirmation adaptée
 - [x] 3. Release 1.26.0 et installation partout
+
+## Phase 62 — Anneau du quota (web)
+- [x] 1. Indicateur à droite de « Déconnexion » : anneau de progression comme sur le bureau
+- [x] 2. Release 1.27.0 et installation partout

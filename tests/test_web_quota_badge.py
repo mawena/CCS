@@ -53,6 +53,8 @@ out = { p: M.badgeParts(b), none: M.badgeParts({ session: null, week: null, jobs
         self.assertEqual((out["none"], out["err"]), (None, None))
         self.assertEqual((out["jobsOnly"]["short"], out["jobsOnly"]["level"]), ("", "ok"))
         self.assertEqual(out["low"], "ok")
+        self.assertEqual([(r["label"], r["percent"], r["level"], r["top"]) for r in p["rings"]],
+                         [("5 h", 72, "warn", False), ("sem.", 91, "danger", True)])
 
     def test_badge_goes_after_logout_refreshes_only_when_visible_and_stops(self):
         out = run(r"""
@@ -77,7 +79,7 @@ out = { first, hiddenCalls, second, calls, stopped: a.hidden };
         self.assertEqual(out["first"]["order"], ["logout", "quota-badge", "after"])
         self.assertEqual(out["first"]["cls"], "quota-badge ok")
         self.assertEqual(out["first"]["href"], "#/quota")
-        self.assertEqual(out["first"]["text"], "5 h 50 %50 %")
+        self.assertEqual(out["first"]["text"], "5 h 50 %")
         self.assertFalse(out["first"]["hidden"])
         self.assertEqual(out["hiddenCalls"], 1)
         self.assertEqual(out["second"]["cls"], "quota-badge danger")
