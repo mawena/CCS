@@ -338,10 +338,38 @@ cmd_next() {
 cmd_rm() {
   local name="${1:-}"; [[ -n "$name" ]] || die "usage : ccs remove <nom>"
   [[ -d "$STORE/$name" ]] || die "profil inconnu : $name"
-  [[ "$(active_profile)" != "$name" ]] || die "'$name' est le compte actif ; bascule d'abord sur un autre"
+  local after=""
+  if [[ "$(active_profile)" == "$name" ]]; then
+    after="$(leave_active "$name")" || exit 1
+  fi
   "$CA" accounts-bury "$name" 2>/dev/null || true   # la synchro l'effacera aussi ailleurs
   rm -rf -- "${STORE:?}/$name"
   echo "profil '$name' supprimé (le compte reste valide côté Anthropic)"
+  [[ -z "$after" ]] || echo "$after"
+}
+
+# Avant de supprimer le compte actif : bascule sur le profil suivant encore connecté ;
+# s'il n'y en a pas (dernier compte), déconnecte Claude Code sur cette machine, sans
+# révoquer le jeton (pas de 'claude auth logout'). Imprime ce qui a été fait.
+leave_active() {
+  local name="$1" cand
+  local -a all
+  mapfile -t all < <(profiles)
+  for cand in "${all[@]}"; do
+    [[ "$cand" != "$name" ]] && has_token "$STORE/$cand/oauth.json" || continue
+    cmd_use "$cand" >/dev/null || return 1
+    echo "basculé sur '$cand' : $(describe "$cand")"
+    return 0
+  done
+  lock_store
+  if [[ -f "$CREDS" ]]; then
+    jq 'del(.claudeAiOauth, .organizationUuid)' "$CREDS" | atomic_write "$CREDS"
+  fi
+  if [[ -f "$GLOBAL" ]]; then
+    jq 'del(.oauthAccount)' "$GLOBAL" | atomic_write "$GLOBAL"
+  fi
+  unlock_store
+  echo "plus aucun compte connecté dans Claude Code : 'ccs add <nom>' pour en ajouter un"
 }
 
 cmd_rename() {
@@ -374,7 +402,7 @@ ${c_bold}ccs${c_off} — Claude Code partout : appareils, machines et comptes
                            opts : --email <adresse>  --console  --sso
   ccs current              affiche le profil actif
   ccs rename <a> <b>       renomme un profil
-  ccs remove <nom>         supprime un profil
+  ccs remove <nom>         supprime un profil (le compte actif : bascule, ou déconnexion si c'est le dernier)
   ccs best [--show]        bascule sur le meilleur compte maintenant (--show : sans basculer)
   ccs status               compte actif, prévision, meilleur compte, capacité restante
   ccs usage                affiche l'usage (session / semaine) de TOUS les comptes

@@ -52,8 +52,23 @@ out="$("$CCS" perso)"; expect "$out" "basculé sur 'perso'"
 
 out="$("$CCS" next)"; expect "$out" "basculé sur 'pro'"
 [[ "$("$CCS" current)" == pro ]] || fail "current"
-out="$("$CCS" rm pro 2>&1 || true)"; expect "$out" "compte actif"
-"$CCS" perso >/dev/null
+# Supprimer le compte actif : bascule sur un autre, puis le dernier déconnecte Claude Code.
+cp -r "$HOME/.claude-accounts/pro" "$T/pro-copie"
+out="$("$CCS" rm pro)"; expect "$out" "basculé sur 'perso'"
+[[ "$("$CCS" current)" == perso ]] || fail "pas de bascule après suppression du compte actif"
+[[ ! -d "$HOME/.claude-accounts/pro" ]] || fail "profil actif non supprimé"
+out="$("$CCS" rm perso)"; expect "$out" "plus aucun compte connecté"
+[[ "$(jq -r '.claudeAiOauth // "vide"' "$c")" == vide ]] || fail "jeton du dernier compte resté"
+[[ "$(jq -c .mcpOAuth "$c")" == '{"x":1}' ]] || fail "mcpOAuth perdu à la déconnexion"
+[[ "$(jq -r '.oauthAccount // "vide"' "$HOME/.claude.json")" == vide ]] || fail "oauthAccount resté"
+[[ "$(jq -r .numStartups "$HOME/.claude.json")" == 5 ]] || fail "~/.claude.json abîmé à la déconnexion"
+# On remet les deux comptes pour la suite (A connecté, B en profil).
+rm -f "$HOME/.claude-accounts/.supprimes.json"
+cp -r "$T/pro-copie" "$HOME/.claude-accounts/pro"
+jq '.claudeAiOauth={"accessToken":"A1","refreshToken":"R1","subscriptionType":"pro"}|.organizationUuid="orgA"' "$c" >"$c.t" && mv "$c.t" "$c"
+g="$HOME/.claude.json"
+jq '.oauthAccount={"accountUuid":"uA","organizationUuid":"orgA","emailAddress":"a@x.com","organizationName":"OrgA"}' "$g" >"$g.t" && mv "$g.t" "$g"
+"$CCS" save perso >/dev/null
 out="$("$CCS" rename pro travail)"; expect "$out" "'pro' → 'travail'"
 out="$("$CCS" rm travail)"; expect "$out" "supprimé"
 

@@ -296,3 +296,8 @@ projets et conversations ; les onglets de plusieurs machines restent ouverts cô
 - [x] 5. Notifications plus fines, tableau de bord et indicateur du quota
 - [x] 6. Applis mobiles : visionneuse native, renommage des projets, partage vers CCS
 - [x] 7. Release 1.25.0 et installation partout
+
+## Phase 61 — Retirer n'importe quel compte
+- [x] 1. `ccs remove` du compte actif : bascule, ou déconnexion locale si c'est le dernier
+- [x] 2. Web et bureau : « Supprimer » sur le compte actif, confirmation adaptée
+- [x] 3. Release 1.26.0 et installation partout
