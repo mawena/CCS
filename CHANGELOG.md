@@ -5,6 +5,12 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnage
 
 ## [Non publié]
 
+## [1.27.0] — 2026-11-30
+
+### Modifié
+
+- **Indicateur du quota (web)** à droite de « Déconnexion » : un anneau de progression coloré par niveau pour la session 5 h et la semaine, comme sur le bureau ; un seul anneau (le plus haut) sur téléphone.
+
 ## [1.26.0] — 2026-11-30
 
 ### Modifié
