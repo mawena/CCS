@@ -73,7 +73,8 @@ export function mountHome(root, api) {
 
   async function removeAccount(card, button) {
     if (!await confirmSheet({ title: `Supprimer « ${card.name} » ?`, danger: true, confirm: "Supprimer",
-      body: "Le compte disparaît de CCS sur toutes les machines. Il reste valide chez Anthropic : « ccs add » le remet." })) return;
+      body: (card.active ? "C'est le compte actif : CCS bascule sur un autre compte, ou déconnecte Claude Code si c'est le dernier. " : "")
+        + "Le compte disparaît de CCS sur toutes les machines. Il reste valide chez Anthropic : « ccs add » le remet." })) return;
     await busy(button, async () => {
       try {
         await api.call("accounts.remove", { name: card.name });
@@ -105,11 +106,9 @@ export function mountHome(root, api) {
       d.addEventListener("toggle", () => { if (d.open) opened.add(c.name); else opened.delete(c.name); });
       card.append(d);
     }
-    if (!c.active) {
-      card.append(el("div", { class: "account-actions" },
-        el("button", { onclick: (e) => switchTo(c, e.currentTarget) }, "Basculer sur ce compte"),
-        el("button", { class: "danger", onclick: (e) => removeAccount(c, e.currentTarget) }, "Supprimer")));
-    }
+    card.append(el("div", { class: "account-actions" },
+      c.active ? null : el("button", { onclick: (e) => switchTo(c, e.currentTarget) }, "Basculer sur ce compte"),
+      el("button", { class: "danger", onclick: (e) => removeAccount(c, e.currentTarget) }, "Supprimer")));
     card.style.setProperty("--account", c.color);
     return card;
   }

@@ -1423,7 +1423,7 @@ make deb                  # construit dist/ccs_<version>_all.deb
 | `ccs shortcuts [status\|on\|off\|set]` | Raccourcis clavier globaux (GNOME) : état, activer, retirer, changer |
 | `… --notify` | Avec `ccs <nom>`, `ccs use`, `ccs next`, `ccs best`, `ccs pause`, `ccs quiet` : résultat aussi en notification (option des raccourcis clavier) |
 | `ccs save <nom>` / `ccs add <nom>` | Enregistre le compte connecté / connecte un nouveau compte |
-| `ccs rename <a> <b>` / `ccs remove <nom>` | Renomme / supprime un profil |
+| `ccs rename <a> <b>` / `ccs remove <nom>` | Renomme / supprime un profil (le compte actif aussi : bascule sur un autre, ou déconnexion si c'est le dernier) |
 | `ccs task` | File de tâches pour Claude : liste ; `add "<message>" [-C dossier] [--model m] [--rights read\|edit\|all] [--when quota\|night\|HH:MM] [--provider nom]`, `show <id>`, `cancel <id>`, `remove <id>` |
 | `ccs provider [list\|show\|models\|key\|test] [nom]` | Autres fournisseurs de modèles (OpenRouter, DeepSeek…) : liste, détail, catalogue, clé (600), essai |
 | `ccs budget [<dossier> <montant>\|aucun]` | Budgets hebdomadaires par projet : état, définition (en dollars, équivalent API) ou retrait |
