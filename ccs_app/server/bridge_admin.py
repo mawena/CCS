@@ -151,7 +151,6 @@ class AdminApi:
             "phone.qr": self.phone_qr,
             "apikey.state": self.apikey_state, "apikey.set": self.apikey_set,
             "apikey.remove": self.apikey_remove, "apikey.test": self.apikey_test,
-            "apikey.fallback": self.apikey_fallback,
         })
 
     # ---- profil API Anthropic ----------------------------------------------------------
@@ -173,14 +172,6 @@ class AdminApi:
 
     async def apikey_test(self, _conn, _params):
         return await asyncio.to_thread(api_key.test, self._urlopen)
-
-    async def apikey_fallback(self, _conn, params):
-        on = params.get("on")
-        if not isinstance(on, bool):
-            raise rpc.RpcError("invalide", "« on » doit valoir vrai ou faux.")
-        if on and not (await asyncio.to_thread(api_key.state))["configured"]:
-            raise rpc.RpcError("invalide", "Enregistre d'abord une clé d'API.")
-        return await asyncio.to_thread(api_key.set_fallback, on)
 
     # ---- comptes ---------------------------------------------------------------------
 

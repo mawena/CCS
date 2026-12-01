@@ -4,7 +4,7 @@ import os
 import stat
 import urllib.error
 
-from ccs_app import api_key, settings
+from ccs_app import api_key
 from tests.helpers import HomeTestCase
 
 KEY = "sk-ant-api03-" + "x" * 30 + "abcd"
@@ -29,7 +29,7 @@ class ApiKeyTest(HomeTestCase):
         self.assertFalse(s["configured"])
         self.assertEqual(s["hint"], "")
         self.assertIsNone(s["problem"])
-        self.assertFalse(s["fallback"])
+        self.assertNotIn("fallback", s)
 
     def test_save_masks_and_protects(self):
         s = api_key.save("  " + KEY + "\n")
@@ -45,13 +45,10 @@ class ApiKeyTest(HomeTestCase):
                 api_key.save(bad)
         self.assertFalse(self.path.exists())
 
-    def test_fallback_and_remove(self):
+    def test_remove(self):
         api_key.save(KEY)
-        self.assertTrue(api_key.set_fallback(True)["fallback"])
-        self.assertEqual(settings.load_settings()["limit_resume"]["fallback"], "api")
         s = api_key.remove()
         self.assertFalse(s["configured"])
-        self.assertFalse(s["fallback"])
         self.assertFalse(self.path.exists())
         api_key.remove()  # deux fois : sans erreur
 

@@ -658,24 +658,22 @@ compris). La clé n'est jamais lue par le proxy : Claude l'envoie, le proxy la t
 seul 90 s après la dernière session qui l'utilise. `ccs provider proxy` : état ;
 `ccs provider proxy stop` : l'arrêter. Journal : `~/.cache/ccs/openai-proxy.log`.
 
-### API Anthropic en secours
+### Profil « API Anthropic » (sans session)
 
 Le fournisseur `api` utilise l'API Anthropic directe (vrais modèles Claude, facturés à l'usage ou
 sur les crédits API de l'organisation). Clé à créer sur console.anthropic.com, puis
 `ccs provider key api` (fichier `~/.config/anthropic/cle`, droits 600).
 
-**Profil « API Anthropic »** : la clé se gère aussi comme un compte, depuis la carte « API
-Anthropic » sous les comptes (web, bureau, Android, iPhone) : coller une clé (`sk-ant-…`) pour
-l'ajouter ou la remplacer, « Tester la clé » (une requête d'un seul jeton), interrupteur du
-secours, lien vers la Console, « Supprimer » (coupe aussi le secours). Seuls les 4 derniers
+La clé se gère comme un profil, depuis la carte « API Anthropic » sous les comptes (web, bureau,
+Android, iPhone) : coller une clé (`sk-ant-…`) pour l'ajouter ou la remplacer, « Tester la clé »
+(une requête d'un seul jeton), lien vers la Console, « Supprimer ». Seuls les 4 derniers
 caractères de la clé sont affichés. Méthodes du pont : `apikey.state`, `apikey.set`,
-`apikey.test`, `apikey.fallback`, `apikey.remove`.
+`apikey.test`, `apikey.remove`.
 
-Réglage « Aucun compte libre : continuer sur » (web, « Chat et sessions »), clé
-`limit_resume.fallback` : `"api"`. Quand une conversation web atteint la limite et qu'aucun compte
-Claude n'est libre, CCS la passe sur l'API et la relance aussitôt ; elle revient sur l'abonnement
-(au message suivant) dès qu'un compte se libère, après au moins 15 min sur l'API. Sans clé, CCS
-le signale et attend la levée comme avant.
+Ce profil n'a pas de session : il entre dans la bascule habituelle. Quand une conversation web
+atteint la limite et qu'aucun compte Claude n'est libre, CCS la passe d'office sur l'API (si une
+clé est enregistrée) et la relance ; dès qu'un compte à session se libère (contrôle chaque minute),
+elle revient dessus. Sans clé, CCS attend la levée de la limite comme avant.
 
 ## Raccourcis clavier
 

@@ -1,4 +1,7 @@
-"""Profil « API Anthropic » : la clé du fournisseur `api` et le secours après une limite.
+"""Profil « API Anthropic » : la clé du fournisseur `api`, profil sans session.
+
+Quand aucun compte Claude n'est libre, les chats passent d'office sur ce profil (si la clé est
+là), et reviennent sur un compte dès qu'il se libère (`server/bridge_chat.py`).
 
 Partagé par le pont (web, téléphones) et le bureau. La clé n'est jamais renvoyée : seulement
 ses 4 derniers caractères. L'essai envoie une requête d'un seul jeton à l'API (quelques
@@ -10,7 +13,7 @@ import os
 import urllib.error
 import urllib.request
 
-from . import providers, settings
+from . import providers
 
 NAME = "api"
 PREFIX = "sk-ant-"
@@ -31,20 +34,15 @@ def _read_key():
         return ""
 
 
-def _fallback_on(cfg=None):
-    cfg = cfg if cfg is not None else settings.load_settings()
-    return (cfg.get("limit_resume") or {}).get("fallback") == NAME
-
-
 def state():
-    """{configured, hint, problem, fallback, console} ; `hint` : « …abcd » ou ""."""
+    """{configured, hint, problem, console} ; `hint` : « …abcd » ou ""."""
     p = _provider()
     problem = providers.key_problem(p)
     key = _read_key() if problem is None else ""
     return {"name": NAME, "label": p.label, "configured": problem is None,
             "hint": f"…{key[-4:]}" if len(key) >= 8 else "",
             "problem": None if problem is None or not os.path.exists(p.key_path()) else problem,
-            "fallback": _fallback_on(), "console": CONSOLE_URL}
+            "console": CONSOLE_URL}
 
 
 def save(text):
@@ -57,19 +55,11 @@ def save(text):
 
 
 def remove():
-    """Efface la clé et coupe le secours (il ne marcherait plus)."""
+    """Efface la clé : le profil API ne prend plus le relais."""
     try:
         os.remove(_provider().key_path())
     except FileNotFoundError:
         pass
-    set_fallback(False)
-    return state()
-
-
-def set_fallback(on):
-    cfg = settings.load_settings()
-    cfg.setdefault("limit_resume", {})["fallback"] = NAME if on else ""
-    settings.save_settings(cfg)
     return state()
 
 

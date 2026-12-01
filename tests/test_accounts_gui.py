@@ -72,14 +72,11 @@ class AccountsPageTest(HomeTestCase):
         page = self.page({"accounts": []})
         self.assertIs(page.list.get_last_child(), page.api)
         self.assertEqual(page.api.status.get_label(), "Aucune clé")
-        self.assertFalse(page.api.switch.get_sensitive())
         api_key.save("sk-ant-test-0123456789abcd")
-        api_key.set_fallback(True)
         page.render({"accounts": []}, FakeStore())
         self.assertEqual(page.api.status.get_label(), "Clé …abcd")
         self.assertEqual(page.api.save_btn.get_label(), "Remplacer")
-        self.assertTrue(page.api.switch.get_active())
-        self.assertTrue(page.api.switch.get_sensitive())
+        self.assertFalse(hasattr(page.api, "switch"))
 
 
 

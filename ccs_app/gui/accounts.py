@@ -340,7 +340,7 @@ class AccountsPage(Gtk.ScrolledWindow):
 
 
 class ApiCard(Gtk.Box):
-    """Profil « API Anthropic » : clé (ajout, remplacement, essai, suppression) et secours."""
+    """Profil « API Anthropic » : clé (ajout, remplacement, essai, suppression), profil sans session."""
 
     def __init__(self, window):
         super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=10, css_classes=["ccs-card"])
@@ -352,7 +352,7 @@ class ApiCard(Gtk.Box):
         self.status = Gtk.Label(xalign=1, css_classes=["caption", "dim-label"])
         head.append(self.status)
         self.append(head)
-        self.append(caption("Facturée à l'usage. Prend le relais quand aucun compte n'a de place."))
+        self.append(caption("Sans session, facturée à l'usage : prend le relais quand tous les comptes sont pleins, rend la main dès qu'un compte se libère."))
         self.problem = caption("", error=True)
         self.append(self.problem)
         row = Gtk.Box(spacing=8)
@@ -364,13 +364,6 @@ class ApiCard(Gtk.Box):
         row.append(self.entry)
         row.append(self.save_btn)
         self.append(row)
-        fb = Gtk.Box(spacing=8)
-        fb.append(Gtk.Label(label="Basculer sur l'API quand les comptes sont pleins", xalign=0,
-                            hexpand=True, wrap=True))
-        self.switch = Gtk.Switch(valign=Gtk.Align.CENTER)
-        self.switch_handler = self.switch.connect("notify::active", self.on_switch)
-        fb.append(self.switch)
-        self.append(fb)
         actions = Gtk.Box(spacing=8, homogeneous=True)
         self.test_btn = Gtk.Button(label="Tester la clé")
         self.test_btn.connect("clicked", lambda *_: self.run(api_key.test, lambda r: r["text"]))
@@ -387,15 +380,12 @@ class ApiCard(Gtk.Box):
         try:
             s = s or api_key.state()
         except Exception as e:  # une config illisible ne doit pas casser la page
-            s = {"configured": False, "hint": "", "problem": str(e), "fallback": False}
+            s = {"configured": False, "hint": "", "problem": str(e)}
         self.status.set_label(f"Clé {s['hint']}" if s["configured"] else "Aucune clé")
         self.problem.set_label(s.get("problem") or "")
         self.problem.set_visible(bool(s.get("problem")))
         self.save_btn.set_label("Remplacer" if s["configured"] else "Enregistrer")
-        self.switch.handler_block(self.switch_handler)
-        self.switch.set_active(bool(s.get("fallback")))
-        self.switch.handler_unblock(self.switch_handler)
-        for w in (self.switch, self.test_btn, self.remove_btn):
+        for w in (self.test_btn, self.remove_btn):
             w.set_sensitive(bool(s["configured"]) and not self.busy)
         self.save_btn.set_sensitive(not self.busy)
         return self
@@ -403,7 +393,7 @@ class ApiCard(Gtk.Box):
     def run(self, work, message=None):
         """work() hors de l'interface ; ValueError → toast ; sinon re-rendu (et message)."""
         self.busy = True
-        for w in (self.save_btn, self.switch, self.test_btn, self.remove_btn):
+        for w in (self.save_btn, self.test_btn, self.remove_btn):
             w.set_sensitive(False)
 
         def safe():
@@ -428,14 +418,9 @@ class ApiCard(Gtk.Box):
         self.entry.set_text("")
         self.run(lambda: api_key.save(key), lambda _s: "Clé enregistrée.")
 
-    def on_switch(self, sw, _p):
-        on = sw.get_active()
-        self.run(lambda: api_key.set_fallback(on),
-                 lambda _s: "Secours par l'API activé." if on else "Secours par l'API coupé.")
-
     def ask_remove(self):
         d = Adw.AlertDialog(heading="Supprimer la clé d'API ?",
-                            body="Le secours par l'API sera coupé. La clé reste valable sur la Console.")
+                            body="L'API ne prendra plus le relais. La clé reste valable sur la Console.")
         d.add_response("cancel", "Annuler")
         d.add_response("delete", "Supprimer")
         d.set_response_appearance("delete", Adw.ResponseAppearance.DESTRUCTIVE)
