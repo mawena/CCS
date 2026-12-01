@@ -5,6 +5,10 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnage
 
 ## [Non publié]
 
+### Ajouté
+
+- **Avancement des sessions** (réglage `chat.progress`, activé par défaut, web et bureau) : Claude annonce le % de sa tâche et du travail global par `ccs chat avancement <tâche> <global> "<libellé>"` ; la liste « En cours » (web) affiche les deux barres et le libellé. Sans annonce, la liste de tâches (TodoWrite) donne le % de la tâche. `chat.list` renvoie `progress`.
+
 ## [1.29.0] — 2026-12-01
 
 ### Ajouté

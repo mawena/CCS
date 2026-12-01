@@ -445,6 +445,21 @@ export function mountSessions(root, api, ctx = {}) {
     };
   }
 
+  // Avancement annoncé par Claude (`ccs chat avancement`) ou tiré de sa liste de tâches.
+  function progressBar(name, value) {
+    const fill = el("span");
+    fill.style.width = `${value}%`;                        // propriété CSSOM : permise par la CSP
+    return el("span", { class: "run-progress-item", title: `${name} : ${value} %` },
+      `${name} ${value} %`, el("span", { class: "run-bar", "aria-hidden": "true" }, fill));
+  }
+  function progressView(p) {
+    if (!p || typeof p.task !== "number") return null;
+    return el("span", { class: "run-progress" },
+      progressBar("Tâche", p.task),
+      typeof p.overall === "number" ? progressBar("Global", p.overall) : null,
+      p.label ? el("span", { class: "run-progress-label subtle" }, p.label) : null);
+  }
+
   function renderRunning() {
     clear(running);
     running.hidden = !tabs.size;
@@ -464,7 +479,8 @@ export function mountSessions(root, api, ctx = {}) {
           el("span", { class: `dot ${tone}`, "aria-hidden": "true" }),
           el("span", { class: "grow run-text" }, el("strong", {}, (t.term ? "▸ " : "") + t.title),
             el("span", { class: "subtle" }, t.m !== P ? el("span", { class: "run-machine" }, machineLabel(t.m)) : null,
-              `${label} · ${base(t.cwd) || ""}`))),
+              `${label} · ${base(t.cwd) || ""}`),
+            progressView(t.progress))),
         el("button", { class: "flat run-close", "aria-label": `Fermer ${t.title}`, onclick: () => closeTab(id) }, "×")));
     }
   }
@@ -667,8 +683,10 @@ export function mountSessions(root, api, ctx = {}) {
       for (const x of r.chats || []) {
         const key = tabKey(P, c.id, x.chat_id);
         const t = tabs.get(key);
-        if (t) { if (ACTIVE.has(x.state) && x.state !== t.state) t.activeAt = Date.now(); t.state = x.state || t.state; t.sessionId = x.session_id || t.sessionId; t.path = x.path || t.path; setTitle(key, x.title); continue; }
+        if (t) { if (ACTIVE.has(x.state) && x.state !== t.state) t.activeAt = Date.now(); t.state = x.state || t.state; t.sessionId = x.session_id || t.sessionId; t.path = x.path || t.path; t.progress = x.progress || null; setTitle(key, x.title); continue; }
         addTab(c, x.chat_id, x.cwd, x.title || base(x.cwd), x.path || null, null, { state: x.state, session_id: x.session_id, options: x.options, silent: true });
+        const added = tabs.get(key);
+        if (added) added.progress = x.progress || null;
       }
     }
     try {
@@ -808,9 +826,18 @@ export function mountSessions(root, api, ctx = {}) {
       if (!t || t.term) continue;
       t.sessionId = x.session_id || t.sessionId;
       t.path = x.path || t.path;
+      t.progress = x.progress || null;
       setTitle(key, x.title);
     }
+    renderRunning();
   }, 1500); };
+  // avancement des sessions qui travaillent : relu toutes les 20 s tant qu'une session est active
+  const progressTimer = setInterval(() => {
+    if (document.hidden) return;
+    for (const c of conns.values()) {
+      if ([...tabs.values()].some((t) => !t.term && t.conn === c && ACTIVE.has(t.state))) refreshTitles(c);
+    }
+  }, 20000);
   ensureConn(P);
   const first = ctx.sub ? decodeURIComponent(ctx.sub) : "";
   if (!parseProject(P, first)) show(null);
@@ -823,6 +850,7 @@ export function mountSessions(root, api, ctx = {}) {
       for (const c of conns.values()) {
         for (const off of c.offs) off();
         clearTimeout(c.titleTimer);
+        clearInterval(progressTimer);
         c.root?.stop();
         if (c.own) c.api.close();
       }
