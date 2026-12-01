@@ -300,6 +300,23 @@ class ChatBridgeTest(unittest.IsolatedAsyncioTestCase):
         conversations.rename("tit", "Autre", path=str(journal))
         self.assertEqual(title(await c.call("chat.list")), "Autre")
 
+    async def test_list_gives_progress(self):
+        """chat.list donne l'avancement annoncé par `ccs chat avancement` ; rien si le réglage
+        chat.progress est coupé."""
+        import json
+        from unittest import mock
+        c = await self.client()
+        r = await c.call("chat.open", cwd=str(self.project), session_id="avc")
+        journal = sessions.transcript_path(str(self.project), "avc")
+        journal.parent.mkdir(parents=True, exist_ok=True)
+        use = {"type": "tool_use", "name": "Bash", "input": {"command": 'ccs chat avancement 40 10 "Étape 2"'}}
+        journal.write_text(json.dumps({"type": "assistant", "message": {"content": [use]}}) + "\n")
+        progress = lambda chats: {x["chat_id"]: x for x in chats["chats"]}[r["chat_id"]]["progress"]
+        p = progress(await c.call("chat.list"))
+        self.assertEqual((p["task"], p["overall"], p["label"]), (40, 10, "Étape 2"))
+        with mock.patch("ccs_app.avancement.setting", return_value=False):
+            self.assertIsNone(progress(await c.call("chat.list")))
+
     async def test_background_agent_steps_come_from_its_transcript(self):
         """Sous-agent de fond : la CLI ne passe pas ses étapes ; le pont les lit dans sa
         transcription et les envoie rattachées à son appel, jusqu'à sa fin, puis s'arrête."""

@@ -1121,8 +1121,19 @@ def _audio_remote_players(audio, args, action, me):
 
 
 def cmd_chat(args):
-    """Chats de CCS : `effacer` demande `/clear` à la fin du tour en cours (lancé par Claude)."""
+    """Chats de CCS : `effacer` demande `/clear` à la fin du tour en cours, `avancement` annonce
+    l'avancement de la session (lancés par Claude)."""
     from . import chat_engine
+    if args.action == "avancement":
+        from . import avancement
+        try:
+            p = avancement.parse_args(args.mots)
+        except ValueError as e:
+            print(f"Avancement : {e}.", file=sys.stderr)
+            return 2
+        overall = f", global {p['overall']} %" if p["overall"] is not None else ""
+        print(f"Avancement noté : tâche {p['task']} %{overall}.")
+        return 0
     token = (os.environ.get(chat_engine.CLEAR_TOKEN_VAR)
              or os.environ.get(chat_engine.OLD_CLEAR_TOKEN_VAR, ""))
     if not token:
@@ -1676,6 +1687,10 @@ def build_parser():
     ch = _command(sub, "chat", "chats de CCS (commandes pour Claude)")
     ch_sub = ch.add_subparsers(dest="action", required=True, metavar="<action>")
     _action(ch_sub, "clear", "effacer", help="vide la conversation (/clear) à la fin du tour en cours")
+    cha = _action(ch_sub, "progress", "avancement", help="annonce l'avancement de la session : "
+                  "% de la tâche, % global, libellé (affiché par CCS)")
+    cha.add_argument("mots", nargs="+", metavar="tâche [global] [libellé]",
+                     help="pourcentages de 0 à 100, puis un libellé court")
     ch.set_defaults(func=cmd_chat)
     from . import market_cli
     market_cli.add_parser(sub, _command, _action)

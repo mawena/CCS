@@ -62,6 +62,7 @@ const GROUPS = [
     { path: "limit_resume.enabled", label: "Relancer les conversations bloquées quand la limite est levée", type: "bool" },
     { path: "limit_resume.outside", label: "Conversation fermée hors de CCS, à la levée", type: OUTSIDE },
     { path: "chat.auto_clear", label: "Effacement automatique : Claude vide la conversation (/clear) en fin de sujet", type: "bool" },
+    { path: "chat.progress", label: "Avancement des sessions : % de la tâche et du travail global", type: "bool" },
     { path: "chat.idle_suspend_min", label: "Mise en veille d'un chat inactif (minutes, 0 = jamais)", type: "number", min: 0, max: 1440 },
     { path: "sessions.idle_hours", label: "Session inactive après (heures)", type: "number", min: 0.01, max: 720 },
   ]],

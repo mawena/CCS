@@ -692,6 +692,7 @@ class PrefsPage(Adw.PreferencesPage):
         chat.setdefault("rights", "manual")
         chat.setdefault("auto_clear", True)
         chat.setdefault("read_aloud", False)
+        chat.setdefault("progress", True)
         files.setdefault("show_ignored", False)
         files.setdefault("layout", "B")
         g = Adw.PreferencesGroup(
@@ -710,6 +711,9 @@ class PrefsPage(Adw.PreferencesPage):
         g.add(self.switch_row("Effacement automatique en fin de sujet",
                               "Claude vide la conversation (/clear) quand un sujet est fini ; "
                               "s'applique aux chats lancés ensuite", "chat", "auto_clear"))
+        g.add(self.switch_row("Avancement des sessions",
+                              "Claude annonce le % de sa tâche et du travail global, affiché dans "
+                              "la liste des sessions", "chat", "progress"))
         g.add(self.switch_row("Lire les réponses à voix haute",
                               "À la fin de chaque tour, par la voix du système (speech-dispatcher). "
                               "La dictée (bouton micro) demande faster-whisper", "chat", "read_aloud"))

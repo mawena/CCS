@@ -352,6 +352,11 @@ dans le fil garde un bouton « Voir ».
   lance `ccs chat clear` ; CCS envoie `/clear` dès la fin de son tour (jamais pendant qu'un
   sous-agent de fond tourne), et le séparateur dit « Sujet terminé : Claude a effacé la
   conversation ». Moins de contexte, donc moins de quota par message.
+- **Avancement des sessions** (réglage `chat.progress`, activé par défaut) : Claude annonce
+  où il en est avec `ccs chat avancement <tâche> <global> "<libellé>"` (pourcentages de 0 à
+  100). La liste « En cours » affiche deux barres, « Tâche » et « Global », et le libellé ;
+  sans annonce, la liste de tâches de Claude (TodoWrite) donne le % de la tâche. Relu toutes
+  les 20 s tant qu'une session travaille.
 - **Nouvelle version du serveur** (web) : une page restée ouverte pendant une mise à jour
   propose « Recharger », pour ne pas garder l'ancien code.
 - **Commande `!`** : un message qui commence par `!` lance la commande dans le dossier du
