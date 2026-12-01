@@ -240,15 +240,12 @@ if __name__ == "__main__":
         s = await self.c.call("apikey.state")
         self.assertFalse(s["configured"])
         with self.assertRaises(rpc.RpcError):
-            await self.c.call("apikey.fallback", on=True)
-        with self.assertRaises(rpc.RpcError):
             await self.c.call("apikey.set", key="pas-une-cle")
         s = await self.c.call("apikey.set", key=key)
         self.assertEqual(s["hint"], "…wxyz")
         self.assertNotIn(key, json.dumps(s))
-        self.assertTrue((await self.c.call("apikey.fallback", on=True))["fallback"])
         r = await self.c.call("apikey.test")
         self.assertTrue(r["ok"])
         self.assertEqual(self.sent[-1].get_header("X-api-key"), key)
         s = await self.c.call("apikey.remove")
-        self.assertFalse(s["configured"] or s["fallback"])
+        self.assertFalse(s["configured"])

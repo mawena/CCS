@@ -87,7 +87,8 @@ export function mountHome(root, api) {
     load();
   }
 
-  // Profil « API Anthropic » : clé collée ici (jamais réaffichée), essai, secours après une limite.
+  // Profil « API Anthropic » : clé collée ici (jamais réaffichée), essai. Profil sans session : pris d'office
+  // quand aucun compte n'est libre, quitté dès qu'un compte se libère.
   async function apiCall(method, params, button, done) {
     let r = null;
     await busy(button, async () => {
@@ -103,26 +104,17 @@ export function mountHome(root, api) {
     const save = el("button", { class: "small", onclick: async (e) => {
       if (await apiCall("apikey.set", { key: keyInput.value }, e.currentTarget, "Clé enregistrée.")) keyInput.value = "";
     } }, s.configured ? "Remplacer" : "Enregistrer");
-    const fallback = el("input", { type: "checkbox", id: "api-fallback", onchange: (e) => {
-      const box = e.currentTarget;
-      apiCall("apikey.fallback", { on: box.checked }, null,
-        box.checked ? "Secours activé : les chats passent sur l'API quand aucun compte n'est libre." : "Secours coupé.")
-        .then((r) => { if (!r) box.checked = !box.checked; });
-    } });
-    fallback.checked = s.fallback;
-    fallback.disabled = !s.configured;
     const status = s.problem
       ? el("p", { class: "account-status error", role: "alert" }, s.problem)
       : el("p", { class: `account-status ${s.configured ? "success" : "info"}` },
         s.configured ? `Clé enregistrée (${s.hint}), payée au jeton.` : "Aucune clé : colle une clé créée sur la Console Anthropic.");
     clear(apiBox).append(
       el("header", { class: "account-head" }, el("span", { class: "dot" }),
-        el("div", {}, el("h2", {}, "API Anthropic"), el("div", { class: "subtle" }, "Clé d'API, en secours des comptes Claude")),
+        el("div", {}, el("h2", {}, "API Anthropic"), el("div", { class: "subtle" }, "Profil sans session, payé au jeton")),
         s.configured ? el("span", { class: "badge plan" }, "API") : null),
       status,
       el("div", { class: "row" }, keyInput, save),
-      el("label", { class: "row", for: "api-fallback" }, fallback,
-        el("span", {}, "Quand aucun compte n'est libre, continuer les chats sur l'API")),
+      el("p", { class: "subtle" }, "Sans session : prend le relais quand tous les comptes sont à leur limite, et rend la main dès qu'un compte se libère."),
       el("div", { class: "account-actions" },
         s.configured ? el("button", { onclick: async (e) => {
           const r = await apiCall("apikey.test", {}, e.currentTarget);
@@ -131,7 +123,7 @@ export function mountHome(root, api) {
         el("a", { class: "button", href: s.console, target: "_blank", rel: "noopener" }, "Console"),
         s.configured ? el("button", { class: "danger", onclick: async (e) => {
           if (!await confirmSheet({ title: "Supprimer la clé d'API ?", danger: true, confirm: "Supprimer",
-            body: "La clé est effacée de cette machine et le secours est coupé. Elle reste valide sur la Console." })) return;
+            body: "La clé est effacée de cette machine : l'API ne prend plus le relais. Elle reste valide sur la Console." })) return;
           apiCall("apikey.remove", {}, e.currentTarget, "Clé supprimée.");
         } }, "Supprimer") : null));
   }

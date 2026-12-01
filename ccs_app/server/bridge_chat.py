@@ -62,7 +62,7 @@ _SESSION_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,127}")      # nom d'un jou
 _CHAT_ID = re.compile(r"c([0-9a-f]{1,32})-([0-9]{1,9})")
 STATE_VERSION = 1
 RESTORE_WAIT_S = 60          # attente maximale de la reprise par list/attach/open
-FALLBACK_MIN_S = 900          # au moins 15 min sur le secours avant de revenir à l'abonnement
+FALLBACK_MIN_S = 60           # profil API quitté dès qu'un compte se libère (1 min contre les relevés en retard)
 RESTORED_NOTE = "Pont relancé : « continue » envoyé."
 
 log = logging.getLogger(__name__)
@@ -711,7 +711,8 @@ class ChatHub:
             return False           # Charles a écrit depuis : on ne relance pas à sa place
         if not await asyncio.to_thread(limit_resume.fallback_ready, name):
             key = ("secours", ev.ts)
-            if key not in chat.follower.shown:
+            if key not in chat.follower.shown and await asyncio.to_thread(
+                    limit_resume.fallback_configured, name):
                 chat.follower.shown.add(key)
                 self._record(chat, events.Notice(
                     f"Secours « {name} » indisponible (clé absente ou mal protégée) : "

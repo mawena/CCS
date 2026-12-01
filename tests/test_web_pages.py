@@ -73,7 +73,7 @@ class PagesTest(unittest.TestCase):
     def test_home_api_profile(self):
         """Carte « API Anthropic » : clé en champ masqué, essai, secours, suppression confirmée."""
         src = text("home.js")
-        for rpc in ("apikey.state", "apikey.set", "apikey.test", "apikey.fallback", "apikey.remove"):
+        for rpc in ("apikey.state", "apikey.set", "apikey.test", "apikey.remove"):
             self.assertIn(f'"{rpc}"', src)
         self.assertIn('type: "password"', src)
 

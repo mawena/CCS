@@ -51,9 +51,9 @@ class LiftAtTest(HomeTestCase):
         self.assertEqual(limit_resume.plan(accounts, "perso", NOW, paused=until), until.timestamp())
 
     def test_config(self):
-        self.assertEqual(limit_resume.config({}), {"enabled": True, "outside": "notify", "fallback": None})
+        self.assertEqual(limit_resume.config({}), {"enabled": True, "outside": "notify", "fallback": "api"})
         self.assertEqual(limit_resume.config({"limit_resume": {"enabled": False, "outside": "x"}}),
-                         {"enabled": False, "outside": "notify", "fallback": None})
+                         {"enabled": False, "outside": "notify", "fallback": "api"})
 
 
 class AdvanceTest(HomeTestCase):
@@ -227,6 +227,7 @@ class BridgeChatLimitsTest(HomeTestCase):
         class Engine:
             session_id, state = SID, "idle"
             sent = []
+            options = SimpleNamespace(provider=None)
 
             def send_if_idle(self, text):
                 self.sent.append(text)
@@ -239,7 +240,8 @@ class BridgeChatLimitsTest(HomeTestCase):
         chat.engine = Engine()
         hub.chats["c1"] = chat
         limit_events.record(SID, time.time(), "perso", None, False, "planned", resume_at=time.time() + 3600)
-        with mock.patch.object(limit_resume, "advance"):
+        with mock.patch.object(limit_resume, "advance"), \
+                mock.patch.object(limit_resume, "fallback_configured", return_value=False):
             asyncio.run(hub.limits_pass())
         self.assertTrue(hub.busy())                  # le pont reste ouvert jusqu'à la relance
         self.assertEqual(chat.buf[-1]["event"]["type"], "Notice")
@@ -253,7 +255,7 @@ class BridgeChatLimitsTest(HomeTestCase):
 
 
 class FallbackTest(HomeTestCase):
-    """Secours payant (limit_resume.fallback) : bascule sur l'API, puis retour à l'abonnement."""
+    """Profil API sans session : pris d'office quand tout est plein, quitté dès qu'un compte se libère."""
 
     def _hub(self):
         from ccs_app.chat_options import ChatOptions
@@ -282,19 +284,18 @@ class FallbackTest(HomeTestCase):
         hub.chats["c1"] = chat
         return hub, chat, bridge_chat
 
-    def _pass(self, hub, fallback="api", ready=True, free=False, now=None):
-        cfg = {"limit_resume": {"enabled": True, "fallback": fallback}}
+    def _pass(self, hub, ready=True, configured=True, free=False, now=None):
+        cfg = {"limit_resume": {"enabled": True}}
         with mock.patch.object(limit_resume, "advance"), \
                 mock.patch.object(hub, "_settings", return_value=cfg), \
                 mock.patch.object(limit_resume, "fallback_ready", return_value=ready), \
+                mock.patch.object(limit_resume, "fallback_configured", return_value=configured), \
                 mock.patch.object(limit_resume, "any_usable", return_value=free):
             asyncio.run(hub.limits_pass(now))
 
-    def test_config_reads_fallback(self):
-        self.assertIsNone(limit_resume.config({})["fallback"])
-        self.assertEqual(limit_resume.config({"limit_resume": {"fallback": "api"}})["fallback"], "api")
-        self.assertIsNone(limit_resume.config({"limit_resume": {"fallback": "inconnu"}})["fallback"])
-        self.assertIsNone(limit_resume.config({"limit_resume": {"fallback": "claude"}})["fallback"])
+    def test_config_always_api(self):
+        self.assertEqual(limit_resume.config({})["fallback"], "api")
+        self.assertEqual(limit_resume.config({"limit_resume": {"fallback": "claude"}})["fallback"], "api")
 
     def test_switches_to_api_then_back(self):
         hub, chat, bridge_chat = self._hub()
@@ -305,7 +306,7 @@ class FallbackTest(HomeTestCase):
         self.assertNotIn(SID, limit_events.load_all())
         self.assertIn("continue sur « api »", chat.buf[-1]["event"]["text"])
         # compte libre trop tôt : on reste sur le secours
-        self._pass(hub, free=True, now=now + 60)
+        self._pass(hub, free=True, now=now + bridge_chat.FALLBACK_MIN_S / 2)
         self.assertEqual(chat.engine.options.provider, "api")
         # assez tard, compte libre : retour à l'abonnement
         self._pass(hub, free=True, now=now + bridge_chat.FALLBACK_MIN_S)
@@ -323,10 +324,11 @@ class FallbackTest(HomeTestCase):
         texts = [i["event"]["text"] for i in chat.buf]
         self.assertTrue(any("ccs provider key api" in t for t in texts))
 
-    def test_no_fallback_setting_keeps_waiting(self):
+    def test_no_key_waits_silently(self):
         hub, chat, _ = self._hub()
         now = time.time()
         limit_events.record(SID, now, "perso", None, False, "planned", resume_at=now + 3600)
-        self._pass(hub, fallback="", now=now)
+        self._pass(hub, ready=False, configured=False, now=now)
         self.assertEqual(chat.engine.sent, [])
+        self.assertFalse(any("ccs provider key" in i["event"].get("text", "") for i in chat.buf))
         self.assertIn("relance prévue", chat.buf[-1]["event"]["text"])
