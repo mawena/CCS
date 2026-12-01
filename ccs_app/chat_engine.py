@@ -654,6 +654,17 @@ class ChatSession:
         with self._lock:
             self._pending_cmds.extend(cmds)
 
+    def switch_provider(self, provider):
+        """Change de fournisseur (None : Claude). Processus vivant : relancé avec `--resume` au
+        prochain message, pour que la conversation continue chez l'autre fournisseur."""
+        from dataclasses import replace as _replace
+        with self._lock:
+            old = self.options
+            self.options = _replace(old, provider=provider)
+            if self.options.provider != old.provider and self._proc is not None:
+                self._relaunch_needed = True
+        return self.options.provider != old.provider
+
     def request_context(self):
         return self._control("get_context_usage")
 
