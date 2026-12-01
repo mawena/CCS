@@ -94,6 +94,22 @@ PRESETS = {
         ],
     },
 }
+# API Anthropic payante (clé de la Console, crédits API) : les vrais modèles Claude, facturés au
+# jeton hors abonnement. Sert de secours quand tous les comptes sont pleins (réglage
+# `limit_resume.fallback`). `native` : les alias (opus, sonnet, haiku) gardent leur sens.
+PRESETS["api"] = {
+    "label": "API Anthropic",
+    "base_url": "https://api.anthropic.com",
+    "key_file": "~/.config/anthropic/cle",
+    "native": True,
+    "default_model": "claude-opus-5-5",
+    "models": [
+        ["Opus 5.5 (défaut)", "claude-opus-5-5"],
+        ["Fable 5.2", "claude-fable-5-2"],
+        ["Sonnet 5.5", "claude-sonnet-5-5"],
+        ["Haiku 5.5", "claude-haiku-5-5"],
+    ],
+}
 APIS = ("anthropic", "openai")
 
 
@@ -108,6 +124,7 @@ class Provider:
     models_url: str | None = None
     api: str = "anthropic"            # « openai » : par le proxy local
     extra_body: dict | None = field(default=None, hash=False, compare=False)
+    native: bool = False              # vrais modèles Claude (API Anthropic) : alias intacts
 
     def claude_url(self):
         """Adresse donnée à claude : le service lui-même, ou le proxy local pour OpenAI."""
@@ -154,7 +171,8 @@ def _build(name, raw):
         raise ValueError(f"fournisseur « {name} » : api inconnue {api!r} ({', '.join(APIS)})")
     extra = raw.get("extra_body") if isinstance(raw.get("extra_body"), dict) else None
     return Provider(name, str(raw.get("label") or name), str(raw["base_url"]).rstrip("/"),
-                    raw.get("key_file"), default, tuple(models), raw.get("models_url"), api, extra)
+                    raw.get("key_file"), default, tuple(models), raw.get("models_url"), api, extra,
+                    bool(raw.get("native")))
 
 
 def load():
@@ -186,10 +204,13 @@ def get(name):
 
 
 def for_model(model):
-    """Fournisseur (non Claude) dont la liste contient `model`, ou None."""
+    """Fournisseur (non Claude) dont la liste contient `model`, ou None. Les fournisseurs
+    `native` (API Anthropic) sont exclus : leurs modèles sont aussi ceux de l'abonnement."""
     if not model:
         return None
     for name, provider in load().items():
+        if provider.native:
+            continue
         if model == provider.default_model or any(m == model for _, m in provider.models):
             return name
     return None
@@ -241,7 +262,7 @@ def settings(provider, model=None):
     env = {MARK: provider.name, "ANTHROPIC_BASE_URL": provider.claude_url(),
            # une clé Anthropic de l'environnement passerait avant celle du fournisseur
            "ANTHROPIC_API_KEY": ""}
-    if model:
+    if model and not provider.native:
         for var in ("ANTHROPIC_MODEL", "ANTHROPIC_DEFAULT_OPUS_MODEL", "ANTHROPIC_DEFAULT_SONNET_MODEL",
                     "ANTHROPIC_DEFAULT_HAIKU_MODEL", "CLAUDE_CODE_SUBAGENT_MODEL"):
             env[var] = model

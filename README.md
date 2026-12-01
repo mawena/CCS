@@ -246,7 +246,7 @@ avec une sauvegarde ; une ligne d'état que tu aurais déjà n'est jamais rempla
   limite » (bureau) ou « Chat et sessions » (web, téléphone), clé
   `limit_resume` de `settings.json` :
   `{"enabled": true, "outside": "notify"}` (`"resume"` pour la relance en
-  arrière-plan).
+  arrière-plan, `"fallback": "api"` pour continuer sur l'API Anthropic, voir plus bas).
 
 `ccs integration off` retire tout ce que CCS a ajouté, et seulement cela.
 
@@ -657,6 +657,18 @@ Services compatibles OpenAI (Venice…) : CCS lance à la demande un petit proxy
 compris). La clé n'est jamais lue par le proxy : Claude l'envoie, le proxy la transmet. Il s'arrête
 seul 90 s après la dernière session qui l'utilise. `ccs provider proxy` : état ;
 `ccs provider proxy stop` : l'arrêter. Journal : `~/.cache/ccs/openai-proxy.log`.
+
+### API Anthropic en secours
+
+Le fournisseur `api` utilise l'API Anthropic directe (vrais modèles Claude, facturés à l'usage ou
+sur les crédits API de l'organisation). Clé à créer sur console.anthropic.com, puis
+`ccs provider key api` (fichier `~/.config/anthropic/cle`, droits 600).
+
+Réglage « Aucun compte libre : continuer sur » (web, « Chat et sessions »), clé
+`limit_resume.fallback` : `"api"`. Quand une conversation web atteint la limite et qu'aucun compte
+Claude n'est libre, CCS la passe sur l'API et la relance aussitôt ; elle revient sur l'abonnement
+(au message suivant) dès qu'un compte se libère, après au moins 15 min sur l'API. Sans clé, CCS
+le signale et attend la levée comme avant.
 
 ## Raccourcis clavier
 

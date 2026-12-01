@@ -305,3 +305,10 @@ projets et conversations ; les onglets de plusieurs machines restent ouverts cô
 ## Phase 62 — Anneau du quota (web)
 - [x] 1. Indicateur à droite de « Déconnexion » : anneau de progression comme sur le bureau
 - [x] 2. Release 1.27.0 et installation partout
+
+## Phase 63 — API Anthropic en secours
+- [x] 1. Fournisseur natif « api » (api.anthropic.com, vrais modèles, clé `ccs provider key api`)
+- [x] 2. Réglage `limit_resume.fallback` : bascule sur l'API quand aucun compte n'est libre
+- [x] 3. Retour à l'abonnement dès qu'un compte se libère (au moins 15 min sur l'API)
+- [ ] 4. Réglage dans les applis Android et iOS
+- [x] 5. Release 1.28.0 et installation partout

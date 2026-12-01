@@ -289,6 +289,23 @@ class ChatEngineTest(EngineCase):
         self.assertIn("--resume", argv)
         self.col.wait_state("idle")
 
+    def test_switch_provider_relaunches_on_next_message(self):
+        from unittest import mock
+        from ccs_app import providers
+        patcher = mock.patch.object(providers, "key_problem", return_value=None)   # sans vraie clé
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        s = self.make(SCEN_LOCAL)
+        s.send("x")
+        self.col.wait_state("idle")
+        self.assertTrue(s.switch_provider("api"))
+        self.assertFalse(s.switch_provider("api"))                # déjà dessus
+        self.assertTrue(s.send("y"))                              # relance chez le secours
+        argv = self.wait_argvs(2)[1]
+        self.assertIn("--resume", argv)
+        self.assertIn("api.anthropic.com", argv[argv.index("--settings") + 1])
+        self.col.wait_state("idle")
+
     def test_resume_uses_session_id(self):
         s = self.make(SCEN_LOCAL, session_id="abc-123")
         s.send("x")

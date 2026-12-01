@@ -51,9 +51,9 @@ class LiftAtTest(HomeTestCase):
         self.assertEqual(limit_resume.plan(accounts, "perso", NOW, paused=until), until.timestamp())
 
     def test_config(self):
-        self.assertEqual(limit_resume.config({}), {"enabled": True, "outside": "notify"})
+        self.assertEqual(limit_resume.config({}), {"enabled": True, "outside": "notify", "fallback": None})
         self.assertEqual(limit_resume.config({"limit_resume": {"enabled": False, "outside": "x"}}),
-                         {"enabled": False, "outside": "notify"})
+                         {"enabled": False, "outside": "notify", "fallback": None})
 
 
 class AdvanceTest(HomeTestCase):
@@ -250,3 +250,83 @@ class BridgeChatLimitsTest(HomeTestCase):
             asyncio.run(hub.limits_pass())
         self.assertEqual(Engine.sent, ["continue"])
         self.assertEqual([i["event"]["type"] for i in list(chat.buf)[-2:]], ["UserSent", "Notice"])
+
+
+class FallbackTest(HomeTestCase):
+    """Secours payant (limit_resume.fallback) : bascule sur l'API, puis retour à l'abonnement."""
+
+    def _hub(self):
+        from ccs_app.chat_options import ChatOptions
+        from ccs_app.server import bridge_chat
+
+        class Engine:
+            session_id, state = SID, "idle"
+
+            def __init__(self):
+                self.options = ChatOptions()
+                self.sent = []
+
+            def switch_provider(self, provider):
+                changed = provider != self.options.provider
+                self.options = ChatOptions(provider=provider)
+                return changed
+
+            def send(self, text, images=(), uuid=None):
+                self.sent.append((text, self.options.provider))
+                return True
+
+        bridge = SimpleNamespace(busy_checks=[], close_hooks=[], tick_hooks=[], add_handlers=lambda h: None)
+        hub = bridge_chat.ChatHub(bridge)
+        chat = bridge_chat._Chat("c1", self.tmp)
+        chat.engine = Engine()
+        hub.chats["c1"] = chat
+        return hub, chat, bridge_chat
+
+    def _pass(self, hub, fallback="api", ready=True, free=False, now=None):
+        cfg = {"limit_resume": {"enabled": True, "fallback": fallback}}
+        with mock.patch.object(limit_resume, "advance"), \
+                mock.patch.object(hub, "_settings", return_value=cfg), \
+                mock.patch.object(limit_resume, "fallback_ready", return_value=ready), \
+                mock.patch.object(limit_resume, "any_usable", return_value=free):
+            asyncio.run(hub.limits_pass(now))
+
+    def test_config_reads_fallback(self):
+        self.assertIsNone(limit_resume.config({})["fallback"])
+        self.assertEqual(limit_resume.config({"limit_resume": {"fallback": "api"}})["fallback"], "api")
+        self.assertIsNone(limit_resume.config({"limit_resume": {"fallback": "inconnu"}})["fallback"])
+        self.assertIsNone(limit_resume.config({"limit_resume": {"fallback": "claude"}})["fallback"])
+
+    def test_switches_to_api_then_back(self):
+        hub, chat, bridge_chat = self._hub()
+        now = time.time()
+        limit_events.record(SID, now, "perso", None, False, "planned", resume_at=now + 3600)
+        self._pass(hub, now=now)
+        self.assertEqual(chat.engine.sent, [("continue", "api")])
+        self.assertNotIn(SID, limit_events.load_all())
+        self.assertIn("continue sur « api »", chat.buf[-1]["event"]["text"])
+        # compte libre trop tôt : on reste sur le secours
+        self._pass(hub, free=True, now=now + 60)
+        self.assertEqual(chat.engine.options.provider, "api")
+        # assez tard, compte libre : retour à l'abonnement
+        self._pass(hub, free=True, now=now + bridge_chat.FALLBACK_MIN_S)
+        self.assertIsNone(chat.engine.options.provider)
+        self.assertIsNone(chat.fallback)
+        self.assertIn("repasse sur l'abonnement", chat.buf[-1]["event"]["text"])
+
+    def test_without_key_waits_and_says_so(self):
+        hub, chat, _ = self._hub()
+        now = time.time()
+        limit_events.record(SID, now, "perso", None, False, "planned", resume_at=now + 3600)
+        self._pass(hub, ready=False, now=now)
+        self.assertEqual(chat.engine.sent, [])
+        self.assertIn(SID, limit_events.load_all())
+        texts = [i["event"]["text"] for i in chat.buf]
+        self.assertTrue(any("ccs provider key api" in t for t in texts))
+
+    def test_no_fallback_setting_keeps_waiting(self):
+        hub, chat, _ = self._hub()
+        now = time.time()
+        limit_events.record(SID, now, "perso", None, False, "planned", resume_at=now + 3600)
+        self._pass(hub, fallback="", now=now)
+        self.assertEqual(chat.engine.sent, [])
+        self.assertIn("relance prévue", chat.buf[-1]["event"]["text"])

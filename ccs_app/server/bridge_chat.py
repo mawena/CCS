@@ -62,6 +62,7 @@ _SESSION_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,127}")      # nom d'un jou
 _CHAT_ID = re.compile(r"c([0-9a-f]{1,32})-([0-9]{1,9})")
 STATE_VERSION = 1
 RESTORE_WAIT_S = 60          # attente maximale de la reprise par list/attach/open
+FALLBACK_MIN_S = 900          # au moins 15 min sur le secours avant de revenir à l'abonnement
 RESTORED_NOTE = "Pont relancé : « continue » envoyé."
 
 log = logging.getLogger(__name__)
@@ -83,6 +84,7 @@ class _Chat:
         self.working = False        # au travail au dernier changement d'état (hors arrêt)
         self.title = None           # titre du journal, pour le fichier d'état
         self.saved_sid = None       # conversation au dernier enregistrement
+        self.fallback = None        # (fournisseur, depuis) : passé sur le secours après une limite
 
 
 def transcript_of(cwd, session_id):
@@ -664,12 +666,27 @@ class ChatHub:
         await asyncio.to_thread(limit_resume.advance, None, notifier=notify.send)
         marks = await asyncio.to_thread(limit_events.load_all)
         self._limited = any(c.engine.session_id in marks for c in self.chats.values())
+        ts = time.time() if now is None else now
+        free = None               # un compte Claude libre ? (calculé au besoin)
         for chat in list(self.chats.values()):
             engine = chat.engine
             sid = engine.session_id
             ev = marks.get(sid) if sid else None
             can = engine.state in ("idle", "suspended")
-            actions = await asyncio.to_thread(chat.follower.step, ev, time.time() if now is None else now,
+            if cfg["enabled"] and await self._to_fallback(chat, ev, can, cfg["fallback"], ts):
+                continue
+            if chat.fallback is not None and can and ev is None:
+                if chat.fallback[0] != engine.options.provider:
+                    chat.fallback = None           # fournisseur changé à la main
+                elif ts - chat.fallback[1] >= FALLBACK_MIN_S:
+                    if free is None:
+                        free = await asyncio.to_thread(limit_resume.any_usable, ts)
+                    if free and await asyncio.to_thread(engine.switch_provider, None):
+                        chat.fallback = None
+                        self._record(chat, events.Notice(
+                            "Un compte Claude est libre : la conversation repasse sur l'abonnement "
+                            "au prochain message.", "info"))
+            actions = await asyncio.to_thread(chat.follower.step, ev, ts,
                                               can, cfg["enabled"], sid, chat.cwd)
             for act in actions:
                 if act[0] == "send":
@@ -681,6 +698,39 @@ class ChatHub:
                     self._record(chat, chat_engine.UserSent(limit_resume.TEXT, 0, "", uid))
                 else:
                     self._record(chat, events.Notice(act[1], act[2]))
+
+    async def _to_fallback(self, chat, ev, can, name, ts):
+        """Limite sans compte libre (marqueur « planned ») et secours prêt : la conversation passe
+        sur le fournisseur de secours et reprend tout de suite. Vrai si c'est fait."""
+        engine = chat.engine
+        if (not name or ev is None or ev.outcome != "planned" or not can
+                or engine.options.provider is not None):
+            return False
+        typed = chat.follower.typed_at
+        if typed is not None and typed > ev.ts:
+            return False           # Charles a écrit depuis : on ne relance pas à sa place
+        if not await asyncio.to_thread(limit_resume.fallback_ready, name):
+            key = ("secours", ev.ts)
+            if key not in chat.follower.shown:
+                chat.follower.shown.add(key)
+                self._record(chat, events.Notice(
+                    f"Secours « {name} » indisponible (clé absente ou mal protégée) : "
+                    f"« ccs provider key {name} » pour l'enregistrer.", "warning"))
+            return False
+        if not await asyncio.to_thread(limit_events.consume, ev.session_id, ev.ts):
+            return False
+        await asyncio.to_thread(engine.switch_provider, name)
+        chat.fallback = (name, ts)
+        uid = str(uuidlib.uuid4())   # `send` relance le processus chez le secours (`--resume`)
+        if not await asyncio.to_thread(engine.send, limit_resume.TEXT, (), uid):
+            self._record(chat, events.Notice(
+                f"Passée sur « {name} », mais la relance a échoué : tape « continue ».", "warning"))
+            return True
+        self._record(chat, chat_engine.UserSent(limit_resume.TEXT, 0, "", uid))
+        self._record(chat, events.Notice(
+            f"Limite atteinte et aucun compte libre : la conversation continue sur « {name} » "
+            "(facturé à l'usage). Retour à l'abonnement dès qu'un compte se libère.", "warning"))
+        return True
 
     @staticmethod
     def _settings():
