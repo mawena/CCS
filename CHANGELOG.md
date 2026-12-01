@@ -5,6 +5,12 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnage
 
 ## [Non publié]
 
+## [1.28.0] — 2026-12-01
+
+### Ajouté
+
+- **API Anthropic en secours** : fournisseur natif `api` (clé par `ccs provider key api`). Réglage « Aucun compte libre : continuer sur » (`limit_resume.fallback`) : une conversation web bloquée par la limite, sans compte libre, continue sur l'API puis revient sur l'abonnement dès qu'un compte se libère.
+
 ## [1.27.0] — 2026-11-30
 
 ### Modifié

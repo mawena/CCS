@@ -92,6 +92,18 @@ class ProvidersTest(HomeTestCase):
         self.assertIn(str(self.key), s["apiKeyHelper"])
         self.assertNotIn("sk-or-essai", " ".join(args))
 
+    def test_api_anthropic_is_native(self):
+        """« api » : vrais modèles Claude payés à l'usage ; pas de modèle imposé aux sous-agents."""
+        providers.save_key("api", "sk-ant-essai")
+        args = providers.claude_args("api", "claude-sonnet-5-5")
+        s = self.settings_of(args)
+        self.assertEqual(s["env"]["ANTHROPIC_BASE_URL"], "https://api.anthropic.com")
+        self.assertNotIn("ANTHROPIC_MODEL", s["env"])
+        self.assertNotIn("CLAUDE_CODE_SUBAGENT_MODEL", s["env"])
+        self.assertEqual(args[-2:], ["--model", "claude-sonnet-5-5"])
+        self.assertNotIn("sk-ant-essai", " ".join(args))
+        self.assertIsNone(providers.for_model("claude-opus-5-5"))   # pas de reprise déduite
+
     def test_default_model_used(self):
         self.with_key()
         args = providers.claude_args("openrouter")

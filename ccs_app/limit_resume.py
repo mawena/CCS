@@ -55,7 +55,39 @@ def config(settings):
     cfg = cfg if isinstance(cfg, dict) else {}
     outside = cfg.get("outside")
     return {"enabled": cfg.get("enabled", True) is not False,
-            "outside": outside if outside in OUTSIDE else "notify"}
+            "outside": outside if outside in OUTSIDE else "notify",
+            "fallback": fallback_name(cfg.get("fallback"))}
+
+
+def fallback_name(value):
+    """Fournisseur de secours (`limit_resume.fallback`) : nom connu de providers.py, ou None."""
+    if not isinstance(value, str) or not value.strip():
+        return None
+    from . import providers
+    try:
+        return providers.normalize(value)
+    except Exception:          # inconnu, ou « claude » lui-même : pas de secours
+        return None
+
+
+def fallback_ready(name):
+    """Le secours `name` peut-il servir (clé présente et protégée) ?"""
+    from . import providers
+    try:
+        return name is not None and providers.key_problem(providers.load()[name]) is None
+    except Exception:
+        return False
+
+
+def any_usable(now=None, accounts=None):
+    """Un compte Claude peut-il reprendre maintenant ? (retour du secours vers l'abonnement)"""
+    try:
+        if accounts is None:
+            accounts = _states()[0]
+        dt = datetime.fromtimestamp(time.time() if now is None else now, timezone.utc)
+        return any(usable(a, dt) for a in accounts)
+    except Exception:
+        return False
 
 
 def hhmm(ts, now=None):
