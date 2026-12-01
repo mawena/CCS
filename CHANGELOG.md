@@ -5,6 +5,13 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnage
 
 ## [Non publié]
 
+## [1.29.0] — 2026-12-01
+
+### Ajouté
+
+- **Profil « API Anthropic »** : une carte sous les comptes (web, bureau, Android, iPhone) pour ajouter, remplacer, tester ou supprimer la clé d'API, et activer le secours par l'API. La clé n'est jamais réaffichée (4 derniers caractères seulement). Méthodes du pont `apikey.*`.
+- Réglage « Aucun compte libre : continuer sur » dans les applis Android et iOS.
+
 ## [1.28.0] — 2026-12-01
 
 ### Ajouté

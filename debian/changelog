@@ -1,3 +1,9 @@
+ccs (1.29.0) noble; urgency=medium
+
+  * Profil « API Anthropic » : clé et secours gérés depuis toutes les interfaces.
+
+ -- Charles GAMLIGO <gamligocharles3@gmail.com>  Sun, 06 Dec 2026 07:00:00 +0100
+
 ccs (1.28.0) noble; urgency=medium
 
   * API Anthropic en secours quand aucun compte Claude n'est libre.

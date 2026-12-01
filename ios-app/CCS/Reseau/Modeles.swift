@@ -271,3 +271,51 @@ struct ResultatBascule: LisibleJSON {
     var ok = false
     init(json j: JSON) { ok = j.bool("ok") }
 }
+
+// MARK: clé d'API Anthropic (accueil)
+
+/**
+ * État de la clé d'API Anthropic (`apikey.state`, `apikey.set`, `apikey.remove`, `apikey.fallback`).
+ * La clé elle-même n'est jamais renvoyée : seulement `hint` (« …abcd »).
+ */
+struct EtatCleApi: LisibleJSON, Equatable {
+    var name = ""
+    var label = ""
+    var configured = false
+    var hint = ""
+    /// Problème à montrer en rouge (nil s'il n'y en a pas).
+    var problem: String?
+    /// Chats continués sur l'API quand aucun compte n'est libre.
+    var fallback = false
+    /// Adresse de la Console Anthropic (création des clés).
+    var console = ""
+
+    init(json j: JSON) {
+        name = j.texte("name")
+        label = j.texte("label")
+        configured = j.bool("configured")
+        hint = j.texte("hint")
+        let p = j.texteOuNul("problem")
+        problem = (p?.isEmpty ?? true) ? nil : p
+        fallback = j.bool("fallback")
+        console = j.texte("console")
+    }
+
+    /// Ligne d'état de la carte (hors problème).
+    var resume: String {
+        if configured {
+            return "Clé enregistrée" + (hint.isEmpty ? "" : " (\(hint))") + ", payée au jeton."
+        }
+        return "Aucune clé : colle une clé créée sur la Console Anthropic."
+    }
+}
+
+/// Réponse de `apikey.test` : texte à montrer tel quel.
+struct ResultatTestCle: LisibleJSON, Equatable {
+    var ok = false
+    var text = ""
+    init(json j: JSON) {
+        ok = j.bool("ok")
+        text = j.texte("text")
+    }
+}

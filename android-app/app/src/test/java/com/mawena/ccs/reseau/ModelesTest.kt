@@ -71,6 +71,27 @@ class ModelesTest {
     }
 
     @Test
+    fun etatDeLaCleApi() {
+        val e = lire(
+            EtatCleApi.serializer(),
+            """{"name":"api","label":"API Anthropic","configured":true,"hint":"…abcd","problem":null,
+               "fallback":true,"console":"https://console.anthropic.com/settings/keys","extra":1}""",
+        )
+        assertTrue(e.configured)
+        assertEquals("…abcd", e.hint)
+        assertNull(e.problem)
+        assertTrue(e.fallback)
+        assertEquals("https://console.anthropic.com/settings/keys", e.console)
+        val vide = lire(EtatCleApi.serializer(), """{"configured":false,"hint":"","problem":"Clé refusée.","fallback":false}""")
+        assertFalse(vide.configured)
+        assertEquals("Clé refusée.", vide.problem)
+        assertEquals("", vide.console)
+        val t = lire(ResultatTestCle.serializer(), """{"ok":false,"text":"Clé refusée par Anthropic."}""")
+        assertFalse(t.ok)
+        assertEquals("Clé refusée par Anthropic.", t.text)
+    }
+
+    @Test
     fun bilanDeSante() {
         val b = lire(
             Bilan.serializer(),

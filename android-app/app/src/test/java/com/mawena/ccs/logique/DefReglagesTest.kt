@@ -50,6 +50,7 @@ class DefReglagesTest {
         assertEquals(chemins.size, chemins.toSet().size)
         assertTrue("chat.auto_clear" in chemins)
         assertTrue("limit_resume.enabled" in chemins)
-        assertEquals(46, chemins.size)
+        assertTrue("limit_resume.fallback" in chemins)
+        assertEquals(47, chemins.size)
     }
 }
