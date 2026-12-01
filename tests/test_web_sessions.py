@@ -13,7 +13,7 @@ from ccs_app.server import web
 
 WEB = Path(web.WEB_DIR)
 SERVER = WEB.parent / "server"
-MINE = ["sessions.js", "files.js", "files-manage.js", "roadmap.js", "terminal.js", "project.js", "sessions-conv.js", "sessions-new.js", "sessions-order.js", "sessions-tree.js"]
+MINE = ["sessions.js", "files.js", "files-manage.js", "roadmap.js", "terminal.js", "project.js", "sessions-conv.js", "sessions-new.js", "sessions-order.js", "sessions-tree.js", "progress.js"]
 NODE = shutil.which("node")
 
 

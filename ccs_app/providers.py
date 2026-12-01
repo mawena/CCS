@@ -125,6 +125,7 @@ class Provider:
     api: str = "anthropic"            # « openai » : par le proxy local
     extra_body: dict | None = field(default=None, hash=False, compare=False)
     native: bool = False              # vrais modèles Claude (API Anthropic) : alias intacts
+    workspace: str | None = None      # clé d'API non liée à un espace : en-tête anthropic-workspace-id
 
     def claude_url(self):
         """Adresse donnée à claude : le service lui-même, ou le proxy local pour OpenAI."""
@@ -135,6 +136,9 @@ class Provider:
 
     def key_path(self):
         return os.path.expanduser(self.key_file) if self.key_file else None
+
+
+WORKSPACE_RE = re.compile(r"^[A-Za-z0-9_-]{4,100}$")
 
 
 def config_path():
@@ -172,7 +176,12 @@ def _build(name, raw):
     extra = raw.get("extra_body") if isinstance(raw.get("extra_body"), dict) else None
     return Provider(name, str(raw.get("label") or name), str(raw["base_url"]).rstrip("/"),
                     raw.get("key_file"), default, tuple(models), raw.get("models_url"), api, extra,
-                    bool(raw.get("native")))
+                    bool(raw.get("native")), _workspace(raw.get("workspace")))
+
+
+def _workspace(value):
+    value = str(value or "").strip()
+    return value if value and WORKSPACE_RE.match(value) else None
 
 
 def load():
@@ -266,6 +275,8 @@ def settings(provider, model=None):
         for var in ("ANTHROPIC_MODEL", "ANTHROPIC_DEFAULT_OPUS_MODEL", "ANTHROPIC_DEFAULT_SONNET_MODEL",
                     "ANTHROPIC_DEFAULT_HAIKU_MODEL", "CLAUDE_CODE_SUBAGENT_MODEL"):
             env[var] = model
+    if provider.workspace:      # clé d'utilisateur (sk-ant-usr-…) : l'API exige l'espace de travail
+        env["ANTHROPIC_CUSTOM_HEADERS"] = f"anthropic-workspace-id: {provider.workspace}"
     out = {"env": env}
     path = provider.key_path()
     if path:
@@ -441,6 +452,26 @@ def _models(name, words, out):
         print(f"{model:<60} {cost:>10}  {label}", file=out)
     print(f"{len(found)} modèle(s)", file=out)
     return 0
+
+
+def update_config(name, values):
+    """Fusionne `values` dans l'entrée `name` de providers.json (None : retire la clé ;
+    values None : retire l'entrée)."""
+    data = _user_config()
+    if values is None:
+        data.pop(name, None)
+    else:
+        entry = dict(data.get(name) or {})
+        for k, v in values.items():
+            if v is None:
+                entry.pop(k, None)
+            else:
+                entry[k] = v
+        if entry:
+            data[name] = entry
+        else:
+            data.pop(name, None)
+    core.atomic_write_json(config_path(), data)
 
 
 def save_key(name, text):

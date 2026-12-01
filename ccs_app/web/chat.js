@@ -5,6 +5,7 @@
 import { choiceSheet, clear, el, resizable, setHtml, toast } from "./dom.js";
 import { ChangesPanel } from "./chat-changes.js";
 import { Completer } from "./chat-complete.js";
+import { progressView } from "./progress.js";
 import { contextAlert, contextLevel, fmtTokens, usageSummary } from "./chat-context.js";
 import { diffCard, editDiffs } from "./chat-diff.js";
 import { linkify } from "./chat-links.js";
@@ -211,6 +212,7 @@ export class ChatView {
         el("div", { class: "chat-title grow" }, el("strong", { class: "title" }, title || cwd),
           el("div", { class: "chat-sub" }, this.state, el("span", { class: "subtle cwd" }, cwd))),
         actions, this.menu),
+      this.progressBox = el("div", { class: "chat-progress", hidden: true }),
       this.findbar.node,
       el("div", { class: "chat-body" }, this.drawer, el("div", { class: "chat-main" }, this.agentBar, this.agentHistory, el("div", { class: "thread-wrap" }, this.thread, this.downBtn), this.form)));
     this.node.addEventListener("keydown", (e) => {
@@ -239,7 +241,7 @@ export class ChatView {
 
   setTitle(title) { const n = this.node.querySelector(".chat-title .title"); if (n) n.textContent = title; }
 
-  destroy() { this.dead = true; this.dropDictation?.(); if (this.speaking()) stopSpeaking(); clearTimeout(this.ctxTimer); for (const off of this.offs) off(); for (const { panel } of this.panels.values()) panel.destroy?.(); this.node.remove(); }
+  destroy() { this.dead = true; this.dropDictation?.(); if (this.speaking()) stopSpeaking(); clearTimeout(this.ctxTimer); clearTimeout(this.progressTimer); for (const off of this.offs) off(); for (const { panel } of this.panels.values()) panel.destroy?.(); this.node.remove(); }
 
   // ---- saisie -----------------------------------------------------------------------------
 
@@ -756,6 +758,31 @@ export class ChatView {
     for (const item of r.events || []) this.receive(item);
     this.setState(r.state);
     this.startHistory(r.history_before);
+    this.requestProgress(0);
+  }
+
+  // Avancement (`ccs chat avancement`, liste de tâches) sous le bandeau : relu après chaque
+  // outil, et toutes les 20 s tant que le chat est visible (une autre session peut l'annoncer).
+  requestProgress(delay = 1500) {
+    clearTimeout(this.progressTimer);
+    this.progressTimer = setTimeout(async () => {
+      if (this.dead) return;
+      if (!document.hidden && this.node.isConnected) {
+        try {
+          const r = await this.api.call("chat.progress", { chat_id: this.chatId });
+          this.showProgress(r?.progress || null);
+        } catch { /* ancien pont ou hors ligne : rien à montrer */ }
+      }
+      if (!this.dead) this.requestProgress(20000);
+    }, delay);
+    this.progressTimer?.unref?.(); // node (tests) : ne retient pas le processus
+  }
+
+  showProgress(p) {
+    const view = progressView(p, "chat-progress-bars");
+    clear(this.progressBox);
+    if (view) this.progressBox.append(view);
+    this.progressBox.hidden = !view;
   }
 
   // Journal de la conversation jusqu'à `before` (heure depuis laquelle le tampon du pont a tout), une
@@ -1289,7 +1316,7 @@ export class ChatView {
       case "AssistantText": this.assistant(ev.msg_id, ev.text, true); break;
       case "Thinking": this.state.textContent = "Claude réfléchit…"; break;
       case "ToolUse": this.toolCard(ev); break;
-      case "ToolResult": this.toolResult(ev); this.agentDone(ev.tool_id); break;
+      case "ToolResult": this.toolResult(ev); this.agentDone(ev.tool_id); this.requestProgress(); break;
       case "TaskNotice": {
         const card = this.tools.get(ev.tool_id);
         if (card) card.classList.add("done");
@@ -1297,7 +1324,7 @@ export class ChatView {
         if (ev.summary) this.notice(ev.summary);
         break;
       }
-      case "Todos": this.setTodos(ev.items || []); break;
+      case "Todos": this.setTodos(ev.items || []); this.requestProgress(); break;
       case "PermissionRequest": this.permissionCard(ev); break;
       case "UserSent": if (!this.ownSent?.delete(ev.nonce)) this.userBubble(ev.text, ev.images || 0, ev.uuid || ""); break;
       case "TagsChanged": if (ev.session_id === this.sessionId) this.applyTag(ev.msg_id, ev.entry); break;

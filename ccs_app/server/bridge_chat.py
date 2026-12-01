@@ -195,7 +195,7 @@ class ChatHub:
             "chat.interrupt": self.interrupt, "chat.options": self.options,
             "chat.close": self.close, "chat.render": self.render, "chat.context": self.context,
             "chat.tags": self.tags, "chat.tag": self.tag, "chat.agent_log": self.agent_log,
-            "chat.providers": self.providers,
+            "chat.providers": self.providers, "chat.progress": self.progress,
         })
 
     # ---- état ------------------------------------------------------------------------
@@ -399,6 +399,14 @@ class ChatHub:
         raw["provider"] = chat.engine.options.provider   # fixé à l'ouverture : claude n'en change pas en route
         await asyncio.to_thread(chat.engine.set_options, _options(raw))
         return {}
+
+    async def progress(self, _conn, params):
+        """Avancement d'un chat (en-tête du chat) : null si le réglage est coupé ou rien d'annoncé."""
+        chat = self._get(params)
+        if not avancement.setting():
+            return {"progress": None}
+        path = transcript_of(chat.cwd, chat.engine.session_id)
+        return {"progress": await asyncio.to_thread(avancement.read, path)}
 
     async def context(self, _conn, params):
         await asyncio.to_thread(self._get(params).engine.request_context)
@@ -712,6 +720,7 @@ class ChatHub:
         typed = chat.follower.typed_at
         if typed is not None and typed > ev.ts:
             return False           # Charles a écrit depuis : on ne relance pas à sa place
+        name = await asyncio.to_thread(limit_resume.resolve_fallback, name)
         if not await asyncio.to_thread(limit_resume.fallback_ready, name):
             key = ("secours", ev.ts)
             if key not in chat.follower.shown and await asyncio.to_thread(

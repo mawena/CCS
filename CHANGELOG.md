@@ -8,6 +8,9 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnage
 ### Ajouté
 
 - **Avancement des sessions** (réglage `chat.progress`, activé par défaut, web et bureau) : Claude annonce le % de sa tâche et du travail global par `ccs chat avancement <tâche> <global> "<libellé>"` ; la liste « En cours » (web) affiche les deux barres et le libellé. Sans annonce, la liste de tâches (TodoWrite) donne le % de la tâche. `chat.list` renvoie `progress`.
+- **Avancement dans le chat** : bandeau sous « Fichiers, Feuille de route, git… » (web), rafraîchi pour toutes les sessions quel que soit leur état (méthode `chat.progress`).
+- **Plusieurs clés API** : bouton « Ajouter une clé API » (profils `api-2`, `api-3`…) ; la bascule prend la première clé prête. Méthode `apikey.add`, `apikey.*` acceptent `name`.
+- **Workspace ID** par clé API : envoyé en en-tête `anthropic-workspace-id` (essai et Claude Code par `ANTHROPIC_CUSTOM_HEADERS`) pour les clés non liées à un espace de travail ; message d'erreur explicite.
 
 ## [1.29.0] — 2026-12-01
 

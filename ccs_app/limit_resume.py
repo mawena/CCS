@@ -84,6 +84,20 @@ def fallback_configured(name):
         return False
 
 
+def resolve_fallback(name):
+    """Profil API automatique : le premier prêt parmi `api`, `api-2`… ; sinon `name` tel quel."""
+    if name != AUTO_FALLBACK:
+        return name
+    try:
+        from . import api_key
+        for n in api_key.names():
+            if fallback_ready(n):
+                return n
+    except Exception:
+        pass
+    return name
+
+
 def fallback_ready(name):
     """Le secours `name` peut-il servir (clé présente et protégée) ?"""
     from . import providers

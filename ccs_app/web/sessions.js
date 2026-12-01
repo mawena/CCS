@@ -13,6 +13,7 @@ import { convRow, copy, renameConversation } from "./sessions-conv.js";
 import { rememberProject } from "./calcul.js";
 import { describe, knownMachines, machineName, otherMachines } from "./machines.js";
 import { RootWatch } from "./root.js";
+import { progressView } from "./progress.js";
 import { newSession } from "./sessions-new.js";
 import { getMode, MODES, move, setMode, sortEntries } from "./sessions-order.js";
 import { HANDOFF } from "./search-all.js";
@@ -446,20 +447,6 @@ export function mountSessions(root, api, ctx = {}) {
   }
 
   // Avancement annoncé par Claude (`ccs chat avancement`) ou tiré de sa liste de tâches.
-  function progressBar(name, value) {
-    const fill = el("span");
-    fill.style.width = `${value}%`;                        // propriété CSSOM : permise par la CSP
-    return el("span", { class: "run-progress-item", title: `${name} : ${value} %` },
-      `${name} ${value} %`, el("span", { class: "run-bar", "aria-hidden": "true" }, fill));
-  }
-  function progressView(p) {
-    if (!p || typeof p.task !== "number") return null;
-    return el("span", { class: "run-progress" },
-      progressBar("Tâche", p.task),
-      typeof p.overall === "number" ? progressBar("Global", p.overall) : null,
-      p.label ? el("span", { class: "run-progress-label subtle" }, p.label) : null);
-  }
-
   function renderRunning() {
     clear(running);
     running.hidden = !tabs.size;
@@ -831,11 +818,12 @@ export function mountSessions(root, api, ctx = {}) {
     }
     renderRunning();
   }, 1500); };
-  // avancement des sessions qui travaillent : relu toutes les 20 s tant qu'une session est active
+  // avancement de toutes les sessions, quel que soit leur état (au repos, arrêtée, en attente) :
+  // relu toutes les 20 s, page visible (le pont garde la lecture en cache tant que le journal ne bouge pas)
   const progressTimer = setInterval(() => {
     if (document.hidden) return;
     for (const c of conns.values()) {
-      if ([...tabs.values()].some((t) => !t.term && t.conn === c && ACTIVE.has(t.state))) refreshTitles(c);
+      if ([...tabs.values()].some((t) => !t.term && t.conn === c)) refreshTitles(c);
     }
   }, 20000);
   ensureConn(P);
