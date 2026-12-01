@@ -7,11 +7,11 @@ import time
 
 from gi.repository import Adw, Gio, GLib, Gtk
 
-from .. import core, daemon, pause
+from .. import api_key, core, daemon, pause
 from ..forecast import weekly_forecast_text
 from .charts import Sparkline
 from .common import (PAGE_WIDTH, account_rgb, ask_name, bar_for, big_number, caption, card_box, clear,
-                     empty_state, now_utc, parse_ts, run_ccs_async, sync_accounts, tag_account)
+                     empty_state, in_thread, now_utc, parse_ts, run_ccs_async, sync_accounts, tag_account)
 
 DAY_S = 86400
 CARD_MIN_W = 300            # largeur minimale d'une carte : 3 par ligne dans une fenêtre large
@@ -177,6 +177,7 @@ class AccountsPage(Gtk.ScrolledWindow):
         body.append(self.banner)
         body.append(Adw.Clamp(maximum_size=PAGE_WIDTH, tightening_threshold=PAGE_WIDTH, child=self.list))
         self.set_child(body)
+        self.api = ApiCard(window)     # gardée d'un rendu à l'autre : la clé en cours de saisie reste
 
     # ---- rendu ---------------------------------------------------------------
 
@@ -203,6 +204,7 @@ class AccountsPage(Gtk.ScrolledWindow):
                                "Enregistrer le compte connecté", save)
             page.set_vexpand(True)
             self.list.append(page)
+            self.list.append(self.api.refresh())
             return
         self.list.append(self.summary_card(state))
         # Les comptes côte à côte (jusqu'à 3 par ligne) : on les compare d'un coup d'œil.
@@ -216,6 +218,7 @@ class AccountsPage(Gtk.ScrolledWindow):
             self.grid.append(card)
             self.grid.get_last_child().set_focusable(False)
         self.list.append(self.grid)
+        self.list.append(self.api.refresh())
 
     def summary_card(self, state):
         """En bref : sessions encore disponibles, meilleur compte (et « Utiliser »), pause."""
@@ -334,6 +337,111 @@ class AccountsPage(Gtk.ScrolledWindow):
         if a.get("fetched_at") and not a.get("error"):
             box.append(caption(f"Relevé à {core.fmt_time(a['fetched_at'])}"))
         return box if box.get_first_child() is not None else None
+
+
+class ApiCard(Gtk.Box):
+    """Profil « API Anthropic » : clé (ajout, remplacement, essai, suppression) et secours."""
+
+    def __init__(self, window):
+        super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=10, css_classes=["ccs-card"])
+        self.window = window
+        self.busy = False
+        head = Gtk.Box(spacing=8)
+        head.append(Gtk.Image(icon_name="network-server-symbolic"))
+        head.append(Gtk.Label(label="API Anthropic", xalign=0, hexpand=True, css_classes=["heading"]))
+        self.status = Gtk.Label(xalign=1, css_classes=["caption", "dim-label"])
+        head.append(self.status)
+        self.append(head)
+        self.append(caption("Facturée à l'usage. Prend le relais quand aucun compte n'a de place."))
+        self.problem = caption("", error=True)
+        self.append(self.problem)
+        row = Gtk.Box(spacing=8)
+        self.entry = Gtk.PasswordEntry(show_peek_icon=True, hexpand=True,
+                                       placeholder_text="sk-ant-…")
+        self.entry.connect("activate", lambda *_: self.save())
+        self.save_btn = Gtk.Button(label="Enregistrer", css_classes=["suggested-action"])
+        self.save_btn.connect("clicked", lambda *_: self.save())
+        row.append(self.entry)
+        row.append(self.save_btn)
+        self.append(row)
+        fb = Gtk.Box(spacing=8)
+        fb.append(Gtk.Label(label="Basculer sur l'API quand les comptes sont pleins", xalign=0,
+                            hexpand=True, wrap=True))
+        self.switch = Gtk.Switch(valign=Gtk.Align.CENTER)
+        self.switch_handler = self.switch.connect("notify::active", self.on_switch)
+        fb.append(self.switch)
+        self.append(fb)
+        actions = Gtk.Box(spacing=8, homogeneous=True)
+        self.test_btn = Gtk.Button(label="Tester la clé")
+        self.test_btn.connect("clicked", lambda *_: self.run(api_key.test, lambda r: r["text"]))
+        console = Gtk.Button(label="Console")
+        console.connect("clicked", lambda *_: Gtk.UriLauncher(uri=api_key.CONSOLE_URL).launch(
+            self.window, None, None))
+        self.remove_btn = Gtk.Button(label="Supprimer", css_classes=["destructive-action"])
+        self.remove_btn.connect("clicked", lambda *_: self.ask_remove())
+        for b in (self.test_btn, console, self.remove_btn):
+            actions.append(b)
+        self.append(actions)
+
+    def refresh(self, s=None):
+        try:
+            s = s or api_key.state()
+        except Exception as e:  # une config illisible ne doit pas casser la page
+            s = {"configured": False, "hint": "", "problem": str(e), "fallback": False}
+        self.status.set_label(f"Clé {s['hint']}" if s["configured"] else "Aucune clé")
+        self.problem.set_label(s.get("problem") or "")
+        self.problem.set_visible(bool(s.get("problem")))
+        self.save_btn.set_label("Remplacer" if s["configured"] else "Enregistrer")
+        self.switch.handler_block(self.switch_handler)
+        self.switch.set_active(bool(s.get("fallback")))
+        self.switch.handler_unblock(self.switch_handler)
+        for w in (self.switch, self.test_btn, self.remove_btn):
+            w.set_sensitive(bool(s["configured"]) and not self.busy)
+        self.save_btn.set_sensitive(not self.busy)
+        return self
+
+    def run(self, work, message=None):
+        """work() hors de l'interface ; ValueError → toast ; sinon re-rendu (et message)."""
+        self.busy = True
+        for w in (self.save_btn, self.switch, self.test_btn, self.remove_btn):
+            w.set_sensitive(False)
+
+        def safe():
+            try:
+                return True, work()
+            except (ValueError, OSError) as e:
+                return False, str(e)
+
+        def done(res):
+            ok, value = res
+            self.busy = False
+            self.refresh()
+            text = (message(value) if message else None) if ok else value
+            if text:
+                self.window.toast(text)
+        in_thread(safe, done)
+
+    def save(self):
+        key = self.entry.get_text().strip()
+        if not key:
+            return
+        self.entry.set_text("")
+        self.run(lambda: api_key.save(key), lambda _s: "Clé enregistrée.")
+
+    def on_switch(self, sw, _p):
+        on = sw.get_active()
+        self.run(lambda: api_key.set_fallback(on),
+                 lambda _s: "Secours par l'API activé." if on else "Secours par l'API coupé.")
+
+    def ask_remove(self):
+        d = Adw.AlertDialog(heading="Supprimer la clé d'API ?",
+                            body="Le secours par l'API sera coupé. La clé reste valable sur la Console.")
+        d.add_response("cancel", "Annuler")
+        d.add_response("delete", "Supprimer")
+        d.set_response_appearance("delete", Adw.ResponseAppearance.DESTRUCTIVE)
+        d.connect("response", lambda _d, r: r == "delete" and self.run(
+            api_key.remove, lambda _s: "Clé supprimée."))
+        d.present(self.window)
 
 
 def add_account(window, name):

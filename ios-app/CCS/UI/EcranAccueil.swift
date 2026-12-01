@@ -17,6 +17,8 @@ struct EcranAccueil: View {
     @State private var ouverts: Set<String> = []
     @State private var aBasculer: Carte? = nil
     @State private var bascule: String? = nil
+    /// Clé d'API Anthropic ; nil si le pont ne connaît pas `apikey.state` (carte masquée).
+    @State private var cleApi: EtatCleApi? = nil
 
     private var client: CcsClient { return modele.client }
 
@@ -41,6 +43,9 @@ struct EcranAccueil: View {
                             },
                             surBasculer: { aBasculer = carte }
                         )
+                    }
+                    if let a = cleApi {
+                        CarteCleApi(etat: a) { cleApi = $0 }
                     }
                     CartePause(etat: e) { Task { await charger() } }
                     SectionTaches(home: e.home)
@@ -119,6 +124,8 @@ struct EcranAccueil: View {
         } catch {
             erreur = "Comptes indisponibles : " + texteErreur(error)
         }
+        // pont ancien sans `apikey.state` : la carte est simplement masquée
+        cleApi = try? await client.appeler("apikey.state", en: EtatCleApi.self)
         if version == nil {
             let serveur = modele.identifiants?.serveur ?? modele.adresse
             version = try? await ApiHttp.sante(serveur).version
@@ -292,6 +299,135 @@ private struct VueJauge: View {
             if !jauge.reset.isEmpty {
                 Text(jauge.reset).font(.caption).foregroundStyle(.secondary)
             }
+        }
+    }
+}
+
+/**
+ * « API Anthropic » (`home.js`) : la clé d'API gérée comme un profil, en secours des comptes Claude.
+ * Enregistrer/remplacer, tester, supprimer (avec confirmation), et continuer les chats sur l'API
+ * quand aucun compte n'est libre. Le serveur ne renvoie jamais la clé, seulement « …abcd ».
+ */
+@MainActor
+private struct CarteCleApi: View {
+    @Environment(ModeleAppli.self) private var modele
+    let etat: EtatCleApi
+    let surEtat: (EtatCleApi) -> Void
+    @State private var saisie = ""
+    @State private var occupe = false
+    @State private var test: ResultatTestCle? = nil
+    @State private var aSupprimer = false
+
+    private static let consoleParDefaut = "https://console.anthropic.com/settings/keys"
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 8) {
+                Image(systemName: "key.fill").foregroundStyle(Color.accentCcs)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text("API Anthropic").font(.headline)
+                    Text("Clé d'API, en secours des comptes Claude").font(.footnote).foregroundStyle(.secondary).lineLimit(1)
+                }
+                Spacer()
+                if occupe { ProgressView() }
+            }
+            if let p = etat.problem {
+                Text(p).font(.subheadline).foregroundStyle(.red)
+            } else {
+                Text(etat.resume).font(.subheadline).foregroundStyle(etat.configured ? Color.primary : Color.secondary)
+            }
+            HStack {
+                SecureField(etat.configured ? "Nouvelle clé (sk-ant-…)" : "Clé d'API (sk-ant-…)", text: $saisie)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    .textFieldStyle(.roundedBorder)
+                    .onSubmit { enregistrer() }
+                Button(etat.configured ? "Remplacer" : "Enregistrer") { enregistrer() }
+                    .buttonStyle(.bordered)
+                    .disabled(occupe || saisie.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            }
+            Toggle("Quand aucun compte n'est libre, continuer les chats sur l'API",
+                   isOn: Binding<Bool>(get: { etat.fallback }, set: { basculerSecours($0) }))
+                .font(.subheadline)
+                .disabled(occupe || !etat.configured)
+            if let t = test {
+                Text(t.text).font(.footnote).foregroundStyle(t.ok ? Color.reussite : Color.red)
+            }
+            HStack {
+                Button("Tester la clé") { tester() }
+                    .buttonStyle(.bordered)
+                    .disabled(occupe || !etat.configured)
+                if let u = URL(string: etat.console.isEmpty ? Self.consoleParDefaut : etat.console) {
+                    Link("Console", destination: u).buttonStyle(.bordered)
+                }
+                Spacer()
+                if etat.configured {
+                    Button("Supprimer", role: .destructive) { aSupprimer = true }
+                        .buttonStyle(.bordered)
+                        .disabled(occupe)
+                }
+            }
+        }
+        .padding(16)
+        .background(RoundedRectangle(cornerRadius: 14).fill(Color.carte))
+        .overlay {
+            if etat.fallback { RoundedRectangle(cornerRadius: 14).stroke(Color.accentCcs, lineWidth: 2) }
+        }
+        .confirmationDialog("Supprimer la clé d'API ?", isPresented: $aSupprimer, titleVisibility: .visible) {
+            Button("Supprimer", role: .destructive) { supprimer() }
+            Button("Annuler", role: .cancel) {}
+        } message: {
+            Text("Les chats ne pourront plus continuer sur l'API quand aucun compte n'est libre.")
+        }
+    }
+
+    /// Appel du pont qui renvoie l'état de la clé ; `fait` est annoncé en cas de réussite.
+    private func agir(_ methode: String, _ params: [String: JSON] = [:], fait: String, ensuite: (() -> Void)? = nil) {
+        Task { @MainActor in
+            occupe = true
+            do {
+                let e = try await modele.client.appeler(methode, params, en: EtatCleApi.self)
+                surEtat(e)
+                ensuite?()
+                modele.avis.dire(fait)
+            } catch {
+                // le Toggle relit `etat.fallback`, resté tel quel : il revient en arrière seul
+                modele.avis.dire(texteErreur(error), long: true)
+            }
+            occupe = false
+        }
+    }
+
+    private func enregistrer() {
+        let cle = saisie.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !cle.isEmpty, !occupe else { return }
+        test = nil
+        agir("apikey.set", ["key": .chaine(cle)], fait: "Clé d'API enregistrée.") { saisie = "" }
+    }
+
+    private func basculerSecours(_ on: Bool) {
+        guard on != etat.fallback, !occupe else { return }
+        agir("apikey.fallback", ["on": .booleen(on)],
+             fait: on ? "Les chats continueront sur l'API quand aucun compte n'est libre." : "Secours par l'API désactivé.")
+    }
+
+    private func supprimer() {
+        test = nil
+        agir("apikey.remove", fait: "Clé d'API supprimée.")
+    }
+
+    private func tester() {
+        Task { @MainActor in
+            occupe = true
+            do {
+                let r = try await modele.client.appeler("apikey.test", delai: 60, en: ResultatTestCle.self)
+                test = r
+                modele.avis.dire(r.text, long: true)
+            } catch {
+                test = nil
+                modele.avis.dire(texteErreur(error), long: true)
+            }
+            occupe = false
         }
     }
 }

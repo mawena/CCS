@@ -14,7 +14,7 @@ import re
 import urllib.request
 from datetime import datetime, timezone
 
-from .. import account_colors, core, daemon, distant_jobs, doctor, phone, settings, task_runner, tasks
+from .. import account_colors, api_key, core, daemon, distant_jobs, doctor, phone, settings, task_runner, tasks
 from ..forecast import weekly_forecast_text
 from . import rpc, totp
 
@@ -149,7 +149,38 @@ class AdminApi:
             "tasks.log": self.task_log, "tasks.remove": self.task_remove,
             "phone.test": self.phone_test, "phone.renew": self.phone_new_topic,
             "phone.qr": self.phone_qr,
+            "apikey.state": self.apikey_state, "apikey.set": self.apikey_set,
+            "apikey.remove": self.apikey_remove, "apikey.test": self.apikey_test,
+            "apikey.fallback": self.apikey_fallback,
         })
+
+    # ---- profil API Anthropic ----------------------------------------------------------
+
+    async def apikey_state(self, _conn, _params):
+        return await asyncio.to_thread(api_key.state)
+
+    async def apikey_set(self, _conn, params):
+        key = params.get("key")
+        if not isinstance(key, str):
+            raise rpc.RpcError("invalide", "Colle la clé d'API.")
+        try:
+            return await asyncio.to_thread(api_key.save, key)
+        except ValueError as e:
+            raise rpc.RpcError("invalide", str(e)) from None
+
+    async def apikey_remove(self, _conn, _params):
+        return await asyncio.to_thread(api_key.remove)
+
+    async def apikey_test(self, _conn, _params):
+        return await asyncio.to_thread(api_key.test, self._urlopen)
+
+    async def apikey_fallback(self, _conn, params):
+        on = params.get("on")
+        if not isinstance(on, bool):
+            raise rpc.RpcError("invalide", "« on » doit valoir vrai ou faux.")
+        if on and not (await asyncio.to_thread(api_key.state))["configured"]:
+            raise rpc.RpcError("invalide", "Enregistre d'abord une clé d'API.")
+        return await asyncio.to_thread(api_key.set_fallback, on)
 
     # ---- comptes ---------------------------------------------------------------------
 

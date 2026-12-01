@@ -310,5 +310,11 @@ projets et conversations ; les onglets de plusieurs machines restent ouverts cô
 - [x] 1. Fournisseur natif « api » (api.anthropic.com, vrais modèles, clé `ccs provider key api`)
 - [x] 2. Réglage `limit_resume.fallback` : bascule sur l'API quand aucun compte n'est libre
 - [x] 3. Retour à l'abonnement dès qu'un compte se libère (au moins 15 min sur l'API)
-- [ ] 4. Réglage dans les applis Android et iOS
+- [x] 4. Réglage dans les applis Android et iOS
 - [x] 5. Release 1.28.0 et installation partout
+
+## Phase 64 — Profil « API Anthropic »
+- [x] 1. Module `api_key` : état (clé masquée), enregistrement, essai, suppression, secours
+- [x] 2. Méthodes du pont `apikey.*`
+- [x] 3. Carte « API Anthropic » sous les comptes : web, bureau, Android, iPhone
+- [ ] 4. Release 1.29.0 et installation partout
