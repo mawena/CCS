@@ -253,9 +253,22 @@ def start(handler):
 class RoundTripTest(unittest.TestCase):
     def setUp(self):
         FakeUpstream.seen.clear()
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        from pathlib import Path
+        from ccs_app import api_costs
+        self.costs = api_costs
+        self.log = Path(self.tmp.name) / "depenses.jsonl"
+        patcher = mock.patch.object(api_costs, "log_path", lambda: self.log)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        api_costs._today.clear()
+        self.addCleanup(api_costs._today.clear)
         self.upstream = start(FakeUpstream)
         base = f"http://127.0.0.1:{self.upstream.server_port}/api/v1"
-        venice = SimpleNamespace(base_url=base, label="Venice", extra_body={"venice_parameters": {"k": 1}})
+        venice = SimpleNamespace(name="venice", base_url=base, label="Venice", daily_budget=None,
+                                 extra_body={"venice_parameters": {"k": 1}})
+        self.venice = venice
         handler = type("H", (op.Handler,), {"lookup": staticmethod(lambda n: venice if n == "venice" else None)})
         self.proxy = start(handler)
         self.url = f"http://127.0.0.1:{self.proxy.server_port}"
@@ -306,6 +319,25 @@ class RoundTripTest(unittest.TestCase):
         with urllib.request.urlopen(self.url + op.HEALTH_PATH, timeout=5) as r:
             self.assertEqual(json.load(r)["pid"], os.getpid())
 
+    def test_cache_key_spending_log_and_daily_budget(self):
+        req = {"model": "deepseek-v4-flash-0731", "system": "consignes",
+               "messages": [{"role": "user", "content": "x"}]}
+        self.post("/venice/v1/messages", req)
+        self.post("/venice/v1/messages", dict(req, messages=[{"role": "user", "content": "y"}]))
+        keys = {b["prompt_cache_key"] for _, _, b in FakeUpstream.seen}
+        self.assertEqual(len(keys), 1)                 # même session : même clé de cache
+        lines = [json.loads(x) for x in self.log.read_text().splitlines()]
+        self.assertEqual(len(lines), 2)
+        self.assertEqual(lines[0]["provider"], "venice")
+        self.assertEqual(lines[0]["in"], 4)
+        self.assertGreater(lines[0]["usd"], 0)
+        self.venice.daily_budget = 1e-9                # déjà dépassé
+        with self.assertRaises(urllib.error.HTTPError) as e:
+            self.post("/venice/v1/messages", req)
+        self.assertEqual(e.exception.code, 402)
+        self.assertIn("budget", json.loads(e.exception.read())["error"]["message"])
+        self.assertEqual(len(FakeUpstream.seen), 2)    # rien n'est parti chez le fournisseur
+
 
 class VeniceProviderTest(HomeTestCase):
     def setUp(self):
@@ -318,7 +350,10 @@ class VeniceProviderTest(HomeTestCase):
         self.assertEqual(p.api, "openai")
         self.assertEqual(p.base_url, "https://api.venice.ai/api/v1")
         self.assertEqual(p.key_path(), str(self.home / ".config" / "venice" / "cle"))
+        self.assertEqual(p.small_model, "deepseek-v4-flash-0731")
+        self.assertEqual(p.daily_budget, 3)
         self.assertEqual([m for _, m in p.models], ["deepseek-v4-1-flash-1017-uncensored",
+                                                     "deepseek-v4-flash-0731",
                                                      "qwen-3-6-plus", "glm-5-3-flash-uncensored",
                                                      "venice-uncensored"])
         self.assertEqual(p.claude_url(), "http://127.0.0.1:47447/venice")
@@ -334,6 +369,11 @@ class VeniceProviderTest(HomeTestCase):
         self.assertEqual(settings["env"]["ANTHROPIC_BASE_URL"], "http://127.0.0.1:47447/venice")
         self.assertIn("venice", settings["apiKeyHelper"])
         self.assertEqual(args[-2:], ["--model", "venice-uncensored"])
+        env = settings["env"]
+        self.assertEqual(env["ANTHROPIC_SMALL_FAST_MODEL"], "deepseek-v4-flash-0731")
+        self.assertEqual(env["ANTHROPIC_DEFAULT_HAIKU_MODEL"], "deepseek-v4-flash-0731")
+        self.assertEqual(env["CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC"], "1")
+        self.assertEqual(env["CLAUDE_CODE_AUTO_COMPACT_WINDOW"], str(providers.COMPACT_WINDOW))
         self.assertEqual(providers.from_args(args), ("venice", "venice-uncensored"))
         with mock.patch.object(op, "ensure_running") as ensure:
             providers.claude_args("venice", check=False)

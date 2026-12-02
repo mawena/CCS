@@ -11,6 +11,10 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnage
 - **Avancement dans le chat** : bandeau sous « Fichiers, Feuille de route, git… » (web), rafraîchi pour toutes les sessions quel que soit leur état (méthode `chat.progress`).
 - **Plusieurs clés API** : bouton « Ajouter une clé API » (profils `api-2`, `api-3`…) ; la bascule prend la première clé prête. Méthode `apikey.add`, `apikey.*` acceptent `name`.
 - **Workspace ID** par clé API : envoyé en en-tête `anthropic-workspace-id` (essai et Claude Code par `ANTHROPIC_CUSTOM_HEADERS`) pour les clés non liées à un espace de travail ; message d'erreur explicite.
+- **Venice beaucoup moins cher** : le proxy envoie une `prompt_cache_key` stable par session (le contexte relu coûte jusqu'à 40× moins) et remonte les jetons en cache à Claude Code.
+- **Suivi des dépenses** des services OpenAI (Venice…) : journal `~/.local/state/ccs/depenses-api.jsonl`, `ccs provider depenses [jours]` (coût, part en cache, sessions les plus chères).
+- **Plafond par jour** : `ccs provider budget <nom> [dollars]` (Venice : 3 $ par défaut, 0 pour l'enlever) ; au-delà, le proxy refuse (402) sans rien envoyer.
+- Profils non natifs : petit modèle bon marché pour les appels annexes (`small_model`, Venice : `deepseek-v4-flash-0731`), trafic non essentiel coupé, compactage dès 120 000 jetons.
 
 ## [1.29.0] — 2026-12-01
 

@@ -1,0 +1,79 @@
+"""Dépenses des services OpenAI (Venice…) : prix, coût, journal, résumé, commandes."""
+
+import io
+import json
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+from ccs_app import api_costs, openai_proxy as op, providers
+from tests.helpers import HomeTestCase
+
+
+class CostTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.log = Path(self.tmp.name) / "d.jsonl"
+        api_costs._today.clear()
+        self.addCleanup(api_costs._today.clear)
+
+    def test_catalog_and_cost(self):
+        table = api_costs._parse_catalog({"data": [
+            {"id": "a", "model_spec": {"pricing": {"input": {"usd": 1}, "output": {"usd": 2},
+                                                   "cache_input": {"usd": 0.1}}}},
+            {"id": "b", "pricing": {"input": 0.5, "output": 1}},
+            {"id": "c"}]})
+        self.assertEqual(table, {"a": (1.0, 2.0, 0.1), "b": (0.5, 1.0, 0.5)})
+        usage = {"input_tokens": 1_000_000, "cache_read_input_tokens": 1_000_000, "output_tokens": 500_000}
+        self.assertAlmostEqual(api_costs.cost(usage, table["a"]), 1 + 0.1 + 1)
+        self.assertEqual(api_costs.cost(usage, None), 0.0)
+
+    def test_usage_counts_cached_tokens(self):
+        u = op._usage({"prompt_tokens": 100, "completion_tokens": 5,
+                       "prompt_tokens_details": {"cached_tokens": 80}})
+        self.assertEqual(u, {"input_tokens": 20, "output_tokens": 5, "cache_read_input_tokens": 80})
+
+    def test_cache_key_stable_per_session(self):
+        a = op.cache_key({"metadata": {"user_id": "s1"}, "system": "x"})
+        self.assertEqual(a, op.cache_key({"metadata": {"user_id": "s1"}, "system": "y"}))
+        self.assertNotEqual(a, op.cache_key({"metadata": {"user_id": "s2"}}))
+        self.assertTrue(a.startswith("ccs-"))
+
+    def test_record_spent_today_and_summary(self):
+        with mock.patch.object(api_costs, "prices", return_value=api_costs.KNOWN_PRICES):
+            usd = api_costs.record("venice", "u", "deepseek-v4-flash-0731", "s1",
+                                   {"input_tokens": 1_000_000, "output_tokens": 0}, self.log)
+            api_costs.record("venice", "u", "deepseek-v4-flash-0731", "s2",
+                             {"input_tokens": 0, "cache_read_input_tokens": 1_000_000}, self.log)
+        self.assertAlmostEqual(usd, 0.13)
+        self.assertAlmostEqual(api_costs.spent_today("venice", self.log), 0.158)
+        api_costs._today.clear()                       # relu depuis le fichier
+        self.assertAlmostEqual(api_costs.spent_today("venice", self.log), 0.158)
+        text = api_costs.summary(1, self.log)
+        self.assertIn("2 appels", text)
+        self.assertIn("cache 50 %", text)
+        self.assertIn("Sessions les plus chères", text)
+        self.assertIn("Aucune", api_costs.summary(1, Path(self.tmp.name) / "vide.jsonl"))
+
+
+class BudgetCommandTest(HomeTestCase):
+    def test_budget_and_depenses(self):
+        out = io.StringIO()
+        self.assertEqual(providers.command(["budget", "venice"], out), 0)
+        self.assertIn("3.00 $ par jour", out.getvalue())
+        self.assertEqual(providers.command(["budget", "venice", "0"], io.StringIO()), 0)
+        self.assertIsNone(providers.get("venice").daily_budget)
+        providers.command(["budget", "venice", "1,5"], io.StringIO())
+        self.assertEqual(providers.get("venice").daily_budget, 1.5)
+        self.assertEqual(json.loads(providers.config_path().read_text())["venice"]["daily_budget"], 1.5)
+        out = io.StringIO()
+        self.assertEqual(providers.command(["depenses", "7"], out), 0)
+        self.assertIn("Aucune dépense", out.getvalue())
+        with mock.patch("sys.stderr", io.StringIO()):
+            self.assertEqual(providers.command(["budget", "venice", "abc"], io.StringIO()), 2)
+
+
+if __name__ == "__main__":
+    unittest.main()
