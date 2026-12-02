@@ -77,3 +77,19 @@ class BudgetCommandTest(HomeTestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class SessionCostTest(unittest.TestCase):
+    def test_session_totals(self):
+        import tempfile, pathlib
+        from ccs_app import api_costs
+        with tempfile.TemporaryDirectory() as d:
+            p = pathlib.Path(d) / "j.jsonl"
+            api_costs._sessions.clear()
+            api_costs._prices["http://x"] = (__import__("time").time(), {"m": (1.0, 2.0, 0.1)})
+            api_costs.record("v", "http://x", "m", "s1", {"input_tokens": 1000000}, path=p)
+            api_costs.record("v", "http://x", "m", "s2", {"output_tokens": 1000000}, path=p)
+            self.assertAlmostEqual(api_costs.spent_session("v", "s1", path=p), 1.0)
+            by, today = api_costs.totals(path=p)
+            self.assertAlmostEqual(by["s2"], 2.0)
+            self.assertAlmostEqual(today, 3.0)

@@ -389,3 +389,12 @@ class VeniceProviderTest(HomeTestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ClaudeSessionTest(unittest.TestCase):
+    def test_session_id_from_metadata(self):
+        from ccs_app import openai_proxy as op
+        body = {"metadata": {"user_id": '{"device_id":"d","session_id":"abc"}'}}
+        self.assertEqual(op.claude_session(body), "abc")
+        self.assertIsNone(op.claude_session({"metadata": {"user_id": "pas du json"}}))
+        self.assertIsNone(op.claude_session({}))

@@ -85,10 +85,12 @@ PRESETS = {
         "base_url": "https://api.venice.ai/api/v1",
         "key_file": "~/.config/venice/cle",
         "default_model": "deepseek-v4-1-flash-1017-uncensored",
-        "extra_body": {"venice_parameters": {"include_venice_system_prompt": False}},
+        "extra_body": {"venice_parameters": {"include_venice_system_prompt": False},
+                       "reasoning_effort": "low"},   # raisonnement court : moins de sortie facturée
         # petits appels de claude (titres, résumés) : le modèle le moins cher qui suffit
         "small_model": "deepseek-v4-flash-0731",
         "daily_budget": 3,   # $ par jour ; « ccs provider budget venice 0 » pour l'enlever
+        "session_budget": 1,  # $ par session ; « ccs provider budget-session venice 0 »
         "models": [
             ["DeepSeek V4.1 Flash 1017 Uncensored (défaut)", "deepseek-v4-1-flash-1017-uncensored"],
             ["DeepSeek V4 Flash 0731 (sortie la moins chère)", "deepseek-v4-flash-0731"],
@@ -132,6 +134,7 @@ class Provider:
     workspace: str | None = None      # clé d'API non liée à un espace : en-tête anthropic-workspace-id
     small_model: str | None = None    # modèle des petits appels (alias haiku)
     daily_budget: float | None = None  # plafond en $ par jour (proxy OpenAI) ; None : sans plafond
+    session_budget: float | None = None  # plafond en $ par session claude (proxy OpenAI)
 
     def claude_url(self):
         """Adresse donnée à claude : le service lui-même, ou le proxy local pour OpenAI."""
@@ -144,7 +147,10 @@ class Provider:
         return os.path.expanduser(self.key_file) if self.key_file else None
 
 
-COMPACT_WINDOW = 120000   # jetons de contexte avant compactage, hors API Anthropic
+COMPACT_WINDOW = 60000    # jetons de contexte avant compactage, hors API Anthropic
+MAX_OUTPUT = 8000         # jetons de sortie par réponse (la sortie est la plus chère)
+# outils de claude inutiles hors API Anthropic : leur description alourdit chaque tour
+DENIED_TOOLS = ("Workflow", "ScheduleWakeup", "ReportFindings", "ListAgents")
 WORKSPACE_RE = re.compile(r"^[A-Za-z0-9_-]{4,100}$")
 
 
@@ -184,7 +190,8 @@ def _build(name, raw):
     return Provider(name, str(raw.get("label") or name), str(raw["base_url"]).rstrip("/"),
                     raw.get("key_file"), default, tuple(models), raw.get("models_url"), api, extra,
                     bool(raw.get("native")), _workspace(raw.get("workspace")),
-                    raw.get("small_model") or None, _budget(raw.get("daily_budget")))
+                    raw.get("small_model") or None, _budget(raw.get("daily_budget")),
+                    _budget(raw.get("session_budget")))
 
 
 def _budget(value):
@@ -297,9 +304,13 @@ def settings(provider, model=None):
         # renvoie tout le contexte)
         env["CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC"] = "1"
         env["CLAUDE_CODE_AUTO_COMPACT_WINDOW"] = str(COMPACT_WINDOW)
+        env["CLAUDE_CODE_MAX_OUTPUT_TOKENS"] = str(MAX_OUTPUT)
+        env["ENABLE_CLAUDEAI_MCP_SERVERS"] = "false"   # connecteurs claude.ai : inutiles ici
     if provider.workspace:      # clé d'utilisateur (sk-ant-usr-…) : l'API exige l'espace de travail
         env["ANTHROPIC_CUSTOM_HEADERS"] = f"anthropic-workspace-id: {provider.workspace}"
     out = {"env": env}
+    if model and not provider.native:
+        out["permissions"] = {"deny": list(DENIED_TOOLS)}
     path = provider.key_path()
     if path:
         out["apiKeyHelper"] = "cat " + shlex.quote(path)
@@ -407,7 +418,8 @@ def choices():
 # --------------------------------------------------------------------------
 
 USAGE = """usage : ccs provider [list | show <nom> | models <nom> [mots…] | key <nom> | test <nom> [modèle] | proxy [stop]
-                      | depenses [jours] | budget <nom> [dollars]]
+                      | depenses [jours] | budget <nom> [dollars]
+                      | budget-session <nom> [dollars]]
 
   list                 fournisseurs connus, adresse, état de la clé (défaut)
   show <nom>           détail et modèles proposés
@@ -418,6 +430,7 @@ USAGE = """usage : ccs provider [list | show <nom> | models <nom> [mots…] | ke
   proxy [stop]         état du proxy local des services OpenAI (Venice…), ou arrêt
   depenses [jours]     dépenses des services OpenAI (Venice…) : coût, part en cache, sessions
   budget <nom> [$]     plafond de dépense par jour (0 : sans plafond ; sans montant : l'afficher)
+  budget-session <nom> [$]  plafond de dépense par session claude (0 : sans plafond)
 
 Ajouter un fournisseur : {path}
 Utiliser : ccs task add "…" --provider openrouter [--model <modèle>] ; dans l'appli et sur le
@@ -541,19 +554,20 @@ def _test(name, model, out):
     return r.returncode
 
 
-def _set_budget(name, amount, out):
+def _set_budget(name, amount, out, field="daily_budget"):
     p = get(name)
     if amount is not None:
         try:
             value = float(amount.replace(",", "."))
         except ValueError:
             raise ValueError(f"montant invalide : {amount!r}") from None
-        update_config(name, {"daily_budget": value if value > 0 else 0})
+        update_config(name, {field: value if value > 0 else 0})
         p = get(name)
     from . import api_costs
     spent = api_costs.spent_today(p.name)
-    limit = f"{p.daily_budget:.2f} $ par jour" if p.daily_budget else "sans plafond"
-    print(f"{p.label} : {limit} ; dépensé aujourd'hui : {spent:.3f} $", file=out)
+    day = f"{p.daily_budget:.2f} $ par jour" if p.daily_budget else "sans plafond par jour"
+    sess = f"{p.session_budget:.2f} $ par session" if p.session_budget else "sans plafond par session"
+    print(f"{p.label} : {day}, {sess} ; dépensé aujourd'hui : {spent:.3f} $", file=out)
     return 0
 
 
@@ -585,11 +599,13 @@ def command(argv, out=None):
             return _key(name, out)
         if action == "budget":
             return _set_budget(name, argv[0] if argv else None, out)
+        if action in ("budget-session", "session-budget"):
+            return _set_budget(name, argv[0] if argv else None, out, "session_budget")
         if action in ("test", "essai"):
             return _test(name, argv[0] if argv else None, out)
         raise ValueError(f"action inconnue : {action}")
     except ValueError as e:
         print(f"ccs provider : {e}", file=sys.stderr)
-        if action not in ("list", "show", "models", "key", "test", "budget", "depenses"):
+        if action not in ("list", "show", "models", "key", "test", "budget", "budget-session", "depenses"):
             print(USAGE.format(path=config_path()), file=sys.stderr)
         return 2

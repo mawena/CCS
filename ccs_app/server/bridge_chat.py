@@ -49,7 +49,7 @@ import time
 import uuid as uuidlib
 from pathlib import Path
 
-from .. import avancement, core, chat_engine, chat_options, conversations, providers, chat_protocol as proto, context_alert, limit_events, \
+from .. import api_costs, avancement, core, chat_engine, chat_options, conversations, providers, chat_protocol as proto, context_alert, limit_events, \
     limit_resume, markdown_render, message_tags, notify, sessions, settings, subagents
 from ..chat_engine import ChatSession
 from . import events, rpc
@@ -330,12 +330,23 @@ class ChatHub:
 
         progress = avancement.setting()
 
+        sessions = {c.chat_id: c.engine.session_id for c in self.chats.values()}
+        spent = {}
+
         def titles():
             for c in chats:
                 c["title"] = journal_title(c["path"])
                 c["progress"] = avancement.read(c["path"]) if progress else None
+            try:
+                by, today = api_costs.totals()
+            except OSError:
+                by, today = {}, 0.0
+            spent["today"] = round(today, 4)
+            for c in chats:
+                usd = by.get(sessions.get(c["chat_id"]) or "")
+                c["cost"] = round(usd, 4) if usd else None
         await asyncio.to_thread(titles)
-        return {"chats": chats}
+        return {"chats": chats, "api_today": spent.get("today") or None}
 
     async def attach(self, conn, params):
         await self._wait_ready()

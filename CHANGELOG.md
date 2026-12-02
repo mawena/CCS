@@ -14,7 +14,11 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnage
 - **Venice beaucoup moins cher** : le proxy envoie une `prompt_cache_key` stable par session (le contexte relu coûte jusqu'à 40× moins) et remonte les jetons en cache à Claude Code.
 - **Suivi des dépenses** des services OpenAI (Venice…) : journal `~/.local/state/ccs/depenses-api.jsonl`, `ccs provider depenses [jours]` (coût, part en cache, sessions les plus chères).
 - **Plafond par jour** : `ccs provider budget <nom> [dollars]` (Venice : 3 $ par défaut, 0 pour l'enlever) ; au-delà, le proxy refuse (402) sans rien envoyer.
-- Profils non natifs : petit modèle bon marché pour les appels annexes (`small_model`, Venice : `deepseek-v4-flash-0731`), trafic non essentiel coupé, compactage dès 120 000 jetons.
+- Profils non natifs : petit modèle bon marché pour les appels annexes (`small_model`, Venice : `deepseek-v4-flash-0731`), trafic non essentiel coupé, compactage dès 60 000 jetons.
+- **Plafond par session** : `ccs provider budget-session <nom> [dollars]` (Venice : 1 $ par défaut) ; la session est reconnue par l'identifiant de session de Claude Code. Au-delà : 402.
+- **Alerte au téléphone** (ntfy) à 80 % du plafond du jour et du plafond de session, une fois chacun.
+- **Coût affiché** (web) : coût de chaque session dans « En cours » et total API du jour ; `chat.list` renvoie `cost` et `api_today`.
+- Profils non natifs : raisonnement bas (`reasoning_effort: low` chez Venice), sortie plafonnée à 8 000 jetons, connecteurs MCP de claude.ai coupés, outils lourds refusés (Workflow, ScheduleWakeup, ReportFindings, ListAgents) pour alléger chaque tour.
 
 ## [1.29.0] — 2026-12-01
 

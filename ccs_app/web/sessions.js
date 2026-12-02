@@ -446,6 +446,10 @@ export function mountSessions(root, api, ctx = {}) {
     };
   }
 
+  // Dépenses API (Venice…) : total du jour, coût de chaque session.
+  let apiToday = null;
+  const usd = (v) => `${v < 0.01 ? v.toFixed(3) : v.toFixed(2)} $`;
+
   // Avancement annoncé par Claude (`ccs chat avancement`) ou tiré de sa liste de tâches.
   function renderRunning() {
     clear(running);
@@ -455,7 +459,8 @@ export function mountSessions(root, api, ctx = {}) {
     const sort = el("select", { class: "run-sort", "aria-label": "Trier les sessions", title: "Trier les sessions",
       onchange: (e) => { setMode(e.target.value); renderRunning(); } },
       ...MODES.map(([k, label]) => el("option", { value: k, selected: k === mode }, label)));
-    running.append(el("div", { class: "list-head" }, el("h3", {}, "En cours"), sort));
+    running.append(el("div", { class: "list-head" }, el("h3", {}, "En cours"),
+      apiToday ? el("span", { class: "subtle", title: "Dépenses API du jour (Venice…)" }, `${usd(apiToday)} auj.`) : null, sort));
     const order = ordered();
     // la barre d'onglets suit le même ordre (et Ctrl+Page préc./suiv. aussi)
     if (order.some(([, t], i) => tabBar.children[i] !== t.tab)) for (const [, t] of order) tabBar.append(t.tab);
@@ -466,7 +471,7 @@ export function mountSessions(root, api, ctx = {}) {
           el("span", { class: `dot ${tone}`, "aria-hidden": "true" }),
           el("span", { class: "grow run-text" }, el("strong", {}, (t.term ? "▸ " : "") + t.title),
             el("span", { class: "subtle" }, t.m !== P ? el("span", { class: "run-machine" }, machineLabel(t.m)) : null,
-              `${label} · ${base(t.cwd) || ""}`),
+              `${label} · ${base(t.cwd) || ""}${t.cost ? ` · ${usd(t.cost)}` : ""}`),
             progressView(t.progress))),
         el("button", { class: "flat run-close", "aria-label": `Fermer ${t.title}`, onclick: () => closeTab(id) }, "×")));
     }
@@ -670,11 +675,12 @@ export function mountSessions(root, api, ctx = {}) {
       for (const x of r.chats || []) {
         const key = tabKey(P, c.id, x.chat_id);
         const t = tabs.get(key);
-        if (t) { if (ACTIVE.has(x.state) && x.state !== t.state) t.activeAt = Date.now(); t.state = x.state || t.state; t.sessionId = x.session_id || t.sessionId; t.path = x.path || t.path; t.progress = x.progress || null; setTitle(key, x.title); continue; }
+        if (t) { if (ACTIVE.has(x.state) && x.state !== t.state) t.activeAt = Date.now(); t.state = x.state || t.state; t.sessionId = x.session_id || t.sessionId; t.path = x.path || t.path; t.progress = x.progress || null; t.cost = x.cost || null; setTitle(key, x.title); continue; }
         addTab(c, x.chat_id, x.cwd, x.title || base(x.cwd), x.path || null, null, { state: x.state, session_id: x.session_id, options: x.options, silent: true });
         const added = tabs.get(key);
-        if (added) added.progress = x.progress || null;
+        if (added) { added.progress = x.progress || null; added.cost = x.cost || null; }
       }
+      apiToday = r.api_today || null;
     }
     try {
       const terms = (await call(c, "term.list")).terms || [];
@@ -814,8 +820,10 @@ export function mountSessions(root, api, ctx = {}) {
       t.sessionId = x.session_id || t.sessionId;
       t.path = x.path || t.path;
       t.progress = x.progress || null;
+      t.cost = x.cost || null;
       setTitle(key, x.title);
     }
+    apiToday = r.api_today || null;
     renderRunning();
   }, 1500); };
   // avancement de toutes les sessions, quel que soit leur état (au repos, arrêtée, en attente) :

@@ -196,6 +196,54 @@ def cache_key(body):
     return "ccs-" + hashlib.sha256(user.encode("utf-8", "replace")).hexdigest()[:32]
 
 
+def claude_session(body):
+    """Identifiant de session de claude, lu dans `metadata.user_id` (chaîne JSON), ou None."""
+    raw = (body.get("metadata") or {}).get("user_id")
+    try:
+        sid = json.loads(raw).get("session_id") if isinstance(raw, str) else None
+    except (ValueError, AttributeError):
+        sid = None
+    return str(sid) if sid else None
+
+
+ALERT_RATIO = 0.8
+_alerted = set()        # (genre, clé) déjà signalés à 80 %
+_alert_lock = threading.Lock()
+
+
+def _alert(kind, key, title, text):
+    """Prévient le téléphone (ntfy) une seule fois par (genre, clé). Ne lève jamais."""
+    with _alert_lock:
+        if (kind, key) in _alerted:
+            return
+        _alerted.add((kind, key))
+    try:
+        from . import phone
+        cfg = phone.config()
+        if not cfg.get("enabled") or phone.subscribe_url(cfg) is None:
+            return
+        msg = phone.Message("exhausted", title, text, 4, ("moneybag",))
+        threading.Thread(target=phone.deliver, args=(cfg, msg), daemon=True).start()
+    except Exception:  # noqa: BLE001 — une alerte ratée ne doit pas casser la réponse
+        pass
+
+
+def check_alerts(provider, session):
+    """Alerte à 80 % du plafond du jour et du plafond de session."""
+    daily = getattr(provider, "daily_budget", None)
+    if daily:
+        spent = api_costs.spent_today(provider.name)
+        if spent >= ALERT_RATIO * daily:
+            _alert("jour", (api_costs._day(), provider.name), f"{provider.label} : budget du jour",
+                   f"{spent:.2f} $ dépensés sur {daily:.2f} $ aujourd'hui.")
+    per = getattr(provider, "session_budget", None)
+    if per and session:
+        spent = api_costs.spent_session(provider.name, session)
+        if spent >= ALERT_RATIO * per:
+            _alert("session", (provider.name, session), f"{provider.label} : budget de session",
+                   f"Cette session a coûté {spent:.2f} $ sur {per:.2f} $.")
+
+
 # --------------------------------------------------------------------------
 # Traduction de la réponse : OpenAI → Anthropic
 # --------------------------------------------------------------------------
@@ -433,7 +481,15 @@ class Handler(BaseHTTPRequestHandler):
                     f"budget du jour atteint pour {provider.label} : {spent:.2f} $ sur {budget:.2f} $. "
                     f"« ccs provider budget {provider.name} <dollars> » pour le changer (0 : sans plafond).")))
         request = to_openai(body, model, provider.extra_body)
-        session = request.get("prompt_cache_key")
+        session = claude_session(body) or request.get("prompt_cache_key")
+        per = getattr(provider, "session_budget", None)
+        if per:
+            spent = api_costs.spent_session(provider.name, session)
+            if spent >= per:
+                return self._json(402, error_body(402, (
+                    f"budget de session atteint pour {provider.label} : {spent:.2f} $ sur {per:.2f} $. "
+                    f"Ouvre une nouvelle session, ou « ccs provider budget-session {provider.name} "
+                    f"<dollars> » (0 : sans plafond).")))
         req = urllib.request.Request(
             provider.base_url + "/chat/completions", data=json.dumps(request).encode("utf-8"),
             method="POST", headers={"Content-Type": "application/json", "User-Agent": "ccs",
@@ -478,6 +534,7 @@ class Handler(BaseHTTPRequestHandler):
             api_costs.record(provider.name, provider.base_url, model, session, usage)
         except OSError:
             pass   # journal impossible à écrire : la réponse passe quand même
+        check_alerts(provider, session)
 
 
 def _upstream_message(err):

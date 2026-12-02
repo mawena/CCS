@@ -25,6 +25,7 @@ PRICES_TTL_S = 3600
 _lock = threading.Lock()
 _prices = {}        # base_url -> (heure, {modèle: (entrée, sortie, cache)})
 _today = {}         # (jour, fournisseur) -> $ (tenu à jour en mémoire, relu au démarrage)
+_sessions = {}      # (fournisseur, session) -> $ (idem)
 
 
 def log_path():
@@ -107,6 +108,40 @@ def spent_today(provider, path=None):
         return _today[key]
 
 
+def spent_session(provider, session, path=None):
+    """$ dépensés par cette session chez ce fournisseur (tous jours confondus)."""
+    if not session:
+        return 0.0
+    key = (provider, session)
+    with _lock:
+        if key in _sessions:
+            return _sessions[key]
+    total = sum(float(e.get("usd") or 0) for e in entries(path)
+                if e.get("provider") == provider and e.get("session") == session)
+    with _lock:
+        _sessions.setdefault(key, total)
+        return _sessions[key]
+
+
+def session_cost(session, path=None):
+    """$ dépensés par cette session, tous fournisseurs confondus (lu dans le journal)."""
+    if not session:
+        return 0.0
+    return sum(float(e.get("usd") or 0) for e in entries(path) if e.get("session") == session)
+
+
+def totals(path=None):
+    """({session: $}, $ du jour tous fournisseurs) en une lecture du journal."""
+    by, today, day = {}, 0.0, _day()
+    for e in entries(path):
+        usd = float(e.get("usd") or 0)
+        if e.get("session"):
+            by[e["session"]] = by.get(e["session"], 0.0) + usd
+        if str(e.get("t", "")).startswith(day):
+            today += usd
+    return by, today
+
+
 def record(provider, base_url, model, session, usage, path=None):
     """Ajoute la consommation d'une réponse au journal ; renvoie son coût en $."""
     if not usage:
@@ -117,9 +152,12 @@ def record(provider, base_url, model, session, usage, path=None):
             "in": usage.get("input_tokens", 0), "cache": usage.get("cache_read_input_tokens", 0),
             "out": usage.get("output_tokens", 0), "usd": round(usd, 6)}
     spent_today(provider, path)       # charge le total du jour avant d'y ajouter
+    spent_session(provider, session, path)
     with _lock:
         key = (_day(), provider)
         _today[key] = _today.get(key, 0.0) + usd
+        if session:
+            _sessions[(provider, session)] = _sessions.get((provider, session), 0.0) + usd
         p = path or log_path()
         p.parent.mkdir(parents=True, exist_ok=True)
         with open(p, "a", encoding="utf-8") as f:
