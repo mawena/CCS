@@ -216,18 +216,8 @@ Réglages ; les réponses de Claude affichent images, sons, vidéos et composant
 
 
 ## Phase 50 — Arbre des machines dans Sessions
-
-La page Sessions du web devient un arbre : les machines à la racine, dépliées pour voir leurs
-projets et conversations ; les onglets de plusieurs machines restent ouverts côte à côte.
-
-- [x] 1. Logique de l'arbre : `sessions-tree.js` (clés d'onglet, adresses de projet, racines, état déplié gardé)
-- [x] 2. Une connexion par machine : chaque machine rattachée a son propre pont, sans changer la machine pilotée
-- [x] 3. Onglets de plusieurs machines côte à côte, marqués du nom de leur machine
-- [x] 4. Adresses de projet par machine (`projet/<chemin>` ici, `projet~<machine>/<chemin>` ailleurs)
-- [x] 5. Styles : nœuds de machine, état hors ligne, badges dans les onglets et « En cours »
-- [x] 6. Tests node de `sessions-tree.js`
-- [x] 7. Même chose dans l'appli de bureau GTK
-
+- [x] Web (1.17.0) : machines à la racine, une connexion par machine, onglets côte à côte, tests node
+- [x] Appli GTK (1.34.0) : même arbre
 
 ## Phase 51 — Sessions qui survivent aux mises à jour, vue partagée
 
@@ -345,8 +335,8 @@ projets et conversations ; les onglets de plusieurs machines restent ouverts cô
 - [x] 3. Release 1.33.0, `/etc/ccs/admins` sur le VPS et installation
 
 ## Phase 69 — Onglet Réseau : son, clavier, souris (en cours)
-- [x] 1. Récepteur clavier/souris Linux (`ccs_app/entree.py`, uinput, règle udev dans le .deb), annoncé par le pont (`entree.annoncer/lister/envoyer`)
+- [x] 1. Récepteur clavier/souris Linux (`ccs_app/entree.py`, uinput, règle udev dans le .deb), annoncé par le pont (`input.announce/list/send`)
 - [x] 2. Onglet Réseau à sous-onglets (Réseau, Son, Clavier, Souris) sur le web, Son retiré des onglets principaux
 - [x] 3. Même chose sur l'appli GTK
-- [ ] 4. Même chose sur Android et iPhone : pavé tactile et clavier vers une machine du réseau maillé
-- [ ] 5. Tests et release
+- [x] 4. Même chose sur Android et iPhone : pavé tactile et clavier vers une machine du réseau maillé
+- [ ] 5. Tests et release 1.34.0, installation partout
