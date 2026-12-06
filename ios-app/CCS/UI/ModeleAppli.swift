@@ -22,6 +22,8 @@ final class ModeleAppli {
     let son: SonPartage
     /// L'écran Son est à ouvrir (notification « Touchez pour envoyer le son vers X »).
     var ouvrirSon = false
+    /// Sous-onglet ouvert dans l'onglet Réseau (Réseau, Son, Clavier, Souris).
+    var sousOngletReseau: SousOngletReseau = .reseau
     /// Partage reçu (« Ouvrir dans CCS », `ccs://partager`) : la feuille de partage s'ouvre.
     var partage: Partage? = nil
     /// Chat à ouvrir (toucher sur une notification, partage livré).
@@ -244,5 +246,19 @@ final class ModeleAppli {
     /// Nom de l'appareil donné à l'appairage.
     static func nomAppareil() -> String {
         return String("Appli iOS (\(UIDevice.current.model) \(identifiantMateriel()))".prefix(60))
+    }
+}
+
+/// Sous-onglets de l'onglet Réseau (comme la version web).
+enum SousOngletReseau: String, CaseIterable, Hashable {
+    case reseau, son, clavier, souris
+
+    var titre: String {
+        switch self {
+        case .reseau: return "Réseau"
+        case .son: return "Son"
+        case .clavier: return "Clavier"
+        case .souris: return "Souris"
+        }
     }
 }

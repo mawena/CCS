@@ -2,14 +2,13 @@ import SwiftUI
 
 /// Onglets de l'appli, comme l'appli Android.
 enum Onglet: String, CaseIterable, Hashable {
-    case accueil, sessions, reseau, son, fichiers, plus
+    case accueil, sessions, reseau, fichiers, plus
 
     var titre: String {
         switch self {
         case .accueil: return "Accueil"
         case .sessions: return "Sessions"
         case .reseau: return "Réseau"
-        case .son: return "Son"
         case .fichiers: return "Fichiers"
         case .plus: return "Plus"
         }
@@ -20,7 +19,6 @@ enum Onglet: String, CaseIterable, Hashable {
         case .accueil: return "house"
         case .sessions: return "bubble.left.and.bubble.right"
         case .reseau: return "point.3.connected.trianglepath.dotted"
-        case .son: return "hifispeaker.2"
         case .fichiers: return "folder"
         case .plus: return "ellipsis"
         }
@@ -128,12 +126,13 @@ struct EcranPrincipal: View {
             onglet = .plus
             if piles[.plus]?.last != .jarvis { piles[.plus] = [.jarvis] }
         }
-        // notification du son partagé : onglet Son, sélecteur de diffusion
+        // notification du son partagé : onglet Réseau, sous-onglet Son, sélecteur de diffusion
         .onChange(of: modele.ouvrirSon, initial: true) { _, ouvrir in
             guard ouvrir else { return }
             modele.ouvrirSon = false
-            onglet = .son
-            piles[.son] = []
+            modele.sousOngletReseau = .son
+            onglet = .reseau
+            piles[.reseau] = []
         }
         .onChange(of: modele.aOuvrir) { _, d in
             guard let d = d else { return }
@@ -161,8 +160,7 @@ struct EcranPrincipal: View {
         switch o {
         case .accueil: EcranAccueil()
         case .sessions: EcranSessions()
-        case .reseau: EcranReseau()
-        case .son: EcranSon()
+        case .reseau: EcranReseauOnglets()
         case .fichiers: EcranFichiersOnglet()
         case .plus: EcranPlus()
         }
