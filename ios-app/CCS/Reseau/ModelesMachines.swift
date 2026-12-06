@@ -61,15 +61,15 @@ struct Machine: LisibleJSON, Codable, Equatable, Identifiable {
 
     var nom: String { return name.trimmingCharacters(in: .whitespaces).isEmpty ? id : name }
 
-    /// Joignable par le tunnel : on peut la piloter.
-    var choisissable: Bool { return online && tunnel }
+    /// Joignable par le réseau maillé ou le tunnel Ricochet : on peut la piloter (comme Android).
+    var choisissable: Bool { return online && (tunnel || !(meshIp ?? "").isEmpty) }
 
     /// « en ligne · charge 1.2 sur 8 cœurs », « hors ligne »… comme `describe` de `machines.js`.
     var description: String {
         if !online { return "hors ligne" }
         var parts = ["en ligne"]
         if cores > 0 { parts.append("charge \(String(format: "%.1f", locale: Locale(identifier: "en_US_POSIX"), load)) sur \(cores) cœurs") }
-        if !tunnel { parts.append("tunnel SSH non activé") }
+        if !tunnel && (meshIp ?? "").isEmpty { parts.append("tunnel SSH non activé") }
         return parts.joined(separator: " · ")
     }
 }
