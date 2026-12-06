@@ -3,6 +3,12 @@
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnage
 [SemVer](https://semver.org/lang/fr/).
 
+## [1.32.1] — 2026-12-06
+
+### Corrigé
+
+- `ccs chat --help` plantait (`%` non doublé dans une aide argparse) ; un test formate désormais l'aide de toutes les sous-commandes.
+
 ## [1.32.0] — 2026-12-06
 
 ### Ajouté
