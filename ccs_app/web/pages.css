@@ -339,3 +339,67 @@ h2.job-cmd { font-size: 1em; white-space: normal; overflow-wrap: anywhere; }
   .quota-badge .qb-item:not(.top), .quota-badge .qb-label { display: none; }
 }
 }
+
+/* ---- Réseau : sous-onglets Réseau, Son, Clavier, Souris (reseau-onglets.js) ---- */
+.net-subnav { position: sticky; top: 0; z-index: 2; background: var(--bg); padding-top: 2px; }
+.net-subtabs { display: flex; flex-wrap: nowrap; overflow-x: auto; margin-bottom: 12px; }
+.net-subtabs .net-tab { min-height: 40px; white-space: nowrap; }
+.net-subtabs .net-tab svg { flex: none; }
+@media (max-width: 640px) {
+  .net-subtabs { display: grid; grid-template-columns: repeat(4, 1fr); width: 100%; }
+  .net-subtabs .net-tab { flex-direction: column; justify-content: center; gap: 2px; min-height: 48px; padding: 6px 4px; font-size: .78rem; min-width: 0; }
+}
+
+/* ---- Clavier et Souris à distance (clavier.js, souris.js, entree.js) ---- */
+.entree-page { max-width: 760px; }
+.entree-cible { display: grid; gap: 6px; margin-bottom: 12px; }
+.entree-cible.empty-target .field { display: none; }
+.entree-vide:empty { display: none; }
+.entree-vide { margin: 0; padding: 12px 14px; border-radius: 10px; background: var(--soft); }
+/* Sans machine pilotable : commandes grisées et inertes. */
+.entree-page.no-target .kbd-modes, .entree-page.no-target .kbd-mode, .entree-page.no-target .kbd-grid,
+.entree-page.no-target .kbd-arrows, .entree-page.no-target .kbd-fn,
+.entree-page.no-target .mouse-pad, .entree-page.no-target .mouse-buttons, .entree-page.no-target .mouse-tools { opacity: .45; pointer-events: none; }
+.kbd-modes { margin-bottom: 10px; }
+.kbd-mode { display: grid; gap: 8px; }
+.kbd-mode[hidden] { display: none; }
+.kbd-live { font-size: 1.05rem; min-height: 52px; }
+.kbd-block { resize: vertical; font-family: inherit; }
+.kbd-hint { margin: 0; font-size: .88em; }
+.kbd-row { display: flex; justify-content: flex-end; }
+.kbd-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 6px; margin-bottom: 8px; }
+.kbd-key { min-height: 44px; padding: 0 8px; border-radius: 10px; background: var(--soft); color: var(--fg);
+  box-shadow: inset 0 -2px 0 var(--line); font-variant-numeric: tabular-nums; touch-action: manipulation; }
+.kbd-key:active { transform: translateY(1px); box-shadow: none; }
+.kbd-mod[aria-pressed="true"] { background: var(--accent); color: var(--accent-fg); box-shadow: none; }
+.kbd-arrows { display: grid; grid-template-columns: repeat(3, 60px); grid-template-areas: ". up ." "left down right";
+  gap: 6px; justify-content: center; margin: 4px 0 10px; }
+.kbd-arrows .kbd-up { grid-area: up; }
+.kbd-arrows .kbd-left { grid-area: left; }
+.kbd-arrows .kbd-down { grid-area: down; }
+.kbd-arrows .kbd-right { grid-area: right; }
+.kbd-fn summary { cursor: pointer; font-weight: 600; min-height: 44px; display: flex; align-items: center; color: var(--subtle); }
+.kbd-fn[open] summary { margin-bottom: 6px; }
+.kbd-shortcuts { grid-template-columns: repeat(auto-fill, minmax(108px, 1fr)); }
+
+/* Pavé tactile : le navigateur ne doit ni défiler, ni zoomer, ni sélectionner dessus. */
+.mouse-pad {
+  position: relative; display: grid; place-items: end center; height: 360px; min-height: 220px;
+  border-radius: var(--radius); border: 2px dashed var(--line);
+  background: radial-gradient(circle at 50% 40%, var(--card), var(--soft));
+  touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+  cursor: crosshair; outline-offset: 2px;
+}
+.mouse-pad.dragging { border-style: solid; border-color: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 30%, transparent); }
+.mouse-pad-hint { padding: 10px 14px; color: var(--subtle); font-size: .82rem; text-align: center; pointer-events: none; }
+.mouse-buttons { display: grid; grid-template-columns: 1fr .6fr 1fr; gap: 6px; margin-top: 8px; }
+.mouse-btn { min-height: 56px; border-radius: 10px; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+.mouse-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-top: 12px; }
+.mouse-sens { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 220px; }
+.mouse-sens input[type="range"] { flex: 1; min-height: 0; padding: 0; border: 0; background: transparent; accent-color: var(--accent); }
+.mouse-sens-val { min-width: 3.2em; font-variant-numeric: tabular-nums; color: var(--subtle); }
+@media (max-width: 640px) {
+  .mouse-pad { height: 55vh; }
+  .kbd-grid { grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); }
+}
