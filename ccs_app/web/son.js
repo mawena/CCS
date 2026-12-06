@@ -1,5 +1,5 @@
-// Écran Son, autonome (`mountSon(conteneur, api)`) et encore inclus dans l'onglet Réseau
-// (`createSon`) : appareils annoncés (sorties qui jouent, sources qui captent leur son), flux en
+// Sous-onglet Son de l'onglet Réseau (`mountSon(conteneur, api)`, monté par reseau-onglets.js ;
+// `createSon` en fournit les blocs) : appareils annoncés (sorties qui jouent, sources qui captent leur son), flux en
 // cours avec Arrêter, « Envoyer le son de … vers … » entre deux appareils quelconques, et les
 // lecteurs (VLC, Firefox… par MPRIS) de chaque PC Linux : ⏮ ⏯ ⏭, −10 s / +10 s, volume.
 // Le web ne joue ni ne capte rien lui-même : télécommande seulement.

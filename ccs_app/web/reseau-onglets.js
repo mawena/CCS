@@ -1,0 +1,96 @@
+// Onglet Réseau de la version web, en quatre sous-onglets : Réseau (machines et liens, reseau.js),
+// Son (son.js, ancien onglet principal), Clavier (clavier.js) et Souris (souris.js).
+// Adresses : #/reseau, #/reseau/son, #/reseau/clavier, #/reseau/souris ; #/son y mène aussi
+// (app.js). Le dernier sous-onglet choisi est retenu et rouvert par #/reseau seul.
+// Un seul sous-onglet est monté à la fois : celui qu'on quitte est nettoyé (minuteries arrêtées).
+import { clear, el } from "./dom.js";
+import { mountClavier } from "./clavier.js";
+import { icon, mountReseau } from "./reseau.js";
+import { mountSon } from "./son.js";
+import { mountSouris } from "./souris.js";
+
+export const ONGLET_CLE = "ccs.reseau.onglet";
+export const SOUS_ONGLETS = [
+  { key: "reseau", title: "Réseau", icon: "globe", mount: mountReseau },
+  { key: "son", title: "Son", icon: "sound", mount: mountSon },
+  { key: "clavier", title: "Clavier", icon: "keyboard", mount: mountClavier },
+  { key: "souris", title: "Souris", icon: "mouse", mount: mountSouris },
+];
+const CLES = new Set(SOUS_ONGLETS.map((o) => o.key));
+
+// Sous-onglet à afficher pour une sous-adresse : celui qu'elle nomme ; sans sous-adresse, le
+// dernier retenu ; une sous-adresse inconnue ramène à Réseau.
+export function sousOnglet(sub, retenu = "") {
+  const premier = String(sub || "").split("/")[0];
+  if (premier) return CLES.has(premier) ? premier : "reseau";
+  return CLES.has(retenu) ? retenu : "reseau";
+}
+
+export function adresseSousOnglet(key) {
+  return key === "reseau" || !CLES.has(key) ? "#/reseau" : `#/reseau/${key}`;
+}
+
+function retenu() { try { return localStorage.getItem(ONGLET_CLE) || ""; } catch { return ""; } }
+function retenir(key) { try { localStorage.setItem(ONGLET_CLE, key); } catch { /* navigation privée */ } }
+
+// Monté par app.js : renvoie { cleanup, route(sub) } pour suivre les sous-adresses sans tout refaire.
+export function mountReseauOnglets(root, api, ctx = {}) {
+  const tabs = el("div", { class: "net-tabs net-subtabs", role: "tablist", "aria-label": "Sous-onglets du réseau" });
+  const panel = el("div", { class: "net-subpanel", role: "tabpanel" });
+  const boutons = {};
+  let actuel = "";
+  let nettoyer = null;
+
+  for (const o of SOUS_ONGLETS) {
+    const b = el("button", { type: "button", class: "net-tab", role: "tab", id: `net-subtab-${o.key}`, "aria-selected": "false" },
+      icon(o.icon, 16), el("span", {}, o.title));
+    b.addEventListener("click", () => choisir(o.key));
+    boutons[o.key] = b;
+    tabs.append(b);
+  }
+  // Flèches gauche/droite au clavier entre les sous-onglets (motif « tablist »).
+  tabs.addEventListener("keydown", (e) => {
+    if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+    const i = SOUS_ONGLETS.findIndex((o) => o.key === actuel);
+    const n = SOUS_ONGLETS.length;
+    const next = SOUS_ONGLETS[(i + (e.key === "ArrowRight" ? 1 : n - 1)) % n].key;
+    e.preventDefault();
+    choisir(next);
+    boutons[next].focus();
+  });
+
+  function afficher(key) {
+    if (key === actuel) return;
+    if (nettoyer) { try { nettoyer(); } catch (err) { console.error(err); } }
+    nettoyer = null;
+    actuel = key;
+    for (const [k, b] of Object.entries(boutons)) {
+      b.setAttribute("aria-selected", String(k === key));
+      b.tabIndex = k === key ? 0 : -1;
+    }
+    panel.setAttribute("aria-labelledby", `net-subtab-${key}`);
+    clear(panel);
+    const o = SOUS_ONGLETS.find((x) => x.key === key);
+    const out = o.mount(panel, api, ctx);
+    nettoyer = typeof out === "function" ? out : out?.cleanup || null;
+  }
+
+  // Choix d'un sous-onglet : retenu, affiché, et l'adresse suit (sans entrée d'historique).
+  function choisir(key) {
+    retenir(key);
+    afficher(key);
+    const loc = globalThis.location;
+    const voulu = adresseSousOnglet(key);
+    if (loc && loc.hash !== voulu) {
+      try { loc.replace(voulu); } catch { loc.hash = voulu; }
+    }
+  }
+
+  root.append(el("div", { class: "net-subnav" }, tabs), panel);
+  choisir(sousOnglet(ctx.sub, retenu()));
+
+  return {
+    cleanup() { if (nettoyer) nettoyer(); nettoyer = null; },
+    route(sub) { choisir(sousOnglet(sub, retenu())); },
+  };
+}
