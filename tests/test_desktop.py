@@ -153,7 +153,7 @@ class PageNameTest(unittest.TestCase):
             self.assertIsNone(desktop.page_name(text))
 
     def test_names_shown_to_the_user(self):
-        self.assertEqual(desktop.PAGE_CHOICES, ("accueil", "sessions", "reseau", "son", "fichiers", "jarvis",
+        self.assertEqual(desktop.PAGE_CHOICES, ("accueil", "sessions", "reseau", "son", "clavier", "souris", "fichiers", "jarvis",
                                                 "analyse", "comptes", "planning", "historique",
                                                 "terminaux", "reglages"))
         for text in desktop.PAGE_CHOICES:
@@ -165,7 +165,12 @@ class PageNameTest(unittest.TestCase):
         self.assertEqual(desktop.page_name("planning"), ("home", "planning"))
         self.assertEqual(desktop.page_name("Réseau"), ("network", None))
         self.assertEqual(desktop.page_name("machines"), ("network", None))
-        self.assertEqual(desktop.PAGES, ("home", "sessions", "network", "son", "files", "jarvis", "analysis"))
+        # Son, ancien onglet, et Clavier, Souris : sous-onglets de Réseau (phase 69).
+        self.assertEqual(desktop.page_name("son"), ("network", "son"))
+        self.assertEqual(desktop.page_name("audio"), ("network", "son"))
+        self.assertEqual(desktop.page_name("Clavier"), ("network", "clavier"))
+        self.assertEqual(desktop.page_name("mouse"), ("network", "souris"))
+        self.assertEqual(desktop.PAGES, ("home", "sessions", "network", "files", "jarvis", "analysis"))
 
     def test_canonical_names_are_the_subpage_keys(self):
         for text, key in (("comptes", "accounts"), ("accueil", "home"),

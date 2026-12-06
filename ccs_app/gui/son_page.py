@@ -1,7 +1,7 @@
-"""Écran « Son » du bureau, autonome : « Son partagé » (SoundGroup) et « Lecteurs » (PlayersGroup).
+"""Sous-onglet « Son » de l'onglet Réseau : « Son partagé » (SoundGroup) et « Lecteurs » (PlayersGroup).
 
-SonPage (Adw.PreferencesPage) réunit les deux groupes, pour un futur onglet « Son » ; en attendant,
-network_page.py inclut simplement les deux groupes dans l'onglet Réseau. Les appels au pont
+SonPage (Adw.PreferencesPage) réunit les deux groupes ; ReseauHub (network_page.py) l'affiche
+à côté des sous-onglets Réseau, Clavier et Souris. Les appels au pont
 (`audio.list`, `audio.send`, `audio.stop`, `audio.control`) partent dans un fil.
 """
 
@@ -268,7 +268,7 @@ class PlayersGroup(Adw.PreferencesGroup):
 
 
 class SonPage(Adw.PreferencesPage):
-    """L'écran Son seul : son partagé puis lecteurs."""
+    """Le sous-onglet Son : son partagé puis lecteurs."""
 
     def __init__(self, toast=None, sound=None, players=None):
         super().__init__(title="Son", icon_name="audio-speakers-symbolic")
