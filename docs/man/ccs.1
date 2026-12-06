@@ -267,6 +267,16 @@ Son partagé sur le réseau maillé : le son d'un appareil CCS joué sur un autr
 le service utilisateur \fBccs\-audio\fR : ce PC est annoncé et chaque autre appareil
 devient une sortie son PipeWire. \fBici\fR désigne ce PC. Voir \fIdocs/audio.md\fR.
 .TP
+.B ccs input \fR[\fBlist\fR|\fBsend \fImachine\fR [\fB\-\-text \fItexte\fR] [\fB\-\-key \fItouche\fR]... [\fB\-\-mods \fIctrl,shift,alt,meta\fR]|\fBenable\fR|\fBdisable\fR|\fBstatus\fR]
+Clavier et souris à distance : un téléphone, le web ou un autre PC du réseau maillé
+sert de clavier et de souris pour un PC Linux. \fBenable\fR lance le service
+utilisateur \fBccs\-entree\fR : ce PC est annoncé et applique les ordres reçus par
+un périphérique virtuel uinput (« CCS clavier-souris »). Le texte suit la
+disposition du clavier du PC. Il faut écrire dans \fI/dev/uinput\fR : compte dans
+le groupe \fBinput\fR (\fBsudo usermod \-aG input $USER\fR, puis nouvelle session).
+\fBstatus\fR dit ce qui manque. \fBhere\fR désigne ce PC. Ancien nom : \fBentree\fR.
+Voir \fIdocs/entree.md\fR.
+.TP
 .B ccs market \fR[\fBsearch \fImots\fR [\fB\-\-min \fIN\fR] [\fB\-\-max \fIN\fR] [\fB\-\-city \fIville\fR]|\fBseller \fIlien\fR|\fBitem \fIlien\fR|\fBstatus\fR|\fBlogin\fR] [\fB\-\-json\fR]
 Market : recherche sur Facebook Marketplace au Togo, surtout appelée par Claude dans
 une session ouverte avec l'option « Market » de la nouvelle session (dossier \fI~/.local/share/ccs/market/\fR). \fBsearch\fR

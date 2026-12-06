@@ -131,7 +131,7 @@ class Bridge:
     def keeps_local(method):
         """Sur une connexion relayée vers une autre machine, ce qui reste traité ici (noms déjà
         ramenés aux nouveaux par `protocol.normalize`)."""
-        return method == "hello" or method.startswith(("machines.", "network.", "jarvis.", "audio."))
+        return method == "hello" or method.startswith(("machines.", "network.", "jarvis.", "audio.", "input."))
 
     def _on_connect(self, conn):
         self.clients.add(conn)
@@ -256,7 +256,7 @@ class Bridge:
         """Événements de cette machine encore envoyés à une connexion relayée vers une autre :
         seulement ce qui reste traité ici (`keeps_local`). Les autres (`root.*`, `chat.tags`)
         viennent de la machine relayée ; sinon le web les montrerait deux fois."""
-        return event in ("notice", "audio")
+        return event in ("notice", "audio", "input")
 
     async def broadcast(self, event, data):
         for conn in list(self.clients):
@@ -371,7 +371,7 @@ def build(user, key, local=False, chat=None, **kwargs):
     """Pont complet, tel que le lance `ccs bridge` : comptes et réglages, chats, données
     (projets, fichiers, feuille de route, tâches, analyse) et terminaux. `chat` : options du
     moteur de chat (`claude`, `environ`), pour le banc d'essai."""
-    from . import (bridge_admin, bridge_audio, bridge_chat, bridge_data, bridge_files, bridge_git,
+    from . import (bridge_admin, bridge_audio, bridge_chat, bridge_data, bridge_files, bridge_git, bridge_input,
                    bridge_jarvis, bridge_machines, bridge_market, bridge_network, bridge_office, bridge_pilot, bridge_root,
                    bridge_term, bridge_work)
     b = Bridge(user, key, local=local, **kwargs)
@@ -381,7 +381,7 @@ def build(user, key, local=False, chat=None, **kwargs):
               "files": bridge_files.FileOps(b), "office": bridge_office.OfficeApi(b), "machines": bridge_machines.MachinesApi(b),
               "root": bridge_root.RootApi(b),
               "network": bridge_network.NetworkApi(b), "jarvis": bridge_jarvis.JarvisApi(b),
-              "audio": bridge_audio.AudioApi(b)}
+              "audio": bridge_audio.AudioApi(b), "input": bridge_input.InputApi(b)}
     # Jarvis aux commandes du réseau : s'appuie sur les chats et les liens vers les machines
     b.hubs["pilot"] = bridge_pilot.PilotApi(b, b.hubs["machines"], b.hubs["chat"])
     b.hubs["market"] = bridge_market.MarketApi(b)        # dossier du chat Market (phase 45)
