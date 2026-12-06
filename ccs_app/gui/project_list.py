@@ -58,6 +58,16 @@ class ProjectList(Gtk.ScrolledWindow):
         finally:
             self.syncing = False
 
+    def unselect(self):
+        """Aucun projet choisi ici (un projet d'une autre machine l'est) ; `show` resélectionnera."""
+        self.syncing = True
+        try:
+            self.list.unselect_all()
+        finally:
+            self.syncing = False
+        if self.signature is not None:
+            self.signature = (self.signature[0], None)
+
     def row(self, entry):
         row = Gtk.ListBoxRow()
         row.cwd = entry.cwd

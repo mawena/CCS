@@ -226,7 +226,7 @@ projets et conversations ; les onglets de plusieurs machines restent ouverts cô
 - [x] 4. Adresses de projet par machine (`projet/<chemin>` ici, `projet~<machine>/<chemin>` ailleurs)
 - [x] 5. Styles : nœuds de machine, état hors ligne, badges dans les onglets et « En cours »
 - [x] 6. Tests node de `sessions-tree.js`
-- [ ] 7. Même chose dans l'appli de bureau GTK
+- [x] 7. Même chose dans l'appli de bureau GTK
 
 
 ## Phase 51 — Sessions qui survivent aux mises à jour, vue partagée
