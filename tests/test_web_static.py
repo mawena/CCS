@@ -112,6 +112,7 @@ class StaticTest(unittest.TestCase):
     def test_ctrl_page_switches_tabs(self):
         sessions = (WEB / "sessions.js").read_text(encoding="utf-8")
         self.assertIn('"PageDown"', sessions)
+        self.assertIn("e.ctrlKey === e.altKey", sessions)   # Ctrl ou Alt, pas les deux
         self.assertIn('window.addEventListener("keydown", onTabKey, true)', sessions)
         self.assertIn('window.removeEventListener("keydown", onTabKey, true)', sessions)
 

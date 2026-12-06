@@ -798,11 +798,12 @@ export function mountSessions(root, api, ctx = {}) {
     for (const c of conns.values()) if (c.data) loadList(c, { quiet: true });
   };
   document.addEventListener("ccs:conv-renamed", onRenamed);
-  // Ctrl+Page préc. / Ctrl+Page suiv. : onglet précédent / suivant, dans l'ordre de la barre, en boucle.
+  // Ctrl+Page préc. / Ctrl+Page suiv. (ou Alt+, de secours) : onglet précédent / suivant, dans
+  // l'ordre de la barre, en boucle.
   // Capturé avant le chat et le terminal, et toujours retenu ici : Firefox (comme CCS installé en
   // application) laisse alors ses propres onglets tranquilles. Chrome garde ces touches pour lui.
   const onTabKey = (e) => {
-    if (!e.ctrlKey || e.altKey || e.metaKey || e.shiftKey || (e.key !== "PageUp" && e.key !== "PageDown")) return;
+    if (e.ctrlKey === e.altKey || e.metaKey || e.shiftKey || (e.key !== "PageUp" && e.key !== "PageDown")) return;
     e.preventDefault();
     e.stopPropagation();
     if (document.querySelector("dialog[open], .ctx-menu")) return;
