@@ -16,7 +16,6 @@ import androidx.compose.material.icons.filled.Forum
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Hub
 import androidx.compose.material.icons.filled.MoreHoriz
-import androidx.compose.material.icons.filled.Speaker
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -64,7 +63,6 @@ enum class Onglet(val route: String, val titre: String, val icone: ImageVector) 
     Accueil("accueil", "Accueil", Icons.Filled.Home),
     Sessions("sessions", "Sessions", Icons.Filled.Forum),
     Reseau("reseau", "Réseau", Icons.Filled.Hub),
-    Son("son", "Son", Icons.Filled.Speaker),
     Fichiers("fichiers", "Fichiers", Icons.Filled.Folder),
     Plus("plus", "Plus", Icons.Filled.MoreHoriz),
 }
@@ -108,10 +106,14 @@ fun EcranPrincipal(modele: ModeleAppli) {
             DemandeAppli.Sessions -> versSessions()
             DemandeAppli.NouveauChat -> { modele.nouvelleSession.value = true; versSessions() }
             DemandeAppli.Jarvis -> nav.navigate(Routes.JARVIS) { launchSingleTop = true }
-            DemandeAppli.Son -> nav.navigate(Onglet.Son.route) {
-                popUpTo(nav.graph.findStartDestination().id) { saveState = true }
-                launchSingleTop = true
-                restoreState = true
+            DemandeAppli.Son -> {
+                // le Son est un sous-onglet de Réseau
+                modele.sousOngletReseau.value = SousOngletReseau.Son
+                nav.navigate(Onglet.Reseau.route) {
+                    popUpTo(nav.graph.findStartDestination().id) { saveState = true }
+                    launchSingleTop = true
+                    restoreState = true
+                }
             }
         }
     }
@@ -171,6 +173,7 @@ fun EcranPrincipal(modele: ModeleAppli) {
         Column(Modifier.fillMaxSize().padding(marges).consumeWindowInsets(marges)) {
             // la machine pilotée se choisit sur sa fiche, dans l'onglet Réseau
             BandeauMachine(modele, changer = {
+                modele.sousOngletReseau.value = SousOngletReseau.Reseau
                 nav.navigate(Onglet.Reseau.route) {
                     popUpTo(nav.graph.findStartDestination().id) { saveState = true }
                     launchSingleTop = true
@@ -215,8 +218,7 @@ fun EcranPrincipal(modele: ModeleAppli) {
                         ouvrirTerminal = terminalDans,
                     )
                 }
-                composable(Onglet.Reseau.route) { EcranReseau(modele) }
-                composable(Onglet.Son.route) { EcranSon(modele) }
+                composable(Onglet.Reseau.route) { EcranReseauOnglets(modele) }
                 composable(Onglet.Fichiers.route) {
                     EcranFichiersOnglet(modele, ouvrirFichier = { chemin, appareil -> nav.navigate(Routes.fichier(chemin, appareil = appareil)) })
                 }

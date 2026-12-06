@@ -961,16 +961,19 @@ demande de permission en cours.
 
 ## Navigation et apparence
 
-La fenêtre a **trois onglets** en haut (une barre en bas quand elle est étroite) :
+La fenêtre a **six onglets** en haut (une barre en bas quand elle est étroite) :
 
 | Onglet | Contenu |
 |---|---|
 | **Accueil** | cartes des comptes, fil des derniers événements (bascules, tâches finies), puis le planning : orchestrateur, file de tâches et meilleur moment |
 | **Sessions** | l'onglet fixe « Toutes les sessions » (projets, sessions ouvertes, conversations), puis un onglet par chat et par shell ouvert |
+| **Réseau** | sous-onglets Réseau (machines du réseau maillé), Son (son partagé), Clavier et Souris (piloter une machine du réseau maillé) |
+| **Fichiers** | les fichiers des projets |
+| **Jarvis** | l'assistant vocal |
 | **Analyse** | l'analyse et l'historique (courbes, journal des bascules), choisis par le sélecteur en haut |
 
 **Réglages** est dans le menu ☰, en fenêtre à part. Raccourcis : **Ctrl+1** à
-**Ctrl+3** pour les trois onglets, **Ctrl+virgule** pour les réglages, F5 ou
+**Ctrl+6** pour les six onglets, **Ctrl+virgule** pour les réglages, F5 ou
 Ctrl+R pour actualiser. Le badge de l'onglet Sessions compte les chats et les
 terminaux qui attendent ta réponse.
 

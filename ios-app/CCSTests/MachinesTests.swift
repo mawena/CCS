@@ -45,6 +45,10 @@ final class MachinesTests: XCTestCase {
         XCTAssertEqual(pc.host, "Bureau")
         XCTAssertEqual(pc.mesh, "lp-work")
         XCTAssertEqual(pc.meshIp, "100.64.0.3")
+        // sans tunnel mais dans le réseau maillé : pilotable quand même
+        XCTAssertTrue(pc.choisissable)
+        XCTAssertEqual(pc.description, "en ligne")
+        XCTAssertFalse(l.machines[1].choisissable)
         // anciens serveurs : champs absents
         XCTAssertNil(l.machines[1].meshIp)
         XCTAssertNil(l.machines[1].memTotal)

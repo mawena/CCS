@@ -22,7 +22,9 @@ from gi.repository import Adw, GLib, Gtk, Pango
 
 from .. import audio, network
 from .machines_page import REFRESH_S, MachinesPage, machine_subtitle
+from .entree_page import Cible, ClavierPage, SourisPage
 from .servers_group import _threaded
+from .son_page import SonPage
 
 PATHS = {"self": "Serveur CCS", "lan": "Réseau local", "direct": "Direct par internet",
          "relay": "Relais du VPS", "ricochet": "Par Ricochet", "idle": "En veille",
@@ -562,3 +564,31 @@ class NetworkPage(MachinesPage):
     def draw_machines(self, ov):
         super().draw_machines(ov)      # garde la liste des cibles de « Lancer une commande »
         self.mesh.set_machines(self.machines)
+
+
+class ReseauHub(Gtk.Box):
+    """Onglet Réseau en sous-onglets, comme la version web : « Réseau » (NetworkPage), « Son »
+    (SonPage, onglet à part avant la phase 69), « Clavier » et « Souris » (pilotage d'un PC Linux
+    par le service ccs-entree). Clavier et Souris partagent la machine choisie (Cible)."""
+
+    SUBS = ("reseau", "son", "clavier", "souris")
+
+    def __init__(self, toast=None, default_cwd=None, network=None, son=None, cible=None):
+        super().__init__(orientation=Gtk.Orientation.VERTICAL)
+        self.network = network or NetworkPage(toast=toast, default_cwd=default_cwd)
+        self.son = son or SonPage(toast=toast)
+        self.cible = cible or Cible(toast=toast)
+        self.clavier, self.souris = ClavierPage(self.cible), SourisPage(self.cible)
+        self.stack = Gtk.Stack(vexpand=True, transition_type=Gtk.StackTransitionType.CROSSFADE)
+        for page, name, title in ((self.network, "reseau", "Réseau"), (self.son, "son", "Son"),
+                                  (self.clavier, "clavier", "Clavier"), (self.souris, "souris", "Souris")):
+            self.stack.add_titled(page, name, title)
+        self.switcher = Gtk.StackSwitcher(stack=self.stack, halign=Gtk.Align.CENTER,
+                                          margin_top=10, margin_bottom=4)
+        self.append(self.switcher)
+        self.append(self.stack)
+
+    def show(self, sub=None):
+        """Affiche le sous-onglet `sub` (« son », « clavier »…) ; sans `sub`, ne change rien."""
+        if sub in self.SUBS:
+            self.stack.set_visible_child_name(sub)

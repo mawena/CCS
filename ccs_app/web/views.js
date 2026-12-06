@@ -6,9 +6,8 @@ import { mountFiles } from "./files-browser.js";
 import { mountHome } from "./home.js";
 import { mountJarvis } from "./jarvis.js";
 import { mountQuota } from "./quota.js";
-import { mountReseau } from "./reseau.js";
+import { mountReseauOnglets } from "./reseau-onglets.js";
 import { mountSearchAll } from "./search-all.js";
-import { mountSon } from "./son.js";
 import { mountSessions } from "./sessions.js";
 import { mountSettings } from "./settings.js";
 
@@ -19,8 +18,8 @@ function placeholder(title) {
 export const VIEWS = {
   accueil: { title: "Accueil", icon: "⌂", mount: mountHome },
   sessions: { title: "Sessions", icon: "💬", mount: mountSessions },
-  reseau: { title: "Réseau", icon: "🌐", mount: mountReseau },
-  son: { title: "Son", icon: "🔊", mount: mountSon },
+  // Sous-onglets Réseau, Son, Clavier et Souris (#/reseau/son…) ; #/son y mène (app.js).
+  reseau: { title: "Réseau", icon: "🌐", mount: mountReseauOnglets },
   fichiers: { title: "Fichiers", icon: "📁", mount: mountFiles },
   jarvis: { title: "Jarvis", icon: "🎙", mount: mountJarvis },
   analyse: { title: "Analyse", icon: "▤", mount: mountAnalysis },

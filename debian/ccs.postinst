@@ -16,6 +16,13 @@ if [ "$1" = configure ]; then
         || echo "Claude Code n'a pas pu s'installer maintenant : CCS le proposera à son démarrage."
     fi
   fi
+  # clavier et souris à distance : module uinput et droits du groupe input (règle udev du paquet).
+  # L'utilisateur n'est pas ajouté au groupe input ici : `ccs input status` dit quoi faire.
+  modprobe uinput 2>/dev/null || true
+  if command -v udevadm >/dev/null 2>&1; then
+    udevadm control --reload 2>/dev/null || true
+    udevadm trigger --sysname-match=uinput 2>/dev/null || true
+  fi
 fi
 
 #DEBHELPER#

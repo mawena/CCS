@@ -25,6 +25,9 @@ sealed interface DemandeAppli {
     data object Son : DemandeAppli
 }
 
+/** Sous-onglets de l'onglet Réseau. */
+enum class SousOngletReseau(val titre: String) { Reseau("Réseau"), Son("Son"), Clavier("Clavier"), Souris("Souris") }
+
 /** État de l'appli : adresse du serveur, identifiants gardés, connexion. */
 class ModeleAppli(appli: Application) : AndroidViewModel(appli) {
     val depot = (appli as CcsAppli).depot
@@ -50,6 +53,9 @@ class ModeleAppli(appli: Application) : AndroidViewModel(appli) {
 
     /** Notification touchée, raccourci : traité par l'écran principal, puis remis à null. */
     val demande = MutableStateFlow<DemandeAppli?>(null)
+
+    /** Sous-onglet affiché dans l'onglet Réseau (Réseau, Son, Clavier, Souris). */
+    val sousOngletReseau = MutableStateFlow(SousOngletReseau.Reseau)
 
     /** Partage Android en attente du choix d'un chat. */
     val partage = MutableStateFlow<com.mawena.ccs.logique.Partage?>(null)

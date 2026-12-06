@@ -39,26 +39,49 @@ class NavigationTest(HomeTestCase):
         return self.win.stack.get_visible_child_name()
 
     def test_sessions_page_switches_between_this_pc_and_servers(self):
-        """Page Sessions : « Ce poste » puis chaque serveur appairé ; la liste des machines
-        n'apparaît qu'avec un serveur, et un serveur affiche sa propre vue."""
+        """Page Sessions : arbre des machines, « Ce poste » puis chaque serveur appairé ;
+        choisir un projet d'un serveur affiche sa vue, filtrée, et l'adresse le dit."""
         from types import SimpleNamespace
+        from ccs_app import machine_tree as mt
         from ccs_app.gui import remote_machine, sessions_page
         page = self.win.sessions
         page.load_machines()
-        self.assertFalse(page.machine_drop.get_visible())
+        self.assertEqual(list(page.tree.nodes), [mt.LOCAL])
+        self.assertTrue(page.tree.nodes[mt.LOCAL].is_open())
         srv = SimpleNamespace(name="vps", url="https://ccs.example", user="c", token="t")
         conn = SimpleNamespace(listeners=set(), state="online", call=lambda *a, **k: None)
         with mock.patch.object(sessions_page.servers, "load", return_value=[srv]), \
                 mock.patch.object(sessions_page.servers, "get", return_value=srv), \
                 mock.patch.object(remote_machine.remote_engine, "connection", return_value=conn):
             page.load_machines()
-            self.assertTrue(page.machine_drop.get_visible())
+            self.assertEqual(list(page.tree.nodes), [mt.LOCAL, "vps"])
+            self.assertFalse(page.tree.nodes["vps"].is_open())        # replié par défaut
             self.assertTrue(page.show_machine("vps"))
             self.assertIsInstance(page.machines.get_visible_child(), remote_machine.RemoteMachineView)
             self.assertFalse(page.local_bar.get_visible())
+            self.assertTrue(page.tree.nodes["vps"].is_open())
+            # Projets du serveur dans l'arbre, puis un projet choisi : vue filtrée.
+            view = page.remote_views["vps"]
+            view.projects = [{"cwd": "/srv/A", "name": "A"}, {"cwd": "/srv/B", "name": "B"}]
+            page.remote_loaded("vps", view)
+            self.assertIn("connecté", page.tree.nodes["vps"].status.get_label())
+            page.on_tree_select("vps", "/srv/B")
+            self.assertEqual(view.only, "/srv/B")
+            self.assertEqual(page.address(), "projet~vps//srv/B")
+            # Serveur injoignable : nœud grisé.
+            conn.state = "offline"
+            page.update_status("vps")
+            self.assertTrue(page.tree.nodes["vps"].offline)
+            self.assertIn("injoignable", page.tree.nodes["vps"].status.get_label())
             self.assertTrue(page.show_machine(None))
-            self.assertIs(page.machines.get_visible_child(), page.split)
+            self.assertIs(page.machines.get_visible_child(), page.scroller)
             self.assertTrue(page.local_bar.get_visible())
+            self.assertTrue(page.go_to("projet~vps//srv/A"))
+            self.assertEqual(page.current_machine(), "vps")
+            self.assertEqual(view.only, "/srv/A")
+            self.assertFalse(page.go_to("conversation/x"))
+            self.assertTrue(page.go_to(mt.project_sub(mt.LOCAL, "/tmp")))
+            self.assertIsNone(page.current_machine())
 
     def test_restart_banner_when_a_new_version_is_installed(self):
         from ccs_app.gui import app
@@ -107,12 +130,96 @@ class NavigationTest(HomeTestCase):
             self.addCleanup(win.destroy)
         applied.assert_called_once_with("sombre")
 
-    def test_seven_tabs_in_order(self):
+    def test_six_tabs_in_order(self):
         pages = self.win.stack.get_pages()
         titles = [(pages.get_item(i).get_name(), pages.get_item(i).get_title())
                   for i in range(pages.get_n_items())]
         self.assertEqual(titles, [("home", "Accueil"), ("sessions", "Sessions"), ("network", "Réseau"),
-                                  ("son", "Son"), ("files", "Fichiers"), ("jarvis", "Jarvis"), ("analysis", "Analyse")])
+                                  ("files", "Fichiers"), ("jarvis", "Jarvis"), ("analysis", "Analyse")])
+
+    def test_network_sub_tabs(self):
+        hub = self.win.network_hub
+        pages = hub.stack.get_pages()
+        self.assertEqual([(pages.get_item(i).get_name(), pages.get_item(i).get_title())
+                          for i in range(pages.get_n_items())],
+                         [("reseau", "Réseau"), ("son", "Son"), ("clavier", "Clavier"), ("souris", "Souris")])
+        self.assertIs(self.win.network, hub.network)
+        self.assertIs(self.win.son, hub.son)
+        # L'ancien onglet Son (et « gui --page clavier ») mène au sous-onglet de Réseau.
+        self.assertEqual(self.win.show_page("son"), "network")
+        self.assertEqual((self.tab(), hub.stack.get_visible_child_name()), ("network", "son"))
+        self.win.show_page("clavier")
+        self.assertEqual(hub.stack.get_visible_child_name(), "clavier")
+        self.win.show_page("reseau")          # sans sous-partie : le sous-onglet reste
+        self.assertEqual(hub.stack.get_visible_child_name(), "clavier")
+
+    def _cible(self, devices=(), error=None):
+        from ccs_app.gui.entree_page import Cible
+        calls, store = [], {}
+
+        def call(method, **params):
+            calls.append((method, params))
+            return {"devices": list(devices)} if method == "input.list" else {"ok": True}
+
+        def runner(work, done):
+            if error:
+                done(None, error)
+            else:
+                done(work(), None)
+        cible = Cible(runner=runner, call=call, load=lambda: dict(store), save=store.update)
+        return cible, calls, store
+
+    def test_keyboard_and_mouse_without_machine(self):
+        from ccs_app import entree_ui
+        from ccs_app.gui.entree_page import ClavierPage, SourisPage
+        cible, calls, _store = self._cible()
+        clavier, souris = ClavierPage(cible), SourisPage(cible)
+        cible.refresh()
+        for page in (clavier, souris):
+            self.assertEqual(page.cible_group.etat.get_label(), entree_ui.VIDE)
+            self.assertFalse(page.cible_group.row.get_visible())
+        self.assertFalse(clavier.envoyer({"t": "key", "key": "Enter"}))
+        self.assertEqual(calls, [("input.list", {})])
+        cible, _calls, _store = self._cible(error="pont absent")
+        page = ClavierPage(cible)
+        cible.refresh()
+        self.assertEqual(page.cible_group.etat.get_label(), "Machines indisponibles : pont absent")
+
+    def test_keyboard_sends_keys_with_toggled_modifiers(self):
+        from ccs_app.gui.entree_page import ClavierPage
+        devices = [{"device": "pc", "label": "PC", "kinds": ["keyboard", "mouse"]},
+                   {"device": "lp", "label": "Lp", "kinds": ["keyboard", "mouse"]}]
+        cible, calls, store = self._cible(devices)
+        page = ClavierPage(cible)
+        cible.refresh()
+        self.assertTrue(page.cible_group.row.get_sensitive())       # deux machines : menu actif
+        self.assertEqual(cible.cible, "lp")                         # tri par nom : Lp, puis PC
+        page.cible_group.row.set_selected(1)
+        self.assertEqual((cible.cible, store["entree"]["cible"]), ("pc", "pc"))
+        page.bascules["ctrl"].set_active(True)
+        page.envoyer({"t": "key", "key": "c"})
+        self.assertFalse(page.bascules["ctrl"].get_active())        # relâché après la touche
+        page.texte.set_text("bonjour")
+        page.envoyer_bloc()
+        cible.file.attendre()
+        sent = [ev for m, p in calls if m == "input.send" for ev in p["events"]]
+        self.assertEqual(sent, [{"t": "key", "key": "c", "mods": ["ctrl"]}, {"t": "text", "text": "bonjour"}])
+        self.assertTrue(all(p["target"] == "pc" for m, p in calls if m == "input.send"))
+
+    def test_mouse_buttons_and_sensitivity(self):
+        from ccs_app.gui.entree_page import SourisPage
+        cible, calls, store = self._cible([{"device": "pc", "label": "PC", "kinds": ["mouse"]}])
+        page = SourisPage(cible)
+        cible.refresh()
+        self.assertFalse(page.cible_group.row.get_sensitive())      # une seule machine
+        page.clic("right")
+        page.clic("left", 2)
+        page.spin.set_value(2.0)
+        self.assertEqual(store["entree"]["sensibilite"], 2.0)
+        cible.file.attendre()
+        sent = [ev for m, p in calls if m == "input.send" for ev in p["events"]]
+        self.assertEqual(sent, [{"t": "click", "button": "right", "count": 1},
+                                {"t": "click", "button": "left", "count": 2}])
 
     def test_network_tab_lists_mesh_devices(self):
         from ccs_app.gui.network_page import MeshApi, MeshGroup
@@ -251,7 +358,7 @@ class NavigationTest(HomeTestCase):
         app2 = self.appmod.App()
         with mock.patch.object(self.appmod, "Window", return_value=self.win):
             app2.window()
-        for key, tab in enumerate(("home", "sessions", "network", "son", "files", "jarvis", "analysis"), 1):
+        for key, tab in enumerate(("home", "sessions", "network", "files", "jarvis", "analysis"), 1):
             self.assertEqual(app2.get_actions_for_accel(f"<Control>{key}"), [f"win.show-tab::{tab}"])
         self.assertEqual(app2.get_actions_for_accel("<Control>comma"), ["win.prefs"])
         for tab in ("analysis", "sessions", "home"):

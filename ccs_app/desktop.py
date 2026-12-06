@@ -46,21 +46,23 @@ SHOW_PAGE_ACTION = "show-page"
 NEW_SESSION_ACTION = "new-session"
 
 # Onglets de la fenêtre (noms du ViewStack, dans l'ordre) et titres acceptés par « gui --page ».
-PAGES = ("home", "sessions", "network", "son", "files", "jarvis", "analysis")
+PAGES = ("home", "sessions", "network", "files", "jarvis", "analysis")
 # Nom de page (ancien ou nouveau) -> (onglet, sous-partie). « prefs » n'est pas un onglet : il
 # ouvre la fenêtre des réglages.
 SUBPAGES = {"accounts": ("home", "accounts"), "planning": ("home", "planning"),
             "terminals": ("sessions", None), "history": ("analysis", "history"),
             "analysis": ("analysis", "analysis"), "prefs": ("prefs", None),
             "home": ("home", None), "sessions": ("sessions", None),
-            "network": ("network", None), "machines": ("network", None), "son": ("son", None),
+            "network": ("network", None), "machines": ("network", None),
+            # Sous-onglets de Réseau (Son était un onglet à part avant la phase 69).
+            "son": ("network", "son"), "clavier": ("network", "clavier"), "souris": ("network", "souris"),
             "files": ("files", None), "jarvis": ("jarvis", None)}
-PAGE_CHOICES = ("accueil", "sessions", "reseau", "son", "fichiers", "jarvis", "analyse", "comptes", "planning", "historique",
+PAGE_CHOICES = ("accueil", "sessions", "reseau", "son", "clavier", "souris", "fichiers", "jarvis", "analyse", "comptes", "planning", "historique",
                 "terminaux", "reglages")
 PAGE_ALIASES = {"accueil": "home", "comptes": "accounts",
                 "terminaux": "terminals", "historique": "history", "analyse": "analysis",
                 "reglages": "prefs", "reseau": "network", "fichiers": "files",
-                "son": "son", "audio": "son",
+                "son": "son", "audio": "son", "keyboard": "clavier", "mouse": "souris",
                 "conversations": "sessions"}   # ancien onglet, réuni à l'onglet Sessions
 
 
@@ -109,6 +111,7 @@ class Bridge:
         self._pending = None
         self._monitor = None
         self._monitored = None  # (device, inode) du dossier surveillé
+        self.ready = threading.Event()  # premier contrôle du dossier fait
 
     def start(self):
         threading.Thread(target=self._run, name="ccs-desktop", daemon=True).start()
@@ -141,6 +144,7 @@ class Bridge:
             src = GLib.timeout_source_new(int(self.watch_s * 1000))
             src.set_callback(lambda *_: self._sync_monitor(Gio) or True)
             src.attach(self.ctx)
+            self.ready.set()
             loop.run()
         except Exception:
             log.exception("pont bureau indisponible (notifications sans boutons)")

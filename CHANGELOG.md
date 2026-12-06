@@ -3,6 +3,18 @@
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnage
 [SemVer](https://semver.org/lang/fr/).
 
+## [1.34.0] — 2026-12-06
+
+### Ajouté
+
+- **Clavier et souris à distance** : depuis n'importe quel appareil, taper du texte, envoyer des touches et piloter la souris (pavé tactile, clics, molette) d'un PC Linux du réseau maillé. Récepteur `ccs-entree` (service utilisateur, uinput, règle udev fournie par le paquet), méthodes `input.announce/forget/list/send` du pont, commandes `ccs input enable/status/list/send` (`docs/entree.md`). Sur chaque PC à piloter : `sudo usermod -aG input $USER`, nouvelle session, puis `ccs input enable`.
+- **Onglet Réseau à sous-onglets** (Réseau, Son, Clavier, Souris) sur le web, l'appli de bureau, Android et iPhone ; l'onglet Son rejoint l'onglet Réseau. L'appli de bureau a maintenant six onglets (Ctrl+1 à Ctrl+6).
+- **Bureau, arbre des machines** : la page Sessions de l'appli GTK montre les machines à la racine, comme le web.
+
+### Corrigé
+
+- iPhone : une machine du réseau maillé se choisit même sans tunnel Ricochet.
+
 ## [1.33.0] — 2026-12-06
 
 ### Ajouté

@@ -1,0 +1,14 @@
+[Unit]
+Description=CCS — clavier et souris à distance (annonce, périphérique uinput)
+Documentation=man:ccs(1)
+After=graphical-session.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/claude-accounts input agent
+SyslogIdentifier=ccs-entree
+Restart=on-failure
+RestartSec=15
+
+[Install]
+WantedBy=default.target

@@ -451,8 +451,9 @@ réseau).
 ## Navigation et apparence
 
 Six onglets en haut, comme la version web : **Accueil** (comptes, derniers événements,
-planning et file de tâches), **Sessions**, **Réseau** (appareils du réseau maillé, machines,
-travaux distants, secours Ricochet), **Fichiers** (arbre d'un dossier et éditeur), **Jarvis**
+planning et file de tâches), **Sessions**, **Réseau** (sous-onglets Réseau : appareils du réseau
+maillé, machines, travaux distants, secours Ricochet ; Son ; Clavier et Souris pour piloter un PC
+Linux qui fait tourner `ccs-entree`), **Fichiers** (arbre d'un dossier et éditeur), **Jarvis**
 (ouvre la page Jarvis du serveur CCS dans le navigateur) et **Analyse** (analyse et historique) ;
 **Réglages** est dans le menu ☰. Raccourcis : Ctrl+1 à Ctrl+6 pour les onglets,
 Ctrl+virgule pour les réglages. Le thème suit le système (ou clair, sombre au
@@ -1094,7 +1095,7 @@ Protocole : [`docs/audio.md`](docs/audio.md).
   reçoit dès que CCS est ouvert ; pour envoyer son propre son, « Envoyer le son de ce téléphone
   vers… » (Android demande l'accord de capture à chaque fois ; l'iPhone passe par la diffusion
   d'écran ReplayKit, et les contenus protégés comme Apple Music ou Netflix y restent muets).
-- **Web et bureau** : onglet « Son » (après Réseau) : appareils, flux en cours,
+- **Web et bureau** : sous-onglet « Son » de l'onglet Réseau : appareils, flux en cours,
   « Envoyer le son de … vers … » entre deux appareils quelconques.
 - **Lecteurs** : les lecteurs audio des PC Linux (VLC, Firefox… par MPRIS) se pilotent depuis
   tous les clients (section « Lecteurs » de l'écran Son) : lecture/pause, précédent, suivant,
@@ -1111,6 +1112,11 @@ ccs audio receive                  # sans le service : au premier plan, pour ess
 ccs audio status                   # diagnostic : outils, serveur de son, sorties, service
 ccs audio disable
 ```
+
+**Clavier et souris à distance** : un téléphone, le web ou un autre PC du réseau maillé tape et
+pilote la souris d'un PC Linux (service `ccs-entree`, uinput ; compte dans le groupe `input`) :
+`ccs input enable`, `ccs input send lp-work --text "bonjour" --key Enter`, `ccs input status`.
+Protocole : [`docs/entree.md`](docs/entree.md).
 
 ## Chat riche
 

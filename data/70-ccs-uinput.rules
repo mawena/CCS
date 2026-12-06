@@ -1,0 +1,3 @@
+# CCS (clavier et souris à distance) : /dev/uinput ouvert au groupe input.
+# Ajouter son compte au groupe : sudo usermod -aG input $USER, puis ouvrir une nouvelle session.
+KERNEL=="uinput", GROUP="input", MODE="0660", OPTIONS+="static_node=uinput"

@@ -216,18 +216,8 @@ Réglages ; les réponses de Claude affichent images, sons, vidéos et composant
 
 
 ## Phase 50 — Arbre des machines dans Sessions
-
-La page Sessions du web devient un arbre : les machines à la racine, dépliées pour voir leurs
-projets et conversations ; les onglets de plusieurs machines restent ouverts côte à côte.
-
-- [x] 1. Logique de l'arbre : `sessions-tree.js` (clés d'onglet, adresses de projet, racines, état déplié gardé)
-- [x] 2. Une connexion par machine : chaque machine rattachée a son propre pont, sans changer la machine pilotée
-- [x] 3. Onglets de plusieurs machines côte à côte, marqués du nom de leur machine
-- [x] 4. Adresses de projet par machine (`projet/<chemin>` ici, `projet~<machine>/<chemin>` ailleurs)
-- [x] 5. Styles : nœuds de machine, état hors ligne, badges dans les onglets et « En cours »
-- [x] 6. Tests node de `sessions-tree.js`
-- [ ] 7. Même chose dans l'appli de bureau GTK
-
+- [x] Web (1.17.0) : machines à la racine, une connexion par machine, onglets côte à côte, tests node
+- [x] Appli GTK (1.34.0) : même arbre
 
 ## Phase 51 — Sessions qui survivent aux mises à jour, vue partagée
 
@@ -268,7 +258,7 @@ projets et conversations ; les onglets de plusieurs machines restent ouverts cô
 - [x] 2. Anciens noms acceptés (`pc-bureau`, `laptop-maison`, `mawena-cloud`) : `--machine`, `machines.toml`, clé SSH connue gardée
 - [x] 3. Genre d'appareil : `lp-` portable, `srv-` serveur (Python, web, iPhone, Android)
 - [x] 4. Release 1.21.0, puis clés de `~/.config/ccs/machines.toml` renommées
-- [ ] 5. Identifiants Ricochet renommés (base du relais et `agent.toml` de chaque machine)
+- [x] 5. Identifiants Ricochet renommés (base du relais et `agent.toml` de chaque machine)
 
 ## Phase 57 — GPU Modal dans `ccs remote`
 - [x] 1. Machine `modal` (`--machine modal`, `--gpu <carte>`) : bac à sable Modal, projet envoyé, `--fetch` rapporté, bac à sable détruit
@@ -342,4 +332,11 @@ projets et conversations ; les onglets de plusieurs machines restent ouverts cô
 ## Phase 68 — Super-administrateur (web)
 - [x] 1. `/etc/ccs/admins`, méthodes `users` et `as_user` de ccs-auth, `?as=` sur `/api/ws`
 - [x] 2. « Voir en tant que » dans le choix de la machine, indicateur 👤
-- [ ] 3. Release 1.33.0, `/etc/ccs/admins` sur le VPS et installation
+- [x] 3. Release 1.33.0, `/etc/ccs/admins` sur le VPS et installation
+
+## Phase 69 — Onglet Réseau : son, clavier, souris
+- [x] 1. Récepteur clavier/souris Linux (`ccs_app/entree.py`, uinput, règle udev dans le .deb), annoncé par le pont (`input.announce/list/send`)
+- [x] 2. Onglet Réseau à sous-onglets (Réseau, Son, Clavier, Souris) sur le web, Son retiré des onglets principaux
+- [x] 3. Même chose sur l'appli GTK
+- [x] 4. Même chose sur Android et iPhone : pavé tactile et clavier vers une machine du réseau maillé
+- [x] 5. Tests et release 1.34.0, installation partout

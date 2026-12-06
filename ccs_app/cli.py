@@ -1076,6 +1076,56 @@ def cmd_audio(args):
         return 130
 
 
+def cmd_input(args):
+    """Clavier et souris à distance : PC annoncés, envoi de texte ou de touches, agent de ce PC."""
+    from . import audio, entree, network
+    action = args.action or "lister"
+    try:
+        if action == "agent":
+            entree.run_agent()
+            return 0
+        if action in ("activer", "desactiver"):
+            if action == "activer":
+                ok, why = entree.uinput_access()
+                if not ok:
+                    print(f"Clavier et souris à distance indisponibles : {why}.", file=sys.stderr)
+                    return 1
+            ok, err = entree.service("on" if action == "activer" else "off")
+            print(("Clavier et souris à distance activés : ce PC est annoncé et peut être piloté "
+                   "depuis le réseau maillé." if action == "activer"
+                   else "Clavier et souris à distance désactivés.")
+                  if ok else f"Service {entree.SERVICE} : {err}")
+            return 0 if ok else 1
+        if action == "etat":
+            print("\n".join(entree.check()))
+            return 0
+        try:
+            me = audio.identity(network.status())[0]
+        except (audio.AudioError, network.NetworkError):
+            me = None
+        if action == "lister":
+            print("\n".join(entree.describe(audio.call("input.list"), me)))
+        elif action == "envoyer":
+            events = []
+            if args.texte:
+                events.append({"t": "text", "text": args.texte})
+            for key in args.touche or []:
+                events.append({"t": "key", "key": key, "mods": list(args.mods or [])})
+            if not events:
+                print("Rien à envoyer : --text ou --key.", file=sys.stderr)
+                return 1
+            devices = audio.call("input.list").get("devices") or []
+            target = audio.resolve(devices, args.machine, me)
+            audio.call("input.send", target=target, events=events)
+            print(f"Envoyé à {target} : {len(events)} événement(s).")
+        return 0
+    except (audio.AudioError, entree.EntreeError) as e:
+        print(e, file=sys.stderr)
+        return 1
+    except KeyboardInterrupt:
+        return 130
+
+
 def _audio_local_players(audio, args, action):
     """`ccs audio players|control` sur cette machine : D-Bus direct, sans le pont."""
     mpris = audio.Mpris()
@@ -1684,6 +1734,24 @@ def build_parser():
                      help="appareil du réseau maillé (par le pont) ; sans : cette machine, par D-Bus")
     _action(au_sub, "agent")          # interne : service ccs-audio
     au.set_defaults(func=cmd_audio)
+    ie = _command(sub, "input", "clavier et souris à distance : piloter un PC Linux du réseau maillé",
+                  old=("entree",))
+    ie_sub = ie.add_subparsers(dest="action", metavar="<action>")
+    _action(ie_sub, "list", "lister", help="PC annoncés qui acceptent clavier et souris")
+    ies = _action(ie_sub, "send", "envoyer", help="tape un texte ou des touches sur un PC")
+    ies.add_argument("machine", help="PC visé (nom ou libellé ; « here » : ce PC)")
+    ies.add_argument("--text", dest="texte", help="texte à taper (suit la disposition du PC)")
+    _old_option(ies, "--texte", dest="texte")
+    ies.add_argument("--key", dest="touche", action="append",
+                     help="touche (Enter, Tab, F5, ArrowUp, a…), répétable")
+    _old_option(ies, "--touche", dest="touche", action="append")
+    ies.add_argument("--mods", type=lambda t: [m for m in t.split(",") if m],
+                     help="modificateurs des touches : ctrl,shift,alt,meta")
+    _action(ie_sub, "enable", "activer", help="annonce ce PC (service ccs-entree)")
+    _action(ie_sub, "disable", "desactiver", help="arrête le service ccs-entree")
+    _action(ie_sub, "status", "etat", help="ce PC : accès à /dev/uinput, disposition, réseau, service")
+    _action(ie_sub, "agent")          # interne : service ccs-entree
+    ie.set_defaults(func=cmd_input)
     ch = _command(sub, "chat", "chats de CCS (commandes pour Claude)")
     ch_sub = ch.add_subparsers(dest="action", required=True, metavar="<action>")
     _action(ch_sub, "clear", "effacer", help="vide la conversation (/clear) à la fin du tour en cours")

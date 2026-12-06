@@ -22,6 +22,7 @@ function banner(text, kind = "info") {
 function route() {
   let [name, ...rest] = location.hash.replace(/^#\/?/, "").split("/");
   if (name === "machines") name = "reseau";          // ancienne page, fondue dans l'onglet Réseau
+  if (name === "son") { name = "reseau"; rest = ["son"]; }   // ancien onglet, devenu sous-onglet de Réseau
   return { name: VIEWS[name] ? name : "accueil", sub: rest.join("/") };
 }
 
