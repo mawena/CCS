@@ -268,7 +268,7 @@ projets et conversations ; les onglets de plusieurs machines restent ouverts cô
 - [x] 2. Anciens noms acceptés (`pc-bureau`, `laptop-maison`, `mawena-cloud`) : `--machine`, `machines.toml`, clé SSH connue gardée
 - [x] 3. Genre d'appareil : `lp-` portable, `srv-` serveur (Python, web, iPhone, Android)
 - [x] 4. Release 1.21.0, puis clés de `~/.config/ccs/machines.toml` renommées
-- [ ] 5. Identifiants Ricochet renommés (base du relais et `agent.toml` de chaque machine)
+- [x] 5. Identifiants Ricochet renommés (base du relais et `agent.toml` de chaque machine)
 
 ## Phase 57 — GPU Modal dans `ccs remote`
 - [x] 1. Machine `modal` (`--machine modal`, `--gpu <carte>`) : bac à sable Modal, projet envoyé, `--fetch` rapporté, bac à sable détruit
