@@ -112,8 +112,18 @@ class StaticTest(unittest.TestCase):
     def test_ctrl_page_switches_tabs(self):
         sessions = (WEB / "sessions.js").read_text(encoding="utf-8")
         self.assertIn('"PageDown"', sessions)
+        self.assertIn("e.ctrlKey === e.altKey", sessions)   # Ctrl ou Alt, pas les deux
         self.assertIn('window.addEventListener("keydown", onTabKey, true)', sessions)
         self.assertIn('window.removeEventListener("keydown", onTabKey, true)', sessions)
+
+    def test_app_context_menus(self):
+        """Clic droit : le menu de l'appli partout (chat, terminal, champs), Maj+clic droit = menu du navigateur."""
+        dom = (WEB / "dom.js").read_text(encoding="utf-8")
+        self.assertIn("export function installContextMenus", dom)
+        self.assertIn("export function defaultMenuItems", dom)
+        self.assertIn("installContextMenus()", (WEB / "app.js").read_text(encoding="utf-8"))
+        self.assertIn("msgMenu(e)", (WEB / "chat.js").read_text(encoding="utf-8"))
+        self.assertIn('"contextmenu"', (WEB / "terminal.js").read_text(encoding="utf-8"))
 
     def test_sessions_can_open_any_folder(self):
         """Comme « Nouvelle session… » du bureau : un dossier encore sans conversation s'ouvre aussi

@@ -807,6 +807,14 @@ mêmes fonctions que le bureau :
   ou terminal dans le projet, ouvrir le projet, copier le chemin, fermer, fermer les autres ;
   sur un projet ou une conversation : ses actions habituelles. Renommer un chat renomme sa
   conversation, et l'onglet suit (titre automatique de Claude Code compris).
+  **Menus de l'appli partout** : le clic droit ouvre le menu de CCS, jamais celui du navigateur.
+  Sur un message du chat : Copier (le passage sélectionné), Répondre en citant (ce passage),
+  Copier le message, Étiqueter, Lire à voix haute ; dans le terminal : Copier, Coller, Tout
+  sélectionner, Effacer l'écran ; dans un champ : Couper, Copier, Coller, Tout sélectionner ; sur
+  un lien ou une image : l'ouvrir ou copier son adresse. **Maj+clic droit** garde le menu du
+  navigateur. **Ctrl+PageUp / Ctrl+PageDown** passent d'un onglet de session à l'autre ; le navigateur
+  garde souvent ces touches pour ses propres onglets (Firefox, Chrome) : **Alt+PageUp /
+  Alt+PageDown** font la même chose partout.
   **Arbre des machines** : quand d'autres machines sont connues, la liste devient un arbre, les
   machines à la racine (la machine pilotée d'abord, dépliée ; puis « Ce serveur » et les autres).
   Déplier une machine montre ses projets et conversations ; « + » y ouvre une nouvelle session.

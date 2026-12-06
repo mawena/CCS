@@ -233,6 +233,86 @@ export function contextMenu(event, items) {
   return close;
 }
 
+// Presse-papiers : écrit `text`, avec un mot en bas de l'écran. Vrai si c'est fait.
+export async function copyText(text, done = "Copié.") {
+  try { await navigator.clipboard.writeText(text); if (done) toast(done, { kind: "success" }); return true; } catch {
+    toast("Le navigateur refuse l'accès au presse-papiers.", { kind: "error" });
+    return false;
+  }
+}
+
+// Texte sélectionné dans la page (hors champs de saisie), ou "".
+export function pageSelection() {
+  const sel = window.getSelection?.();
+  return sel && !sel.isCollapsed ? sel.toString() : "";
+}
+
+// Entrées du clic droit propres à la cible : champ de saisie (couper, copier, coller, tout
+// sélectionner), texte sélectionné (copier), lien, image. Relevé à l'ouverture : le menu prend
+// ensuite le focus et le champ perd le sien.
+export function defaultMenuItems(event) {
+  const t = event.target instanceof Element ? event.target : event.target?.parentElement;
+  if (!t) return [];
+  const items = [];
+  const field = t.closest("textarea, input");
+  const editable = field && !field.readOnly && !field.disabled
+    && (field.tagName === "TEXTAREA" || /^(text|search|url|email|tel|password|number|)$/.test(field.type || ""));
+  if (editable) {
+    const [start, end] = [field.selectionStart ?? 0, field.selectionEnd ?? 0];
+    const picked = field.value.slice(start, end);
+    const secret = field.type === "password";
+    const put = (text) => {          // remplace la sélection relevée, en gardant l'annulation (Ctrl+Z)
+      field.focus();
+      try { field.setSelectionRange(start, end); } catch { /* champ sans sélection (number) */ }
+      if (!document.execCommand(text ? "insertText" : "delete", false, text)) {
+        field.setRangeText(text, start, end, "end");
+        field.dispatchEvent(new Event("input", { bubbles: true }));
+      }
+    };
+    items.push(
+      { label: "Couper", disabled: !picked || secret, run: async () => { if (await copyText(picked, "")) put(""); } },
+      { label: "Copier", disabled: !picked || secret, run: () => copyText(picked) },
+      { label: "Coller", run: async () => {
+        let text;
+        try { text = await navigator.clipboard.readText(); } catch {
+          toast("Le navigateur refuse l'accès au presse-papiers : colle avec Ctrl+V.", { kind: "error" });
+          field.focus();
+          return;
+        }
+        put(text);
+      } },
+      null,
+      { label: "Tout sélectionner", disabled: !field.value, run: () => { field.focus(); field.select(); } });
+    return items;
+  }
+  const text = pageSelection();
+  if (text) items.push({ label: "Copier", run: () => copyText(text) });
+  const link = t.closest("a[href]");
+  if (link && !link.href.startsWith("javascript:")) {
+    items.push(null,
+      { label: "Ouvrir le lien dans un nouvel onglet", run: () => window.open(link.href, "_blank", "noopener") },
+      { label: "Copier l'adresse du lien", run: () => copyText(link.href) });
+  }
+  const img = t.closest("img");
+  if (img?.src) {
+    items.push(null, { label: "Ouvrir l'image dans un nouvel onglet", run: () => window.open(img.src, "_blank", "noopener") });
+    if (!img.src.startsWith("data:")) items.push({ label: "Copier l'adresse de l'image", run: () => copyText(img.src) });
+  }
+  return items;
+}
+
+// Clic droit de l'application partout : les menus propres (onglets, messages, terminal…) passent
+// d'abord et arrêtent l'évènement ; ailleurs, le menu par défaut ci-dessus, et rien là où il n'a rien
+// à proposer. Maj + clic droit garde le menu du navigateur (inspecter, enregistrer…).
+export function installContextMenus() {
+  document.addEventListener("contextmenu", (e) => {
+    if (e.shiftKey || e.defaultPrevented) return;
+    const items = defaultMenuItems(e).filter((it, i, all) => it || (i > 0 && all[i - 1]));
+    if (items.some(Boolean)) contextMenu(e, items);
+    else e.preventDefault();
+  });
+}
+
 // Demande un texte dans une feuille (renommer…). Promesse : le texte, ou null si l'on annule.
 // check(texte) peut lever : son message s'affiche et la feuille reste ouverte.
 export function promptSheet({ title, value = "", label = "Nom", confirm = "Valider", maxlength = 200, check = null }) {

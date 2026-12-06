@@ -1,3 +1,15 @@
+ccs (1.31.1) noble; urgency=medium
+
+  * Alt+PageUp/PageDown : changer d'onglet de session, de secours dans Firefox.
+
+ -- Charles GAMLIGO <gamligocharles3@gmail.com>  Sun, 06 Dec 2026 13:00:00 +0100
+
+ccs (1.31.0) noble; urgency=medium
+
+  * Clic droit : le menu de l'appli partout ; Ctrl+PageUp/PageDown dans Firefox.
+
+ -- Charles GAMLIGO <gamligocharles3@gmail.com>  Sun, 06 Dec 2026 12:00:00 +0100
+
 ccs (1.30.0) noble; urgency=medium
 
   * Avancement des sessions : % de la tâche et du travail global.
