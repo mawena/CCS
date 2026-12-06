@@ -93,3 +93,34 @@ class SessionCostTest(unittest.TestCase):
             by, today = api_costs.totals(path=p)
             self.assertAlmostEqual(by["s2"], 2.0)
             self.assertAlmostEqual(today, 3.0)
+
+
+class BalanceTest(unittest.TestCase):
+    def _prov(self, d, url):
+        import os
+        from ccs_app.providers import Provider
+        key = os.path.join(d, "k")
+        with open(key, "w") as f:
+            f.write("sk")
+        os.chmod(key, 0o600)
+        return Provider("x", "X", url, key_file=key)
+
+    def test_venice_and_openrouter(self):
+        import tempfile
+        from unittest import mock
+        from ccs_app import api_costs
+        answers = {"https://api.venice.ai/api/v1/api_keys/rate_limits": {"data": {"balances": {"USD": 6.6}}},
+                   "https://openrouter.ai/api/v1/credits": {"data": {"total_credits": 10, "total_usage": 2.5}}}
+        with tempfile.TemporaryDirectory() as d, \
+                mock.patch.object(api_costs, "_get_json", side_effect=lambda u, k, t: answers[u]):
+            self.assertAlmostEqual(api_costs.balance(self._prov(d, "https://api.venice.ai/api/v1")), 6.6)
+            self.assertAlmostEqual(api_costs.balance(self._prov(d, "https://openrouter.ai/api")), 7.5)
+            self.assertIsNone(api_costs.balance(self._prov(d, "https://api.anthropic.com")))
+
+    def test_unreadable(self):
+        import tempfile
+        from unittest import mock
+        from ccs_app import api_costs
+        with tempfile.TemporaryDirectory() as d, \
+                mock.patch.object(api_costs, "_get_json", side_effect=OSError("réseau")):
+            self.assertIsNone(api_costs.balance(self._prov(d, "https://api.venice.ai/api/v1")))

@@ -667,7 +667,8 @@ Dépenses : `ccs provider depenses [jours]` (journal `~/.local/state/ccs/depense
 `ccs provider budget <nom> [dollars]` (plafond du jour, Venice 3 $) et
 `ccs provider budget-session <nom> [dollars]` (plafond par session, Venice 1 $) ; 0 enlève le
 plafond. Au-delà le proxy refuse (402) ; une alerte part au téléphone à 80 %. Le web affiche le
-coût de chaque session et le total du jour. Pour économiser : cache par session, raisonnement bas,
+coût de chaque session, le total du jour et le crédit restant de
+Venice et d'OpenRouter (relu toutes les 10 min). Pour économiser : cache par session, raisonnement bas,
 sortie plafonnée à 8 000 jetons, petit modèle pour les appels annexes, compactage à 60 000 jetons,
 outils lourds et connecteurs MCP de claude.ai coupés.
 

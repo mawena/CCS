@@ -448,6 +448,7 @@ export function mountSessions(root, api, ctx = {}) {
 
   // Dépenses API (Venice…) : total du jour, coût de chaque session.
   let apiToday = null;
+  let apiBalances = null;   // crédit restant par service ({Venice: 6.61, OpenRouter: 0})
   const usd = (v) => `${v < 0.01 ? v.toFixed(3) : v.toFixed(2)} $`;
 
   // Avancement annoncé par Claude (`ccs chat avancement`) ou tiré de sa liste de tâches.
@@ -460,7 +461,9 @@ export function mountSessions(root, api, ctx = {}) {
       onchange: (e) => { setMode(e.target.value); renderRunning(); } },
       ...MODES.map(([k, label]) => el("option", { value: k, selected: k === mode }, label)));
     running.append(el("div", { class: "list-head" }, el("h3", {}, "En cours"),
-      apiToday ? el("span", { class: "subtle", title: "Dépenses API du jour (Venice…)" }, `${usd(apiToday)} auj.`) : null, sort));
+      apiToday ? el("span", { class: "subtle", title: "Dépenses API du jour (Venice…)" }, `${usd(apiToday)} auj.`) : null,
+      apiBalances && Object.keys(apiBalances).length ? el("span", { class: "subtle api-balances", title: "Crédit restant des clés API (relu toutes les 10 min)" },
+        Object.entries(apiBalances).map(([k, v]) => `${k} ${v.toFixed(2)} $`).join(" · ")) : null, sort));
     const order = ordered();
     // la barre d'onglets suit le même ordre (et Ctrl+Page préc./suiv. aussi)
     if (order.some(([, t], i) => tabBar.children[i] !== t.tab)) for (const [, t] of order) tabBar.append(t.tab);
@@ -680,7 +683,7 @@ export function mountSessions(root, api, ctx = {}) {
         const added = tabs.get(key);
         if (added) { added.progress = x.progress || null; added.cost = x.cost || null; }
       }
-      apiToday = r.api_today || null;
+      apiToday = r.api_today || null; apiBalances = r.api_balances || null;
     }
     try {
       const terms = (await call(c, "term.list")).terms || [];
@@ -824,7 +827,7 @@ export function mountSessions(root, api, ctx = {}) {
       t.cost = x.cost || null;
       setTitle(key, x.title);
     }
-    apiToday = r.api_today || null;
+    apiToday = r.api_today || null; apiBalances = r.api_balances || null;
     renderRunning();
   }, 1500); };
   // avancement de toutes les sessions, quel que soit leur état (au repos, arrêtée, en attente) :

@@ -342,11 +342,13 @@ class ChatHub:
             except OSError:
                 by, today = {}, 0.0
             spent["today"] = round(today, 4)
+            spent["balances"] = api_costs.balances_soon()
             for c in chats:
                 usd = by.get(sessions.get(c["chat_id"]) or "")
                 c["cost"] = round(usd, 4) if usd else None
         await asyncio.to_thread(titles)
-        return {"chats": chats, "api_today": spent.get("today") or None}
+        return {"chats": chats, "api_today": spent.get("today") or None,
+                "api_balances": spent.get("balances") or None}
 
     async def attach(self, conn, params):
         await self._wait_ready()

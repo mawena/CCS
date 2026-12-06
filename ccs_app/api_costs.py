@@ -142,6 +142,74 @@ def totals(path=None):
     return by, today
 
 
+BALANCES_TTL_S = 600
+_balances = {}      # « all » -> (heure, {libellé: $})
+
+
+def _get_json(url, key, timeout):
+    req = urllib.request.Request(url, headers={"Authorization": "Bearer " + key, "User-Agent": "ccs"})
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        return json.load(r)
+
+
+def balance(provider, timeout=8):
+    """Crédit restant en $ chez ce fournisseur (Venice, OpenRouter), ou None s'il est illisible."""
+    from . import providers
+    host = provider.base_url.split("/")[2] if "://" in provider.base_url else ""
+    if host not in ("api.venice.ai", "openrouter.ai") or providers.key_problem(provider):
+        return None
+    try:
+        with open(provider.key_path(), encoding="utf-8") as f:
+            key = f.read().strip()
+        if host == "api.venice.ai":
+            data = _get_json("https://api.venice.ai/api/v1/api_keys/rate_limits", key, timeout)
+            return float((data.get("data") or {}).get("balances", {}).get("USD") or 0)
+        data = (_get_json("https://openrouter.ai/api/v1/credits", key, timeout).get("data") or {})
+        return max(0.0, float(data.get("total_credits") or 0) - float(data.get("total_usage") or 0))
+    except (OSError, ValueError, TypeError, AttributeError):
+        return None
+
+
+def balances(max_age=BALANCES_TTL_S):
+    """{libellé: $} des fournisseurs dont le solde est lisible (gardé dix minutes)."""
+    with _lock:
+        hit = _balances.get("all")
+        if hit and time.time() - hit[0] < max_age:
+            return hit[1]
+    from . import providers
+    found = {}
+    try:
+        known = providers.load()
+    except (OSError, ValueError):
+        known = {}
+    for prov in known.values():
+        usd = balance(prov)
+        if usd is not None:
+            found[prov.label] = round(usd, 2)
+    with _lock:
+        _balances["all"] = (time.time(), found)
+    return found
+
+
+_refreshing = threading.Event()
+
+
+def balances_soon():
+    """Soldes gardés en mémoire, sans attendre le réseau : relus en arrière-plan s'ils sont vieux."""
+    with _lock:
+        hit = _balances.get("all")
+    if (not hit or time.time() - hit[0] >= BALANCES_TTL_S) and not _refreshing.is_set():
+        _refreshing.set()
+
+        def run():
+            try:
+                balances()
+            finally:
+                _refreshing.clear()
+        threading.Thread(target=run, name="ccs-soldes", daemon=True).start()
+    return hit[1] if hit else {}
+
+
 def record(provider, base_url, model, session, usage, path=None):
     """Ajoute la consommation d'une réponse au journal ; renvoie son coût en $."""
     if not usage:
