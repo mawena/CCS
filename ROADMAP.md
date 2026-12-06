@@ -334,9 +334,9 @@ Réglages ; les réponses de Claude affichent images, sons, vidéos et composant
 - [x] 2. « Voir en tant que » dans le choix de la machine, indicateur 👤
 - [x] 3. Release 1.33.0, `/etc/ccs/admins` sur le VPS et installation
 
-## Phase 69 — Onglet Réseau : son, clavier, souris (en cours)
+## Phase 69 — Onglet Réseau : son, clavier, souris
 - [x] 1. Récepteur clavier/souris Linux (`ccs_app/entree.py`, uinput, règle udev dans le .deb), annoncé par le pont (`input.announce/list/send`)
 - [x] 2. Onglet Réseau à sous-onglets (Réseau, Son, Clavier, Souris) sur le web, Son retiré des onglets principaux
 - [x] 3. Même chose sur l'appli GTK
 - [x] 4. Même chose sur Android et iPhone : pavé tactile et clavier vers une machine du réseau maillé
-- [ ] 5. Tests et release 1.34.0, installation partout
+- [x] 5. Tests et release 1.34.0, installation partout
