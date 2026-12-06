@@ -3,6 +3,12 @@
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnage
 [SemVer](https://semver.org/lang/fr/).
 
+## [1.34.1] — 2026-12-06
+
+### Corrigé
+
+- **Clavier et souris à distance** : la règle udev donne aussi l'accès à `/dev/uinput` à l'utilisateur connecté au poste (`uaccess`). Plus besoin du groupe `input` ni d'une nouvelle session : `sudo apt install ccs` puis `ccs input enable` suffisent.
+
 ## [1.34.0] — 2026-12-06
 
 ### Ajouté

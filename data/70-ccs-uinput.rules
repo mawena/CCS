@@ -1,3 +1,4 @@
-# CCS (clavier et souris à distance) : /dev/uinput ouvert au groupe input.
-# Ajouter son compte au groupe : sudo usermod -aG input $USER, puis ouvrir une nouvelle session.
-KERNEL=="uinput", GROUP="input", MODE="0660", OPTIONS+="static_node=uinput"
+# CCS (clavier et souris à distance) : /dev/uinput ouvert au groupe input, et à l'utilisateur
+# connecté au poste (uaccess, appliqué par 73-seat-late.rules) : rien à faire, pas de reconnexion.
+# Sans session locale (service seul) : sudo usermod -aG input $USER, puis ouvrir une nouvelle session.
+KERNEL=="uinput", GROUP="input", MODE="0660", TAG+="uaccess", OPTIONS+="static_node=uinput"

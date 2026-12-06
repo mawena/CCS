@@ -418,7 +418,8 @@ class EntreeError(Exception):
     pass
 
 
-GROUP_HINT = ("ajoute ton compte au groupe input (sudo usermod -aG input $USER) puis ouvre une "
+GROUP_HINT = ("paquet ccs 1.34.1 ou plus récent (accès donné à l'utilisateur connecté au poste), "
+              "ou ajoute ton compte au groupe input (sudo usermod -aG input $USER) puis ouvre une "
               "nouvelle session")
 
 
