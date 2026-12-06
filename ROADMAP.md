@@ -330,3 +330,10 @@ projets et conversations ; les onglets de plusieurs machines restent ouverts cô
 - [x] 1. Menu de l'appli au clic droit partout (chat, sélection, terminal, champs, liens, images) ; Maj+clic droit = menu du navigateur
 - [x] 2. Ctrl+PageUp / Ctrl+PageDown retenus par la page : changent d'onglet CCS dans Firefox
 - [x] 3. Release 1.31.0
+
+## Phase 67 — Plusieurs clés API, Venice économe, soldes
+- [x] 1. Plusieurs clés API Anthropic (profils `api-2`…) et Workspace ID
+- [x] 2. Venice : cache par session, suivi des dépenses, plafonds par jour et par session, alerte à 80 %
+- [x] 3. Coût des sessions et dépenses du jour dans « En cours » (web)
+- [x] 4. Crédit restant de Venice et d'OpenRouter dans « En cours » (web)
+- [ ] 5. Release 1.32.0 et installation sur le VPS et lp-work

@@ -663,6 +663,15 @@ compris). La clé n'est jamais lue par le proxy : Claude l'envoie, le proxy la t
 seul 90 s après la dernière session qui l'utilise. `ccs provider proxy` : état ;
 `ccs provider proxy stop` : l'arrêter. Journal : `~/.cache/ccs/openai-proxy.log`.
 
+Dépenses : `ccs provider depenses [jours]` (journal `~/.local/state/ccs/depenses-api.jsonl`),
+`ccs provider budget <nom> [dollars]` (plafond du jour, Venice 3 $) et
+`ccs provider budget-session <nom> [dollars]` (plafond par session, Venice 1 $) ; 0 enlève le
+plafond. Au-delà le proxy refuse (402) ; une alerte part au téléphone à 80 %. Le web affiche le
+coût de chaque session, le total du jour et le crédit restant de
+Venice et d'OpenRouter (relu toutes les 10 min). Pour économiser : cache par session, raisonnement bas,
+sortie plafonnée à 8 000 jetons, petit modèle pour les appels annexes, compactage à 60 000 jetons,
+outils lourds et connecteurs MCP de claude.ai coupés.
+
 ### Profil « API Anthropic » (sans session)
 
 Le fournisseur `api` utilise l'API Anthropic directe (vrais modèles Claude, facturés à l'usage ou

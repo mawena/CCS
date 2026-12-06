@@ -23,7 +23,9 @@ HINT = (
     "`ccs chat avancement <tâche> <global> \"<libellé court>\"` : <tâche> = % fait de la tâche "
     "en cours, <global> = % fait de tout le travail demandé (par exemple la phase de la feuille "
     "de route), des entiers de 0 à 100. Lance-le au début du travail, après chaque étape "
-    "importante et à la fin (100). Une estimation honnête suffit ; pas pour une simple question."
+    "importante et à la fin (100). Fais-le pour tout travail qui demande plusieurs appels "
+    "d'outils, sans attendre qu'on te le demande : l'utilisateur suit toutes ses sessions par "
+    "ces barres. Une estimation honnête suffit ; pas pour une simple question."
 )
 
 _cache = {}
@@ -59,23 +61,45 @@ def parse_args(words):
     return {"task": task, "overall": overall, "label": label}
 
 
+_OPS = set("();<>|&")
+
+
+def _words(line):
+    """Mots d'une ligne de shell ; opérateurs et redirections (`|`, `;`, `&&`, `>`, `2>&1`)
+    deviennent des mots à part, ce qui est entre guillemets reste entier."""
+    lex = shlex.shlex(line, posix=True, punctuation_chars=True)
+    lex.whitespace_split = True
+    return list(lex)
+
+
+def _is_op(word):
+    return bool(word) and set(word) <= _OPS
+
+
 def parse_command(command):
     """Commande Bash → l'annonce qu'elle contient (la dernière), ou None."""
     if not isinstance(command, str) or "ccs" not in command:
         return None
     found = None
-    for part in re.split(r"&&|\|\||;|\n", command):
+    for line in command.split("\n"):
         try:
-            words = shlex.split(part)
+            words = _words(line)
         except ValueError:
             continue
         for i in range(len(words) - 2):
             if os.path.basename(words[i]) == "ccs" and words[i + 1] == "chat" and words[i + 2] in WORDS:
+                args = []
+                for w in words[i + 3:]:
+                    if _is_op(w):
+                        break
+                    args.append(w)
+                if args and args[-1].isdigit() and words[i + 3 + len(args):][:1] and \
+                        words[i + 3 + len(args)].startswith((">", "<")) and len(args) > 3:
+                    args.pop()                  # `2>&1` : le 2 colle à la redirection
                 try:
-                    found = parse_args(words[i + 3:])
+                    found = parse_args(args)
                 except ValueError:
                     pass
-                break
     return found
 
 

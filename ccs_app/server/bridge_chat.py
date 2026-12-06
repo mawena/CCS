@@ -49,7 +49,7 @@ import time
 import uuid as uuidlib
 from pathlib import Path
 
-from .. import avancement, core, chat_engine, chat_options, conversations, providers, chat_protocol as proto, context_alert, limit_events, \
+from .. import api_costs, avancement, core, chat_engine, chat_options, conversations, providers, chat_protocol as proto, context_alert, limit_events, \
     limit_resume, markdown_render, message_tags, notify, sessions, settings, subagents
 from ..chat_engine import ChatSession
 from . import events, rpc
@@ -195,7 +195,7 @@ class ChatHub:
             "chat.interrupt": self.interrupt, "chat.options": self.options,
             "chat.close": self.close, "chat.render": self.render, "chat.context": self.context,
             "chat.tags": self.tags, "chat.tag": self.tag, "chat.agent_log": self.agent_log,
-            "chat.providers": self.providers,
+            "chat.providers": self.providers, "chat.progress": self.progress,
         })
 
     # ---- état ------------------------------------------------------------------------
@@ -330,12 +330,25 @@ class ChatHub:
 
         progress = avancement.setting()
 
+        sessions = {c.chat_id: c.engine.session_id for c in self.chats.values()}
+        spent = {}
+
         def titles():
             for c in chats:
                 c["title"] = journal_title(c["path"])
                 c["progress"] = avancement.read(c["path"]) if progress else None
+            try:
+                by, today = api_costs.totals()
+            except OSError:
+                by, today = {}, 0.0
+            spent["today"] = round(today, 4)
+            spent["balances"] = api_costs.balances_soon()
+            for c in chats:
+                usd = by.get(sessions.get(c["chat_id"]) or "")
+                c["cost"] = round(usd, 4) if usd else None
         await asyncio.to_thread(titles)
-        return {"chats": chats}
+        return {"chats": chats, "api_today": spent.get("today") or None,
+                "api_balances": spent.get("balances") or None}
 
     async def attach(self, conn, params):
         await self._wait_ready()
@@ -399,6 +412,14 @@ class ChatHub:
         raw["provider"] = chat.engine.options.provider   # fixé à l'ouverture : claude n'en change pas en route
         await asyncio.to_thread(chat.engine.set_options, _options(raw))
         return {}
+
+    async def progress(self, _conn, params):
+        """Avancement d'un chat (en-tête du chat) : null si le réglage est coupé ou rien d'annoncé."""
+        chat = self._get(params)
+        if not avancement.setting():
+            return {"progress": None}
+        path = transcript_of(chat.cwd, chat.engine.session_id)
+        return {"progress": await asyncio.to_thread(avancement.read, path)}
 
     async def context(self, _conn, params):
         await asyncio.to_thread(self._get(params).engine.request_context)
@@ -712,6 +733,7 @@ class ChatHub:
         typed = chat.follower.typed_at
         if typed is not None and typed > ev.ts:
             return False           # Charles a écrit depuis : on ne relance pas à sa place
+        name = await asyncio.to_thread(limit_resume.resolve_fallback, name)
         if not await asyncio.to_thread(limit_resume.fallback_ready, name):
             key = ("secours", ev.ts)
             if key not in chat.follower.shown and await asyncio.to_thread(

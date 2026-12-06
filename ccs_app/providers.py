@@ -85,9 +85,15 @@ PRESETS = {
         "base_url": "https://api.venice.ai/api/v1",
         "key_file": "~/.config/venice/cle",
         "default_model": "deepseek-v4-1-flash-1017-uncensored",
-        "extra_body": {"venice_parameters": {"include_venice_system_prompt": False}},
+        "extra_body": {"venice_parameters": {"include_venice_system_prompt": False},
+                       "reasoning_effort": "low"},   # raisonnement court : moins de sortie facturée
+        # petits appels de claude (titres, résumés) : le modèle le moins cher qui suffit
+        "small_model": "deepseek-v4-flash-0731",
+        "daily_budget": 3,   # $ par jour ; « ccs provider budget venice 0 » pour l'enlever
+        "session_budget": 1,  # $ par session ; « ccs provider budget-session venice 0 »
         "models": [
             ["DeepSeek V4.1 Flash 1017 Uncensored (défaut)", "deepseek-v4-1-flash-1017-uncensored"],
+            ["DeepSeek V4 Flash 0731 (sortie la moins chère)", "deepseek-v4-flash-0731"],
             ["Qwen 3.6 Plus Uncensored", "qwen-3-6-plus"],
             ["GLM 5.3 Flash Uncensored", "glm-5-3-flash-uncensored"],
             ["Venice Uncensored 1.2", "venice-uncensored"],
@@ -125,6 +131,10 @@ class Provider:
     api: str = "anthropic"            # « openai » : par le proxy local
     extra_body: dict | None = field(default=None, hash=False, compare=False)
     native: bool = False              # vrais modèles Claude (API Anthropic) : alias intacts
+    workspace: str | None = None      # clé d'API non liée à un espace : en-tête anthropic-workspace-id
+    small_model: str | None = None    # modèle des petits appels (alias haiku)
+    daily_budget: float | None = None  # plafond en $ par jour (proxy OpenAI) ; None : sans plafond
+    session_budget: float | None = None  # plafond en $ par session claude (proxy OpenAI)
 
     def claude_url(self):
         """Adresse donnée à claude : le service lui-même, ou le proxy local pour OpenAI."""
@@ -135,6 +145,13 @@ class Provider:
 
     def key_path(self):
         return os.path.expanduser(self.key_file) if self.key_file else None
+
+
+COMPACT_WINDOW = 60000    # jetons de contexte avant compactage, hors API Anthropic
+MAX_OUTPUT = 8000         # jetons de sortie par réponse (la sortie est la plus chère)
+# outils de claude inutiles hors API Anthropic : leur description alourdit chaque tour
+DENIED_TOOLS = ("Workflow", "ScheduleWakeup", "ReportFindings", "ListAgents")
+WORKSPACE_RE = re.compile(r"^[A-Za-z0-9_-]{4,100}$")
 
 
 def config_path():
@@ -172,7 +189,22 @@ def _build(name, raw):
     extra = raw.get("extra_body") if isinstance(raw.get("extra_body"), dict) else None
     return Provider(name, str(raw.get("label") or name), str(raw["base_url"]).rstrip("/"),
                     raw.get("key_file"), default, tuple(models), raw.get("models_url"), api, extra,
-                    bool(raw.get("native")))
+                    bool(raw.get("native")), _workspace(raw.get("workspace")),
+                    raw.get("small_model") or None, _budget(raw.get("daily_budget")),
+                    _budget(raw.get("session_budget")))
+
+
+def _budget(value):
+    try:
+        value = float(value)
+    except (TypeError, ValueError):
+        return None
+    return value if value > 0 else None
+
+
+def _workspace(value):
+    value = str(value or "").strip()
+    return value if value and WORKSPACE_RE.match(value) else None
 
 
 def load():
@@ -266,7 +298,19 @@ def settings(provider, model=None):
         for var in ("ANTHROPIC_MODEL", "ANTHROPIC_DEFAULT_OPUS_MODEL", "ANTHROPIC_DEFAULT_SONNET_MODEL",
                     "ANTHROPIC_DEFAULT_HAIKU_MODEL", "CLAUDE_CODE_SUBAGENT_MODEL"):
             env[var] = model
+        if provider.small_model:
+            env["ANTHROPIC_DEFAULT_HAIKU_MODEL"] = env["ANTHROPIC_SMALL_FAST_MODEL"] = provider.small_model
+        # service payé au jeton : pas d'appels annexes, contexte compacté plus tôt (chaque tour
+        # renvoie tout le contexte)
+        env["CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC"] = "1"
+        env["CLAUDE_CODE_AUTO_COMPACT_WINDOW"] = str(COMPACT_WINDOW)
+        env["CLAUDE_CODE_MAX_OUTPUT_TOKENS"] = str(MAX_OUTPUT)
+        env["ENABLE_CLAUDEAI_MCP_SERVERS"] = "false"   # connecteurs claude.ai : inutiles ici
+    if provider.workspace:      # clé d'utilisateur (sk-ant-usr-…) : l'API exige l'espace de travail
+        env["ANTHROPIC_CUSTOM_HEADERS"] = f"anthropic-workspace-id: {provider.workspace}"
     out = {"env": env}
+    if model and not provider.native:
+        out["permissions"] = {"deny": list(DENIED_TOOLS)}
     path = provider.key_path()
     if path:
         out["apiKeyHelper"] = "cat " + shlex.quote(path)
@@ -373,7 +417,9 @@ def choices():
 # Commande « ccs provider »
 # --------------------------------------------------------------------------
 
-USAGE = """usage : ccs provider [list | show <nom> | models <nom> [mots…] | key <nom> | test <nom> [modèle] | proxy [stop]]
+USAGE = """usage : ccs provider [list | show <nom> | models <nom> [mots…] | key <nom> | test <nom> [modèle] | proxy [stop]
+                      | depenses [jours] | budget <nom> [dollars]
+                      | budget-session <nom> [dollars]]
 
   list                 fournisseurs connus, adresse, état de la clé (défaut)
   show <nom>           détail et modèles proposés
@@ -382,6 +428,9 @@ USAGE = """usage : ccs provider [list | show <nom> | models <nom> [mots…] | ke
   key <nom>            enregistre la clé (lue sans écho, ou sur l'entrée standard), droits 600
   test <nom> [modèle]  envoie « ok » au modèle par claude et affiche la réponse
   proxy [stop]         état du proxy local des services OpenAI (Venice…), ou arrêt
+  depenses [jours]     dépenses des services OpenAI (Venice…) : coût, part en cache, sessions
+  budget <nom> [$]     plafond de dépense par jour (0 : sans plafond ; sans montant : l'afficher)
+  budget-session <nom> [$]  plafond de dépense par session claude (0 : sans plafond)
 
 Ajouter un fournisseur : {path}
 Utiliser : ccs task add "…" --provider openrouter [--model <modèle>] ; dans l'appli et sur le
@@ -443,6 +492,26 @@ def _models(name, words, out):
     return 0
 
 
+def update_config(name, values):
+    """Fusionne `values` dans l'entrée `name` de providers.json (None : retire la clé ;
+    values None : retire l'entrée)."""
+    data = _user_config()
+    if values is None:
+        data.pop(name, None)
+    else:
+        entry = dict(data.get(name) or {})
+        for k, v in values.items():
+            if v is None:
+                entry.pop(k, None)
+            else:
+                entry[k] = v
+        if entry:
+            data[name] = entry
+        else:
+            data.pop(name, None)
+    core.atomic_write_json(config_path(), data)
+
+
 def save_key(name, text):
     """Écrit la clé du fournisseur (droits 600, dossier 700). Renvoie le chemin."""
     p = get(name)
@@ -485,6 +554,23 @@ def _test(name, model, out):
     return r.returncode
 
 
+def _set_budget(name, amount, out, field="daily_budget"):
+    p = get(name)
+    if amount is not None:
+        try:
+            value = float(amount.replace(",", "."))
+        except ValueError:
+            raise ValueError(f"montant invalide : {amount!r}") from None
+        update_config(name, {field: value if value > 0 else 0})
+        p = get(name)
+    from . import api_costs
+    spent = api_costs.spent_today(p.name)
+    day = f"{p.daily_budget:.2f} $ par jour" if p.daily_budget else "sans plafond par jour"
+    sess = f"{p.session_budget:.2f} $ par session" if p.session_budget else "sans plafond par session"
+    print(f"{p.label} : {day}, {sess} ; dépensé aujourd'hui : {spent:.3f} $", file=out)
+    return 0
+
+
 def command(argv, out=None):
     out = out or sys.stdout
     argv = list(argv)
@@ -495,6 +581,10 @@ def command(argv, out=None):
         if action == "proxy":
             from . import openai_proxy
             return openai_proxy.main(["stop" if argv[:1] == ["stop"] else "status"])
+        if action in ("depenses", "dépenses", "costs"):
+            from . import api_costs
+            api_costs.summary(int(argv[0]) if argv and argv[0].isdigit() else 1, out=out)
+            return 0
         if action in ("help", "aide", "-h", "--help"):
             print(USAGE.format(path=config_path()), file=out)
             return 0
@@ -507,11 +597,15 @@ def command(argv, out=None):
             return _models(name, argv, out)
         if action in ("key", "cle", "clé"):
             return _key(name, out)
+        if action == "budget":
+            return _set_budget(name, argv[0] if argv else None, out)
+        if action in ("budget-session", "session-budget"):
+            return _set_budget(name, argv[0] if argv else None, out, "session_budget")
         if action in ("test", "essai"):
             return _test(name, argv[0] if argv else None, out)
         raise ValueError(f"action inconnue : {action}")
     except ValueError as e:
         print(f"ccs provider : {e}", file=sys.stderr)
-        if action not in ("list", "show", "models", "key", "test"):
+        if action not in ("list", "show", "models", "key", "test", "budget", "budget-session", "depenses"):
             print(USAGE.format(path=config_path()), file=sys.stderr)
         return 2

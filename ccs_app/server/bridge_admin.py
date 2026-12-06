@@ -151,27 +151,47 @@ class AdminApi:
             "phone.qr": self.phone_qr,
             "apikey.state": self.apikey_state, "apikey.set": self.apikey_set,
             "apikey.remove": self.apikey_remove, "apikey.test": self.apikey_test,
+            "apikey.add": self.apikey_add,
         })
 
     # ---- profil API Anthropic ----------------------------------------------------------
 
     async def apikey_state(self, _conn, _params):
-        return await asyncio.to_thread(api_key.state)
+        """État du profil `api` (anciens clients) et `profiles` : tous les profils API."""
+        def run():
+            profiles = api_key.states()
+            return {**profiles[0], "profiles": profiles}
+        return await asyncio.to_thread(run)
 
-    async def apikey_set(self, _conn, params):
-        key = params.get("key")
-        if not isinstance(key, str):
-            raise rpc.RpcError("invalide", "Colle la clé d'API.")
+    @staticmethod
+    def _apikey_name(params):
+        name = params.get("name") or api_key.NAME
+        if not isinstance(name, str):
+            raise rpc.RpcError("invalide", "Profil API invalide.")
+        return name
+
+    async def _apikey_call(self, fn, *args):
         try:
-            return await asyncio.to_thread(api_key.save, key)
+            return await asyncio.to_thread(fn, *args)
         except ValueError as e:
             raise rpc.RpcError("invalide", str(e)) from None
 
-    async def apikey_remove(self, _conn, _params):
-        return await asyncio.to_thread(api_key.remove)
+    async def apikey_set(self, _conn, params):
+        key, workspace = params.get("key"), params.get("workspace")
+        if not isinstance(key, str) or (workspace is not None and not isinstance(workspace, str)):
+            raise rpc.RpcError("invalide", "Colle la clé d'API.")
+        if not key.strip() and workspace is None:
+            raise rpc.RpcError("invalide", "Colle la clé d'API.")
+        return await self._apikey_call(api_key.save, key, self._apikey_name(params), workspace)
 
-    async def apikey_test(self, _conn, _params):
-        return await asyncio.to_thread(api_key.test, self._urlopen)
+    async def apikey_add(self, _conn, _params):
+        return await self._apikey_call(api_key.create)
+
+    async def apikey_remove(self, _conn, params):
+        return await self._apikey_call(api_key.remove, self._apikey_name(params))
+
+    async def apikey_test(self, _conn, params):
+        return await self._apikey_call(api_key.test, self._apikey_name(params), self._urlopen)
 
     # ---- comptes ---------------------------------------------------------------------
 
