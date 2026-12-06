@@ -13,6 +13,7 @@ import { convRow, copy, renameConversation } from "./sessions-conv.js";
 import { rememberProject } from "./calcul.js";
 import { describe, knownMachines, machineName, otherMachines } from "./machines.js";
 import { RootWatch } from "./root.js";
+import { progressView } from "./progress.js";
 import { newSession } from "./sessions-new.js";
 import { getMode, MODES, move, setMode, sortEntries } from "./sessions-order.js";
 import { HANDOFF } from "./search-all.js";
@@ -445,21 +446,12 @@ export function mountSessions(root, api, ctx = {}) {
     };
   }
 
-  // Avancement annoncé par Claude (`ccs chat avancement`) ou tiré de sa liste de tâches.
-  function progressBar(name, value) {
-    const fill = el("span");
-    fill.style.width = `${value}%`;                        // propriété CSSOM : permise par la CSP
-    return el("span", { class: "run-progress-item", title: `${name} : ${value} %` },
-      `${name} ${value} %`, el("span", { class: "run-bar", "aria-hidden": "true" }, fill));
-  }
-  function progressView(p) {
-    if (!p || typeof p.task !== "number") return null;
-    return el("span", { class: "run-progress" },
-      progressBar("Tâche", p.task),
-      typeof p.overall === "number" ? progressBar("Global", p.overall) : null,
-      p.label ? el("span", { class: "run-progress-label subtle" }, p.label) : null);
-  }
+  // Dépenses API (Venice…) : total du jour, coût de chaque session.
+  let apiToday = null;
+  let apiBalances = null;   // crédit restant par service ({Venice: 6.61, OpenRouter: 0})
+  const usd = (v) => `${v < 0.01 ? v.toFixed(3) : v.toFixed(2)} $`;
 
+  // Avancement annoncé par Claude (`ccs chat avancement`) ou tiré de sa liste de tâches.
   function renderRunning() {
     clear(running);
     running.hidden = !tabs.size;
@@ -468,7 +460,10 @@ export function mountSessions(root, api, ctx = {}) {
     const sort = el("select", { class: "run-sort", "aria-label": "Trier les sessions", title: "Trier les sessions",
       onchange: (e) => { setMode(e.target.value); renderRunning(); } },
       ...MODES.map(([k, label]) => el("option", { value: k, selected: k === mode }, label)));
-    running.append(el("div", { class: "list-head" }, el("h3", {}, "En cours"), sort));
+    running.append(el("div", { class: "list-head" }, el("h3", {}, "En cours"),
+      apiToday ? el("span", { class: "subtle", title: "Dépenses API du jour (Venice…)" }, `${usd(apiToday)} auj.`) : null,
+      apiBalances && Object.keys(apiBalances).length ? el("span", { class: "subtle api-balances", title: "Crédit restant des clés API (relu toutes les 10 min)" },
+        Object.entries(apiBalances).map(([k, v]) => `${k} ${v.toFixed(2)} $`).join(" · ")) : null, sort));
     const order = ordered();
     // la barre d'onglets suit le même ordre (et Ctrl+Page préc./suiv. aussi)
     if (order.some(([, t], i) => tabBar.children[i] !== t.tab)) for (const [, t] of order) tabBar.append(t.tab);
@@ -479,7 +474,7 @@ export function mountSessions(root, api, ctx = {}) {
           el("span", { class: `dot ${tone}`, "aria-hidden": "true" }),
           el("span", { class: "grow run-text" }, el("strong", {}, (t.term ? "▸ " : "") + t.title),
             el("span", { class: "subtle" }, t.m !== P ? el("span", { class: "run-machine" }, machineLabel(t.m)) : null,
-              `${label} · ${base(t.cwd) || ""}`),
+              `${label} · ${base(t.cwd) || ""}${t.cost ? ` · ${usd(t.cost)}` : ""}`),
             progressView(t.progress))),
         el("button", { class: "flat run-close", "aria-label": `Fermer ${t.title}`, onclick: () => closeTab(id) }, "×")));
     }
@@ -683,11 +678,12 @@ export function mountSessions(root, api, ctx = {}) {
       for (const x of r.chats || []) {
         const key = tabKey(P, c.id, x.chat_id);
         const t = tabs.get(key);
-        if (t) { if (ACTIVE.has(x.state) && x.state !== t.state) t.activeAt = Date.now(); t.state = x.state || t.state; t.sessionId = x.session_id || t.sessionId; t.path = x.path || t.path; t.progress = x.progress || null; setTitle(key, x.title); continue; }
+        if (t) { if (ACTIVE.has(x.state) && x.state !== t.state) t.activeAt = Date.now(); t.state = x.state || t.state; t.sessionId = x.session_id || t.sessionId; t.path = x.path || t.path; t.progress = x.progress || null; t.cost = x.cost || null; setTitle(key, x.title); continue; }
         addTab(c, x.chat_id, x.cwd, x.title || base(x.cwd), x.path || null, null, { state: x.state, session_id: x.session_id, options: x.options, silent: true });
         const added = tabs.get(key);
-        if (added) added.progress = x.progress || null;
+        if (added) { added.progress = x.progress || null; added.cost = x.cost || null; }
       }
+      apiToday = r.api_today || null; apiBalances = r.api_balances || null;
     }
     try {
       const terms = (await call(c, "term.list")).terms || [];
@@ -828,15 +824,18 @@ export function mountSessions(root, api, ctx = {}) {
       t.sessionId = x.session_id || t.sessionId;
       t.path = x.path || t.path;
       t.progress = x.progress || null;
+      t.cost = x.cost || null;
       setTitle(key, x.title);
     }
+    apiToday = r.api_today || null; apiBalances = r.api_balances || null;
     renderRunning();
   }, 1500); };
-  // avancement des sessions qui travaillent : relu toutes les 20 s tant qu'une session est active
+  // avancement de toutes les sessions, quel que soit leur état (au repos, arrêtée, en attente) :
+  // relu toutes les 20 s, page visible (le pont garde la lecture en cache tant que le journal ne bouge pas)
   const progressTimer = setInterval(() => {
     if (document.hidden) return;
     for (const c of conns.values()) {
-      if ([...tabs.values()].some((t) => !t.term && t.conn === c && ACTIVE.has(t.state))) refreshTitles(c);
+      if ([...tabs.values()].some((t) => !t.term && t.conn === c)) refreshTitles(c);
     }
   }, 20000);
   ensureConn(P);

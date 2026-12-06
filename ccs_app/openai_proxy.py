@@ -14,6 +14,7 @@ OpenAI. Ce petit traducteur, sans dépendance, se place entre les deux :
 """
 
 import argparse
+import hashlib
 import json
 import os
 import signal
@@ -24,6 +25,8 @@ import urllib.error
 import urllib.request
 import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+from . import api_costs
 
 HOST = "127.0.0.1"
 DEFAULT_PORT = 47447
@@ -176,9 +179,69 @@ def to_openai(body, model=None, extra=None):
     if body.get("stream"):
         out["stream"] = True
         out["stream_options"] = {"include_usage": True}
+    out["prompt_cache_key"] = cache_key(body)
     if extra:
         out.update(extra)
     return out
+
+
+def cache_key(body):
+    """Clé de cache stable par session (Venice, OpenAI : même serveur, donc préfixe en cache).
+    Tirée de l'identifiant de session que claude met dans `metadata.user_id`, sinon de
+    l'invite système et des outils, qui ne changent pas d'un tour à l'autre."""
+    user = str((body.get("metadata") or {}).get("user_id") or "")
+    if not user:
+        names = ",".join(str(t.get("name")) for t in body.get("tools") or () if isinstance(t, dict))
+        user = _text_of(body.get("system") or "") + "|" + names
+    return "ccs-" + hashlib.sha256(user.encode("utf-8", "replace")).hexdigest()[:32]
+
+
+def claude_session(body):
+    """Identifiant de session de claude, lu dans `metadata.user_id` (chaîne JSON), ou None."""
+    raw = (body.get("metadata") or {}).get("user_id")
+    try:
+        sid = json.loads(raw).get("session_id") if isinstance(raw, str) else None
+    except (ValueError, AttributeError):
+        sid = None
+    return str(sid) if sid else None
+
+
+ALERT_RATIO = 0.8
+_alerted = set()        # (genre, clé) déjà signalés à 80 %
+_alert_lock = threading.Lock()
+
+
+def _alert(kind, key, title, text):
+    """Prévient le téléphone (ntfy) une seule fois par (genre, clé). Ne lève jamais."""
+    with _alert_lock:
+        if (kind, key) in _alerted:
+            return
+        _alerted.add((kind, key))
+    try:
+        from . import phone
+        cfg = phone.config()
+        if not cfg.get("enabled") or phone.subscribe_url(cfg) is None:
+            return
+        msg = phone.Message("exhausted", title, text, 4, ("moneybag",))
+        threading.Thread(target=phone.deliver, args=(cfg, msg), daemon=True).start()
+    except Exception:  # noqa: BLE001 — une alerte ratée ne doit pas casser la réponse
+        pass
+
+
+def check_alerts(provider, session):
+    """Alerte à 80 % du plafond du jour et du plafond de session."""
+    daily = getattr(provider, "daily_budget", None)
+    if daily:
+        spent = api_costs.spent_today(provider.name)
+        if spent >= ALERT_RATIO * daily:
+            _alert("jour", (api_costs._day(), provider.name), f"{provider.label} : budget du jour",
+                   f"{spent:.2f} $ dépensés sur {daily:.2f} $ aujourd'hui.")
+    per = getattr(provider, "session_budget", None)
+    if per and session:
+        spent = api_costs.spent_session(provider.name, session)
+        if spent >= ALERT_RATIO * per:
+            _alert("session", (provider.name, session), f"{provider.label} : budget de session",
+                   f"Cette session a coûté {spent:.2f} $ sur {per:.2f} $.")
 
 
 # --------------------------------------------------------------------------
@@ -202,9 +265,15 @@ def _parse_args(text):
 
 
 def _usage(usage):
+    """Consommation OpenAI → Anthropic ; les jetons lus dans le cache sont mis à part."""
     usage = usage or {}
-    return {"input_tokens": int(usage.get("prompt_tokens") or 0),
-            "output_tokens": int(usage.get("completion_tokens") or 0)}
+    prompt = int(usage.get("prompt_tokens") or 0)
+    details = usage.get("prompt_tokens_details") or {}
+    cached = min(int(details.get("cached_tokens") or usage.get("prompt_cache_hit_tokens") or 0), prompt)
+    out = {"input_tokens": prompt - cached, "output_tokens": int(usage.get("completion_tokens") or 0)}
+    if cached:
+        out["cache_read_input_tokens"] = cached
+    return out
 
 
 def from_openai(data, model=None):
@@ -404,7 +473,23 @@ class Handler(BaseHTTPRequestHandler):
         if path[3:] == ["count_tokens"]:
             return self._json(200, {"input_tokens": estimate_tokens(body)})
         model = body.get("model")
+        budget = getattr(provider, "daily_budget", None)
+        if budget:
+            spent = api_costs.spent_today(provider.name)
+            if spent >= budget:
+                return self._json(402, error_body(402, (
+                    f"budget du jour atteint pour {provider.label} : {spent:.2f} $ sur {budget:.2f} $. "
+                    f"« ccs provider budget {provider.name} <dollars> » pour le changer (0 : sans plafond).")))
         request = to_openai(body, model, provider.extra_body)
+        session = claude_session(body) or request.get("prompt_cache_key")
+        per = getattr(provider, "session_budget", None)
+        if per:
+            spent = api_costs.spent_session(provider.name, session)
+            if spent >= per:
+                return self._json(402, error_body(402, (
+                    f"budget de session atteint pour {provider.label} : {spent:.2f} $ sur {per:.2f} $. "
+                    f"Ouvre une nouvelle session, ou « ccs provider budget-session {provider.name} "
+                    f"<dollars> » (0 : sans plafond).")))
         req = urllib.request.Request(
             provider.base_url + "/chat/completions", data=json.dumps(request).encode("utf-8"),
             method="POST", headers={"Content-Type": "application/json", "User-Agent": "ccs",
@@ -421,7 +506,9 @@ class Handler(BaseHTTPRequestHandler):
                     data = json.load(resp)
                 except ValueError:
                     return self._json(502, error_body(502, "réponse illisible du service"))
-                return self._json(200, from_openai(data, model))
+                result = from_openai(data, model)
+                self._spend(provider, model, session, result.get("usage"))
+                return self._json(200, result)
             self.send_response(200)
             self.send_header("Content-Type", "text/event-stream")
             self.send_header("Cache-Control", "no-cache")
@@ -438,7 +525,16 @@ class Handler(BaseHTTPRequestHandler):
                 self.wfile.flush()
             except OSError:
                 pass   # claude a coupé (Échap) ou le service s'est interrompu
+            self._spend(provider, model, session, _usage(tr.usage) if tr.usage else None)
         self.close_connection = True
+
+    @staticmethod
+    def _spend(provider, model, session, usage):
+        try:
+            api_costs.record(provider.name, provider.base_url, model, session, usage)
+        except OSError:
+            pass   # journal impossible à écrire : la réponse passe quand même
+        check_alerts(provider, session)
 
 
 def _upstream_message(err):
