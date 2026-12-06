@@ -1688,7 +1688,7 @@ def build_parser():
     ch_sub = ch.add_subparsers(dest="action", required=True, metavar="<action>")
     _action(ch_sub, "clear", "effacer", help="vide la conversation (/clear) à la fin du tour en cours")
     cha = _action(ch_sub, "progress", "avancement", help="annonce l'avancement de la session : "
-                  "% de la tâche, % global, libellé (affiché par CCS)")
+                  "%% de la tâche, %% global, libellé (affiché par CCS)")
     cha.add_argument("mots", nargs="+", metavar="tâche [global] [libellé]",
                      help="pourcentages de 0 à 100, puis un libellé court")
     ch.set_defaults(func=cmd_chat)

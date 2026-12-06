@@ -38,3 +38,19 @@ class ChatEffacerTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class AideTest(unittest.TestCase):
+    def test_toutes_les_aides_se_formatent(self):
+        """Un `%` non doublé dans un `help=` fait planter `--help` (argparse le formate)."""
+        import argparse
+
+        def walk(parser, chemin):
+            parser.format_help()
+            for action in parser._actions:
+                if isinstance(action, argparse._SubParsersAction):
+                    for nom, sous in action.choices.items():
+                        with self.subTest(commande=" ".join(chemin + [nom])):
+                            walk(sous, chemin + [nom])
+
+        walk(cli.build_parser(), [])
