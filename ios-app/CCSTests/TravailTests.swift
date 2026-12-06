@@ -120,6 +120,6 @@ final class TravailTests: XCTestCase {
         XCTAssertEqual(chemins.count, Set(chemins).count)
         XCTAssertTrue(chemins.contains("chat.auto_clear"))
         XCTAssertTrue(chemins.contains("limit_resume.enabled"))
-        XCTAssertEqual(chemins.count, 46)
+        XCTAssertEqual(chemins.count, 47)
     }
 }
