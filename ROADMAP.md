@@ -324,4 +324,9 @@ projets et conversations ; les onglets de plusieurs machines restent ouverts cô
 - [x] 2. Lecture du journal (annonce, sinon TodoWrite) et `progress` dans `chat.list`
 - [x] 3. Barres « Tâche » et « Global » dans la liste « En cours » (web), option web et bureau
 - [ ] 4. Affichage bureau, Android et iPhone
-- [ ] 5. Release 1.30.0
+- [x] 5. Release 1.30.0 (publiée avec la 1.31.0)
+
+## Phase 66 — Clic droit et Ctrl+PageUp (web)
+- [x] 1. Menu de l'appli au clic droit partout (chat, sélection, terminal, champs, liens, images) ; Maj+clic droit = menu du navigateur
+- [x] 2. Ctrl+PageUp / Ctrl+PageDown retenus par la page : changent d'onglet CCS dans Firefox
+- [x] 3. Release 1.31.0

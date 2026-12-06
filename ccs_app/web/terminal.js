@@ -47,6 +47,17 @@ export class TerminalView {
       api.on("reconnected", () => this.attach(true)),
     ];
     this.term.onData((data) => this.type(data));
+    // clic droit : le menu du terminal (pas celui du navigateur ni celui des champs de saisie)
+    this.box.addEventListener("contextmenu", (e) => {
+      if (e.shiftKey) return;
+      contextMenu(e, [
+        { label: "Copier", disabled: !this.term.hasSelection(), run: () => this.copy() },
+        { label: "Coller", disabled: this.exited, run: () => this.paste() },
+        null,
+        { label: "Tout sélectionner", run: () => { this.term.selectAll(); this.term.focus(); } },
+        { label: "Effacer l'écran", run: () => { this.term.clear(); this.term.focus(); } },
+      ]);
+    });
     if (wantsBar()) this.root.append(this.keyBar());
     this.observer = new ResizeObserver(() => this.resize());
     this.observer.observe(this.box);
