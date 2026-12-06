@@ -1114,7 +1114,7 @@ ccs audio disable
 ```
 
 **Clavier et souris à distance** : un téléphone, le web ou un autre PC du réseau maillé tape et
-pilote la souris d'un PC Linux (service `ccs-entree`, uinput ; compte dans le groupe `input`) :
+pilote la souris d'un PC Linux (service `ccs-entree`, uinput ; accès donné à l'utilisateur connecté) :
 `ccs input enable`, `ccs input send lp-work --text "bonjour" --key Enter`, `ccs input status`.
 Protocole : [`docs/entree.md`](docs/entree.md).
 

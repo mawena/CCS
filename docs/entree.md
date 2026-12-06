@@ -64,12 +64,14 @@ lettre ou un chiffre seul (`{"t": "key", "key": "c", "mods": ["ctrl"]}` : copier
   intégrées. Une lettre accentuée absente de la disposition passe par une touche morte (`ê` :
   `^` puis `e`). Un caractère introuvable est ignoré et signalé au journal.
 - **Droits** : le paquet installe la règle udev `70-ccs-uinput.rules`
-  (`KERNEL=="uinput", GROUP="input", MODE="0660"`) et charge le module au démarrage
-  (`/usr/lib/modules-load.d/ccs-uinput.conf`). Il n'ajoute personne au groupe `input` : sans droit
-  d'écriture sur `/dev/uinput`, l'agent ne s'annonce pas et le dit au journal.
+  (`KERNEL=="uinput", GROUP="input", MODE="0660", TAG+="uaccess"`) et charge le module au
+  démarrage (`/usr/lib/modules-load.d/ccs-uinput.conf`). Depuis la 1.34.1, `uaccess` donne
+  l'accès à l'utilisateur connecté au poste, sans reconnexion. Sans session locale, il faut le
+  groupe `input` : sans droit d'écriture sur `/dev/uinput`, l'agent ne s'annonce pas et le dit
+  au journal.
 
 ```bash
-sudo usermod -aG input $USER     # une fois, puis ouvrir une nouvelle session
+sudo usermod -aG input $USER     # sans session locale seulement, puis nouvelle session
 ccs input enable                 # service ccs-entree (systemctl --user)
 ccs input status                 # accès à /dev/uinput, disposition, réseau, service
 ccs input list                   # PC annoncés
