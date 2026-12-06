@@ -1,6 +1,6 @@
 // Charpente de la version web : connexion, navigation, bandeau de reconnexion, thème.
 import { Api, post, session } from "./api.js";
-import { clear, confirmSheet, el, toast } from "./dom.js";
+import { clear, confirmSheet, el, installContextMenus, toast } from "./dom.js";
 import { offerInstall } from "./install.js";
 import { showLogin } from "./login.js";
 import { machineName, machineSheet, otherMachines, pickMachine } from "./machines.js";
@@ -192,6 +192,7 @@ document.getElementById("logout").addEventListener("click", async () => {
   showLogin(start);
 });
 
+installContextMenus();
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
 
 session().then((s) => (s ? start(s.user) : showLogin(start)))

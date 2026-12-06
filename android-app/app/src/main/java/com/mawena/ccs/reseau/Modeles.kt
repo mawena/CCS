@@ -72,3 +72,22 @@ data class Cartes(
     @SerialName("updated_at") val misAJour: JsonElement? = null,
     @SerialName("running_chats") val chatsEnCours: Int = 0,
 )
+
+/**
+ * État de la clé d'API Anthropic (`apikey.state`, `apikey.set`, `apikey.remove`,
+ * `apikey.fallback`). La clé elle-même n'est jamais renvoyée : seulement sa fin (`hint`, « …abcd »).
+ */
+@Serializable
+data class EtatCleApi(
+    val name: String = "",
+    val label: String = "",
+    val configured: Boolean = false,
+    val hint: String = "",
+    val problem: String? = null,
+    val fallback: Boolean = false,
+    val console: String = "",
+)
+
+/** Résultat de `apikey.test` : `text` s'affiche tel quel. */
+@Serializable
+data class ResultatTestCle(val ok: Boolean = false, val text: String = "")

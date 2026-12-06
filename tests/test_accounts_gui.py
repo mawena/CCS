@@ -67,6 +67,17 @@ class AccountsPageTest(HomeTestCase):
         pages = [w for w in walk(page.list) if isinstance(w, Adw.StatusPage)]
         self.assertEqual([p.get_title() for p in pages], ["Aucun profil"])
 
+    def test_api_card_shown_and_reflects_key(self):
+        from ccs_app import api_key
+        page = self.page({"accounts": []})
+        self.assertIs(page.list.get_last_child(), page.api)
+        self.assertEqual(page.api.status.get_label(), "Aucune clé")
+        api_key.save("sk-ant-test-0123456789abcd")
+        page.render({"accounts": []}, FakeStore())
+        self.assertEqual(page.api.status.get_label(), "Clé …abcd")
+        self.assertEqual(page.api.save_btn.get_label(), "Remplacer")
+        self.assertFalse(hasattr(page.api, "switch"))
+
 
 
 

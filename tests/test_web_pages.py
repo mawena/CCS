@@ -70,6 +70,13 @@ class PagesTest(unittest.TestCase):
         self.assertIn("Détails", src)
         self.assertIn("running", src.lower())     # prévient si des chats tournent
 
+    def test_home_api_profile(self):
+        """Carte « API Anthropic » : clé en champ masqué, essai, secours, suppression confirmée."""
+        src = text("home.js")
+        for rpc in ("apikey.state", "apikey.set", "apikey.test", "apikey.remove"):
+            self.assertIn(f'"{rpc}"', src)
+        self.assertIn('type: "password"', src)
+
     def test_health_card_copy_button(self):
         src = text("pages-health.js")
         self.assertIn("doctor.run", src)

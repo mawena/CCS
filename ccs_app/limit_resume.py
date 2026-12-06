@@ -56,7 +56,12 @@ def config(settings):
     outside = cfg.get("outside")
     return {"enabled": cfg.get("enabled", True) is not False,
             "outside": outside if outside in OUTSIDE else "notify",
-            "fallback": fallback_name(cfg.get("fallback"))}
+            # Profil sans session (clé d'API) : pris d'office quand aucun compte n'est libre,
+            # quitté dès qu'un compte se libère (bridge_chat). Plus de réglage à activer.
+            "fallback": AUTO_FALLBACK}
+
+
+AUTO_FALLBACK = "api"
 
 
 def fallback_name(value):
@@ -68,6 +73,15 @@ def fallback_name(value):
         return providers.normalize(value)
     except Exception:          # inconnu, ou « claude » lui-même : pas de secours
         return None
+
+
+def fallback_configured(name):
+    """Une clé existe-t-elle pour `name` (même mal protégée) ? Sans clé : on attend en silence."""
+    from . import providers
+    try:
+        return name is not None and os.path.exists(providers.load()[name].key_path())
+    except Exception:
+        return False
 
 
 def fallback_ready(name):

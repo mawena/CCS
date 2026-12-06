@@ -16,7 +16,7 @@ import threading
 import time
 from dataclasses import dataclass
 
-from . import (chat_options, chat_protocol as proto, core, distant, migrate, root_keeper, sessions,
+from . import (avancement, chat_options, chat_protocol as proto, core, distant, migrate, root_keeper, sessions,
                task_runner, token_use)
 from .chat_options import ChatOptions
 
@@ -243,7 +243,9 @@ class ChatSession:
         # calcul réparti disponible : Claude sait qu'il peut lancer un travail ailleurs ;
         # effacement automatique : il sait qu'il peut vider la conversation en fin de sujet
         # chat riche : il sait que ses images, médias et blocs ```ccs s'affichent
-        hints = [h for h in (distant.hint(), CLEAR_HINT if self._auto_clear_on() else None, RICH_HINT) if h]
+        # avancement : il annonce le % de sa tâche et du travail global (`ccs chat avancement`)
+        hints = [h for h in (distant.hint(), CLEAR_HINT if self._auto_clear_on() else None,
+                             avancement.HINT if avancement.setting() else None, RICH_HINT) if h]
         argv += ["--append-system-prompt", "\n\n".join(hints)]
         return argv
 

@@ -310,5 +310,23 @@ projets et conversations ; les onglets de plusieurs machines restent ouverts cô
 - [x] 1. Fournisseur natif « api » (api.anthropic.com, vrais modèles, clé `ccs provider key api`)
 - [x] 2. Réglage `limit_resume.fallback` : bascule sur l'API quand aucun compte n'est libre
 - [x] 3. Retour à l'abonnement dès qu'un compte se libère (au moins 15 min sur l'API)
-- [ ] 4. Réglage dans les applis Android et iOS
+- [x] 4. Réglage dans les applis Android et iOS
 - [x] 5. Release 1.28.0 et installation partout
+
+## Phase 64 — Profil « API Anthropic »
+- [x] 1. Module `api_key` : état (clé masquée), enregistrement, essai, suppression, secours
+- [x] 2. Méthodes du pont `apikey.*`
+- [x] 3. Carte « API Anthropic » sous les comptes : web, bureau, Android, iPhone
+- [ ] 4. Release 1.29.0 et installation partout
+
+## Phase 65 — Avancement des sessions
+- [x] 1. Commande `ccs chat avancement` et consigne aux chats (réglage `chat.progress`)
+- [x] 2. Lecture du journal (annonce, sinon TodoWrite) et `progress` dans `chat.list`
+- [x] 3. Barres « Tâche » et « Global » dans la liste « En cours » (web), option web et bureau
+- [ ] 4. Affichage bureau, Android et iPhone
+- [x] 5. Release 1.30.0 (publiée avec la 1.31.0)
+
+## Phase 66 — Clic droit et Ctrl+PageUp (web)
+- [x] 1. Menu de l'appli au clic droit partout (chat, sélection, terminal, champs, liens, images) ; Maj+clic droit = menu du navigateur
+- [x] 2. Ctrl+PageUp / Ctrl+PageDown retenus par la page : changent d'onglet CCS dans Firefox
+- [x] 3. Release 1.31.0

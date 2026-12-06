@@ -8,6 +8,11 @@
 .item.run.active { background: color-mix(in srgb, var(--accent) 14%, transparent); }
 .run-main { flex: 1; min-width: 0; justify-content: flex-start; background: transparent; text-align: left; gap: 10px; font-weight: 400; padding: 0 8px 0 10px; }
 .run-text { display: grid; min-width: 0; }
+.run-progress { display: flex; flex-wrap: wrap; gap: 2px 10px; font-size: 0.75em; margin-top: 2px; }
+.run-progress-item { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.run-bar { display: inline-block; width: 48px; height: 4px; border-radius: 2px; background: var(--border, #8884); overflow: hidden; }
+.run-bar > span { display: block; height: 100%; background: var(--accent, #3584e4); }
+.run-progress-label { flex-basis: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .run-text strong, .run-text .subtle { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .run-close { min-width: 44px; padding: 0; }
 .dot { width: 10px; height: 10px; border-radius: 50%; flex: none; background: var(--subtle); }

@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.BarChart
@@ -38,8 +39,10 @@ import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuAnchorType
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
@@ -55,6 +58,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -65,10 +72,12 @@ import com.mawena.ccs.BuildConfig
 import com.mawena.ccs.logique.Format
 import com.mawena.ccs.reseau.Carte
 import com.mawena.ccs.reseau.Cartes
+import com.mawena.ccs.reseau.EtatCleApi
 import com.mawena.ccs.reseau.EtatComptes
 import com.mawena.ccs.reseau.EtatConnexion
 import com.mawena.ccs.reseau.Jauge
 import com.mawena.ccs.reseau.ResultatBascule
+import com.mawena.ccs.reseau.ResultatTestCle
 import com.mawena.ccs.reseau.secondes
 import com.mawena.ccs.reseau.texte
 import kotlinx.coroutines.async
@@ -106,6 +115,7 @@ fun EcranAccueil(
     val ouverts = remember { mutableStateListOf<String>() }   // « Détails » ouverts
     var aBasculer by remember { mutableStateOf<Carte?>(null) }
     var bascule by remember { mutableStateOf<String?>(null) }  // compte en cours de bascule
+    var cleApi by remember { mutableStateOf<EtatCleApi?>(null) }  // null : carte masquée (pont ancien)
     val connecte = etat is EtatConnexion.Connecte
 
     suspend fun charger() {
@@ -122,6 +132,12 @@ fun EcranAccueil(
             erreur = "Comptes indisponibles : ${e.texte()}"
         } finally {
             charge = false
+        }
+        // Clé d'API Anthropic : un pont qui ne connaît pas `apikey.state` masque simplement la carte.
+        cleApi = try {
+            client.appeler("apikey.state", EtatCleApi.serializer())
+        } catch (e: Exception) {
+            null
         }
         if (version == null) {
             val serveur = identifiants?.serveur ?: modele.adresse.value
@@ -202,6 +218,7 @@ fun EcranAccueil(
                         surBasculer = { aBasculer = carte },
                     )
                 }
+                cleApi?.let { k -> item(key = "cle-api") { CarteCleApi(modele, k) { cleApi = it } } }
                 item { CartePause(modele, e) { portee.launch { charger() } } }
             }
             item { CarteBilan(modele) }
@@ -378,6 +395,141 @@ private fun JaugeCompte(j: Jauge, teinte: Color) {
         if (j.reset.isNotBlank()) {
             Text(j.reset, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
+    }
+}
+
+/**
+ * « API Anthropic » (`home.js`) : la clé d'API gérée comme un profil, en secours des comptes
+ * Claude. La clé n'est jamais relue : le serveur n'en renvoie que la fin (`hint`).
+ */
+@Composable
+private fun CarteCleApi(modele: ModeleAppli, k: EtatCleApi, maj: (EtatCleApi) -> Unit) {
+    val avis = LocalAvis.current
+    val portee = rememberCoroutineScope()
+    val uri = LocalUriHandler.current
+    val client = modele.depot.client
+    var cle by remember { mutableStateOf("") }
+    var occupe by remember { mutableStateOf(false) }
+    var aSupprimer by remember { mutableStateOf(false) }
+    // Valeur affichée de l'interrupteur : suit le serveur, revient en arrière si l'appel échoue.
+    var secours by remember(k.fallback) { mutableStateOf(k.fallback) }
+
+    /** Appel qui renvoie l'état de la clé ; `fait` s'affiche en cas de succès. */
+    fun changer(methode: String, params: kotlinx.serialization.json.JsonObject, fait: String, apres: () -> Unit = {}, siErreur: () -> Unit = {}) {
+        portee.launch {
+            occupe = true
+            try {
+                maj(client.appeler(methode, EtatCleApi.serializer(), params))
+                apres()
+                avis.dire(fait)
+            } catch (e: Exception) {
+                siErreur()
+                avis.dire(e.texte(), long = true)
+            } finally {
+                occupe = false
+            }
+        }
+    }
+
+    fun tester() {
+        portee.launch {
+            occupe = true
+            try {
+                val r = client.appeler("apikey.test", ResultatTestCle.serializer())
+                avis.dire(r.text, long = true)
+            } catch (e: Exception) {
+                avis.dire(e.texte(), action = "Réessayer") { tester() }
+            } finally {
+                occupe = false
+            }
+        }
+    }
+
+    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Pastille(if (k.configured) Reussite else MaterialTheme.colorScheme.outline, 12.dp)
+                Column(Modifier.weight(1f)) {
+                    Text("API Anthropic", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    Text("Clé d'API, en secours des comptes Claude", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                if (occupe) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                if (k.configured && k.fallback) Badge("Secours", MaterialTheme.colorScheme.surfaceContainerHighest, MaterialTheme.colorScheme.onSurface)
+            }
+            val probleme = k.problem?.takeIf { it.isNotBlank() }
+            Text(
+                probleme ?: if (k.configured) "Clé enregistrée (${k.hint}), payée au jeton."
+                else "Aucune clé : colle une clé créée sur la Console Anthropic.",
+                color = if (probleme != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(
+                    cle, { cle = it }, Modifier.weight(1f), singleLine = true,
+                    label = { Text(if (k.configured) "Nouvelle clé" else "Clé d'API (sk-ant-…)") },
+                    visualTransformation = PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(
+                        capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false, keyboardType = KeyboardType.Password,
+                    ),
+                    enabled = !occupe,
+                )
+                FilledTonalButton(
+                    onClick = {
+                        changer(
+                            "apikey.set", buildJsonObject { put("key", cle.trim()) },
+                            "Clé d'API enregistrée.", apres = { cle = "" },
+                        )
+                    },
+                    enabled = !occupe && cle.isNotBlank(),
+                ) { Text(if (k.configured) "Remplacer" else "Enregistrer") }
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    "Quand aucun compte n'est libre, continuer les chats sur l'API",
+                    Modifier.weight(1f).padding(end = 8.dp), style = MaterialTheme.typography.bodyMedium,
+                )
+                Switch(
+                    checked = secours,
+                    onCheckedChange = { v ->
+                        secours = v
+                        changer(
+                            "apikey.fallback", buildJsonObject { put("on", v) },
+                            if (v) "Secours par l'API activé." else "Secours par l'API désactivé.",
+                            siErreur = { secours = !v },
+                        )
+                    },
+                    enabled = k.configured && !occupe,
+                )
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (k.configured) {
+                    OutlinedButton(onClick = { tester() }, enabled = !occupe) { Text("Tester la clé") }
+                }
+                if (k.console.isNotBlank()) {
+                    TextButton(onClick = { runCatching { uri.openUri(k.console) } }) { Text("Console") }
+                }
+                Spacer(Modifier.weight(1f))
+                if (k.configured) {
+                    TextButton(onClick = { aSupprimer = true }, enabled = !occupe) {
+                        Text("Supprimer", color = MaterialTheme.colorScheme.error)
+                    }
+                }
+            }
+        }
+    }
+
+    if (aSupprimer) {
+        Confirmation(
+            titre = "Supprimer la clé d'API ?",
+            texte = "Le secours par l'API sera coupé ; les comptes Claude ne sont pas touchés.",
+            confirmer = "Supprimer",
+            danger = true,
+            surOui = {
+                aSupprimer = false
+                changer("apikey.remove", kotlinx.serialization.json.JsonObject(emptyMap()), "Clé d'API supprimée.")
+            },
+            surNon = { aSupprimer = false },
+        )
     }
 }
 

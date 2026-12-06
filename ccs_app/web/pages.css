@@ -47,6 +47,9 @@ details.details > summary { min-height: 44px; display: flex; align-items: center
 details.details > div { display: grid; gap: 8px; padding-bottom: 6px; }
 .account-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 .account-actions button { flex: 1; }
+.account-actions a.button { flex: 1; text-decoration: none; text-align: center; }
+.api-profile .dot { background: var(--accent); }
+.api-profile label.row { gap: 8px; align-items: center; }
 
 /* ---- bilan de santé ---- */
 .health-check { display: grid; gap: 4px; padding: 8px 0; border-top: 1px solid var(--line); }

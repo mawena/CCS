@@ -3,7 +3,31 @@
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnage
 [SemVer](https://semver.org/lang/fr/).
 
-## [Non publié]
+## [1.31.0] — 2026-12-06
+
+### Ajouté
+
+- **Clic droit : le menu de l'appli partout** (web). Sur un message du chat : Copier le passage sélectionné, Répondre en citant ce passage, Copier le message, Étiqueter, Lire à voix haute ; dans le terminal : Copier, Coller, Tout sélectionner, Effacer l'écran ; dans les champs : Couper, Copier, Coller, Tout sélectionner (annulation Ctrl+Z gardée) ; sur un lien ou une image : ouvrir dans un nouvel onglet, copier l'adresse. Ailleurs, plus de menu du navigateur. Maj+clic droit le rouvre.
+
+### Corrigé
+
+- **Ctrl+PageUp / Ctrl+PageDown dans Firefox** : les touches changent l'onglet de session de CCS au lieu des onglets de Firefox (elles sont maintenant toujours retenues par la page, même avec un seul onglet ouvert).
+
+## [1.30.0] — 2026-12-01
+
+### Ajouté
+
+- **Avancement des sessions** (réglage `chat.progress`, activé par défaut, web et bureau) : Claude annonce le % de sa tâche et du travail global par `ccs chat avancement <tâche> <global> "<libellé>"` ; la liste « En cours » (web) affiche les deux barres et le libellé. Sans annonce, la liste de tâches (TodoWrite) donne le % de la tâche. `chat.list` renvoie `progress`.
+
+## [1.29.0] — 2026-12-01
+
+### Ajouté
+
+- **Profil « API Anthropic »** : une carte sous les comptes (web, bureau, Android, iPhone) pour ajouter, remplacer, tester ou supprimer la clé d'API. La clé n'est jamais réaffichée (4 derniers caractères seulement). Méthodes du pont `apikey.*`.
+
+### Modifié
+
+- **Plus d'interrupteur « secours »** : le profil API, sans session, entre dans la bascule. Quand tous les comptes sont à leur limite, les chats passent d'office sur l'API (si une clé existe), et reviennent sur un compte dès qu'il se libère (au bout d'1 min au lieu de 15). Réglage `limit_resume.fallback` supprimé ; sans clé, attente silencieuse comme avant.
 
 ## [1.28.0] — 2026-12-01
 

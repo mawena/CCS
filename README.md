@@ -352,6 +352,11 @@ dans le fil garde un bouton « Voir ».
   lance `ccs chat clear` ; CCS envoie `/clear` dès la fin de son tour (jamais pendant qu'un
   sous-agent de fond tourne), et le séparateur dit « Sujet terminé : Claude a effacé la
   conversation ». Moins de contexte, donc moins de quota par message.
+- **Avancement des sessions** (réglage `chat.progress`, activé par défaut) : Claude annonce
+  où il en est avec `ccs chat avancement <tâche> <global> "<libellé>"` (pourcentages de 0 à
+  100). La liste « En cours » affiche deux barres, « Tâche » et « Global », et le libellé ;
+  sans annonce, la liste de tâches de Claude (TodoWrite) donne le % de la tâche. Relu toutes
+  les 20 s tant qu'une session travaille.
 - **Nouvelle version du serveur** (web) : une page restée ouverte pendant une mise à jour
   propose « Recharger », pour ne pas garder l'ancien code.
 - **Commande `!`** : un message qui commence par `!` lance la commande dans le dossier du
@@ -658,17 +663,22 @@ compris). La clé n'est jamais lue par le proxy : Claude l'envoie, le proxy la t
 seul 90 s après la dernière session qui l'utilise. `ccs provider proxy` : état ;
 `ccs provider proxy stop` : l'arrêter. Journal : `~/.cache/ccs/openai-proxy.log`.
 
-### API Anthropic en secours
+### Profil « API Anthropic » (sans session)
 
 Le fournisseur `api` utilise l'API Anthropic directe (vrais modèles Claude, facturés à l'usage ou
 sur les crédits API de l'organisation). Clé à créer sur console.anthropic.com, puis
 `ccs provider key api` (fichier `~/.config/anthropic/cle`, droits 600).
 
-Réglage « Aucun compte libre : continuer sur » (web, « Chat et sessions »), clé
-`limit_resume.fallback` : `"api"`. Quand une conversation web atteint la limite et qu'aucun compte
-Claude n'est libre, CCS la passe sur l'API et la relance aussitôt ; elle revient sur l'abonnement
-(au message suivant) dès qu'un compte se libère, après au moins 15 min sur l'API. Sans clé, CCS
-le signale et attend la levée comme avant.
+La clé se gère comme un profil, depuis la carte « API Anthropic » sous les comptes (web, bureau,
+Android, iPhone) : coller une clé (`sk-ant-…`) pour l'ajouter ou la remplacer, « Tester la clé »
+(une requête d'un seul jeton), lien vers la Console, « Supprimer ». Seuls les 4 derniers
+caractères de la clé sont affichés. Méthodes du pont : `apikey.state`, `apikey.set`,
+`apikey.test`, `apikey.remove`.
+
+Ce profil n'a pas de session : il entre dans la bascule habituelle. Quand une conversation web
+atteint la limite et qu'aucun compte Claude n'est libre, CCS la passe d'office sur l'API (si une
+clé est enregistrée) et la relance ; dès qu'un compte à session se libère (contrôle chaque minute),
+elle revient dessus. Sans clé, CCS attend la levée de la limite comme avant.
 
 ## Raccourcis clavier
 
@@ -789,6 +799,13 @@ mêmes fonctions que le bureau :
   ou terminal dans le projet, ouvrir le projet, copier le chemin, fermer, fermer les autres ;
   sur un projet ou une conversation : ses actions habituelles. Renommer un chat renomme sa
   conversation, et l'onglet suit (titre automatique de Claude Code compris).
+  **Menus de l'appli partout** : le clic droit ouvre le menu de CCS, jamais celui du navigateur.
+  Sur un message du chat : Copier (le passage sélectionné), Répondre en citant (ce passage),
+  Copier le message, Étiqueter, Lire à voix haute ; dans le terminal : Copier, Coller, Tout
+  sélectionner, Effacer l'écran ; dans un champ : Couper, Copier, Coller, Tout sélectionner ; sur
+  un lien ou une image : l'ouvrir ou copier son adresse. **Maj+clic droit** garde le menu du
+  navigateur. **Ctrl+PageUp / Ctrl+PageDown** passent d'un onglet de session à l'autre, Firefox
+  compris (Chrome garde ces touches pour ses propres onglets, sauf CCS installé en application).
   **Arbre des machines** : quand d'autres machines sont connues, la liste devient un arbre, les
   machines à la racine (la machine pilotée d'abord, dépliée ; puis « Ce serveur » et les autres).
   Déplier une machine montre ses projets et conversations ; « + » y ouvre une nouvelle session.

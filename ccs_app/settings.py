@@ -103,8 +103,10 @@ DEFAULTS = {
     # Chats : idle_suspend_min : minutes d'inactivité avant de suspendre le processus claude d'un
     # chat (0 = jamais) ; rights : mode de permission des nouveaux chats ; auto_clear : Claude
     # peut effacer la conversation en fin de sujet (`ccs chat clear`) ; read_aloud : l'appli de
-    # bureau lit à voix haute chaque réponse à la fin du tour (la version web a son propre réglage).
-    "chat": {"idle_suspend_min": 30, "rights": "manual", "auto_clear": True, "read_aloud": False},
+    # bureau lit à voix haute chaque réponse à la fin du tour (la version web a son propre réglage) ;
+    # progress : Claude annonce l'avancement de sa session (`ccs chat avancement`), affiché par CCS.
+    "chat": {"idle_suspend_min": 30, "rights": "manual", "auto_clear": True, "read_aloud": False,
+             "progress": True},
     "files": {"layout": "B", "show_ignored": False},
     # Page Git : disposition A, B ou C ; fetch automatique en minutes (0 = jamais).
     "git": {"layout": "A", "fetch_minutes": 5, "avatars": True},
@@ -112,10 +114,9 @@ DEFAULTS = {
     "appearance": {"color_scheme": "auto", "account_colors": {}},
     # Relance après une limite (`limit_resume`) : quand la limite se lève, CCS envoie « continue »
     # aux conversations bloquées ; outside : conversation fermée hors de CCS, « notify »
-    # (notification) ou « resume » (claude --resume en arrière-plan) ; fallback : fournisseur de
-    # secours (« api » : API Anthropic payante) sur lequel les chats passent quand aucun compte
-    # n'est libre, jusqu'à ce qu'un compte se libère ; "" : attendre la levée.
-    "limit_resume": {"enabled": True, "outside": "notify", "fallback": ""},
+    # (notification) ou « resume » (claude --resume en arrière-plan). Le profil API (clé enregistrée)
+    # prend le relais d'office quand aucun compte n'est libre, jusqu'à ce qu'un compte se libère.
+    "limit_resume": {"enabled": True, "outside": "notify"},
     # Oreilles de Jarvis (relais de la version web, `server/bridge_jarvis.py`) : machine du relais
     # Ricochet où tourne le cerveau, son port, et l'empreinte de son certificat (base64url,
     # 43 caractères ; vide tant qu'aucun appareil n'a été appairé).
@@ -192,7 +193,6 @@ OLD_VALUES = {"appearance.color_scheme": {"clair": "light", "sombre": "dark"}}
 _COLOR = re.compile(r"^#[0-9a-fA-F]{6}$")
 _HHMM = re.compile(r"^(\d{1,2}):(\d{2})$")
 _MACHINE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
-_PROVIDER = re.compile(r"^[a-z0-9][a-z0-9_-]{0,31}$")
 _FINGERPRINT = re.compile(r"^([A-Za-z0-9_-]{43})?$")
 
 
@@ -231,8 +231,6 @@ def _valid(path, v, default):
         return isinstance(v, str) and bool(_FINGERPRINT.match(v))
     if path in CHOICES:
         return isinstance(v, str) and v in CHOICES[path]
-    if path == "limit_resume.fallback":
-        return isinstance(v, str) and (v == "" or bool(_PROVIDER.match(v)))
     if path == "budget.alert_pcts":
         return (isinstance(v, list) and all(_is_number(x) and 0 < x <= 1000 for x in v))
     if path in ("tasks.night.start", "tasks.night.end"):

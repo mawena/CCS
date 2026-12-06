@@ -30,13 +30,14 @@ export function mountHome(root, api) {
   const accounts = el("section", { class: "accounts" });
   const pauseBox = el("div", { class: "card flat pause-box" });
   const addBox = el("section", { class: "card flat section" });
+  const apiBox = el("article", { class: "card account api-profile" });
   const ctx = { home: "" };
   const opened = new Set();             // « Détails » ouverts, gardés d'un rafraîchissement à l'autre
   let runningChats = 0;
   let addTerm = null;
   const health = healthCard(api);
   const tasks = tasksSection(api, ctx);
-  root.append(status, accounts, pauseBox, health, tasks.node, addBox);
+  root.append(status, accounts, apiBox, pauseBox, health, tasks.node, addBox);
   clear(accounts).append(skeleton());
   clear(status).append(el("div", { class: "skeleton line" }));
 
@@ -85,6 +86,54 @@ export function mountHome(root, api) {
     });
     load();
   }
+
+  // Profil « API Anthropic » : clé collée ici (jamais réaffichée), essai. Profil sans session : pris d'office
+  // quand aucun compte n'est libre, quitté dès qu'un compte se libère.
+  async function apiCall(method, params, button, done) {
+    let r = null;
+    await busy(button, async () => {
+      try { r = await api.call(method, params); if (done) toast(done, { kind: "success" }); } catch (e) { toast(e.message, { kind: "error" }); }
+    });
+    if (r && "configured" in r) renderApi(r);
+    return r;
+  }
+
+  function renderApi(s) {
+    const keyInput = el("input", { type: "password", placeholder: "sk-ant-…", autocomplete: "off",
+      autocapitalize: "off", spellcheck: "false", "aria-label": "Clé d'API Anthropic" });
+    const save = el("button", { class: "small", onclick: async (e) => {
+      if (await apiCall("apikey.set", { key: keyInput.value }, e.currentTarget, "Clé enregistrée.")) keyInput.value = "";
+    } }, s.configured ? "Remplacer" : "Enregistrer");
+    const status = s.problem
+      ? el("p", { class: "account-status error", role: "alert" }, s.problem)
+      : el("p", { class: `account-status ${s.configured ? "success" : "info"}` },
+        s.configured ? `Clé enregistrée (${s.hint}), payée au jeton.` : "Aucune clé : colle une clé créée sur la Console Anthropic.");
+    clear(apiBox).append(
+      el("header", { class: "account-head" }, el("span", { class: "dot" }),
+        el("div", {}, el("h2", {}, "API Anthropic"), el("div", { class: "subtle" }, "Profil sans session, payé au jeton")),
+        s.configured ? el("span", { class: "badge plan" }, "API") : null),
+      status,
+      el("div", { class: "row" }, keyInput, save),
+      el("p", { class: "subtle" }, "Sans session : prend le relais quand tous les comptes sont à leur limite, et rend la main dès qu'un compte se libère."),
+      el("div", { class: "account-actions" },
+        s.configured ? el("button", { onclick: async (e) => {
+          const r = await apiCall("apikey.test", {}, e.currentTarget);
+          if (r) toast(r.text, { kind: r.ok ? "success" : "error" });
+        } }, "Tester la clé") : null,
+        el("a", { class: "button", href: s.console, target: "_blank", rel: "noopener" }, "Console"),
+        s.configured ? el("button", { class: "danger", onclick: async (e) => {
+          if (!await confirmSheet({ title: "Supprimer la clé d'API ?", danger: true, confirm: "Supprimer",
+            body: "La clé est effacée de cette machine : l'API ne prend plus le relais. Elle reste valide sur la Console." })) return;
+          apiCall("apikey.remove", {}, e.currentTarget, "Clé supprimée.");
+        } }, "Supprimer") : null));
+  }
+
+  async function loadApi() {
+    try { renderApi(await api.call("apikey.state")); } catch (e) {
+      clear(apiBox).append(errorState(`API Anthropic indisponible : ${e.message}`, loadApi));
+    }
+  }
+  loadApi();
 
   function accountCard(c) {
     const dot = el("span", { class: "dot" });

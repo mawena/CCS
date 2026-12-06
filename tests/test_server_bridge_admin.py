@@ -18,6 +18,9 @@ from tests.helpers import make_home
 class FakeResponse:
     status = 200
 
+    def read(self):
+        return b"{}"
+
     def __enter__(self):
         return self
 
@@ -228,3 +231,21 @@ class AdminBridgeTest(unittest.IsolatedAsyncioTestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+    # ---- profil API Anthropic : la clé n'en ressort jamais ------------------------------
+
+    async def test_apikey_flow(self):
+        os.environ.pop("XDG_CONFIG_HOME", None)
+        key = "sk-ant-api03-" + "y" * 30 + "wxyz"
+        s = await self.c.call("apikey.state")
+        self.assertFalse(s["configured"])
+        with self.assertRaises(rpc.RpcError):
+            await self.c.call("apikey.set", key="pas-une-cle")
+        s = await self.c.call("apikey.set", key=key)
+        self.assertEqual(s["hint"], "…wxyz")
+        self.assertNotIn(key, json.dumps(s))
+        r = await self.c.call("apikey.test")
+        self.assertTrue(r["ok"])
+        self.assertEqual(self.sent[-1].get_header("X-api-key"), key)
+        s = await self.c.call("apikey.remove")
+        self.assertFalse(s["configured"])

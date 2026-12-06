@@ -49,7 +49,7 @@ import time
 import uuid as uuidlib
 from pathlib import Path
 
-from .. import core, chat_engine, chat_options, conversations, providers, chat_protocol as proto, context_alert, limit_events, \
+from .. import avancement, core, chat_engine, chat_options, conversations, providers, chat_protocol as proto, context_alert, limit_events, \
     limit_resume, markdown_render, message_tags, notify, sessions, settings, subagents
 from ..chat_engine import ChatSession
 from . import events, rpc
@@ -62,7 +62,7 @@ _SESSION_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,127}")      # nom d'un jou
 _CHAT_ID = re.compile(r"c([0-9a-f]{1,32})-([0-9]{1,9})")
 STATE_VERSION = 1
 RESTORE_WAIT_S = 60          # attente maximale de la reprise par list/attach/open
-FALLBACK_MIN_S = 900          # au moins 15 min sur le secours avant de revenir à l'abonnement
+FALLBACK_MIN_S = 60           # profil API quitté dès qu'un compte se libère (1 min contre les relevés en retard)
 RESTORED_NOTE = "Pont relancé : « continue » envoyé."
 
 log = logging.getLogger(__name__)
@@ -328,9 +328,12 @@ class ChatHub:
         chats = [{"chat_id": c.chat_id, "cwd": c.cwd, "state": c.engine.state, "seq": c.seq,
                   **_info(c)} for c in self.chats.values()]
 
+        progress = avancement.setting()
+
         def titles():
             for c in chats:
                 c["title"] = journal_title(c["path"])
+                c["progress"] = avancement.read(c["path"]) if progress else None
         await asyncio.to_thread(titles)
         return {"chats": chats}
 
@@ -711,7 +714,8 @@ class ChatHub:
             return False           # Charles a écrit depuis : on ne relance pas à sa place
         if not await asyncio.to_thread(limit_resume.fallback_ready, name):
             key = ("secours", ev.ts)
-            if key not in chat.follower.shown:
+            if key not in chat.follower.shown and await asyncio.to_thread(
+                    limit_resume.fallback_configured, name):
                 chat.follower.shown.add(key)
                 self._record(chat, events.Notice(
                     f"Secours « {name} » indisponible (clé absente ou mal protégée) : "
