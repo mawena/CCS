@@ -337,6 +337,11 @@ if __name__ == "__main__":
 class ProjectsAndTrashBridgeTest(DataBridgeTest):
     """Phase 15 : ajouter / retirer un projet, corbeille des conversations."""
 
+    async def test_add_project_creates_missing_parent(self):
+        # Compte neuf sans ~/Work (cas de brunot) : le parent proposé par défaut est créé.
+        await self.c.call("projects.add", parent="~/Work", name="Location", git=False)
+        self.assertTrue((self.home / "Work" / "Location").is_dir())
+
     async def test_add_existing_and_new_project(self):
         r = await self.c.call("projects.add", cwd=str(self.project))
         self.assertEqual(r["cwd"], str(self.project))
