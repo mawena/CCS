@@ -129,6 +129,12 @@ class DataApi:
             if not isinstance(name, str) or not _FOLDER_NAME.fullmatch(name) or name in (".", ".."):
                 raise rpc.RpcError("invalide", "Nom de dossier refusé.")
             parent = safe_path(_tilde(params.get("parent")))
+            if not parent.exists():
+                # « ~/Work », proposé par défaut, manque sur un compte neuf : on le crée.
+                try:
+                    parent.mkdir(parents=True)
+                except OSError as e:
+                    raise rpc.RpcError("erreur", f"Création impossible : {e.strerror}.") from None
             if not parent.is_dir():
                 raise rpc.RpcError("introuvable", "Dossier parent introuvable.")
             target = safe_path(str(parent / name))

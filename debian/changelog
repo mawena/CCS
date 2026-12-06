@@ -1,6 +1,7 @@
 ccs (1.32.1) noble; urgency=medium
 
   * ccs chat --help ne plante plus.
+  * Ajout de projet : le dossier parent manquant (~/Work) est créé.
 
  -- Charles GAMLIGO <gamligocharles3@gmail.com>  Sun, 06 Dec 2026 15:00:00 +0100
 
