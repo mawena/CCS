@@ -163,7 +163,8 @@ class DataBridgeTest(unittest.IsolatedAsyncioTestCase):
         (self.home / "Repo" / "node_modules" / "x" / ".git").mkdir(parents=True)
         (self.home / ".cache" / "z" / ".git").mkdir(parents=True)
         (self.home / "a" / "b" / "c" / "d" / ".git").mkdir(parents=True)        # 4 niveaux : trop profond
-        r = await self.c.call("projects.folders")
+        with mock.patch.object(bridge_data, "SCAN_SECONDS", 60.0):     # machine chargée : pas de coupure
+            r = await self.c.call("projects.folders")
         paths = [f["path"] for f in r["folders"]]
         self.assertIn(str(self.home / "Repo" / "a"), paths)
         self.assertFalse([p for p in paths if "node_modules" in p or "/.cache" in p])

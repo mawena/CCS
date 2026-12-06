@@ -31,6 +31,8 @@ class SessionsMonitorTest(unittest.TestCase):
         self.bridge.watch_s = 0.05
         self.bridge.start()
         self.addCleanup(self.bridge.stop)
+        # sous charge, le bus D-Bus peut tarder : attendre le premier contrôle du dossier
+        self.assertTrue(self.bridge.ready.wait(30))
 
     def on_changed(self):
         with self.lock:

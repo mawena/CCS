@@ -111,6 +111,7 @@ class Bridge:
         self._pending = None
         self._monitor = None
         self._monitored = None  # (device, inode) du dossier surveillé
+        self.ready = threading.Event()  # premier contrôle du dossier fait
 
     def start(self):
         threading.Thread(target=self._run, name="ccs-desktop", daemon=True).start()
@@ -143,6 +144,7 @@ class Bridge:
             src = GLib.timeout_source_new(int(self.watch_s * 1000))
             src.set_callback(lambda *_: self._sync_monitor(Gio) or True)
             src.attach(self.ctx)
+            self.ready.set()
             loop.run()
         except Exception:
             log.exception("pont bureau indisponible (notifications sans boutons)")
