@@ -345,8 +345,8 @@ projets et conversations ; les onglets de plusieurs machines restent ouverts cô
 - [x] 3. Release 1.33.0, `/etc/ccs/admins` sur le VPS et installation
 
 ## Phase 69 — Onglet Réseau : son, clavier, souris (en cours)
-- [ ] 1. Récepteur clavier/souris Linux (`ccs_app/entree.py`, uinput, règle udev dans le .deb), annoncé par le pont (`entree.annoncer/lister/envoyer`)
-- [ ] 2. Onglet Réseau à sous-onglets (Réseau, Son, Clavier, Souris) sur le web, Son retiré des onglets principaux
+- [x] 1. Récepteur clavier/souris Linux (`ccs_app/entree.py`, uinput, règle udev dans le .deb), annoncé par le pont (`entree.annoncer/lister/envoyer`)
+- [x] 2. Onglet Réseau à sous-onglets (Réseau, Son, Clavier, Souris) sur le web, Son retiré des onglets principaux
 - [ ] 3. Même chose sur l'appli GTK
 - [ ] 4. Même chose sur Android et iPhone : pavé tactile et clavier vers une machine du réseau maillé
 - [ ] 5. Tests et release
