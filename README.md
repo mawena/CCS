@@ -890,6 +890,20 @@ mot de passe.
 Code perdu ou téléphone changé : `sudo ccs totp reset <utilisateur>` efface le code,
 le prochain accès affiche un nouveau QR code.
 
+### Super-administrateur : voir les sessions des autres comptes
+
+Les comptes listés dans `/etc/ccs/admins` (un par ligne, `#` pour commenter, fichier de root)
+peuvent passer sur les sessions des autres utilisateurs de CCS (groupe `ccs`) : bouton de la
+machine en haut, section « Voir en tant que », puis l'utilisateur. La barre affiche
+« 👤 bob » tant qu'on regarde ses sessions ; choisir son propre compte pour revenir.
+
+```bash
+echo charles | sudo tee /etc/ccs/admins
+```
+
+Le droit est vérifié par `ccs-auth` (root) à chaque connexion ; chaque bascule est écrite dans
+le journal (`journalctl -u ccs-auth -u ccs-web | grep super-admin`).
+
 ### Mode Portier (connexion unique)
 
 Derrière [Portier](https://portier.mawena.cloud) (connexion unique et double facteur pour les

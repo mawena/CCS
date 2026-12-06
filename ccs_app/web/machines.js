@@ -42,8 +42,9 @@ export async function otherMachines(api) {
   return { machines: list, message: r.message || "" };
 }
 
-// Fenêtre de choix ; `onPick(id, name)` reçoit "" pour ce serveur.
-export function machineSheet(api, onPick) {
+// Fenêtre de choix ; `onPick(id, name)` reçoit "" pour ce serveur. Super-administrateur :
+// `admin = { me, users, onUser }` ajoute « Voir en tant que » (onUser("") = revenir à soi).
+export function machineSheet(api, onPick, admin = null) {
   const dlg = el("dialog", { class: "sheet", "aria-label": "Machine" });
   const close = () => { if (dlg.open) dlg.close(); dlg.remove(); };
   const list = el("div", { class: "sheet-list", role: "list" });
@@ -55,6 +56,17 @@ export function machineSheet(api, onPick) {
   }, el("span", { class: "ico", "aria-hidden": "true" }, id ? "🖥" : "☁"),
   el("span", { class: "grow" }, el("strong", {}, name), el("br"), el("span", { class: "subtle" }, detail)));
   list.append(item("", "Ce serveur", "le VPS, toujours là", true));
+  if (admin?.users?.length) {
+    const current = api.as || admin.me;
+    const users = el("div", { class: "sheet-list", role: "list" }, ...admin.users.map((u) => el("button", {
+      type: "button", class: `menu-item as-item${u === current ? " current" : ""}`, role: "listitem",
+      "aria-current": u === current ? "true" : null,
+      onclick: () => { close(); if (u !== current) admin.onUser(u === admin.me ? "" : u); },
+    }, el("span", { class: "ico", "aria-hidden": "true" }, "👤"),
+    el("span", { class: "grow" }, el("strong", {}, u), el("br"),
+      el("span", { class: "subtle" }, u === admin.me ? "ton compte" : "voir ses sessions")))));
+    dlg.append(el("h2", {}, "Voir en tant que"), users);
+  }
   dlg.append(el("h2", {}, "Machine pilotée"), list, note,
     el("div", { class: "sheet-actions" },
       el("button", { type: "button", class: "manage-machines", onclick: () => { close(); location.hash = "#/reseau"; } }, "Gérer les machines"),

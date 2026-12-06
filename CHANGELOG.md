@@ -3,6 +3,12 @@
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnage
 [SemVer](https://semver.org/lang/fr/).
 
+## [1.33.0] — 2026-12-06
+
+### Ajouté
+
+- **Super-administrateur** (web) : les comptes listés dans `/etc/ccs/admins` voient les sessions des autres utilisateurs de CCS (« Voir en tant que » dans le choix de la machine, indicateur « 👤 bob »). Vérifié par `ccs-auth` (méthodes `users` et `as_user`, paramètre `?as=` de `/api/ws`), chaque bascule est journalisée.
+
 ## [1.32.1] — 2026-12-06
 
 ### Corrigé

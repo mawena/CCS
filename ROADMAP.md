@@ -338,3 +338,8 @@ projets et conversations ; les onglets de plusieurs machines restent ouverts cô
 - [x] 4. Crédit restant de Venice et d'OpenRouter dans « En cours » (web)
 - [x] 5. Release 1.32.0 et installation sur le VPS et lp-work
 - [x] 6. Correctif 1.32.1 : `ccs chat --help`, dossier parent créé à l'ajout de projet (compte sans ~/Work)
+
+## Phase 68 — Super-administrateur (web)
+- [x] 1. `/etc/ccs/admins`, méthodes `users` et `as_user` de ccs-auth, `?as=` sur `/api/ws`
+- [x] 2. « Voir en tant que » dans le choix de la machine, indicateur 👤
+- [ ] 3. Release 1.33.0, `/etc/ccs/admins` sur le VPS et installation

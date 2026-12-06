@@ -77,16 +77,30 @@ function showMachine() {
   const b = document.getElementById("machine");
   const api = state.api;
   if (!b || !api) return;
-  b.textContent = `${api.machine ? "🖥" : "☁"} ${machineName(api)}`;
-  b.classList.toggle("elsewhere", Boolean(api.machine));
-  b.title = api.machine ? `Tu pilotes ${machineName(api)} (changer de machine)` : "Changer de machine";
+  b.textContent = (api.as ? `👤 ${api.as} · ` : "") + `${api.machine ? "🖥" : "☁"} ${machineName(api)}`;
+  b.classList.toggle("elsewhere", Boolean(api.machine || api.as));
+  b.title = api.as ? `Tu regardes les sessions de ${api.as} (changer)`
+    : api.machine ? `Tu pilotes ${machineName(api)} (changer de machine)` : "Changer de machine";
   document.body.classList.toggle("on-machine", Boolean(api.machine));
+  document.body.classList.toggle("as-user", Boolean(api.as));
+  if (state.admin?.admin) b.hidden = false;
+}
+
+// Super-administrateur : passer sur les sessions d'un autre compte ("" = revenir au sien).
+function switchUser(user) {
+  announced = null;
+  state.api.setAs(user);
+  showMachine();
+  toast(user ? `Tu regardes les sessions de ${user}.` : "Retour à ton compte.");
+  state.view = null;
+  render();
+  soonRefreshWaiting();
 }
 
 async function offerMachines() {
   const b = document.getElementById("machine");
   if (!b) return;
-  if (state.api.machine) { b.hidden = false; return; }
+  if (state.api.machine || state.admin?.admin) { b.hidden = false; return; }
   const { machines } = await otherMachines(state.api);
   b.hidden = !machines.length && !state.api.machine;
 }
@@ -118,11 +132,18 @@ function stopRoot() {
   state.quota = null;
 }
 
-function start(user) {
+// `info` : réponse de /api/session (admin, users) ; absente juste après la connexion.
+function start(user, info) {
   state.user = user;
+  state.admin = info?.admin ? info : null;
   document.getElementById("login").hidden = true;
   document.getElementById("shell").hidden = false;
   state.api = new Api();
+  // plus super-administrateur (ou nouvelle connexion) : on revient à son propre compte
+  if (state.api.as && (!state.admin || !state.admin.users.includes(state.api.as))) {
+    state.api.setAs("", { reconnect: false });
+  }
+  if (!info) session().then((s) => { if (s?.admin) { state.admin = s; showMachine(); } }).catch(() => {});
   state.api.on("offline", () => banner("Connexion perdue : reconnexion…", "warning"));
   // vers une autre machine, le WebSocket s'ouvre avant le tunnel : « machines.ready » le confirme
   state.api.on("online", () => {
@@ -174,7 +195,9 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden) { re
 window.addEventListener("hashchange", () => { if (state.api) render(); });
 
 document.getElementById("machine").addEventListener("click", () => {
-  if (state.api) machineSheet(state.api, switchMachine);
+  if (!state.api) return;
+  machineSheet(state.api, switchMachine,
+    state.admin ? { me: state.user, users: state.admin.users, onUser: switchUser } : null);
 });
 
 document.getElementById("logout").addEventListener("click", async () => {
@@ -195,5 +218,5 @@ document.getElementById("logout").addEventListener("click", async () => {
 installContextMenus();
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
 
-session().then((s) => (s ? start(s.user) : showLogin(start)))
+session().then((s) => (s ? start(s.user, s) : showLogin(start)))
   .catch(() => { banner("Serveur injoignable.", "error"); showLogin(start); });

@@ -41,6 +41,12 @@ class FakeAuth:
             if not params.get("portier") and params.get("session") != "SESSION-1":
                 raise rpc.RpcError("refuse", "Session expirée.")
             return {"token": "APP-2"}
+        if method == "users":
+            return {"admin": True, "users": ["alice", "bob"]} if getattr(self, "admin", False) else {"admin": False, "users": []}
+        if method == "as_user":
+            if not getattr(self, "admin", False):
+                raise rpc.RpcError("refuse", "Réservé aux super-administrateurs.")
+            return {"user": params["target"], "admin": "alice", "token": "admin:alice:X", "ticket": "TB"}
         if method == "tokens":
             return {"tokens": [{"id": "abc", "kind": "app", "name": "PC", "created": 1, "last_used": 2}]}
         return {}
@@ -274,6 +280,27 @@ class WebTest(AioHTTPTestCase):
         await self.login()
         r = await self.client.get("/api/session")
         self.assertEqual(await r.json(), {"user": "alice"})
+
+    async def test_session_lists_users_for_admin(self):
+        self.auth.admin = True
+        await self.login()
+        r = await self.client.get("/api/session")
+        self.assertEqual(await r.json(), {"user": "alice", "admin": True, "users": ["alice", "bob"]})
+
+    async def test_ws_as_other_user_for_admin_only(self):
+        await self.login()
+        r = await self.client.get("/api/ws?as=bob", headers={"Origin": ORIGIN})
+        self.assertEqual(r.status, 403)
+        self.assertEqual(self.bridges.connected, [])
+        self.auth.admin = True
+        ws = await self.client.ws_connect("/api/ws?as=bob", headers={"Origin": ORIGIN})
+        user, ticket, shash, _bridge = self.bridges.connected[0]
+        self.assertEqual((user, ticket, shash), ("bob", "TB", session_hash("admin:alice:X")))
+        # la déconnexion de la session de l'admin ferme aussi cette vue
+        await self.client.post("/api/logout", headers={"Origin": ORIGIN})
+        msg = await ws.receive(timeout=5)
+        self.assertIn(msg.type, (WSMsgType.CLOSE, WSMsgType.CLOSED))
+        await ws.close()
 
     async def test_tokens_and_revoke(self):
         await self.login()
