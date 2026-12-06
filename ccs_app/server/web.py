@@ -202,6 +202,13 @@ def make_app(auth, bridges, config):
         out = {"user": who[0]}
         if who[3] == "portier":
             out["portier"] = True
+        try:
+            r = await auth.call("users", **who_params(request))
+            if r.get("admin"):
+                out["admin"] = True
+                out["users"] = r.get("users") or []
+        except (OSError, rpc.RpcError):
+            pass                             # ccs-auth d'avant 1.33 : pas de super-admin
         return web.json_response(out)
 
     async def portier_info(_request):
@@ -295,12 +302,22 @@ def make_app(auth, bridges, config):
         if who is None:
             raise web.HTTPUnauthorized()
         user, ticket, token, kind = who
+        bridge_token = token                 # la déconnexion ferme ce WebSocket par `token`
+        target = request.query.get("as") or ""
+        if target and target != user:
+            # super-admin : ccs-auth vérifie le droit et remet le ticket du pont de l'autre compte
+            try:
+                r = await auth.call("as_user", target=target, **who_params(request))
+            except rpc.RpcError:
+                raise web.HTTPForbidden(text="Réservé aux super-administrateurs.") from None
+            log.warning("super-admin : %s ouvre la session de %s", user, r["user"])
+            user, ticket, bridge_token = r["user"], r["ticket"], r["token"]
         machine = request.query.get("machine") or ""
         client_protocol = protocol.client_protocol(request.query.get("protocol"))
         ws = web.WebSocketResponse(max_msg_size=rpc.MAX_LINE, heartbeat=30)
         await ws.prepare(request)
         try:
-            bridge = await bridges.connect(user, ticket, session_hash(token), client_protocol)
+            bridge = await bridges.connect(user, ticket, session_hash(bridge_token), client_protocol)
         except (OSError, rpc.RpcError):
             log.warning("pont de %s injoignable", user)
             await ws.close(code=1011, message=b"pont injoignable")

@@ -5,6 +5,8 @@
 // (tunnel Ricochet) ; vide, c'est ce serveur. Le choix est gardé dans le navigateur.
 
 const MACHINE_KEY = "ccs.machine";
+// super-administrateur : compte dont on regarde les sessions (`?as=` sur /api/ws), vide = le sien
+const AS_KEY = "ccs.as";
 // version du protocole du pont (`hello` côté pont, `?protocol=` sur /api/ws)
 export const PROTOCOL = 1;
 export const MACHINE_DOWN = 4010;
@@ -37,6 +39,7 @@ export class Api {
     this.everOpen = false;
     if (machine !== undefined) this.machine = machine;
     else try { this.machine = localStorage.getItem(MACHINE_KEY) || ""; } catch { this.machine = ""; }
+    try { this.as = localStorage.getItem(AS_KEY) || ""; } catch { this.as = ""; }
   }
 
   on(event, fn) {
@@ -56,7 +59,8 @@ export class Api {
   connect() {
     this.stopped = false;
     // `protocol` : version du protocole du pont que cette page connaît
-    const query = `?protocol=${PROTOCOL}` + (this.machine ? `&machine=${encodeURIComponent(this.machine)}` : "");
+    const query = `?protocol=${PROTOCOL}` + (this.machine ? `&machine=${encodeURIComponent(this.machine)}` : "")
+      + (this.as ? `&as=${encodeURIComponent(this.as)}` : "");
     const url = `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/api/ws${query}`;
     const ws = new WebSocket(url);
     this.ws = ws;
@@ -125,6 +129,23 @@ export class Api {
       if (this.machine) localStorage.setItem(MACHINE_KEY, this.machine);
       else localStorage.removeItem(MACHINE_KEY);
     } catch { /* navigation privée */ }
+    this.restart();
+  }
+
+  // Super-administrateur : regarder les sessions d'un autre compte ("" = le sien). On repart
+  // toujours sur ce serveur : les machines de l'autre compte ne sont pas les siennes.
+  setAs(user, { reconnect = true } = {}) {
+    this.as = user || "";
+    try {
+      if (this.as) localStorage.setItem(AS_KEY, this.as);
+      else localStorage.removeItem(AS_KEY);
+    } catch { /* navigation privée */ }
+    if (!reconnect) return;
+    if (this.machine) this.setMachine("");
+    else this.restart();
+  }
+
+  restart() {
     const old = this.ws;
     if (old) { old.onclose = null; old.onmessage = null; old.close(); }
     this.queue = [];

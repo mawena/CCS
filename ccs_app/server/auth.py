@@ -47,6 +47,17 @@ def _chown(path, user):
     os.chown(path, pw.pw_uid, gid, follow_symlinks=False)
 
 
+def _ccs_members(group="ccs"):
+    """Membres du groupe `ccs` (secondaires et principaux)."""
+    try:
+        g = grp.getgrnam(group)
+    except KeyError:
+        return []
+    users = set(g.gr_mem)
+    users.update(p.pw_name for p in pwd.getpwall() if p.pw_gid == g.gr_gid)
+    return sorted(users)
+
+
 def start_bridge(user, timeout=20):
     """Démarre `ccs-bridge@<user>` par systemd et attend son socket."""
     subprocess.run(["systemctl", "start", f"ccs-bridge@{paths.check_user(user)}.service"],
@@ -60,7 +71,8 @@ def start_bridge(user, timeout=20):
 class AuthService:
     def __init__(self, tokens, pam_check=pam_auth.authenticate, allowed=pam_auth.allowed,
                  spawn_bridge=start_bridge, clock=time.time, host="ccs.mawena.cloud",
-                 refuse_delay=1.0, chown=_chown, limiter=None, portier_config=portier.load):
+                 refuse_delay=1.0, chown=_chown, limiter=None, portier_config=portier.load,
+                 admins_file=None, list_users=None):
         self.tokens = tokens
         self.pam_check = pam_check
         self.allowed = allowed
@@ -71,6 +83,8 @@ class AuthService:
         self.chown = chown
         self.limiter = limiter or Limiter()
         self.portier_config = portier_config
+        self.admins_file = admins_file or (lambda: paths.etc_dir() / "admins")
+        self.list_users = list_users or _ccs_members
         self.sleep = asyncio.sleep
         self._pending = {}          # jeton d'inscription → {user, secret, expires, pair}
 
@@ -82,7 +96,8 @@ class AuthService:
         return {name: wrap(getattr(self, attr)) for name, attr in (
             ("login", "login"), ("enroll", "enroll"), ("pair", "pair"), ("check", "check"),
             ("check_app", "check_app"), ("logout", "logout"), ("app_token", "app_token"),
-            ("tokens", "tokens_list"), ("revoke", "revoke"), ("portier", "portier"))}
+            ("tokens", "tokens_list"), ("revoke", "revoke"), ("portier", "portier"),
+            ("users", "users"), ("as_user", "as_user"))}
 
     # ---- outils ----------------------------------------------------------------------
 
@@ -284,6 +299,43 @@ class AuthService:
         user = self._portier_user(params)
         token = "portier:" + secrets.token_urlsafe(24)
         return {"user": user, "token": token, "ticket": await self._ticket(user, token)}
+
+    # ---- super-administrateurs -------------------------------------------------------
+
+    def _admins(self):
+        """Comptes listés dans `/etc/ccs/admins` (un par ligne, `#` pour commenter), lu à chaque
+        appel : retirer une ligne retire le droit aussitôt."""
+        try:
+            text = self.admins_file().read_text(encoding="utf-8")
+        except OSError:
+            return set()
+        return {line.split("#", 1)[0].strip() for line in text.splitlines()} - {""}
+
+    def _admin_user(self, params):
+        user = self._session_user(params)
+        if user not in self._admins() or not self.allowed(user):
+            raise rpc.RpcError("refuse", "Réservé aux super-administrateurs.")
+        return user
+
+    async def users(self, params):
+        """Pour un super-administrateur : les comptes CCS qu'il peut consulter ; sinon `admin` faux."""
+        try:
+            self._admin_user(params)
+        except rpc.RpcError:
+            self._session_user(params)           # session invalide : erreur ; simple compte : rien
+            return {"admin": False, "users": []}
+        return {"admin": True, "users": sorted(u for u in self.list_users() if self.allowed(u))}
+
+    async def as_user(self, params):
+        """Ticket du pont d'un autre compte CCS, pour un super-administrateur seulement : jeton
+        éphémère propre à cette connexion, jamais enregistré. Journalisé."""
+        admin = self._admin_user(params)
+        target = self._str(params, "target")
+        if not self.allowed(target):
+            raise rpc.RpcError("refuse", "Compte inconnu ou hors du groupe ccs.")
+        log.warning("super-admin : %s consulte la session de %s", admin, target)
+        token = f"admin:{admin}:" + secrets.token_urlsafe(24)
+        return {"user": target, "admin": admin, "token": token, "ticket": await self._ticket(target, token)}
 
     async def logout(self, params):
         self.tokens.end_session(self._str(params, "session"))
