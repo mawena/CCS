@@ -3,7 +3,17 @@
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnage
 [SemVer](https://semver.org/lang/fr/).
 
-## [Non publié]
+## [1.31.0] — 2026-12-06
+
+### Ajouté
+
+- **Clic droit : le menu de l'appli partout** (web). Sur un message du chat : Copier le passage sélectionné, Répondre en citant ce passage, Copier le message, Étiqueter, Lire à voix haute ; dans le terminal : Copier, Coller, Tout sélectionner, Effacer l'écran ; dans les champs : Couper, Copier, Coller, Tout sélectionner (annulation Ctrl+Z gardée) ; sur un lien ou une image : ouvrir dans un nouvel onglet, copier l'adresse. Ailleurs, plus de menu du navigateur. Maj+clic droit le rouvre.
+
+### Corrigé
+
+- **Ctrl+PageUp / Ctrl+PageDown dans Firefox** : les touches changent l'onglet de session de CCS au lieu des onglets de Firefox (elles sont maintenant toujours retenues par la page, même avec un seul onglet ouvert).
+
+## [1.30.0] — 2026-12-01
 
 ### Ajouté
 

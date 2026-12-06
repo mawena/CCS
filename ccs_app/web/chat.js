@@ -2,7 +2,7 @@
 // sous-agents), autorisations et questions de Claude, liste de tâches épinglée, barre modèle /
 // effort / droits, saisie avec images. Les événements arrivent numérotés : après une coupure, le
 // chat redemande ce qu'il a manqué (`chat.attach` depuis son dernier numéro).
-import { choiceSheet, clear, el, resizable, setHtml, toast } from "./dom.js";
+import { choiceSheet, clear, contextMenu, copyText, defaultMenuItems, el, resizable, setHtml, toast } from "./dom.js";
 import { ChangesPanel } from "./chat-changes.js";
 import { Completer } from "./chat-complete.js";
 import { contextAlert, contextLevel, fmtTokens, usageSummary } from "./chat-context.js";
@@ -139,6 +139,7 @@ export class ChatView {
     this.agentBar = el("div", { class: "agent-bar", hidden: true, role: "tablist", "aria-label": "Sous-agents" }, this.mainPill, this.historyBtn);
     this.agentHistory = el("div", { class: "agent-history", hidden: true, role: "list", "aria-label": "Sous-agents terminés" });
     this.thread.addEventListener("click", (e) => this.pick(e));
+    this.thread.addEventListener("contextmenu", (e) => this.msgMenu(e));
     this.working = el("div", { class: "working", hidden: true, role: "status" }, el("span", { class: "spinner" }), el("span", {}, "Claude travaille…"));
     this.todos = el("div", { class: "todos", hidden: true });
     this.input = el("textarea", { rows: 1, placeholder: "Écris à Claude…", "aria-label": "Message", enterkeyhint: "send",
@@ -309,6 +310,27 @@ export class ChatView {
     const where = sel.getRangeAt(0).commonAncestorContainer;
     const msg = (where?.nodeType === 1 ? where : where?.parentElement)?.closest?.(".msg");
     if (msg && this.thread.contains(msg)) this.showActions(msg);
+  }
+
+  // Clic droit sur un message : copier, répondre en citant (le passage sélectionné s'il y en a un),
+  // étiqueter, lire ; puis les liens et images. Hors message : le menu par défaut (dom.js).
+  msgMenu(e) {
+    if (e.shiftKey) return;
+    const msg = e.target.closest?.(".msg");
+    if (!msg || !this.thread.contains(msg) || !msg.author || !msg.raw) return;
+    const picked = selectionIn(msg.content);
+    msg.selected = picked;
+    const text = msg.author === ME ? sourceText(msg.raw) : msg.raw;
+    const speak = msg.author === CLAUDE && this.replyActions.find((a) => a.key === "speak");
+    contextMenu(e, [
+      ...(picked ? [{ label: "Copier", run: () => copyText(picked.text) }] : []),
+      { label: picked ? "Répondre en citant ce passage" : "Répondre en citant", run: () => this.replyTo(msg) },
+      { label: "Copier le message", run: () => copyText(text) },
+      { label: "Étiqueter", run: () => this.tagMessage(msg) },
+      ...(speak ? [{ label: "Lire à voix haute", run: () => speak.run(msg) }] : []),
+      null,
+      ...defaultMenuItems(e).filter((it) => it?.label !== "Copier"),
+    ]);
   }
 
   replyTo(msg) {
