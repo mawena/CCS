@@ -264,5 +264,36 @@ class ResetTest(unittest.TestCase):
             self.assertNotEqual(cli.main(["totp", "reinitialiser", "alice"]), 0)
 
 
+class AdminTest(AuthTest):
+    """Super-administrateurs (/etc/ccs/admins) : voir la session d'un autre compte."""
+    for _name in [n for n in dir(AuthTest) if n.startswith("test")]:
+        locals()[_name] = None  # ne pas rejouer les tests hérités
+    del _name
+
+    async def test_admin_lists_users_and_gets_other_ticket(self):
+        self.admins = Path(self.tmp) / "admins"
+        self.svc.admins_file = lambda: self.admins
+        self.svc.list_users = lambda: ["alice", "bob", "carol"]
+        ALLOWED.update({"bob", "carol"})
+        self.addCleanup(ALLOWED.difference_update, {"bob", "carol"})
+        session = (await self.enrolled())["session"]
+        self.assertEqual(await self.svc.users({"session": session}), {"admin": False, "users": []})
+        with self.assertRaises(rpc.RpcError):
+            await self.svc.as_user({"session": session, "target": "bob"})
+        self.admins.write_text("# super-admins\nalice  # Charles\n")
+        r = await self.svc.users({"session": session})
+        self.assertEqual(r, {"admin": True, "users": ["alice", "bob", "carol"]})
+        r = await self.svc.as_user({"session": session, "target": "bob"})
+        self.assertEqual(r["user"], "bob")
+        self.assertTrue(r["token"].startswith("admin:alice:"))
+        key = (Path(self.tmp) / "var/lib/ccs/keys/bob").read_bytes()
+        want = hmac.new(key, session_hash(r["token"]).encode(), hashlib.sha256).hexdigest()
+        self.assertEqual(r["ticket"], want)
+        with self.assertRaises(rpc.RpcError):
+            await self.svc.as_user({"session": session, "target": "root"})
+        with self.assertRaises(rpc.RpcError):
+            await self.svc.users({"session": "faux"})
+
+
 if __name__ == "__main__":
     unittest.main()

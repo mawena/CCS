@@ -119,6 +119,44 @@ out.cached = JSON.parse(localStorage.getItem("ccs.machines")).map((m) => m.id);
         self.assertTrue(out["closed"])
         self.assertEqual(out["cached"], ["lp-work", "portable"])
 
+    def test_admin_views_another_user_back_on_this_server(self):
+        out = run(r"""
+const api = new Api();
+api.machine = "lp-work";
+api.connect(); sockets[0].open();
+const old = api.call("chat.list").catch((e) => "rejeté:" + e.code);
+api.setAs("bob");
+out = { urls: sockets.map((s) => s.url), old: await old, machine: api.machine,
+        stored: localStorage.getItem("ccs.as"), again: new Api().as };
+api.setAs("");
+out.back = sockets[sockets.length - 1].url; out.storedBack = localStorage.getItem("ccs.as");
+""")
+        self.assertEqual(out["urls"][-1], "wss://ccs.exemple/api/ws?protocol=1&as=bob")
+        self.assertEqual(out["old"], "rejeté:hors_ligne")
+        self.assertEqual(out["machine"], "")                  # on repart sur ce serveur
+        self.assertEqual((out["stored"], out["again"]), ("bob", "bob"))
+        self.assertEqual(out["back"], "wss://ccs.exemple/api/ws?protocol=1")
+        self.assertIsNone(out["storedBack"])
+
+    def test_sheet_offers_users_to_admin_only(self):
+        out = run(r"""
+const api = { machine: "", as: "", async call() { return { machines: [] }; } };
+const plain = machineSheet(api, () => {});
+out = { plain: plain.querySelectorAll(".as-item").length };
+plain.close();
+let chosen = null;
+const dlg = machineSheet(api, () => {}, { me: "alice", users: ["alice", "bob"], onUser: (u) => { chosen = u; } });
+const items = dlg.querySelectorAll(".as-item");
+out.labels = items.map((b) => b.textContent);
+out.current = items.map((b) => b.getAttribute("aria-current"));
+items[1].click();
+out.chosen = chosen;
+""")
+        self.assertEqual(out["plain"], 0)
+        self.assertIn("ton compte", out["labels"][0])
+        self.assertEqual(out["current"], ["true", None])
+        self.assertEqual(out["chosen"], "bob")
+
 
 PAGE = r"""
 const intervals = [];
