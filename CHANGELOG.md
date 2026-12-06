@@ -3,6 +3,12 @@
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnage
 [SemVer](https://semver.org/lang/fr/).
 
+## [1.31.1] — 2026-12-06
+
+### Corrigé
+
+- **Changer d'onglet de session au clavier dans Firefox** (web). Firefox garde parfois Ctrl+PageUp/PageDown pour ses propres onglets : **Alt+PageUp / Alt+PageDown** font la même chose et marchent dans tous les navigateurs.
+
 ## [1.31.0] — 2026-12-06
 
 ### Ajouté
