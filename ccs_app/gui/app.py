@@ -485,6 +485,7 @@ class Window(Adw.ApplicationWindow):
         « Afficher » de l'onglet Sessions suivent."""
         if self.sessions.visible_page:
             self.sessions.rerender()
+        self.sessions.tabs_changed()      # arbre des machines : rattachées et onglets ouverts
         self.update_badge()
 
     def check_fresh(self):

@@ -113,6 +113,22 @@ class RemoteMachineViewTest(unittest.TestCase):
             next(c for c in self.conn.calls if c[0] == "conversations.trash")
         self.assertEqual(params["session_id"], "s1")
 
+    def test_focus_filters_on_the_tree_project(self):
+        """Projet choisi dans l'arbre des machines : seuls ses chats, projet et conversations."""
+        view = self.make()
+        loaded = []
+        view.on_loaded = loaded.append
+        view.refresh()
+        self.assertEqual(loaded, [view])
+        self.assertEqual([c["chat_id"] for c in view.live()], ["c7"])     # c8 est arrêté
+        view.focus("/ailleurs")
+        self.assertFalse(any(r.get_title() in ("A", "Tâche une") for r in rows(view)))
+        view.focus("/home/c/Work/A")
+        self.assertTrue(any(r.get_title() == "A" for r in rows(view)))
+        view.focus(None)                                                   # tous les projets
+        self.assertIsNone(view.only)
+        self.assertIn("Tâche une", [r.get_title() for r in rows(view)])
+
     def test_unreachable_server_is_said(self):
         view = self.make()
         view.projects_loaded(None, SimpleNamespace(message="Délai <dépassé> & coupure"))

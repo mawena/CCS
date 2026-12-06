@@ -2,17 +2,20 @@
 réunis.
 
     ┌ [☰] [Rechercher…………………………] [Toutes les origines ▾] [Nouvelle session…] ┐
-    │ Tous les projets 12 │ GiGit                         [Nouvelle session ▾] │
-    │ ● GiGit          4  │ ~/Work/GiGit · compte du projet  [Compte de ce…]   │
-    │   Autre          8  │ Ouvertes maintenant : cartes des sessions          │
-    │   …                 │ Conversations : aujourd'hui, hier, 7 derniers jours│
+    │ ▾ Ce poste      [+] │ GiGit                         [Nouvelle session ▾] │
+    │   Tous les projets  │ ~/Work/GiGit · compte du projet  [Compte de ce…]   │
+    │   ● GiGit        4  │ Ouvertes maintenant : cartes des sessions          │
+    │ ▸ vps           [+] │ Conversations : aujourd'hui, hier, 7 derniers jours│
     └─────────────────────┴────────────────────────────────────────────────────┘
 
-À gauche les projets (`ProjectList`) ; à droite le projet choisi, ou tous : en-tête,
-« Ouvertes maintenant » (`SessionCards`) puis « Conversations » (`ConversationList`).
-La recherche et le filtre d'origine s'appliquent à tout. En fenêtre étroite, la liste
-des projets se replie (bouton « Projets ») ; plus étroite encore, les boutons des
-lignes passent en icônes. Tri, recherche et filtres : `session_hub` (pur, testé).
+À gauche l'arbre des machines (`MachineTree`) : ce poste avec ses projets (`ProjectList`),
+puis chaque serveur CCS appairé avec les siens (connexion à la demande, état hors ligne,
+nœuds dépliés et machines rattachées gardés). À droite, pour ce poste, le projet choisi ou
+tous : en-tête, « Ouvertes maintenant » (`SessionCards`) puis « Conversations »
+(`ConversationList`) ; pour un serveur, sa vue (`RemoteMachineView`) filtrée sur le projet.
+La recherche et le filtre d'origine s'appliquent à ce poste. En fenêtre étroite, l'arbre
+se replie (bouton ☰) ; plus étroite encore, les boutons des lignes passent en icônes.
+Tri, recherche et filtres : `session_hub` ; arbre : `machine_tree` (purs, testés).
 
 Deux lectures, chacune dans un fil :
 - sessions ouvertes, consommation, titres, comptes par projet, mémoire (RAM et inactivité,
@@ -35,6 +38,8 @@ from .project_account_dialog import MENU_LABEL, account_action, account_label, c
     load_associations, paused_now
 from ..settings import load_settings
 from .project_list import ProjectList
+from .machine_tree import MachineTree
+from .. import machine_tree as mt
 from . import manage_dialogs
 from ..remote import servers
 from ..remote.manage import LocalOps
@@ -96,19 +101,17 @@ class SessionsPage(Adw.BreakpointBin):
     def build(self):
         root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         outer = Gtk.Box(spacing=8, margin_top=12, margin_bottom=8, margin_start=12, margin_end=12)
-        # Machine affichée : « Ce poste » puis chaque serveur CCS appairé (liste masquée sans serveur).
+        # Machine affichée : None pour ce poste, sinon le nom d'un serveur CCS appairé (choisi
+        # dans l'arbre des machines, à gauche).
+        self.machine = None
         self.machine_names = []
-        self.machine_drop = Gtk.DropDown(model=Gtk.StringList.new(["Ce poste"]), valign=Gtk.Align.CENTER,
-                                         tooltip_text="Machine : ce poste ou un serveur CCS (VPS…)",
-                                         visible=False)
-        self.machine_drop.connect("notify::selected", lambda *_: self.on_machine())
-        outer.append(self.machine_drop)
-        bar = Gtk.Box(spacing=8, hexpand=True)
-        self.local_bar = bar
-        outer.append(bar)
+        self.tab_counts = {}
         self.sidebar_btn = Gtk.ToggleButton(icon_name="sidebar-show-symbolic", valign=Gtk.Align.CENTER,
-                                            tooltip_text="Afficher ou masquer la liste des projets")
-        bar.append(self.sidebar_btn)
+                                            tooltip_text="Afficher ou masquer l'arbre des machines")
+        outer.append(self.sidebar_btn)
+        bar = Gtk.Box(spacing=8, hexpand=True)
+        self.local_bar = bar          # recherche, filtres et boutons de ce poste
+        outer.append(bar)
         self.search = Gtk.SearchEntry(placeholder_text="Rechercher (titre, demandes, projet)…", hexpand=True,
                                       valign=Gtk.Align.CENTER)
         self.search.connect("search-changed", self.on_filter)
@@ -144,8 +147,10 @@ class SessionsPage(Adw.BreakpointBin):
                                           sidebar_width_fraction=0.27)
         self.split.bind_property("show-sidebar", self.sidebar_btn, "active",
                                  GObject.BindingFlags.BIDIRECTIONAL | GObject.BindingFlags.SYNC_CREATE)
+        # Barre latérale : l'arbre des machines ; les projets de ce poste sont sous « Ce poste ».
         self.projects = ProjectList(self.select)
-        self.split.set_sidebar(self.projects)
+        self.tree = MachineTree(self.projects, self.on_tree_select, self.on_tree_add, self.on_tree_open)
+        self.split.set_sidebar(self.tree)
         self.scroller = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER, vexpand=True)
         content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=18, margin_top=10, margin_bottom=18,
                           margin_start=12, margin_end=12)
@@ -157,11 +162,12 @@ class SessionsPage(Adw.BreakpointBin):
         content.append(self.conv_list)
         self.clamp = Adw.Clamp(maximum_size=900, tightening_threshold=600, child=content)
         self.scroller.set_child(self.clamp)
-        self.split.set_content(self.scroller)
+        # Contenu : ce poste (« local ») ou la vue d'un serveur (« srv:<nom> »).
         self.machines = Gtk.Stack(vexpand=True, transition_type=Gtk.StackTransitionType.CROSSFADE)
-        self.machines.add_named(self.split, "local")
+        self.machines.add_named(self.scroller, "local")
         self.remote_views = {}
-        root.append(self.machines)
+        self.split.set_content(self.machines)
+        root.append(self.split)
         self.set_child(root)
 
         # Fenêtre étroite : liste des projets repliée (en surimpression, bouton ☰) ; plus
@@ -441,6 +447,7 @@ class SessionsPage(Adw.BreakpointBin):
         self.selected = self.view.selected.cwd
         self.vte_hint.set_visible(not self.window.terminals.available)
         self.projects.show(self.view.entries, self.selected)
+        self.update_status(mt.LOCAL)
         self.render_header()
         if cards and self.found is not None and not (quiet and self.cards.busy()):
             self.cards.in_bridge = self.in_bridge
@@ -462,49 +469,141 @@ class SessionsPage(Adw.BreakpointBin):
     # ---- machines : ce poste et les serveurs CCS -------------------------------------
 
     def load_machines(self):
-        """Liste des machines à jour (serveur appairé ou retiré dans les Réglages)."""
+        """Arbre à jour (serveur appairé ou retiré dans les Réglages) ; reconnecte les machines
+        rattachées (onglets ouverts) ou dépliées."""
         try:
             names = [srv.name for srv in servers.load()]
         except Exception:  # noqa: BLE001 — fichier des serveurs illisible : ce poste seulement
             names = []
-        if names == self.machine_names:
+        if not self.tree.show_machines(names):
             return
-        current = self.current_machine()
         self.machine_names = names
-        self.machine_drop.set_model(Gtk.StringList.new(["Ce poste", *names]))
-        self.machine_drop.set_selected(names.index(current) + 1 if current in names else 0)
-        self.machine_drop.set_visible(bool(names))
-        self.on_machine()
+        for name in [n for n in self.remote_views if n not in names]:      # serveur retiré
+            view = self.remote_views.pop(name)
+            view.stop()
+            self.machines.remove(view)
+        if self.machine is not None and self.machine not in names:
+            self.show_machine(None)
+        for name in self.tree.to_restore():
+            view = self.ensure_view(name)
+            if view is not None:
+                view.refresh()
+        self.update_status()
 
     def current_machine(self):
-        i = self.machine_drop.get_selected()
-        return self.machine_names[i - 1] if 0 < i <= len(self.machine_names) else None
+        """Machine affichée : None pour ce poste, sinon le nom du serveur."""
+        return self.machine
 
-    def on_machine(self):
-        name = self.current_machine()
-        self.local_bar.set_visible(name is None)
-        if name is None:
-            self.machines.set_visible_child_name("local")
-            return
+    def ensure_view(self, name):
+        """Vue (et connexion) d'un serveur appairé, créée au premier besoin ; None s'il ne l'est plus."""
         view = self.remote_views.get(name)
         if view is None:
             server = servers.get(name)
             if server is None:
-                return
+                return None
             from .remote_machine import RemoteMachineView
             from .terminals import gui_dispatch
             view = RemoteMachineView(self.window, server, gui_dispatch)
+            view.on_loaded = lambda v, n=name: self.remote_loaded(n, v)
+            view.conn.listeners.add(lambda _state, n=name: self.update_status(n))
             self.remote_views[name] = view
             self.machines.add_named(view, f"srv:{name}")
-        self.machines.set_visible_child(view)
+        return view
 
     def show_machine(self, name):
         """Affiche un serveur (ou ce poste avec None) ; faux s'il n'est pas appairé."""
         self.load_machines()
         if name is not None and name not in self.machine_names:
             return False
-        self.machine_drop.set_selected(0 if name is None else self.machine_names.index(name) + 1)
+        view = None if name is None else self.ensure_view(name)
+        if name is not None and view is None:
+            return False
+        self.machine = name
+        self.local_bar.set_visible(name is None)
+        if view is None:
+            self.machines.set_visible_child_name("local")
+        else:
+            self.machines.set_visible_child(view)
+        mid = mt.LOCAL if name is None else name
+        if self.tree.current[0] != mid:              # choisi hors de l'arbre (adresse, test)
+            self.tree.open(mid)
+            self.tree.mark(mid, self.selected if view is None else view.only)
+            if view is None and self.view is not None:
+                self.projects.show(self.view.entries, self.selected)
         return True
+
+    def on_tree_select(self, machine, cwd):
+        """Projet choisi dans l'arbre : ce poste (liste de projets) ou un serveur (sa vue, filtrée)."""
+        if machine == mt.LOCAL:
+            self.show_machine(None)
+            self.select(cwd)
+            return
+        if not self.show_machine(machine):
+            return
+        self.remote_views[machine].focus(cwd)
+        if self.split.get_collapsed():
+            self.split.set_show_sidebar(False)
+
+    def on_tree_add(self, machine):
+        """« + » d'un nœud : nouvelle session sur ce poste, nouveau projet sur un serveur."""
+        if machine == mt.LOCAL:
+            self.window.new_session()
+            return
+        view = self.ensure_view(machine)
+        if view is not None:
+            view.add_project()
+
+    def on_tree_open(self, machine):
+        """Nœud déplié : la machine se connecte et ses projets sont lus."""
+        if machine != mt.LOCAL:
+            view = self.ensure_view(machine)
+            if view is not None:
+                view.refresh()
+
+    def address(self):
+        """Adresse du projet affiché : « projet/<chemin> » ici, « projet~<machine>/<chemin> » ailleurs."""
+        if self.machine is None:
+            return mt.project_sub(mt.LOCAL, self.selected) if self.selected else None
+        view = self.remote_views.get(self.machine)
+        return mt.project_sub(self.machine, view.only) if view is not None and view.only else None
+
+    def go_to(self, sub):
+        """Ouvre l'adresse d'un projet (voir `address`) ; faux si elle n'est pas reconnue."""
+        target = mt.parse_project(sub)
+        if target is None:
+            return False
+        machine, cwd = target
+        self.tree.open(machine)
+        self.tree.mark(machine, cwd)
+        self.on_tree_select(machine, cwd)
+        return machine == mt.LOCAL or machine in self.remote_views
+
+    def remote_loaded(self, name, view):
+        """Lecture d'un serveur finie : ses projets dans l'arbre, son état à jour."""
+        self.tree.set_projects(name, view.projects)
+        self.update_status(name)
+
+    def update_status(self, only=None):
+        """Texte d'état des nœuds (tous, ou la machine `only`) : connexion, en cours, onglets."""
+        for m in mt.roots(self.machine_names):
+            if only is not None and m.id != only:
+                continue
+            tabs = self.tab_counts.get(m.id, 0)
+            if m.id == mt.LOCAL:
+                text, offline = mt.status(m, live=len(self.found or []), tabs=tabs)
+            else:
+                view = self.remote_views.get(m.id)
+                text, offline = mt.status(m, view.conn.state if view else None,
+                                          live=len(view.live()) if view else 0, tabs=tabs)
+            self.tree.set_status(m.id, text, offline)
+
+    def tabs_changed(self):
+        """Onglets ouverts ou fermés : machines rattachées (gardées) et compteurs des nœuds."""
+        tabs = self.window.terminals.tabs() if getattr(self.window, "terminals", None) else []
+        self.tab_counts = mt.tabs_by_machine(getattr(getattr(t, "state", None), "remote", None)
+                                             or getattr(t, "remote", None) for t in tabs)
+        self.tree.sync_tabs(self.tab_counts)
+        self.update_status()
 
     # ---- gestion sur ce poste : ajouter, retirer, corbeille --------------------------
 

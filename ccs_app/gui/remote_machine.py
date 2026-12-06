@@ -7,6 +7,7 @@ import os
 
 from gi.repository import Adw, GLib, Gtk
 
+from .. import session_hub as hub
 from ..remote import engine as remote_engine
 from ..remote.manage import RemoteOps, message
 from . import manage_dialogs
@@ -35,6 +36,8 @@ class RemoteMachineView(Gtk.Box):
         self.ops = RemoteOps(self.conn)
         self.convs, self.chats, self.projects = [], [], []
         self._timer = None
+        self.only = None          # projet choisi dans l'arbre des machines (None : tous)
+        self.on_loaded = None     # rappel de la page après chaque lecture (arbre, états)
 
         head = Gtk.Box(spacing=8, margin_top=6, margin_bottom=6, margin_start=12, margin_end=12)
         titles = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, hexpand=True, valign=Gtk.Align.CENTER)
@@ -81,9 +84,28 @@ class RemoteMachineView(Gtk.Box):
     def refresh(self):
         self.conn.call("projects.list", callback=self.projects_loaded)
 
+    def loaded(self):
+        if self.on_loaded is not None:
+            self.on_loaded(self)
+
+    def focus(self, cwd):
+        """Ne montre que le projet `cwd` (None ou hub.ALL : tous), choisi dans l'arbre."""
+        cwd = None if cwd is None or cwd is hub.ALL else cwd
+        if cwd != self.only:
+            self.only = cwd
+            self.render()
+
+    def mine(self, items):
+        """Éléments du projet choisi (tous sans projet choisi)."""
+        return list(items) if self.only is None else [x for x in items if x.get("cwd") == self.only]
+
+    def live(self):
+        return [c for c in self.chats if c.get("state") != "stopped"]
+
     def projects_loaded(self, result, error):
         if error is not None:
             self.render(error)
+            self.loaded()
             return
         self.projects = [p for p in result.get("entries") or [] if p.get("cwd") and p.get("exists", True)]
         self.convs = [c for c in result.get("conversations") or [] if c.get("folder_exists", True)]
@@ -93,10 +115,12 @@ class RemoteMachineView(Gtk.Box):
         chats = [] if error is not None else (result.get("chats") or [])
         signature = [(c["chat_id"], c.get("state"), c.get("session_id")) for c in chats]
         if error is None and signature == getattr(self, "_sig", None) and self.groups:
+            self.loaded()
             return
         self._sig = signature
         self.chats = chats
         self.render(error)
+        self.loaded()
 
     # ---- affichage -------------------------------------------------------------------------
 
@@ -123,7 +147,7 @@ class RemoteMachineView(Gtk.Box):
             g = self.group("Serveur injoignable", message(error))
             g.add(Adw.ActionRow(use_markup=False, title="Nouvel essai à la reconnexion, ou avec « Actualiser »."))
             return
-        live = [c for c in self.chats if c.get("state") != "stopped"]
+        live = self.mine(self.live())
         if live:
             g = self.group("En cours", "Chats ouverts sur le serveur (téléphone, web, autre PC)")
             for c in live:
@@ -134,10 +158,11 @@ class RemoteMachineView(Gtk.Box):
                 row.add_suffix(self.button("Rejoindre", lambda c=c, t=title: self.join(c, t),
                                            "Suivre et piloter ce chat en direct", "suggested-action"))
                 g.add(row)
-        g = self.group("Projets")
-        if not self.projects:
+        projects = self.mine(self.projects)
+        g = self.group("Projets" if self.only is None else "Projet")
+        if not projects:
             g.add(Adw.ActionRow(use_markup=False, title="Aucun projet : « + » pour en ajouter un."))
-        for p in self.projects[:40]:
+        for p in projects[:40]:
             name = p.get("name") or os.path.basename(p["cwd"].rstrip("/"))
             row = Adw.ActionRow(use_markup=False, title=name, subtitle=p["cwd"])
             row.add_suffix(self.button("Chat", lambda c=p["cwd"]: self.terms.open_remote_chat(self.server, c)))
@@ -148,7 +173,7 @@ class RemoteMachineView(Gtk.Box):
                 self, self.ops, self.notify, c, n, self.refresh))
             row.add_suffix(rm)
             g.add(row)
-        convs = self.convs[:25]
+        convs = self.mine(self.convs)[:25]
         if convs:
             g = self.group("Conversations récentes")
             for c in convs:

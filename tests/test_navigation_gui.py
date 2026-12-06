@@ -39,26 +39,49 @@ class NavigationTest(HomeTestCase):
         return self.win.stack.get_visible_child_name()
 
     def test_sessions_page_switches_between_this_pc_and_servers(self):
-        """Page Sessions : « Ce poste » puis chaque serveur appairé ; la liste des machines
-        n'apparaît qu'avec un serveur, et un serveur affiche sa propre vue."""
+        """Page Sessions : arbre des machines, « Ce poste » puis chaque serveur appairé ;
+        choisir un projet d'un serveur affiche sa vue, filtrée, et l'adresse le dit."""
         from types import SimpleNamespace
+        from ccs_app import machine_tree as mt
         from ccs_app.gui import remote_machine, sessions_page
         page = self.win.sessions
         page.load_machines()
-        self.assertFalse(page.machine_drop.get_visible())
+        self.assertEqual(list(page.tree.nodes), [mt.LOCAL])
+        self.assertTrue(page.tree.nodes[mt.LOCAL].is_open())
         srv = SimpleNamespace(name="vps", url="https://ccs.example", user="c", token="t")
         conn = SimpleNamespace(listeners=set(), state="online", call=lambda *a, **k: None)
         with mock.patch.object(sessions_page.servers, "load", return_value=[srv]), \
                 mock.patch.object(sessions_page.servers, "get", return_value=srv), \
                 mock.patch.object(remote_machine.remote_engine, "connection", return_value=conn):
             page.load_machines()
-            self.assertTrue(page.machine_drop.get_visible())
+            self.assertEqual(list(page.tree.nodes), [mt.LOCAL, "vps"])
+            self.assertFalse(page.tree.nodes["vps"].is_open())        # replié par défaut
             self.assertTrue(page.show_machine("vps"))
             self.assertIsInstance(page.machines.get_visible_child(), remote_machine.RemoteMachineView)
             self.assertFalse(page.local_bar.get_visible())
+            self.assertTrue(page.tree.nodes["vps"].is_open())
+            # Projets du serveur dans l'arbre, puis un projet choisi : vue filtrée.
+            view = page.remote_views["vps"]
+            view.projects = [{"cwd": "/srv/A", "name": "A"}, {"cwd": "/srv/B", "name": "B"}]
+            page.remote_loaded("vps", view)
+            self.assertIn("connecté", page.tree.nodes["vps"].status.get_label())
+            page.on_tree_select("vps", "/srv/B")
+            self.assertEqual(view.only, "/srv/B")
+            self.assertEqual(page.address(), "projet~vps//srv/B")
+            # Serveur injoignable : nœud grisé.
+            conn.state = "offline"
+            page.update_status("vps")
+            self.assertTrue(page.tree.nodes["vps"].offline)
+            self.assertIn("injoignable", page.tree.nodes["vps"].status.get_label())
             self.assertTrue(page.show_machine(None))
-            self.assertIs(page.machines.get_visible_child(), page.split)
+            self.assertIs(page.machines.get_visible_child(), page.scroller)
             self.assertTrue(page.local_bar.get_visible())
+            self.assertTrue(page.go_to("projet~vps//srv/A"))
+            self.assertEqual(page.current_machine(), "vps")
+            self.assertEqual(view.only, "/srv/A")
+            self.assertFalse(page.go_to("conversation/x"))
+            self.assertTrue(page.go_to(mt.project_sub(mt.LOCAL, "/tmp")))
+            self.assertIsNone(page.current_machine())
 
     def test_restart_banner_when_a_new_version_is_installed(self):
         from ccs_app.gui import app
