@@ -89,7 +89,12 @@ struct EcranSessions: View {
                 guard !id.isEmpty, let ev = d["event"], ev.texte("type") == "StateChanged" else { continue }
                 let s = ev.texte("state")
                 if s.isEmpty { continue }
-                if chats.contains(where: { $0.chatId == id }) { etats[id] = s } else { await chargerChats() }
+                if chats.contains(where: { $0.chatId == id }) {
+                    etats[id] = s
+                    if s == "idle" { Task { await lireAvancement(id) } }   // fin de tour : avancement relu
+                } else {
+                    await chargerChats()
+                }
             }
         }
         .actionsConversation(actions) { Task { await charger() } }
@@ -190,6 +195,7 @@ struct EcranSessions: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(Format.base(ch.cwd)).foregroundStyle(.primary).lineLimit(1)
                 Text("\(e.libelle) · \(Format.base(ch.cwd))").font(.footnote).foregroundStyle(.secondary)
+                if let a = ch.progress { VueAvancement(avancement: a).padding(.top, 2) }
             }
             Spacer()
         }
@@ -285,6 +291,13 @@ struct EcranSessions: View {
             chats = r.chats
             etats = [:]
         }
+    }
+
+    /// Avancement d'un chat de la liste (`chat.progress`) ; erreur ou pont ancien : rien ne change.
+    private func lireAvancement(_ id: String) async {
+        guard let r = try? await client.appeler("chat.progress", ["chat_id": .chaine(id)], en: ReponseAvancement.self),
+              let i = chats.firstIndex(where: { $0.chatId == id }) else { return }
+        chats[i].progress = r.progress
     }
 
     private func charger() async {
@@ -392,5 +405,34 @@ private struct LigneProjet: View {
         if p.open > 0 { t += " · \(p.open) ouverte(s)" }
         if !p.exists { t += " · dossier absent" }
         return t
+    }
+}
+
+/// Avancement d'une session (`progress.js`) : barres « Tâche » et « Global » compactes, puis le libellé discret.
+struct VueAvancement: View {
+    let avancement: Avancement
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(spacing: 10) {
+                barre("Tâche", avancement.tache)
+                if let g = avancement.global { barre("Global", g) }
+            }
+            if !avancement.libelle.isEmpty {
+                Text(avancement.libelle).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+            }
+        }
+    }
+
+    private func barre(_ nom: String, _ valeur: Int) -> some View {
+        HStack(spacing: 4) {
+            Text("\(nom) \(valeur) %").font(.caption2.monospacedDigit()).foregroundStyle(.secondary).fixedSize()
+            ProgressView(value: Double(valeur), total: 100)
+                .progressViewStyle(.linear)
+                .controlSize(.mini)
+                .frame(maxWidth: 70)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(nom) : \(valeur) %")
     }
 }

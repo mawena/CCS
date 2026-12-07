@@ -3,6 +3,12 @@
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnage
 [SemVer](https://semver.org/lang/fr/).
 
+## [1.35.0] — 2026-12-07
+
+### Ajouté
+
+- **Avancement des sessions sur le bureau, Android et iPhone** : comme sur le web, chaque session en cours montre ses barres « Tâche N % » et « Global N % » et son libellé (`ccs chat avancement`), dans la liste des sessions et au-dessus de la zone de saisie du chat.
+
 ## [1.34.1] — 2026-12-06
 
 ### Corrigé

@@ -70,7 +70,29 @@ data class ChatOuvert(
     @SerialName("session_id") val sessionId: String? = null,
     val path: String? = null,
     @SerialName("history_before") val historiqueAvant: Double? = null,
+    /** Avancement (`ccs chat avancement` ou liste de tâches) ; absent des anciens serveurs. */
+    val progress: Avancement? = null,
 )
+
+/**
+ * Avancement d'une session (`avancement.read` côté pont) : `task` et `overall` en %, `label` libre.
+ * Rien à montrer sans `task` (même règle que `progress.js` du web).
+ */
+@Serializable
+data class Avancement(
+    val task: Int? = null,
+    val overall: Int? = null,
+    val label: String = "",
+) {
+    /** Pourcentage de la tâche borné à 0..100, ou null s'il n'y a rien à montrer. */
+    val tache: Int? get() = task?.coerceIn(0, 100)
+    val global: Int? get() = if (task == null) null else overall?.coerceIn(0, 100)
+    val libelle: String get() = label.trim()
+}
+
+/** `chat.progress` : avancement d'un chat (null : rien à montrer). */
+@Serializable
+data class AvancementChat(val progress: Avancement? = null)
 
 @Serializable
 data class ListeChats(val chats: List<ChatOuvert> = emptyList())

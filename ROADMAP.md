@@ -306,13 +306,13 @@ Réglages ; les réponses de Claude affichent images, sons, vidéos et composant
 - [x] 1. Module `api_key` : état (clé masquée), enregistrement, essai, suppression, secours
 - [x] 2. Méthodes du pont `apikey.*`
 - [x] 3. Carte « API Anthropic » sous les comptes : web, bureau, Android, iPhone
-- [ ] 4. Release 1.29.0 et installation partout
+- [x] 4. Release 1.29.0 et installation partout
 
 ## Phase 65 — Avancement des sessions
 - [x] 1. Commande `ccs chat avancement` et consigne aux chats (réglage `chat.progress`)
 - [x] 2. Lecture du journal (annonce, sinon TodoWrite) et `progress` dans `chat.list`
 - [x] 3. Barres « Tâche » et « Global » dans la liste « En cours » (web), option web et bureau
-- [ ] 4. Affichage bureau, Android et iPhone
+- [x] 4. Affichage bureau, Android et iPhone (1.35.0)
 - [x] 5. Release 1.30.0 (publiée avec la 1.31.0)
 
 ## Phase 66 — Clic droit et Ctrl+PageUp (web)

@@ -31,6 +31,28 @@ final class ModelesSessionsTests: XCTestCase {
         XCTAssertEqual(o["ultracode"], .booleen(false))
     }
 
+    func testAvancementDesChats() {
+        let j = JSON.lire(#"{"chats": [{"chat_id": "c1", "progress": {"task": 40, "overall": 75, "label": " Étape 2 / 5 "}}, {"chat_id": "c2", "progress": {"task": 130, "overall": null, "label": ""}}, {"chat_id": "c3", "progress": null}, {"chat_id": "c4"}, {"chat_id": "c5", "progress": {"overall": 50, "label": "sans tâche"}}, {"chat_id": "c6", "progress": "50"}]}"#) ?? .vide
+        let c = ListeChats(json: j).chats
+        XCTAssertEqual(c.count, 6)
+        XCTAssertEqual(c[0].progress, Avancement(json: JSON.lire(#"{"task": 40, "overall": 75, "label": "Étape 2 / 5"}"#)))
+        XCTAssertEqual(c[0].progress?.tache, 40)
+        XCTAssertEqual(c[0].progress?.global, 75)
+        XCTAssertEqual(c[0].progress?.libelle, "Étape 2 / 5")      // espaces retirés
+        XCTAssertEqual(c[1].progress?.tache, 100)                   // ramené dans 0-100
+        XCTAssertNil(c[1].progress?.global)
+        XCTAssertEqual(c[1].progress?.libelle, "")
+        XCTAssertNil(c[2].progress)                                 // null
+        XCTAssertNil(c[3].progress)                                 // ancien pont : absent
+        XCTAssertNil(c[4].progress)                                 // sans « task » : rien
+        XCTAssertNil(c[5].progress)                                 // pas un objet
+        XCTAssertEqual(Avancement(json: JSON.lire(#"{"task": -5, "overall": 250}"#))?.tache, 0)
+        XCTAssertEqual(Avancement(json: JSON.lire(#"{"task": -5, "overall": 250}"#))?.global, 100)
+        XCTAssertEqual(ReponseAvancement(json: JSON.lire(#"{"progress": {"task": 10, "overall": null, "label": "x"}}"#) ?? .vide).progress?.tache, 10)
+        XCTAssertNil(ReponseAvancement(json: JSON.lire(#"{"progress": null}"#) ?? .vide).progress)
+        XCTAssertNil(ReponseAvancement(json: .vide).progress)
+    }
+
     func testCompteDuProjetEtHistorique() {
         let cp = CompteProjet(json: JSON.lire(#"{"profiles": [{"name": "perso", "email": "a@b", "active": true}, {"name": "pro"}], "active": "perso", "preferred": "pro", "hint": "Compte conseillé : pro"}"#) ?? .vide)
         XCTAssertEqual(cp.profiles.count, 2)

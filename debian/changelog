@@ -1,3 +1,9 @@
+ccs (1.35.0) noble; urgency=medium
+
+  * Avancement des sessions affiché sur le bureau, Android et iPhone.
+
+ -- Charles GAMLIGO <gamligocharles3@gmail.com>  Mon, 07 Dec 2026 10:00:00 +0100
+
 ccs (1.34.1) noble; urgency=medium
 
   * Clavier et souris à distance : /dev/uinput accessible à l'utilisateur connecté (uaccess).
