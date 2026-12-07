@@ -26,7 +26,7 @@ import urllib.request
 import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from . import api_costs
+from . import api_costs, free_quota
 
 HOST = "127.0.0.1"
 DEFAULT_PORT = 47447
@@ -444,13 +444,23 @@ class Handler(BaseHTTPRequestHandler):
     def log_message(self, fmt, *args):   # pas de journal par requête (ni clé ni contenu)
         pass
 
-    def _json(self, status, data):
+    def _json(self, status, data, headers=None):
         raw = json.dumps(data, ensure_ascii=False).encode("utf-8")
         self.send_response(status)
         self.send_header("Content-Type", "application/json")
+        for name, value in (headers or {}).items():
+            self.send_header(name, value)
         self.send_header("Content-Length", str(len(raw)))
         self.end_headers()
         self.wfile.write(raw)
+
+    def _quota_exhausted(self, provider, until, msg):
+        """Quota du jour d'une IA gratuite épuisé : 429 au texte reconnaissable
+        (`free_quota.EXHAUSTED_TEXT`), sans réessai de claude ; le pont passe au maillon suivant."""
+        when = time.strftime("%H:%M", time.localtime(until))
+        text = f"{free_quota.EXHAUSTED_TEXT} chez {provider.label} jusqu'à {when}"
+        return self._json(429, error_body(429, f"{text} : {msg}" if msg else text),
+                          {"x-should-retry": "false"})
 
     def do_GET(self):
         if self.path.split("?")[0] == HEALTH_PATH:
@@ -480,6 +490,10 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(402, error_body(402, (
                     f"budget du jour atteint pour {provider.label} : {spent:.2f} $ sur {budget:.2f} $. "
                     f"« ccs provider budget {provider.name} <dollars> » pour le changer (0 : sans plafond).")))
+        if getattr(provider, "free", False):
+            until = free_quota.exhausted_until(provider.name)
+            if until:        # quota du jour déjà épuisé : inutile de solliciter le service
+                return self._quota_exhausted(provider, until, "")
         request = to_openai(body, model, provider.extra_body)
         session = claude_session(body) or request.get("prompt_cache_key")
         per = getattr(provider, "session_budget", None)
@@ -497,7 +511,14 @@ class Handler(BaseHTTPRequestHandler):
         try:
             resp = urllib.request.urlopen(req, timeout=UPSTREAM_TIMEOUT_S)
         except urllib.error.HTTPError as e:
-            return self._json(e.code, error_body(e.code, _upstream_message(e)))
+            raw = _upstream_raw(e)
+            msg = _message_of(raw) or str(e)
+            if getattr(provider, "free", False):
+                kind = free_quota.classify(e.code, dict(e.headers or {}), raw)
+                if kind and kind[0]:
+                    until = free_quota.mark(provider.name, kind[1], msg)
+                    return self._quota_exhausted(provider, until, msg)
+            return self._json(e.code, error_body(e.code, msg))
         except OSError as e:
             return self._json(502, error_body(502, f"{provider.label} injoignable : {e}"))
         with resp:
@@ -537,19 +558,29 @@ class Handler(BaseHTTPRequestHandler):
         check_alerts(provider, session)
 
 
-def _upstream_message(err):
+def _upstream_raw(err):
+    """Corps brut d'une erreur amont (texte, vide si illisible)."""
     try:
-        raw = err.read().decode("utf-8", "replace")
-    except OSError:
-        raw = ""
+        return err.read().decode("utf-8", "replace")
+    except (OSError, AttributeError):
+        return ""
+
+
+def _upstream_message(err):
+    raw = _upstream_raw(err)
+    return _message_of(raw) or str(err)
+
+
+def _message_of(raw):
+    """Message d'erreur d'un corps amont (JSON OpenAI ou texte)."""
     try:
         data = json.loads(raw)
         msg = data.get("error") or data.get("message") or raw
         if isinstance(msg, dict):
             msg = msg.get("message") or json.dumps(msg)
         return msg
-    except ValueError:
-        return raw or str(err)
+    except (ValueError, AttributeError):
+        return raw
 
 
 # --------------------------------------------------------------------------

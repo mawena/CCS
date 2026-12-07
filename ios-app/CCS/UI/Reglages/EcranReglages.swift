@@ -66,6 +66,7 @@ struct EcranReglages: View {
             } else {
                 Section { Chargement(texte: "Chargement des réglages…") }
             }
+            GroupeLiensPartage(demandes: demandes)
             GroupeAppareils(demandes: demandes)
         }
         .navigationTitle("Réglages")
@@ -289,6 +290,80 @@ private struct GroupeTelephone: View {
                 lien = nil
                 recharger()
             }
+        }
+    }
+}
+
+/**
+ * Liens publics de partage encore valides (`share.list`, phase 78) : titre, expiration, copie et
+ * révocation (`share.revoke`, après confirmation).
+ */
+@MainActor
+private struct GroupeLiensPartage: View {
+    @Environment(ModeleAppli.self) private var modele
+    let demandes: Demandes
+
+    @State private var liste: [LienPartage]? = nil
+    @State private var erreur: String? = nil
+
+    var body: some View {
+        Section {
+            if let e = erreur { Text(e).font(.caption).foregroundStyle(.secondary) }
+            if let l = liste {
+                if l.isEmpty {
+                    Text("Aucun lien actif.").foregroundStyle(.secondary)
+                }
+                ForEach(l) { lien in
+                    HStack {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(LiensPartage.titre(lien)).font(.subheadline.weight(.semibold)).lineLimit(2)
+                            Text(LiensPartage.expiration(lien.expires)).font(.caption).foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                        Button {
+                            UIPasteboard.general.string = lien.url
+                            modele.avis.dire("Lien copié.")
+                        } label: {
+                            Image(systemName: "doc.on.doc")
+                        }
+                        .buttonStyle(.borderless)
+                        .accessibilityLabel("Copier")
+                        Button("Révoquer", role: .destructive) { revoquer(lien) }.buttonStyle(.borderless)
+                    }
+                }
+            } else if erreur == nil {
+                Chargement()
+            }
+        } header: {
+            Text("Liens de partage")
+        } footer: {
+            Text("Liens publics vers une conversation, créés par « Partager un lien ». Un lien révoqué cesse aussitôt de marcher.")
+        }
+        .task(id: modele.identifiants?.utilisateur ?? "") { await charger() }
+    }
+
+    private func charger() async {
+        do {
+            let r = try await modele.client.appeler("share.list", [:], en: ListeLiens.self)
+            liste = LiensPartage.actifs(r.shares)
+            erreur = nil
+        } catch {
+            erreur = "Liste indisponible : \(texteErreur(error))"
+        }
+    }
+
+    private func revoquer(_ l: LienPartage) {
+        Task { @MainActor in
+            guard await demandes.confirmer("Révoquer ce lien ?",
+                                           "« \(LiensPartage.titre(l)) » ne sera plus lisible par ce lien.",
+                                           "Révoquer", danger: true) else { return }
+            do {
+                let r = try await modele.client.appeler("share.revoke", ["token": .chaine(l.token)], en: LienRevoque.self)
+                modele.avis.dire(r.revoked ? "Lien révoqué." : "Ce lien n'existe plus.")
+            } catch {
+                modele.avis.dire(texteErreur(error))
+            }
+            await charger()
         }
     }
 }

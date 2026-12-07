@@ -4,6 +4,8 @@ import SwiftUI
  * « Nouvelle session » (`sessions-new.js`) : dossier (récents, projets connus, dépôts git du disque,
  * chemin tapé), compte (conseillé pour ce dossier ; une bascule globale si on en choisit un autre),
  * modèle et droits. Ouvre le chat (`chat.open`) et rend sa réponse.
+ * Avec `depuisModele`, propose aussi en tête les modèles de chat du serveur (« Depuis un modèle »,
+ * phase 75) et rend la réponse de `templates.start`.
  */
 @MainActor
 struct FeuilleNouvelleSession: View {
@@ -11,6 +13,7 @@ struct FeuilleNouvelleSession: View {
     @Environment(\.dismiss) private var fermer
     let connus: [String]
     var initial: String = ""
+    var depuisModele: ((GabaritLance) -> Void)? = nil
     let ouvert: (ChatOuvert, String) -> Void
 
     @State private var dossier = ""
@@ -27,12 +30,16 @@ struct FeuilleNouvelleSession: View {
     @State private var occupe = false
     @State private var recents: [String] = []
     @State private var pret = false
+    @State private var gabarits: [GabaritChat] = []
 
     private static let montres = 30
 
     var body: some View {
         NavigationStack {
             Form {
+                if let surLance = depuisModele, !gabarits.isEmpty {
+                    SectionGabarits(gabarits: gabarits, lance: surLance)
+                }
                 Section("Dossier") {
                     TextField("~/Repo/projet", text: $dossier)
                         .textInputAutocapitalization(.never)
@@ -120,6 +127,9 @@ struct FeuilleNouvelleSession: View {
                 dossier = initial
                 recents = Prefs.recents()
             }
+        }
+        .task {
+            if depuisModele != nil { gabarits = await SectionGabarits.charger(modele.client) }
         }
         .task {
             if let e = try? await modele.client.appeler("accounts.state", en: EtatComptes.self) { home = e.home }

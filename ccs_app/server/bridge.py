@@ -34,7 +34,7 @@ import time
 from datetime import datetime, timezone
 
 from .. import __version__, account_colors, claude_install, core, daemon, pause, settings
-from . import protocol, rpc
+from . import protocol, rpc, shares
 
 log = logging.getLogger("ccs.bridge")
 
@@ -81,6 +81,7 @@ class Bridge:
         self.socket_path = None      # socket écouté (nom du fichier des chats ouverts)
         self.preparing = False       # `serve` : le démarrage (`prepare_hooks`) est en cours
         self._handlers = {}
+        self._share_handlers = {}    # ouverts à une connexion de partage (`hello` restreint)
         self._stop = asyncio.Event()
         self.add_handlers({
             "accounts.state": self.accounts_state,
@@ -97,11 +98,31 @@ class Bridge:
     def add_handlers(self, handlers):
         self._handlers.update(handlers)
 
+    def add_share_handlers(self, handlers):
+        """Méthodes servies sans `ok` : chacune vérifie elle-même `conn.peer["share"]`."""
+        self._share_handlers.update(handlers)
+
     def handlers(self):
         out = {"hello": self.hello}
         for name, fn in self._handlers.items():
             out[name] = self._guarded(fn)
+        out.update(self._share_handlers)
         return out
+
+    def _share_hello(self, conn, params):
+        """`hello` d'une page de partage : n'ouvre que `share.render` pour cette conversation."""
+        share, t = params.get("share"), params.get("ticket")
+        if (self.local or self.key is None or not isinstance(share, dict) or not isinstance(t, str)
+                or not isinstance(share.get("hash"), str) or not isinstance(share.get("conversation"), str)
+                or not isinstance(share.get("expires"), int) or isinstance(share.get("expires"), bool)):
+            raise rpc.RpcError("refuse", "Ticket manquant.")
+        msg = shares.ticket_message(share["hash"], share["conversation"], share["expires"])
+        expected = hmac.new(self.key, msg, hashlib.sha256).hexdigest()
+        if not hmac.compare_digest(expected, t) or share["expires"] <= self.clock():
+            log.warning("ticket de partage refusé")
+            raise rpc.RpcError("refuse", "Ticket invalide.")
+        conn.peer["share"] = {"conversation": share["conversation"], "expires": share["expires"]}
+        return {"user": self.user, "share": True}
 
     def _guarded(self, fn):
         async def handler(conn, params):
@@ -114,6 +135,8 @@ class Bridge:
         return handler
 
     async def hello(self, conn, params):
+        if "share" in params:
+            return self._share_hello(conn, params)
         if not self.local:
             t, h = params.get("ticket"), params.get("session_hash")
             if not isinstance(t, str) or not isinstance(h, str) or self.key is None:
@@ -131,7 +154,8 @@ class Bridge:
     def keeps_local(method):
         """Sur une connexion relayée vers une autre machine, ce qui reste traité ici (noms déjà
         ramenés aux nouveaux par `protocol.normalize`)."""
-        return method == "hello" or method.startswith(("machines.", "network.", "jarvis.", "audio.", "input."))
+        return method == "hello" or method.startswith(("machines.", "network.", "jarvis.", "audio.", "input.",
+                                                           "templates."))
 
     def _on_connect(self, conn):
         self.clients.add(conn)
@@ -371,9 +395,9 @@ def build(user, key, local=False, chat=None, **kwargs):
     """Pont complet, tel que le lance `ccs bridge` : comptes et réglages, chats, données
     (projets, fichiers, feuille de route, tâches, analyse) et terminaux. `chat` : options du
     moteur de chat (`claude`, `environ`), pour le banc d'essai."""
-    from . import (bridge_admin, bridge_audio, bridge_chat, bridge_data, bridge_export, bridge_files, bridge_git, bridge_input,
-                   bridge_jarvis, bridge_machines, bridge_market, bridge_network, bridge_office, bridge_pilot, bridge_root,
-                   bridge_term, bridge_work)
+    from . import (bridge_admin, bridge_audio, bridge_chat, bridge_data, bridge_export, bridge_fallback, bridge_files,
+                   bridge_git, bridge_input, bridge_jarvis, bridge_machines, bridge_market, bridge_network, bridge_office, bridge_pilot, bridge_root,
+                   bridge_share, bridge_templates, bridge_term, bridge_work)
     b = Bridge(user, key, local=local, **kwargs)
     b.hubs = {"chat": bridge_chat.ChatHub(b, **(chat or {})), "data": bridge_data.DataApi(b),
               "term": bridge_term.TermHub(b), "work": bridge_work.WorkApi(b),
@@ -386,4 +410,7 @@ def build(user, key, local=False, chat=None, **kwargs):
     b.hubs["pilot"] = bridge_pilot.PilotApi(b, b.hubs["machines"], b.hubs["chat"])
     b.hubs["market"] = bridge_market.MarketApi(b)        # dossier du chat Market (phase 45)
     b.hubs["export"] = bridge_export.ExportApi(b)        # export Markdown et PDF (phase 72)
+    b.hubs["fallback"] = bridge_fallback.FallbackApi(b)  # secours quand Claude est plein (phase 73)
+    b.hubs["share"] = bridge_share.ShareApi(b)           # lien de partage en lecture seule (phase 78)
+    b.hubs["templates"] = bridge_templates.TemplatesApi(b)  # modèles de chat (phase 75)
     return b

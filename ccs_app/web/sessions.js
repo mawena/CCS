@@ -401,6 +401,9 @@ export function mountSessions(root, api, ctx = {}) {
       known, initial,
       onOpen: (cwd, options) => openChat(c, cwd, null, options, text),
       onTerm: (cwd) => openTerm(c, cwd),
+      machine: m,
+      // modèle lancé par le serveur (templates.start) : machine "" = le serveur
+      onTemplate: (r) => addTab(ensureConn(r.machine), r.chat_id, r.cwd, base(r.cwd), null, null, { state: "starting" }),
     });
   }
 

@@ -25,6 +25,9 @@ def bridge_methods():
     names = set()
     for p in SERVER.glob("bridge*.py"):
         names |= set(re.findall(r'"([a-z_]+\.[a-z_]+)":', p.read_text(encoding="utf-8")))
+    # liens de partage : traités par le serveur web (ccs-auth), pas par le pont
+    web_py = (SERVER / "web.py").read_text(encoding="utf-8")
+    names |= set(re.findall(r'"(share\.[a-z_]+)"', web_py.split("SHARE_METHODS = ")[1].split("\n")[0]))
     return names
 
 
@@ -332,3 +335,39 @@ await settle(20);
 out = { opened, asked: calls.includes("market.workspace") };
 """)
         self.assertEqual(out, {"opened": "/ws/market", "asked": True})
+
+
+@unittest.skipUnless(NODE, "node absent")
+class ShareConversationWebTest(unittest.TestCase):
+    def test_share_sheet_creates_link_and_copies(self):
+        """« Partager » : durée choisie (7 jours = 168 h), share.create sur le journal, erreur du pont
+        affichée dans la feuille, puis lien affiché, copié, et date d'expiration lisible."""
+        out = run_dom("""
+const calls = [];
+let fail = true;
+const api = { call: async (m, p) => { calls.push([m, p]);
+  if (fail) { fail = false; throw new Error("Partage refusé depuis une autre machine."); }
+  return { token: "abc", url: "https://ccs.exemple/p/abc", expires: 1800000000 }; } };
+const { shareConversation } = await import("./sessions-conv.js");
+shareConversation(api, "/j/conv.jsonl", "Ma conversation");
+await settle();
+const btn = (t) => [...document.querySelectorAll("dialog.sheet button")].find((b) => b.textContent === t);
+const durations = [...document.querySelectorAll("dialog.sheet .theme-choice button")].map((b) => b.textContent);
+btn("7 jours").click();
+btn("Créer le lien").click();
+await settle();
+const error = document.querySelector("dialog.sheet .form-error")?.textContent;
+btn("Créer le lien").click();
+await settle();
+const url = document.querySelector("dialog.sheet input.share-url")?.getAttribute("value");
+const expiry = [...document.querySelectorAll("dialog.sheet p")].map((p) => p.textContent).find((t) => t.startsWith("Expire le"));
+btn("Copier").click();
+await settle();
+out = { durations, error, url, expiry: !!expiry, copied: navigator.clipboard.text, calls };
+""")
+        self.assertEqual(out["durations"], ["1 h", "24 h", "7 jours", "30 jours"])
+        self.assertIn("autre machine", out["error"])
+        self.assertEqual(out["url"], "https://ccs.exemple/p/abc")
+        self.assertTrue(out["expiry"])
+        self.assertEqual(out["copied"], "https://ccs.exemple/p/abc")
+        self.assertEqual(out["calls"], [["share.create", {"conversation": "/j/conv.jsonl", "hours": 168}]] * 2)

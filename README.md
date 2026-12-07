@@ -167,6 +167,13 @@ En haut de l'onglet **Analyse**, et dans le terminal :
   projets et, à partir de 3 mois d'activité, la tendance sur 3 à 6 mois. Une
   notification le résume le 1er du mois ; la carte **Rapport mensuel** de
   l'onglet Analyse laisse choisir le mois.
+- **Compte rendu du matin par mail** (`ccs morning`) : chaque matin, un résumé de
+  la nuit envoyé de `claude@mawena.cloud` (par l'outil `mailcow envoyer`) : chats
+  actifs, chats qui attendent une réponse ou une permission, tâches lancées ou
+  finies, travaux distants, échecs, coût de la nuit et premiers projets. Désactivé
+  par défaut (`morning_report.enabled`) ; `ccs morning --dry-run` l'affiche sans
+  l'envoyer, `--to ADRESSE` change le destinataire. Rattrapé jusqu'à 6 h après
+  l'heure prévue si le service ne tournait pas, nouvel essai 30 min après un échec.
 
 Tout se règle dans **Réglages → Conseils** (conseil de modèle et son seuil,
 bilan, jour et heure du bilan, rapport mensuel et son heure) et **Réglages → Conseiller de formule**
@@ -247,6 +254,17 @@ avec une sauvegarde ; une ligne d'état que tu aurais déjà n'est jamais rempla
   `limit_resume` de `settings.json` :
   `{"enabled": true, "outside": "notify"}` (`"resume"` pour la relance en
   arrière-plan, `"fallback": "api"` pour continuer sur l'API Anthropic, voir plus bas).
+- **la relance d'un chat bloqué** : un chat (web, Android, iPhone, TUI) en plein
+  tour qui ne bouge plus depuis 15 min (aucune ligne de Claude, aucun événement)
+  te vaut un avis (notification et note dans le fil), puis un second avis s'il
+  est toujours bloqué une période plus tard. Ne comptent pas : un chat qui
+  attend une permission ou ta réponse, ni un chat en pause de quota (c'est
+  `limit_resume` qui s'en charge). Avec `"action": "nudge"`, CCS envoie aussi
+  « Continue. » comme un message normal, une seule fois par blocage. Clé
+  `stuck_chat` de `settings.json` :
+  `{"enabled": true, "minutes": 15, "action": "notify"}` (`minutes` de 1 à 1440,
+  `action` : `"notify"` ou `"nudge"` ; une valeur invalide reprend le défaut).
+  Les onglets du terminal ne sont pas surveillés.
 
 `ccs integration off` retire tout ce que CCS a ajouté, et seulement cela.
 
@@ -508,6 +526,28 @@ ou `ccs title <identifiant> <titre>` donne un titre à une conversation, comme
 `/rename` dans Claude Code : le titre est enregistré dans la conversation et
 s'affiche partout, VS Code compris.
 
+## Partager une conversation (lecture seule)
+
+Dans la version web, « Partager » (en-tête du chat, menu ⋯ ou clic droit sur une conversation)
+crée un lien `https://<serveur>/partage/<jeton>` valable 1 h, 24 h, 7 jours ou 30 jours, copié
+dans le presse-papiers. Qui a le lien lit la conversation sans se connecter : messages seulement,
+sans les outils, les chemins ni aucun accès au pont ; la page n'est ni indexée ni gardée en cache.
+Réglages → « Liens de partage » liste les liens actifs ; « Révoquer » coupe un lien aussitôt.
+Un lien expiré, révoqué ou inconnu renvoie une simple page 404.
+
+## Modèles de chat
+
+Dans la version web, la feuille « Nouvelle session » garde ses choix comme modèle :
+**Enregistrer comme modèle** reprend le dossier, la machine, le compte, le fournisseur, le
+modèle, l'effort et les droits, et demande un nom et un message de départ (facultatif). La liste
+**Depuis un modèle**, en haut de la même feuille, ouvre le chat d'un clic et lui envoie le message
+de départ. Les applis Android et iPhone proposent la même liste **Depuis un modèle** dans leur
+feuille « Nouvelle session » (le crayon retouche le premier message avant de lancer ; un chat
+lancé sur une autre machine la fait piloter avant de s'ouvrir), sans édition des modèles.
+**Réglages > Modèles de chat** (web) sert à les renommer ou les supprimer. Les modèles sont
+gardés sur le serveur (`~/.local/state/ccs/modeles-chat.json`), communs à tous les appareils ;
+les applis y accèdent par les méthodes `templates.*` du pont (voir `docs/interfaces.md`).
+
 ## Historique des conversations
 
 L'onglet **Sessions** (« Tous les projets » pour tout voir) et `ccs conversations` listent
@@ -699,6 +739,25 @@ atteint la limite et qu'aucun compte Claude n'est libre, CCS la passe d'office s
 clé est enregistrée) et la relance ; dès qu'un compte à session se libère (contrôle chaque minute),
 elle revient dessus. Sans clé, CCS attend la levée de la limite comme avant.
 
+### Secours gratuit quand l'abonnement est plein
+
+Avant l'API payante, CCS essaie des IA gratuites, dans l'ordre de `limit_resume.fallback_chain`
+(défaut `["openrouter-free", "groq", "gemini", "api"]`) ; seuls les maillons dont la clé est
+enregistrée comptent :
+
+```
+ccs provider key openrouter-free   # ou groq, gemini (clés gratuites, ~/.config/<nom>/cle)
+ccs provider chain                 # état de chaque maillon : prêt, épuisé jusqu'à…, sans clé
+```
+
+Quand le quota gratuit d'un maillon est épuisé (erreur 429 du service), il est noté jusqu'à son
+renouvellement (`~/.local/state/ccs/free_quota.json`) et la conversation est relancée sur le maillon
+suivant ; le message indique « gratuit » ou « facturé à l'usage ». Dès qu'un compte Claude se libère,
+la conversation revient sur l'abonnement, quel que soit le maillon. Groq gratuit limite une requête
+à 8 000 jetons par minute : une conversation plus longue le fait sauter pour la journée.
+Ancien réglage `"fallback": "api"` toujours accepté. Dans le web, **Réglages > Secours quand Claude
+est plein** règle la même chaîne (ordre, état, « Remettre à prêt », clé d'une IA gratuite).
+
 ## Raccourcis clavier
 
 Des raccourcis **globaux**, qui marchent même application fermée, tous
@@ -852,6 +911,11 @@ mêmes fonctions que le bureau :
 - **Git** : état, diff, indexation par fichier et par bloc, commit (amend), derniers commits,
   fetch, pull et push (le push forcé demande confirmation).
 - **Analyse** sur 24 heures, 7, 30 ou 90 jours, avec les **gros consommateurs**.
+- **Dépenses par projet et par jour** (onglet Analyse) : barres empilées, une couleur par projet
+  (les six plus chers, le reste en « Autres »), bascule **Abonnement** (ce que les réponses
+  auraient coûté au tarif de l'API) / **API** (dépenses réelles des fournisseurs passés par le
+  proxy, Venice…, rattachées au projet par la session), légende et total ; méthode
+  `costs.by_project_day` du pont.
 - **Ordre des sessions** : tri de « En cours » et des onglets (ordre manuel, activité récente,
   nom, projet, état), glisser-déposer, « Monter » / « Descendre ».
 - **Réglages** : les réglages du bureau, le **téléphone** (ntfy, QR code, essai, « Montrer la
@@ -1337,6 +1401,12 @@ chat, des raccourcis d'appli et un **widget d'écran d'accueil** (avancement des
 cours, barres de la tâche et du travail global). Connexion par appairage (mot de passe + code) ou par Portier,
 puis jeton d'appareil gardé chiffré, révocable dans Réglages → Appareils.
 
+Dans les deux applis mobiles : **recherche dans toutes les conversations** (bouton de l'écran
+Sessions, filtre par projet et par date, extraits surlignés), **dépenses par projet et par jour**
+dans Analyse (barres empilées, bascule Abonnement / API, totaux par projet) et **lien de partage
+en lecture seule** d'une conversation (menu de la conversation, 1 h, 24 h ou 7 jours, feuille de
+partage du système ; liste et révocation dans Réglages → Liens de partage).
+
 L'APK est joint à chaque release GitHub (`ccs-<version>.apk`). Pour le construire (SDK Android
 sur `lp-work`) : voir [android-app/README.md](android-app/README.md). Il est signé avec la clé
 de débogage de `lp-work` : construire toujours là pour installer les mises à jour par-dessus.
@@ -1485,6 +1555,7 @@ make deb                  # construit dist/ccs_<version>_all.deb
 | `ccs advisor` | Conseiller de formule : combinaison conseillée, raisonnement, équivalent API |
 | `ccs week [--previous N]` | Bilan de la semaine (`--previous N` : N semaines plus tôt) |
 | `ccs month [--previous N]` | Rapport mensuel (dernier mois terminé par défaut ; `--previous N` : N mois plus tôt, 0 à 120) |
+| `ccs morning [--dry-run] [--to ADRESSE]` | Compte rendu de la nuit par mail (`--dry-run` : l'afficher sans l'envoyer ; ancien nom `ccs matin`) |
 | `ccs best-time [--duration 3h] [--within 24h]` | Meilleur moment pour une grosse tâche (durée 1 à 10 h, horizon 1 à 72 h) |
 | `ccs quiet [1h\|4h\|demain\|off\|reprendre\|status]` | Ne pas déranger : silence temporaire des notifications (`status` par défaut) |
 | `ccs update [--check]` | Installe la dernière version de CCS (ou seulement la vérifie) |
@@ -1528,7 +1599,10 @@ prévue `weekly_forecast` / `weekly_forecast_days`, rappel d'attente
 `monthly_report_hour`, ne pas déranger `quiet` : `enabled`, `start`, `end`,
 `days`, `allow_waiting`…), conseiller de formule (`advisor` : semaines analysées,
 marge, tarifs, formule d'un profil), orchestrateur et plage horaire
-(`orchestrator`), warm-up (`warmup`), nouvelles versions (`updates.enabled`).
+(`orchestrator`), warm-up (`warmup`), nouvelles versions (`updates.enabled`),
+compte rendu du matin (`morning_report` : `enabled`, heure d'envoi `time` « HH:MM »,
+début de la nuit `night_start`, destinataire `to` (plusieurs adresses séparées par
+des virgules), expéditeur `from`).
 Depuis la 0.8.0 : file de tâches (`tasks` : `enabled`, plage de la nuit `night.start` /
 `night.end`, `max_attempts`), téléphone (`phone` : `enabled`, `server`, `topic`,
 `events`, `show_content` : « Montrer la commande » dans la notification d'autorisation, faux par défaut ;

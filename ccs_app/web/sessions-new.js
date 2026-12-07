@@ -4,8 +4,11 @@
 // le bureau. Le compte demande une bascule globale (accounts.switch) avant l'ouverture, comme le
 // bureau ; la feuille le dit. L'option « Market » ouvre la session dans le dossier du chat Market
 // (market.workspace : CLAUDE.md et droits des outils du marché) au lieu d'un projet.
+// Modèles de chat (phase 75, chat-templates.js) : liste « Depuis un modèle » en haut de la feuille
+// et bouton « Enregistrer comme modèle » qui reprend les choix du formulaire.
 import { clear, el, errorState, loading } from "./dom.js";
 import { sheet } from "./sessions-conv.js";
+import { saveTemplate, templatePicker } from "./chat-templates.js";
 
 const RECENT_KEY = "ccs-recent-folders";
 const DEFAULT = [["", "Par défaut"]];       // en attendant le pont
@@ -26,7 +29,8 @@ const short = (p, home) => (home && p.startsWith(`${home}/`) ? `~${p.slice(home.
 const options = (select, list) => clear(select).append(...list.map(([v, t]) => el("option", { value: v }, t)));
 
 // known : dossiers de projets connus [{ path, name }] ; onOpen(cwd, { model, effort, rights, provider }) ; onTerm(cwd).
-export function newSession(api, { known = [], initial = "", onOpen, onTerm }) {
+// machine : machine où s'ouvre la session ("" : le serveur) ; onTemplate(réponse de templates.start).
+export function newSession(api, { known = [], initial = "", onOpen, onTerm, machine = "", onTemplate = null }) {
   const folder = el("input", { type: "text", value: initial, placeholder: "~/Repo/projet", "aria-label": "Dossier de la session",
     autocapitalize: "off", autocomplete: "off", spellcheck: "false", enterkeyhint: "go" });
   const hint = el("p", { class: "subtle account-hint" });
@@ -162,9 +166,21 @@ export function newSession(api, { known = [], initial = "", onOpen, onTerm }) {
   };
   const term = el("button", { type: "button", onclick: () => { const p = folder.value.trim(); if (!p) { msg.textContent = "Choisis ou tape un dossier."; return; } rememberFolder(p); close(); onTerm(p); } }, "Terminal");
   const go = el("button", { type: "button", class: "primary", onclick: open }, "Ouvrir un chat");
+  // modèle : les choix du formulaire tels qu'ils seraient envoyés à l'ouverture
+  const keepBtn = el("button", { type: "button", class: "flat", onclick: async () => {
+    let path = folder.value.trim();
+    if (market.checked) {
+      try { path = (await api.call("market.workspace")).cwd; } catch (e) { msg.textContent = e.message; return; }
+    }
+    if (!path) { msg.textContent = "Choisis ou tape un dossier."; folder.focus(); return; }
+    const chosen = provider.value && provider.value !== "claude" ? provider.value : "";
+    saveTemplate(api, { cwd: path, machine, account: account.value && account.value !== active ? account.value : "",
+      options: { model: model.value || "", effort: chosen ? "" : effort.value || "", rights: rights.value || form.default_rights, provider: chosen } });
+  } }, "Enregistrer comme modèle");
+  const fromTemplate = onTemplate ? templatePicker(api, (r) => { close(); onTemplate(r); }) : null;
   const sheetForm = el("form", { class: "new-sheet", onsubmit: (e) => { e.preventDefault(); open(); } },
-    marketBox, folderBox, picker, accountBox, providerBox,
-    el("div", { class: "two" }, el("label", {}, "Modèle", model), effortBox), el("label", {}, "Droits", rights), danger, msg);
+    fromTemplate, marketBox, folderBox, picker, accountBox, providerBox,
+    el("div", { class: "two" }, el("label", {}, "Modèle", model), effortBox), el("label", {}, "Droits", rights), danger, keepBtn, msg);
   const { close } = sheet("Nouvelle session", sheetForm, [el("button", { type: "button", class: "flat", onclick: () => close() }, "Annuler"), term, go]);
 
   renderPicker();

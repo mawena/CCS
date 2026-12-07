@@ -61,6 +61,13 @@ struct EcranSessions: View {
             }
             ToolbarItem(placement: .primaryAction) {
                 Button {
+                    naviguer(.recherche)
+                } label: {
+                    Label("Chercher dans les conversations", systemImage: "text.magnifyingglass")
+                }
+            }
+            ToolbarItem(placement: .primaryAction) {
+                Button {
                     nouvelleDans = ""
                     nouvelle = true
                 } label: {
@@ -100,7 +107,8 @@ struct EcranSessions: View {
         .actionsConversation(actions) { Task { await charger() } }
         .demandes(demandes)
         .sheet(isPresented: $nouvelle) {
-            FeuilleNouvelleSession(connus: (liste?.projets ?? []).filter { $0.exists }.compactMap { $0.cwd }, initial: nouvelleDans) { r, chemin in
+            FeuilleNouvelleSession(connus: (liste?.projets ?? []).filter { $0.exists }.compactMap { $0.cwd }, initial: nouvelleDans,
+                                   depuisModele: { r in lanceDepuisModele(r) }) { r, chemin in
                 nouvelle = false
                 Task { await chargerChats() }
                 let cwd = r.cwd.isEmpty ? chemin : r.cwd
@@ -283,6 +291,24 @@ struct EcranSessions: View {
             if convs.count > montresConvs {
                 Button("Voir plus de conversations (\(convs.count - montresConvs))") { montresConvs += 60 }
             }
+        }
+    }
+
+    /**
+     * Chat lancé par un modèle (`templates.start`) : il s'ouvre comme un nouveau chat ; s'il tourne
+     * sur une autre machine que celle pilotée (ou sur ce serveur alors qu'on en pilote une autre),
+     * cette machine devient d'abord la machine pilotée.
+     */
+    private func lanceDepuisModele(_ r: GabaritLance) {
+        nouvelle = false
+        let dest = DestChat(cwd: r.cwd, titre: Format.base(r.cwd), chatId: r.chatId)
+        let cible = r.machineCible
+        if cible == client.machine {
+            Task { await chargerChats() }
+            naviguer(.chat(dest))
+        } else {
+            let nom = cible.isEmpty ? CcsClient.ceServeur : (modele.machines.first { $0.id == cible }?.name ?? cible)
+            modele.ouvrirSurMachine(cible, nom: nom, dest)
         }
     }
 

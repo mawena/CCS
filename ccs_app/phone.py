@@ -136,7 +136,7 @@ def event_of(alert):
     """Événement du téléphone d'une alerte, ou None (rien à envoyer : fin de session,
     seuils, conseils, bilans, budgets…). D'après la clé, comme `quiet.kind`."""
     prefix = str(alert.key).split(":", 1)[0]
-    if prefix in ("attente", "rappel", "fin"):   # fin : un chat a fini de répondre
+    if prefix in ("attente", "rappel", "fin", "bloque"):   # fin : un chat a fini de répondre ; bloque : chat bloqué
         return "waiting"
     if prefix in ("tache", "task"):
         return "task"

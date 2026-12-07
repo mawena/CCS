@@ -58,6 +58,10 @@ import com.mawena.ccs.reseau.Acces
 import com.mawena.ccs.reseau.CanalTelephone
 import com.mawena.ccs.reseau.EssaiTelephone
 import com.mawena.ccs.reseau.EtatConnexion
+import com.mawena.ccs.reseau.LienRevoque
+import com.mawena.ccs.reseau.LiensPartage
+import com.mawena.ccs.reseau.ListeLiens
+import com.mawena.ccs.reseau.RpcException
 import com.mawena.ccs.reseau.QrTelephone
 import com.mawena.ccs.reseau.Reglages
 import com.mawena.ccs.reseau.Revocation
@@ -175,6 +179,7 @@ fun EcranReglages(modele: ModeleAppli, retour: () -> Unit) {
                     }
                 }
             }
+            item { GroupeLiensPartage(modele, demandes) }
             item { GroupeAppareils(modele, demandes) }
         }
     }
@@ -479,6 +484,66 @@ private fun GroupeAppareils(modele: ModeleAppli, demandes: Demandes) {
                             Revocation.Faite -> { avis.dire("Accès révoqué."); charger() }
                             is Revocation.Refusee -> avis.dire(r.message)
                         }
+                    }
+                }) { Text("Révoquer", color = MaterialTheme.colorScheme.error) }
+            }
+        }
+    }
+}
+
+/** Liens publics de partage encore actifs (`share.list`, phase 78) : copier ou révoquer. */
+@Composable
+private fun GroupeLiensPartage(modele: ModeleAppli, demandes: Demandes) {
+    val client = modele.depot.client
+    val avis = LocalAvis.current
+    val portee = rememberCoroutineScope()
+    val contexte = LocalContext.current
+    var liste by remember { mutableStateOf<List<com.mawena.ccs.reseau.LienPartage>?>(null) }
+    var erreur by remember { mutableStateOf<String?>(null) }
+
+    suspend fun charger() {
+        try {
+            liste = LiensPartage.actifs(client.appeler("share.list", ListeLiens.serializer(), buildJsonObject { }).shares)
+            erreur = null
+        } catch (e: Exception) {
+            erreur = "Liste indisponible : ${e.texte()}"
+        }
+    }
+    LaunchedEffect(Unit) { charger() }
+
+    Groupe("Liens de partage", "Conversations partagées en lecture seule (menu d'une conversation, « Partager un lien »).") {
+        erreur?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        val l = liste
+        if (l == null && erreur == null) Chargement()
+        if (l != null && l.isEmpty()) {
+            Text("Aucun lien actif.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        l?.forEach { lien ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(LiensPartage.titre(lien), fontWeight = FontWeight.SemiBold, maxLines = 1)
+                    Text(
+                        LiensPartage.expiration(lien.expires),
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                TextButton(onClick = {
+                    val presse = contexte.getSystemService(ClipboardManager::class.java)
+                    presse?.setPrimaryClip(ClipData.newPlainText("Lien CCS", lien.url))
+                    avis.dire("Lien copié.")
+                }) { Text("Copier") }
+                TextButton(onClick = {
+                    portee.launch {
+                        if (!demandes.confirmer("Révoquer ce lien ?", "Le lien cessera aussitôt de fonctionner pour qui l'a reçu.", "Révoquer", danger = true)) return@launch
+                        try {
+                            val r = client.appeler("share.revoke", LienRevoque.serializer(), buildJsonObject { put("token", lien.token) })
+                            avis.dire(if (r.revoked) "Lien révoqué." else "Ce lien n'existe plus.")
+                        } catch (e: RpcException) {
+                            avis.dire(e.texte())
+                        } catch (e: Exception) {
+                            avis.dire("Révocation impossible : ${e.texte()}")
+                        }
+                        charger()
                     }
                 }) { Text("Révoquer", color = MaterialTheme.colorScheme.error) }
             }

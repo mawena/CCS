@@ -3,6 +3,29 @@
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnage
 [SemVer](https://semver.org/lang/fr/).
 
+## [Non publié]
+
+## [1.38.0] — 2026-12-09
+
+### Ajouté
+
+- **Modèles de chat** (web) : « Enregistrer comme modèle » dans la feuille « Nouvelle session » (dossier, machine, compte, fournisseur, modèle, effort, droits, plus un nom et un message de départ), liste « Depuis un modèle » qui ouvre le chat d'un clic et envoie le message, section « Modèles de chat » des réglages (renommer, supprimer).
+- **Modèles de chat** (Android et iPhone) : liste « Depuis un modèle » en tête de la feuille « Nouvelle session » ; un appui lance le chat (sur sa machine, pilotée au besoin) et l'ouvre, le crayon permet de retoucher le premier message avant de lancer.
+- Pont : méthodes `templates.list`, `templates.save`, `templates.delete` et `templates.start` (traitées sur le serveur, modèles gardés dans `modeles-chat.json`).
+- **Relance d'un chat bloqué** (réglage `stuck_chat` : `enabled`, `minutes` 15, `action` `notify` ou `nudge`) : un chat en plein tour immobile depuis `minutes` minutes déclenche un avis (notification bureau et téléphone, note dans le fil), puis un second une période plus tard ; `nudge` envoie aussi « Continue. », une seule fois par blocage. Exclus : permission ou question en attente, pause de quota. Contrôle chaque minute dans la boucle du pont.
+- **Lien de partage en lecture seule** (version web) : bouton « Partager » dans le chat (durée 1 h, 24 h, 7 j ou 30 j, copie du lien), liste avec révocation dans Réglages → « Liens de partage ». Page publique `/partage/<jeton>` sans connexion : conversation rendue sans les outils ni chemins, en-têtes `noindex` et `no-store`, CSP stricte, 404 si le jeton est inconnu, expiré ou révoqué (comparaison en temps constant). Méthodes `share.create`, `share.list`, `share.revoke`. Cache `ccs-v54`.
+- **IA gratuites de secours** (serveur) : préréglages `openrouter-free` (modèles `:free`), `groq` et `gemini` (par le proxy OpenAI), marqués gratuits dans `ccs provider`.
+- **Chaîne de secours** `limit_resume.fallback_chain` (défaut : `openrouter-free`, `groq`, `gemini`, `api`) : quand l'abonnement est plein, la conversation passe sur le premier maillon prêt ; quota gratuit épuisé (429) → maillon noté épuisé jusqu'à son renouvellement et relance sur le suivant ; retour à l'abonnement depuis n'importe quel maillon. Message « gratuit » ou « facturé à l'usage ». L'ancien réglage `fallback` reste accepté.
+- `ccs provider chain` : état de chaque maillon (prêt, épuisé jusqu'à…, sans clé).
+- **Secours dans le web** : section « Secours quand Claude est plein » des réglages (ordre des maillons, état, ajout et retrait, « Remettre à prêt », clé d'une IA gratuite) ; badge « Secours : <nom> (gratuit / facturé) » dans la conversation.
+- Pont : méthodes `fallback.state`, `fallback.set`, `fallback.clear` et `fallback.key` ; champs `fallback` et `fallback_free` dans l'état des chats envoyé aux appareils.
+- **Dépenses par projet et par jour** (onglet Analyse du web) : graphique en barres empilées (SVG fait main, une couleur par projet), bascule abonnement (équivalent API des journaux Claude Code) / API (dépenses réelles du proxy, rattachées au projet par la session, sans double compte), légende et total.
+- **Bureau** : carte « Coûts par jour » dans l'onglet Analyse (barres empilées abonnement en équivalent API / API réelle, filtre par projet, totaux, infobulle par jour, sur 7 ou 30 jours) ; entrée « Partager… » du menu d'une conversation : lien en lecture seule (1 h, 1 jour, 7 jours ou 30 jours) créé par le serveur CCS appairé et copié dans le presse-papiers, liste des liens actifs avec copie et révocation.
+- Pont : méthode `costs.by_project_day` (`days` de 1 à 365, 7 par défaut).
+- **Compte rendu du matin par mail** (`ccs morning`, ancien nom `ccs matin`) : résumé de la nuit (chats actifs, chats en attente d'une réponse ou d'une permission, tâches lancées ou finies, travaux distants, échecs, coût) envoyé par `mailcow` de `claude@mawena.cloud` à `charles.gamligo@mawena.cloud`. `--dry-run` l'affiche sans l'envoyer, `--to` change le destinataire. Le service l'envoie chaque matin une fois par jour, rattrapé jusqu'à 6 h après l'heure prévue, nouvel essai 30 min après un échec.
+- Réglages `morning_report` : `enabled` (désactivé par défaut), `time` (07:00), `night_start` (20:00), `to`, `from` ; heure ou adresse invalide → valeur par défaut.
+- **Applis Android et iPhone** : recherche dans toutes les conversations (`conversations.search_all`, bouton de l'écran Sessions, filtre par projet envoyé en `cwd`, filtre par date aujourd'hui / 7 jours / 30 jours / tout, extraits surlignés, un appui ouvre la conversation) ; graphique des dépenses par projet et par jour dans Analyse (`costs.by_project_day`, barres empilées, six couleurs et « Autres », bascule abonnement / API, totaux par projet) ; lien de partage d'une conversation (menu de la conversation, durée 1 h, 24 h ou 7 jours, feuille de partage du système, copie) et liste avec révocation dans Réglages → Liens de partage (`share.list`, `share.revoke`, refus du serveur affichés). Tests JUnit et XCTest des modèles.
+
 ## [1.37.0] — 2026-12-08
 
 ### Ajouté

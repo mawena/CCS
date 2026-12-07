@@ -55,6 +55,7 @@ import com.mawena.ccs.reseau.ChatOuvert
 import com.mawena.ccs.reseau.CompteProjet
 import com.mawena.ccs.reseau.Depots
 import com.mawena.ccs.reseau.EtatComptes
+import com.mawena.ccs.reseau.GabaritLance
 import com.mawena.ccs.reseau.ProjetAjoute
 import com.mawena.ccs.reseau.ResultatBascule
 import kotlinx.coroutines.delay
@@ -91,7 +92,8 @@ fun Choix(
 /**
  * « Nouvelle session » (`sessions-new.js`) : dossier (récents, projets connus, dépôts git du disque,
  * chemin tapé), compte (conseillé pour ce dossier ; une bascule globale si on en choisit un autre),
- * modèle et droits. Ouvre le chat (`chat.open`) et rend sa réponse.
+ * modèle et droits. Ouvre le chat (`chat.open`) et rend sa réponse. Avec `depuisModele`, propose en
+ * tête les modèles de chat enregistrés (phase 75) et rend la réponse de `templates.start`.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -101,6 +103,7 @@ fun FeuilleNouvelleSession(
     initial: String = "",
     fermer: () -> Unit,
     ouvert: (ChatOuvert, String) -> Unit,
+    depuisModele: ((GabaritLance) -> Unit)? = null,
 ) {
     val client = modele.depot.client
     val portee = rememberCoroutineScope()
@@ -183,6 +186,7 @@ fun FeuilleNouvelleSession(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text("Nouvelle session", style = MaterialTheme.typography.titleLarge)
+            depuisModele?.let { surLance -> SectionGabarits(modele) { r, _ -> surLance(r) } }
             OutlinedTextField(
                 dossier, { dossier = it }, singleLine = true, label = { Text("Dossier") }, placeholder = { Text("~/Repo/projet") },
                 leadingIcon = { Icon(Icons.Filled.Folder, null) },

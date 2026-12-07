@@ -14,6 +14,7 @@ from unittest import mock
 import pyotp
 
 from ccs_app.server import auth, paths, rpc, totp
+from ccs_app.server.shares import ShareStore, ticket_message
 from ccs_app.server.tokens import TokenStore, session_hash
 
 PASSWORDS = {"alice": "mot-de-passe-alice", "bob": "mot-de-passe-bob", "root": "racine"}
@@ -293,6 +294,96 @@ class AdminTest(AuthTest):
             await self.svc.as_user({"session": session, "target": "root"})
         with self.assertRaises(rpc.RpcError):
             await self.svc.users({"session": "faux"})
+
+
+class ShareTest(AuthTest):
+    """Liens de partage en lecture seule (phase 78) : share_create, share_list, share_revoke,
+    share_open."""
+    for _name in [n for n in dir(AuthTest) if n.startswith("test")]:
+        locals()[_name] = None  # ne pas rejouer les tests hérités
+    del _name
+
+    CONV = "/home/alice/.claude/projects/-p/abc.jsonl"
+
+    def setUp(self):
+        super().setUp()
+        self.shares = ShareStore(Path(self.tmp) / "partages" / "shares.json", clock=self.clock)
+        self.svc = auth.AuthService(
+            self.svc.tokens, pam_check=self.svc.pam_check, allowed=self.svc.allowed,
+            spawn_bridge=self.svc.spawn_bridge, clock=self.clock, refuse_delay=0,
+            chown=lambda path, user: self.chowned.append((str(path), user)), shares=self.shares)
+
+    async def session(self):
+        return (await self.enrolled())["session"]
+
+    async def test_create_list_revoke(self):
+        s = await self.session()
+        r = await self.svc.share_create({"session": s, "conversation": self.CONV, "hours": 24,
+                                         "title": "Mon titre"})
+        self.assertEqual(set(r), {"token", "expires"})
+        self.assertEqual(r["expires"], int(NOW) + 24 * 3600)
+        items = (await self.svc.share_list({"session": s}))["shares"]
+        self.assertEqual(items, [{"token": r["token"], "conversation": self.CONV, "title": "Mon titre",
+                                  "created": int(NOW), "expires": r["expires"]}])
+        self.assertEqual(await self.svc.share_revoke({"session": s, "token": "faux"}), {"revoked": False})
+        self.assertEqual(await self.svc.share_revoke({"session": s, "token": r["token"]}), {"revoked": True})
+        self.assertEqual((await self.svc.share_list({"session": s}))["shares"], [])
+
+    async def test_create_refuses_bad_input_and_no_session(self):
+        s = await self.session()
+        for hours in (0, 721, "24", True, None, 1.5):
+            with self.assertRaises(rpc.RpcError) as cm:
+                await self.svc.share_create({"session": s, "conversation": self.CONV, "hours": hours})
+            self.assertEqual(cm.exception.code, "invalide", hours)
+        with self.assertRaises(rpc.RpcError):
+            await self.svc.share_create({"session": s, "conversation": "", "hours": 1})
+        for call in (self.svc.share_create, self.svc.share_list, self.svc.share_revoke):
+            with self.assertRaises(rpc.RpcError):
+                await call({"session": "faux", "conversation": self.CONV, "hours": 1, "token": "x"})
+        self.assertEqual(self.shares.list("alice"), [])
+
+    async def test_revoke_other_user_refused(self):
+        s = await self.session()
+        e = self.shares.create("bob", "/home/bob/c.jsonl", 2)
+        self.assertEqual(await self.svc.share_revoke({"session": s, "token": e["token"]}), {"revoked": False})
+        self.assertIsNotNone(self.shares.lookup(e["token"]))
+
+    async def test_open_invalid_token(self):
+        e = self.shares.create("alice", self.CONV, 1)
+        revoked = self.shares.create("alice", self.CONV, 1)
+        self.shares.revoke("alice", revoked["token"])
+        for bad in ({}, {"token": ""}, {"token": "inconnu"}, {"token": e["token"] + "x"},
+                    {"token": revoked["token"]}):
+            with self.assertRaises(rpc.RpcError) as cm:
+                await self.svc.share_open(bad)
+            self.assertEqual(cm.exception.code, "introuvable")
+        self.clock.t += 3600
+        with self.assertRaises(rpc.RpcError) as cm:
+            await self.svc.share_open({"token": e["token"]})
+        self.assertEqual(cm.exception.code, "introuvable")
+        self.assertEqual(self.spawned, [])
+
+    async def test_open_refused_when_user_no_longer_allowed(self):
+        e = self.shares.create("bob", "/home/bob/c.jsonl", 1)       # bob : hors du groupe
+        with self.assertRaises(rpc.RpcError) as cm:
+            await self.svc.share_open({"token": e["token"]})
+        self.assertEqual(cm.exception.code, "introuvable")
+
+    async def test_open_valid_gives_restricted_ticket(self):
+        e = self.shares.create("alice", self.CONV, 3)
+        r = await self.svc.share_open({"token": e["token"]})
+        h = session_hash(e["token"])
+        self.assertEqual(r["user"], "alice")
+        self.assertEqual(r["hash"], h)
+        self.assertEqual(r["conversation"], self.CONV)
+        self.assertEqual(r["expires"], int(NOW) + 3 * 3600)
+        self.assertNotIn("token", r)
+        key = paths.bridge_key("alice").read_bytes()
+        want = hmac.new(key, ticket_message(h, self.CONV, r["expires"]), hashlib.sha256).hexdigest()
+        self.assertEqual(r["ticket"], want)
+        # ce ticket n'est pas un ticket de session valide pour le pont
+        self.assertNotEqual(r["ticket"], hmac.new(key, h.encode(), hashlib.sha256).hexdigest())
+        self.assertEqual(self.spawned, ["alice"])
 
 
 if __name__ == "__main__":

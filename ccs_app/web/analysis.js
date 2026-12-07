@@ -1,5 +1,6 @@
 // Analyse : usage pondéré par projet, modèle, compte et heure, sur 1, 7, 30 ou 90 jours.
 import { clear, el, emptyState, errorState, loading } from "./dom.js";
+import { costsCard } from "./analysis-costs.js";
 
 const PERIODS = [[1, "24 heures"], [7, "7 jours"], [30, "30 jours"], [90, "90 jours"]];
 
@@ -38,6 +39,8 @@ export function mountAnalysis(root, api) {
     const mine = ++token;
     drawTabs();
     clear(body).append(loading("Lecture des journaux…"));
+    const costs = api.call("costs.by_project_day", { days });   // lancé en parallèle du rapport
+    costs.catch(() => {});                                       // carte jamais affichée : pas d'erreur non traitée
     let r;
     try { r = await api.call("analysis.report", { days }); } catch (e) {
       if (mine === token) clear(body).append(errorState(e.message, load));
@@ -47,7 +50,7 @@ export function mountAnalysis(root, api) {
     if (!r.responses) {
       const actions = days === 30 ? [] : [el("button", { class: "small", onclick: () => { days = 30; load(); } }, "Essayer 30 jours")];
       clear(body).append(el("div", { class: "card analysis-empty" },
-        emptyState("Aucune activité sur cette période.", ...actions)));
+        emptyState("Aucune activité sur cette période.", ...actions)), costsCard(costs));
       return;
     }
     const peak = Math.max(...r.by_hour, 1);
@@ -59,6 +62,7 @@ export function mountAnalysis(root, api) {
     clear(body).append(
       el("section", { class: "card" }, el("div", { class: "big-number" }, fmt(r.total)),
         el("div", { class: "subtle" }, `jetons pondérés · ${r.responses} réponses`)),
+      costsCard(costs),
       topConsumers(r.top),
       bars("Par projet", r.by_project, r.total), bars("Par modèle", r.by_model, r.total),
       bars("Par compte", r.by_account, r.total),

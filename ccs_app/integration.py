@@ -258,6 +258,19 @@ def _paused(now):
         return None
 
 
+def _free_provider_session(environ=None):
+    """La session du hook tourne-t-elle chez un fournisseur gratuit (variable CCS_PROVIDER) ?"""
+    from . import providers
+    name = (os.environ if environ is None else environ).get(providers.MARK)
+    if not name:
+        return False
+    try:
+        provider = providers.load().get(name)
+    except ValueError:
+        return False
+    return bool(provider is not None and provider.free)
+
+
 def stop_failure(payload, notifier=notify.send):
     """Hook StopFailure (matcher rate_limit) : une seule bascule même si plusieurs
     sessions sont bloquées en même temps, aucune si le compte vient de changer ni
@@ -269,6 +282,10 @@ def stop_failure(payload, notifier=notify.send):
         payload = {}
     if payload.get("error", "rate_limit") != "rate_limit":
         return "ignoré : pas une limite d'usage"
+    if _free_provider_session():
+        # quota d'une IA gratuite (secours) : le pont passe au maillon suivant, les comptes
+        # Claude n'y sont pour rien (ni bascule ni marqueur)
+        return "ignoré : quota d'une IA gratuite"
     session_id = payload.get("session_id")
 
     cwd = str(payload.get("cwd") or "")

@@ -2,6 +2,7 @@ package com.mawena.ccs.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -17,10 +18,12 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.PictureAsPdf
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ListItem
@@ -51,6 +54,8 @@ import com.mawena.ccs.logique.Export
 import com.mawena.ccs.logique.Format
 import com.mawena.ccs.reseau.Conversation
 import com.mawena.ccs.reseau.Corbeille
+import com.mawena.ccs.reseau.LienCree
+import com.mawena.ccs.reseau.LiensPartage
 import com.mawena.ccs.reseau.Messages
 import com.mawena.ccs.reseau.MiseCorbeille
 import com.mawena.ccs.reseau.Renomme
@@ -62,13 +67,14 @@ import kotlinx.coroutines.launch
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
-/** Ce qui est ouvert autour d'une conversation : menu, aperçu, renommage, suppression, export. */
+/** Ce qui est ouvert autour d'une conversation : menu, aperçu, renommage, suppression, export, partage. */
 class EtatActions {
     var menu by mutableStateOf<Conversation?>(null)
     var apercu by mutableStateOf<Conversation?>(null)
     var renommer by mutableStateOf<Conversation?>(null)
     var supprimer by mutableStateOf<Conversation?>(null)
     var export by mutableStateOf<ExportEnCours?>(null)
+    var partager by mutableStateOf<Conversation?>(null)
 }
 
 /** Export en cours : conversation, format et avancement (`-1` : inconnu, la conversion n'a pas fini). */
@@ -135,6 +141,7 @@ fun ActionsConversation(
                 Action("Renommer", Icons.Filled.Edit) { etat.renommer = c }
                 Action("Exporter en Markdown", Icons.Filled.Description, actif = etat.export == null) { exporter(c, Export.Format.Markdown) }
                 Action("Exporter en PDF", Icons.Filled.PictureAsPdf, actif = etat.export == null) { exporter(c, Export.Format.Pdf) }
+                Action("Partager un lien", Icons.Filled.Share, actif = c.path.isNotEmpty()) { etat.partager = c }
                 if (suppression) Action("Supprimer", Icons.Filled.Delete, danger = true) { etat.supprimer = c }
             }
         }
@@ -200,6 +207,59 @@ fun ActionsConversation(
             },
             confirmButton = { Button(onClick = { valider() }, enabled = !occupe) { Text("Renommer") } },
             dismissButton = { TextButton(onClick = { etat.renommer = null }) { Text("Annuler") } },
+        )
+    }
+
+    etat.partager?.let { c ->
+        var heures by remember(c) { mutableIntStateOf(LiensPartage.DUREE_DEFAUT) }
+        var message by remember(c) { mutableStateOf<String?>(null) }
+        var occupe by remember(c) { mutableStateOf(false) }
+        AlertDialog(
+            onDismissRequest = { if (!occupe) etat.partager = null },
+            title = { Text("Partager la conversation") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        "« ${c.titre} » : lien public en lecture seule. Qui a le lien peut lire la conversation jusqu'à son expiration.",
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    Text("Durée du lien", style = MaterialTheme.typography.labelLarge)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        LiensPartage.DUREES.forEach { (h, libelle) ->
+                            FilterChip(selected = h == heures, onClick = { heures = h }, label = { Text(libelle) }, enabled = !occupe)
+                        }
+                    }
+                    if (occupe) LinearProgressIndicator(Modifier.fillMaxWidth())
+                    message?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                }
+            },
+            confirmButton = {
+                Button(enabled = !occupe, onClick = {
+                    portee.launch {
+                        occupe = true
+                        message = null
+                        try {
+                            val lien = client.appeler(
+                                "share.create", LienCree.serializer(),
+                                buildJsonObject { put("conversation", c.path); put("hours", heures) },
+                            )
+                            etat.partager = null
+                            val envoi = android.content.Intent(android.content.Intent.ACTION_SEND)
+                                .setType("text/plain")
+                                .putExtra(android.content.Intent.EXTRA_SUBJECT, c.titre)
+                                .putExtra(android.content.Intent.EXTRA_TEXT, lien.url)
+                            contexte.startActivity(android.content.Intent.createChooser(envoi, "Partager le lien"))
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: Exception) {
+                            // Refus du serveur (`refuse` : conversation introuvable, durée invalide…) ou réseau
+                            message = e.texte()
+                        }
+                        occupe = false
+                    }
+                }) { Text("Créer le lien") }
+            },
+            dismissButton = { TextButton(onClick = { etat.partager = null }, enabled = !occupe) { Text("Annuler") } },
         )
     }
 

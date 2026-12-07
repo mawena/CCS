@@ -44,6 +44,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import com.mawena.ccs.reseau.Secours
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -77,6 +78,7 @@ data class VueChat(
     val historiqueComplet: Boolean = true,
     val ouverture: String? = null,              // erreur d'ouverture (chat.open refusé)
     val pret: Boolean = false,                  // chat ouvert et rattaché une fois
+    val secours: String = "",                   // « Secours : <nom> (gratuit) » si le chat tourne sur un secours
 )
 
 /** Options du chat telles que l'écran les montre ; `pretes` : les vraies options sont connues. */
@@ -301,7 +303,8 @@ class ModeleChat(private val depot: Depot, private val dest: DestChat) : ViewMod
         fil.repris()
         for (item in (r["events"] as? JsonArray).orEmpty()) (item as? JsonObject)?.let { traiter(it) }
         fil.changerEtat(r.texte("state"))
-        _vue.value = _vue.value.copy(pret = true)
+        val secours = Secours.badge(r.texte("fallback"), (r["fallback_free"] as? JsonPrimitive)?.booleanOrNull ?: false)
+        _vue.value = _vue.value.copy(pret = true, secours = secours)
         publier(tout = true)
         lireAvancement()
         demarrerHistorique((r["history_before"] as? JsonPrimitive)?.doubleOrNull)

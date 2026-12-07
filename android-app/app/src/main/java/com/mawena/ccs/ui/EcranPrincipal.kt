@@ -196,7 +196,11 @@ fun EcranPrincipal(modele: ModeleAppli) {
                         modele,
                         ouvrirProjet = { nav.navigate(Routes.projet(it)) },
                         ouvrirChat = { nav.navigate(it.route()) },
+                        ouvrirRecherche = { nav.navigate(Routes.RECHERCHE) },
                     )
+                }
+                composable(Routes.RECHERCHE) {
+                    EcranRecherche(modele, retour = { nav.popBackStack() }, ouvrirChat = { nav.navigate(it.route()) })
                 }
                 composable(Routes.PROJET, arguments = listOf(argument("cwd"))) { e ->
                     EcranProjet(

@@ -197,7 +197,8 @@ class Daemon:
                 log.info("comptes : %s", line)
 
     def _background(self, settings, now):
-        """Archive (30 min), budget (15 min) et comptes (10 min), chacun dans son fil."""
+        """Archive (30 min), budget (15 min), comptes (10 min) et compte rendu du matin,
+        chacun dans son fil."""
         if not self.background_jobs:
             return
         ts = now.timestamp()
@@ -212,6 +213,23 @@ class Daemon:
         if self.last_accounts is None or ts - self.last_accounts >= ACCOUNTS_EVERY_S:
             if self._spawn("accounts", self._run_accounts):
                 self.last_accounts = ts
+        self._morning_report(settings, now)
+
+    def _morning_report(self, settings, now):
+        """Compte rendu du matin par mail : une fois par jour à l'heure réglée, dans un fil ;
+        l'envoi réussi est inscrit comme alerte (clé `morning_report:AAAA-MM-JJ`)."""
+        from . import morning_report
+        if not settings.get("morning_report", {}).get("enabled"):
+            return
+        sent = {e.detail.get("key") for e in self.store.events(
+            (now - timedelta(days=2)).timestamp(), type="alert")}
+        key = morning_report.due_key(settings, now, sent)
+        if key is None:
+            return
+
+        def record(k, subject):
+            self.store.add_event(now.timestamp(), "alert", None, {"key": k, "title": subject})
+        self._spawn("morning-report", lambda: morning_report.run(settings, now, key, record))
 
     def _run_tasks(self, settings, now, paused):
         """File de tâches : un tour (`tasks.tick`), alertes envoyées. Renvoie True s'il

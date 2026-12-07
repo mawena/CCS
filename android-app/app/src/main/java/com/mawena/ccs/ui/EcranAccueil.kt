@@ -75,6 +75,7 @@ import com.mawena.ccs.reseau.Cartes
 import com.mawena.ccs.reseau.EtatCleApi
 import com.mawena.ccs.reseau.EtatComptes
 import com.mawena.ccs.reseau.EtatConnexion
+import com.mawena.ccs.reseau.EtatSecours
 import com.mawena.ccs.reseau.Jauge
 import com.mawena.ccs.reseau.ResultatBascule
 import com.mawena.ccs.reseau.ResultatTestCle
@@ -116,6 +117,7 @@ fun EcranAccueil(
     var aBasculer by remember { mutableStateOf<Carte?>(null) }
     var bascule by remember { mutableStateOf<String?>(null) }  // compte en cours de bascule
     var cleApi by remember { mutableStateOf<EtatCleApi?>(null) }  // null : carte masquée (pont ancien)
+    var secours by remember { mutableStateOf<EtatSecours?>(null) }  // null : section masquée (pont ancien)
     val connecte = etat is EtatConnexion.Connecte
 
     suspend fun charger() {
@@ -136,6 +138,12 @@ fun EcranAccueil(
         // Clé d'API Anthropic : un pont qui ne connaît pas `apikey.state` masque simplement la carte.
         cleApi = try {
             client.appeler("apikey.state", EtatCleApi.serializer())
+        } catch (e: Exception) {
+            null
+        }
+        // Chaîne de secours : même règle, un pont sans `fallback.state` masque la section.
+        secours = try {
+            client.appeler("fallback.state", EtatSecours.serializer())
         } catch (e: Exception) {
             null
         }
@@ -219,6 +227,7 @@ fun EcranAccueil(
                     )
                 }
                 cleApi?.let { k -> item(key = "cle-api") { CarteCleApi(modele, k) { cleApi = it } } }
+                secours?.let { f -> item(key = "secours") { CarteSecours(modele, f) { secours = it } } }
                 item { CartePause(modele, e) { portee.launch { charger() } } }
             }
             item { CarteBilan(modele) }

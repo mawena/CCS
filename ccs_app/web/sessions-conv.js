@@ -61,6 +61,7 @@ export function convRow(c, ctx, { showProject = true } = {}) {
     null,
     { label: "Exporter en Markdown", run: () => exportConversation(ctx.api, c, "md") },
     { label: "Exporter en PDF", run: () => exportConversation(ctx.api, c, "pdf") },
+    { label: "Partager…", run: () => shareConversation(ctx.api, c.path, titleOf(c)) },
     { label: "Copier le chemin du projet", run: () => copy(c.cwd) },
     ...(ctx.trash ? [null, { label: "Supprimer…", danger: true, run: () => ctx.trash(c) }] : []),
   ]));
@@ -74,6 +75,7 @@ function convMenu(c, ctx, nameNode) {
     el("button", { type: "button", onclick: () => { close(); rename(c, ctx, nameNode); } }, "Renommer"),
     el("button", { type: "button", onclick: () => { close(); exportConversation(ctx.api, c, "md"); } }, "Exporter en Markdown"),
     el("button", { type: "button", onclick: () => { close(); exportConversation(ctx.api, c, "pdf"); } }, "Exporter en PDF"),
+    el("button", { type: "button", onclick: () => { close(); shareConversation(ctx.api, c.path, titleOf(c)); } }, "Partager"),
     ctx.trash ? el("button", { type: "button", class: "danger", onclick: () => { close(); ctx.trash(c); } }, "Supprimer") : null,
     el("button", { type: "button", class: "primary", disabled: !c.folder_exists, onclick: () => { close(); ctx.resume(c); } }, "Reprendre"),
   ]);
@@ -138,6 +140,57 @@ export async function exportConversation(api, c, format) {
   } finally {
     note();
   }
+}
+
+// ---- partager (lien public en lecture seule) --------------------------------------------------
+
+export const SHARE_DURATIONS = [[1, "1 h"], [24, "24 h"], [168, "7 jours"], [720, "30 jours"]];
+
+// Date d'expiration lisible (horodatage Unix en secondes).
+export const shareExpiry = (ts) => new Date(ts * 1000).toLocaleString("fr-FR", { dateStyle: "long", timeStyle: "short" });
+
+// Copie le lien ; si le presse-papiers est refusé (page non sécurisée, vieux navigateur), sélectionne
+// le texte du champ `field` pour une copie à la main.
+export async function copyLink(url, field = null) {
+  try { await navigator.clipboard.writeText(url); toast("Lien copié.", { kind: "success" }); return true; } catch {
+    if (field) { field.focus(); field.select(); toast("Lien sélectionné : copie-le avec Ctrl+C (ou appui long).", { kind: "error" }); }
+    else toast("Copie impossible ici.", { kind: "error" });
+    return false;
+  }
+}
+
+// Champ du lien (lecture seule) et son bouton « Copier ».
+export function linkField(url) {
+  const field = el("input", { type: "text", readonly: true, value: url, "aria-label": "Lien de partage", class: "share-url" });
+  field.addEventListener("focus", () => field.select());
+  return el("div", { class: "row share-link" }, field,
+    el("button", { type: "button", class: "small", onclick: () => copyLink(url, field) }, "Copier"));
+}
+
+// Feuille « Partager » : durée au choix, `share.create` sur le journal `path`, puis le lien à copier.
+export function shareConversation(api, path, title) {
+  let hours = 24;
+  const choice = el("div", { class: "theme-choice", role: "group", "aria-label": "Durée du lien" });
+  const drawChoice = () => clear(choice).append(...SHARE_DURATIONS.map(([h, label]) =>
+    el("button", { type: "button", "aria-pressed": String(hours === h), onclick: () => { hours = h; drawChoice(); } }, label)));
+  drawChoice();
+  const result = el("div", { class: "share-result" });
+  const body = el("div", {}, el("p", { class: "subtle" }, `« ${title || "(sans titre)"} » : lien public en lecture seule. Qui a le lien peut lire la conversation jusqu'à son expiration.`),
+    el("p", { class: "subtle" }, "Durée du lien"), choice, result);
+  const create = el("button", { type: "button", class: "primary", onclick: async () => {
+    create.disabled = true;
+    clear(result).append(loading("Création du lien…"));
+    try {
+      const r = await api.call("share.create", { conversation: path, hours });
+      clear(result).append(linkField(r.url), el("p", { class: "subtle" }, `Expire le ${shareExpiry(r.expires)}.`));
+      create.hidden = true;
+      choice.hidden = true;
+    } catch (e) {
+      clear(result).append(el("p", { class: "form-error" }, e.message || "Création du lien impossible."));
+      create.disabled = false;
+    }
+  } }, "Créer le lien");
+  const { close } = sheet("Partager la conversation", body, [el("button", { type: "button", onclick: () => close() }, "Fermer"), create]);
 }
 
 // ---- renommer -------------------------------------------------------------------------------

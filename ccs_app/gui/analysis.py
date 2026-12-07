@@ -8,6 +8,7 @@ from .. import core, transcripts
 from .advisor_cards import AdvisorCard, MonthlyReportCard, WeeklyReportCard
 from .budget_view import BudgetGroup
 from .charts import HourBars
+from .costs_card import CostsCard
 from .common import (account_rgb, big_number, caption, card_box, clear, empty_state, in_thread,
                      sync_accounts, tag_account)
 
@@ -43,6 +44,9 @@ class AnalysisPage(Gtk.ScrolledWindow):
             b.connect("toggled", self.on_days, days)
             toggles.append(b)
         outer.append(toggles)
+        # Coûts par jour (abonnement et API séparés), sur la même période que le reste.
+        self.costs = CostsCard()
+        outer.append(self.costs)
         self.body = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14)
         outer.append(self.body)
         self.set_child(Adw.Clamp(maximum_size=760, child=outer))
@@ -65,6 +69,7 @@ class AnalysisPage(Gtk.ScrolledWindow):
         self.body.append(Gtk.Spinner(spinning=True, halign=Gtk.Align.CENTER,
                                      width_request=32, height_request=32))
         days = self.days
+        self.costs.load(days)
 
         self.profiles = {p.name for p in core.list_profiles()}
         sync_accounts(self.profiles)
