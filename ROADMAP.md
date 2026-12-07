@@ -23,7 +23,7 @@ l'API payante (avec son plafond) en dernier recours.
 
 ## Phase 75 — Modèles de chat (en cours)
 - [x] 1. Modèles enregistrés : message de départ, dossier, machine, compte ou fournisseur
-- [ ] 2. « Nouveau chat depuis un modèle » dans le web, Android et iPhone ; tests, README, CHANGELOG (web fait)
+- [x] 2. « Nouveau chat depuis un modèle » dans le web, Android et iPhone ; tests, README, CHANGELOG
 
 ## Phase 76 — Recherche dans les conversations sur les téléphones
 `conversations.search` existe dans le pont. À faire :

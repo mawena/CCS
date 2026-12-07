@@ -62,7 +62,9 @@ import com.mawena.ccs.logique.Format
 import com.mawena.ccs.logique.Renommage
 import com.mawena.ccs.reseau.Avancement
 import com.mawena.ccs.reseau.ChatOuvert
+import com.mawena.ccs.reseau.CcsClient
 import com.mawena.ccs.reseau.EtatConnexion
+import com.mawena.ccs.reseau.Gabarits
 import com.mawena.ccs.reseau.ListeChats
 import com.mawena.ccs.reseau.ListeProjets
 import com.mawena.ccs.reseau.Projet
@@ -352,6 +354,25 @@ fun EcranSessions(
                 nouvelle = false
                 portee.launch { chargerChats() }
                 ouvrirChat(DestChat(r.cwd.ifEmpty { chemin }, r.sessionId, r.path, Format.base(r.cwd.ifEmpty { chemin }), r.chatId))
+            },
+            depuisModele = { r ->
+                nouvelle = false
+                val dest = DestChat(r.cwd, titre = Format.base(r.cwd), chatId = r.chatId)
+                val cible = Gabarits.cible(r)
+                portee.launch {
+                    if (cible == modele.machine.value) {
+                        chargerChats()
+                        ouvrirChat(dest)
+                    } else {
+                        // chat sur une autre machine que celle pilotée (ou sur ce serveur alors qu'on en
+                        // pilote une autre) : on la pilote d'abord, comme pour ses sessions
+                        val nom = if (cible.isEmpty()) CcsClient.CE_SERVEUR
+                            else modele.machines.value.firstOrNull { it.id == cible }?.name ?: cible
+                        avis.dire("Connexion à $nom…")
+                        if (modele.piloterEtAttendre(cible, nom)) ouvrirChat(dest)
+                        else avis.dire("$nom ne répond pas : le chat est lancé mais pas affiché.")
+                    }
+                }
             },
         )
     }
