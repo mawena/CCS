@@ -14,6 +14,15 @@
       "category": "developer",
       "versions": [
         {
+          "version": "1.35.0",
+          "buildVersion": "54",
+          "date": "2026-12-07",
+          "localizedDescription": "Avancement des sessions (barres Tâche et Global) dans la liste et le chat.",
+          "downloadURL": "https://github.com/mawena/CCS/releases/download/v1.35.0/CCS-1.35.0.ipa",
+          "size": 2707742,
+          "minOSVersion": "17.0"
+        },
+        {
           "version": "1.34.0",
           "buildVersion": "53",
           "date": "2026-12-06",
