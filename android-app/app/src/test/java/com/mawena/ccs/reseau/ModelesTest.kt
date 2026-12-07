@@ -182,4 +182,39 @@ class ModelesTest {
         )
         assertEquals("Bash", m.messages[1].tool!!.name)
     }
+
+    @Test
+    fun avancementDansLaListeDesChats() {
+        val l = lire(
+            ListeChats.serializer(),
+            """{"chats":[
+               {"chat_id":"a","state":"busy","progress":{"task":40,"overall":75,"label":"Tests","source":"said"}},
+               {"chat_id":"b","state":"idle","progress":{"task":100,"overall":null,"label":""}},
+               {"chat_id":"c","state":"idle","progress":null},
+               {"chat_id":"d","state":"idle"},
+               {"chat_id":"e","state":"idle","progress":{"overall":30,"label":"x"}}],
+               "api_today":null}""",
+        )
+        val (a, b, c, d, e) = l.chats.map { it.progress }
+        assertEquals(40, a!!.tache)
+        assertEquals(75, a.global)
+        assertEquals("Tests", a.libelle)
+        assertEquals(100, b!!.tache)
+        assertNull(b.global)
+        assertEquals("", b.libelle)
+        assertNull(c)
+        assertNull(d)                                   // ancien serveur : pas de champ
+        assertNull(e!!.tache)                           // sans tâche : rien à montrer
+        assertNull(e.global)
+    }
+
+    @Test
+    fun avancementBorneEtChatProgress() {
+        val p = lire(AvancementChat.serializer(), """{"progress":{"task":130,"overall":-5,"label":"  fin  "}}""").progress!!
+        assertEquals(100, p.tache)
+        assertEquals(0, p.global)
+        assertEquals("fin", p.libelle)
+        assertNull(lire(AvancementChat.serializer(), """{"progress":null}""").progress)
+        assertNull(lire(AvancementChat.serializer(), "{}").progress)
+    }
 }

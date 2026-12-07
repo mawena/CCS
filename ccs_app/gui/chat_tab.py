@@ -148,6 +148,8 @@ class ChatTab(Gtk.Box):
                                             margin_end=12, margin_top=6, vscrollbar_policy=Gtk.PolicyType.NEVER,
                                             propagate_natural_height=True)
         self.todos_bar = TodosBar()           # liste de tâches épinglée au-dessus de la saisie
+        self.progress_bar = Gtk.Box(visible=False, margin_start=12, margin_end=12, margin_top=4)
+        self._progress_timer = None           # relecture différée de l'avancement (`ccs chat avancement`)
         self.offline_banner = Adw.Banner(title="Serveur injoignable : reconnexion…", revealed=False)
         self._roadmap_task = None             # (chemin, texte, phase) de la tâche lancée d'un clic
         self._phone_ids = {}                  # id de demande du chat → id de demande du téléphone
@@ -169,7 +171,7 @@ class ChatTab(Gtk.Box):
         self._build_search()
         self._build_tags_panel()
         for w in (self.offline_banner, self.search_bar, self.tags_panel, self.agent_bar, self.view_stack,
-                  self.todos_bar, self.task_banner, self.composer, self.bar):
+                  self.progress_bar, self.todos_bar, self.task_banner, self.composer, self.bar):
             self.panel.append(w)
         self.append(self.panel)
 
@@ -933,7 +935,7 @@ class ChatTab(Gtk.Box):
             proto.AssistantText: lambda e: self._text(e, delta=False),
             proto.Thinking: self._on_thinking,
             proto.ToolUse: self._on_tool,
-            proto.ToolResult: lambda e: self.messages.set_tool_result(e),
+            proto.ToolResult: lambda e: (self.messages.set_tool_result(e), self._refresh_progress()),
             proto.Todos: lambda e: self.todos_bar.update(e.items),
             proto.PermissionRequest: self._on_permission,
             bridge_events.PermissionSettled: self._on_settled,
@@ -1282,8 +1284,39 @@ class ChatTab(Gtk.Box):
         dialog.connect("response", answered)
         dialog.present(self)
 
+    def _refresh_progress(self):
+        """Barres « Tâche » et « Global » au-dessus de la saisie, relues du journal un peu après
+        chaque résultat d'outil et chaque fin de tour (chats locaux ; ceux d'un serveur distant
+        les montrent dans la liste « En cours » de la page Sessions)."""
+        if self._progress_timer is not None:
+            GLib.source_remove(self._progress_timer)
+
+        def fire():
+            self._progress_timer = None
+            info = self.journal_info()
+            if info is None:
+                return GLib.SOURCE_REMOVE
+            from .. import avancement
+            from .remote_machine import progress_box
+            in_thread(lambda: avancement.read(info[0]) if avancement.setting() else None,
+                      lambda p: self._show_progress(progress_box(p)))
+            return GLib.SOURCE_REMOVE
+
+        self._progress_timer = GLib.timeout_add(1500, fire)
+
+    def _show_progress(self, box):
+        child = self.progress_bar.get_first_child()
+        if child is not None:
+            self.progress_bar.remove(child)
+        if box is not None:
+            box.set_orientation(Gtk.Orientation.HORIZONTAL)
+            box.set_spacing(12)
+            self.progress_bar.append(box)
+        self.progress_bar.set_visible(box is not None)
+
     def _on_result(self, ev):
         self._turn_done = True
+        self._refresh_progress()
         self._cache_expired = None
         self._auto_compact.on_turn(ev.ok and not ev.interrupted and not getattr(ev, "is_limit", False))
         self._check_background()

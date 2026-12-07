@@ -137,3 +137,40 @@ class RemoteMachineViewTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+@unittest.skipUnless(GTK, "CCS_GUI_TESTS=1 et un affichage (Xvfb) requis")
+class ProgressBarsTest(unittest.TestCase):
+    """Avancement des sessions (`progress` de chat.list) dans la liste « En cours »."""
+
+    def test_parts(self):
+        from ccs_app.gui.remote_machine import progress_parts
+        self.assertIsNone(progress_parts(None))
+        self.assertIsNone(progress_parts({"overall": 40}))
+        self.assertIsNone(progress_parts({"task": True}))
+        self.assertEqual(progress_parts({"task": 30, "overall": None, "label": ""}), ([("Tâche", 30)], ""))
+        self.assertEqual(progress_parts({"task": 130, "overall": 45, "label": " Tests "}),
+                         ([("Tâche", 100), ("Global", 45)], "Tests"))
+
+    def test_bars_shown_on_running_chat(self):
+        from ccs_app.gui import remote_machine
+        chats = {"chats": [dict(CHATS["chats"][0], progress={"task": 60, "overall": 20, "label": "Bureau"})]}
+        conn = FakeConn()
+        conn.call = lambda method, callback=None, **p: callback(
+            {"projects.list": PROJECTS, "chat.list": chats}.get(method, {}), None) if callback else None
+        window = mock.Mock()
+        window.terminals.tabs.return_value = []
+        server = SimpleNamespace(name="vps", url="https://ccs.example", user="c", token="t")
+        with mock.patch.object(remote_machine.remote_engine, "connection", return_value=conn):
+            view = remote_machine.RemoteMachineView(window, server, lambda fn, *a: fn(*a))
+        view.refresh()
+        bars, stack = [], [view]
+        while stack:
+            w = stack.pop()
+            if isinstance(w, Gtk.ProgressBar):
+                bars.append(round(w.get_fraction(), 2))
+            child = w.get_first_child()
+            while child is not None:
+                stack.append(child)
+                child = child.get_next_sibling()
+        self.assertEqual(sorted(bars), [0.2, 0.6])

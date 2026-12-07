@@ -172,6 +172,11 @@ private struct FilChatVue: View {
             VStack(spacing: 0) {
                 if vue.agentVu == nil {
                     VueTaches(taches: vue.taches)
+                    if let a = vue.avancement {
+                        VueAvancement(avancement: a)
+                            .padding(.horizontal, 14)
+                            .padding(.vertical, 4)
+                    }
                     BandeauEtat(vue: vue)
                     Saisie(mc: mc)
                 } else {

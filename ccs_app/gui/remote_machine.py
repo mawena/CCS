@@ -28,6 +28,47 @@ def chat_title(chat, convs):
     return os.path.basename((chat.get("cwd") or "").rstrip("/")) or chat.get("cwd") or "chat"
 
 
+
+def progress_parts(p):
+    """Avancement d'un chat (`progress` de chat.list) → [(nom, %), …] et libellé ; None sans
+    avancement (réglage coupé, serveur ancien, rien annoncé)."""
+    if not isinstance(p, dict) or not isinstance(p.get("task"), int) or isinstance(p.get("task"), bool):
+        return None
+    bars = [("Tâche", max(0, min(100, p["task"])))]
+    if isinstance(p.get("overall"), int) and not isinstance(p.get("overall"), bool):
+        bars.append(("Global", max(0, min(100, p["overall"]))))
+    return bars, (p.get("label") or "").strip()
+
+
+def progress_key(p):
+    parts = progress_parts(p)
+    return None if parts is None else (tuple(parts[0]), parts[1])
+
+
+def progress_box(p):
+    """Barres « Tâche » et « Global » + libellé, comme la liste « En cours » du web."""
+    parts = progress_parts(p)
+    if parts is None:
+        return None
+    bars, label = parts
+    box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2, valign=Gtk.Align.CENTER)
+    for name, value in bars:
+        line = Gtk.Box(spacing=6)
+        text = Gtk.Label(label=f"{name} {value} %", xalign=0, width_chars=11)
+        text.add_css_class("caption")
+        bar = Gtk.ProgressBar(fraction=value / 100, valign=Gtk.Align.CENTER, width_request=90)
+        bar.add_css_class("ccs-gauge")
+        line.append(text)
+        line.append(bar)
+        box.append(line)
+    if label:
+        sub = Gtk.Label(label=label, xalign=0, ellipsize=3, max_width_chars=28)  # 3 = fin
+        sub.add_css_class("caption")
+        sub.add_css_class("dim-label")
+        box.append(sub)
+    box.set_tooltip_text(" · ".join(f"{n} : {v} %" for n, v in bars) + (f"\n{label}" if label else ""))
+    return box
+
 class RemoteMachineView(Gtk.Box):
     def __init__(self, window, server, dispatch):
         super().__init__(orientation=Gtk.Orientation.VERTICAL)
@@ -113,7 +154,8 @@ class RemoteMachineView(Gtk.Box):
 
     def chats_loaded(self, result, error):
         chats = [] if error is not None else (result.get("chats") or [])
-        signature = [(c["chat_id"], c.get("state"), c.get("session_id")) for c in chats]
+        signature = [(c["chat_id"], c.get("state"), c.get("session_id"), progress_key(c.get("progress")))
+                     for c in chats]
         if error is None and signature == getattr(self, "_sig", None) and self.groups:
             self.loaded()
             return
@@ -155,6 +197,9 @@ class RemoteMachineView(Gtk.Box):
                 row = Adw.ActionRow(use_markup=False, title=title, subtitle=f"{os.path.basename(c['cwd'].rstrip('/'))} · "
                                     f"{STATES.get(c.get('state'), c.get('state') or '')}")
                 row.set_title_lines(1)
+                bars = progress_box(c.get("progress"))
+                if bars is not None:
+                    row.add_suffix(bars)
                 row.add_suffix(self.button("Rejoindre", lambda c=c, t=title: self.join(c, t),
                                            "Suivre et piloter ce chat en direct", "suggested-action"))
                 g.add(row)
