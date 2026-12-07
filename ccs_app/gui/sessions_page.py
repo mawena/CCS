@@ -43,6 +43,7 @@ from .. import machine_tree as mt
 from . import manage_dialogs
 from ..remote import servers
 from ..remote.manage import LocalOps
+from .share_dialog import share_conversation
 from .session_cards import SessionCards, pair, stamp
 
 REFRESH_S = 15
@@ -209,13 +210,14 @@ class SessionsPage(Adw.BreakpointBin):
         self.insert_action_group("sess", actions)
 
         # Menus « ⋮ » des conversations : conv.preview('<id>'), conv.copy, conv.folder,
-        # conv.relocate, conv.rename, conv.external.
+        # conv.relocate, conv.rename, conv.external, conv.share.
         cl = self.conv_list
         conv_actions = Gio.SimpleActionGroup()
         for name, handler in (("preview", self.window.preview), ("copy", cl.copy_command),
                               ("folder", cl.open_folder), ("relocate", cl.choose_folder),
                               ("rename", cl.rename), ("external", lambda c: cl.resume(c, "external")),
-                              ("trash", self.trash_conversation)):
+                              ("trash", self.trash_conversation),
+                              ("share", lambda c: share_conversation(self.window, c))):
             a = Gio.SimpleAction.new(name, GLib.VariantType.new("s"))
             a.connect("activate", lambda _a, v, h=handler: self.with_conv(v.get_string(), h))
             conv_actions.add_action(a)
