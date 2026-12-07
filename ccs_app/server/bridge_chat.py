@@ -23,6 +23,12 @@ envoie « continue » quand la limite est levée (web, Android, iPhone et TUI pa
 Mise en veille (réglage `chat.idle_suspend_min`) : au même passage, un chat au repos depuis ce
 délai voit son processus `claude` arrêté (état `suspended`) ; le prochain message le relance.
 
+Chat bloqué (réglage `stuck_chat`, module `stuck_chat`) : au même passage, un chat censé
+travailler (état `busy`) sans aucune activité depuis `minutes` minutes est signalé (note dans le
+fil, notification du bureau et du téléphone) ; avec `action: "nudge"`, il reçoit aussi une seule
+fois « Continue. ». Un second avis part s'il est toujours bloqué une période plus tard. Les chats
+qui attendent une permission ou une réponse, et ceux en pause de quota, ne comptent pas.
+
 Fermeture : `chat.close {keep_if_shared: true}` (onglet du bureau refermé) ne fait que détacher
 l'appareil si un autre appareil suit encore ce chat ; sinon le chat est fermé comme avant. À
 l'arrêt du pont (inactivité, relance après une mise à jour, SIGTERM), tous les chats sont fermés,
@@ -47,10 +53,12 @@ import re
 import secrets
 import time
 import uuid as uuidlib
+from datetime import datetime, timezone
 from pathlib import Path
 
 from .. import api_costs, avancement, core, chat_engine, chat_options, conversations, providers, chat_protocol as proto, context_alert, free_quota, limit_events, \
-    limit_resume, markdown_render, message_tags, notify, sessions, settings, subagents
+    limit_resume, markdown_render, message_tags, notify, phone, sessions, settings, stuck_chat, subagents
+from ..alerts import Alert
 from ..chat_engine import ChatSession
 from . import events, rpc
 from .bridge_data import safe_path
@@ -86,6 +94,7 @@ class _Chat:
         self.saved_sid = None       # conversation au dernier enregistrement
         self.fallback = None        # (fournisseur, depuis) : passé sur le secours après une limite
         self.quota_hit = None       # (ts, texte) : quota d'une IA gratuite épuisé vu en fin de tour
+        self.stuck = stuck_chat.Watch()     # suivi d'un blocage (aucune activité en plein tour)
 
 
 def _billing(name):
@@ -140,11 +149,14 @@ def _is_api_profile(provider):
 
 def _info(chat):
     """Champs communs de chat.open, chat.attach et chat.list : options du moteur, conversation,
-    journal et heure de début du tampon."""
+    journal, heure de début du tampon et secours en cours (`fallback` : fournisseur pris d'office
+    quand Claude est plein, ou None ; `fallback_free` : vrai si c'est une IA gratuite)."""
     sid = chat.engine.session_id
+    fallback = chat.fallback[0] if getattr(chat, "fallback", None) else None
     return {"options": dataclasses.asdict(chat.engine.options), "session_id": sid,
             "path": transcript_of(chat.cwd, sid), "history_before": _history_before(chat),
-            "pid": chat.engine.pid, "devices": len(chat.conns)}
+            "pid": chat.engine.pid, "devices": len(chat.conns),
+            "fallback": fallback, "fallback_free": free_quota.is_free(fallback)}
 
 
 def _uuid(raw):
@@ -199,9 +211,11 @@ class ChatHub:
         self._closing = False        # close_all : plus rien n'est écrit
         self._limited = False        # un chat attend la levée d'une limite : le pont reste ouvert
         self._watch = None           # tâche qui suit les sous-agents de fond
+        self.alert_sender = self._send_alert   # avis d'un chat bloqué (remplacé dans les tests)
         bridge.busy_checks.append(self.busy)
         bridge.tick_hooks.append(self.limits_pass)
         bridge.tick_hooks.append(self.suspend_pass)
+        bridge.tick_hooks.append(self.stuck_pass)
         bridge.tick_hooks.append(self.persist_pass)
         getattr(bridge, "prepare_hooks", []).append(self.restore)
         getattr(bridge, "stop_hooks", []).append(self.close_all)
@@ -714,6 +728,76 @@ class ChatHub:
         now = time.time() if now is None else now
         for chat in list(self.chats.values()):
             await asyncio.to_thread(chat.engine.suspend_if_idle, now, minutes * 60)
+
+    # ---- chat bloqué --------------------------------------------------------------------
+
+    @staticmethod
+    def _last_activity(chat):
+        """Dernier signe de vie d'un chat : ligne de la CLI, envoi, ou événement du fil (étapes
+        des sous-agents de fond comprises). Les notes de CCS (`Notice`) ne comptent pas."""
+        engine = chat.engine
+        times = [getattr(engine, "last_activity", None), getattr(engine, "_activity_at", None)]
+        for item in reversed(chat.buf):
+            if item.get("event", {}).get("type") != "Notice":
+                times.append(item.get("ts"))
+                break
+        times = [t for t in times if isinstance(t, (int, float)) and t > 0]
+        return max(times) if times else None
+
+    @staticmethod
+    def _quota_paused(chat, marks):
+        """Pause de quota : limite en attente de levée, ou quota d'une IA gratuite épuisé."""
+        sid = chat.engine.session_id
+        ev = marks.get(sid) if sid else None
+        return ((ev is not None and ev.outcome in limit_events.WAITING)
+                or chat.follower.limit_seen is not None or chat.quota_hit is not None)
+
+    @staticmethod
+    def _send_alert(alert):
+        """Avis au bureau et au téléphone (chacun décide : ne pas déranger, interrupteur)."""
+        notify.send(alert)
+        phone.send(alert, settings.load_settings(), datetime.now(timezone.utc))
+
+    async def stuck_pass(self, now=None):
+        """Un passage (chaque minute) : signale, et relance si réglé, les chats censés travailler
+        qui ne bougent plus depuis `stuck_chat.minutes` minutes."""
+        if not self.chats:
+            return
+        cfg = stuck_chat.config(await asyncio.to_thread(self._settings))
+        if not cfg["enabled"]:
+            for chat in self.chats.values():
+                chat.stuck.reset()
+            return
+        ts = time.time() if now is None else now
+        marks = None
+        for chat in list(self.chats.values()):
+            engine = chat.engine
+            busy = engine.state == "busy"
+            excluded = bool(getattr(engine, "_perms", None))
+            if busy and not excluded:
+                if marks is None:
+                    marks = await asyncio.to_thread(limit_events.load_all)
+                excluded = self._quota_paused(chat, marks)
+            last = self._last_activity(chat)
+            actions = stuck_chat.step(chat.stuck, busy, last, ts, cfg, excluded)
+            nudged = False
+            if ("nudge",) in actions:
+                uid = str(uuidlib.uuid4())
+                nudged = await asyncio.to_thread(engine.send, stuck_chat.TEXT, (), uid)
+                if nudged:
+                    self._record(chat, chat_engine.UserSent(stuck_chat.TEXT, 0, "", uid))
+                chat.stuck.absorb(self._last_activity(chat))
+            for act in actions:
+                if act[0] != "notify":
+                    continue
+                text = stuck_chat.message(act[1], act[2], nudged)
+                self._record(chat, events.Notice(text, "warning"))
+                title = f"Chat bloqué : {Path(chat.cwd).name or chat.cwd}"
+                alert = Alert(f"bloque:{chat.chat_id}:{int(ts)}", title, text, 1)
+                try:
+                    await asyncio.to_thread(self.alert_sender, alert)
+                except Exception:
+                    log.exception("avis de chat bloqué en échec")
 
     # ---- relance après une limite -------------------------------------------------------
 

@@ -12,6 +12,7 @@ from ccs_app.server import rpc, web
 from ccs_app.server.tokens import session_hash
 
 ORIGIN = "https://ccs.mawena.cloud"
+SHARE_TOKEN = "s" * 43
 
 
 class FakeAuth:
@@ -49,6 +50,20 @@ class FakeAuth:
             return {"user": params["target"], "admin": "alice", "token": "admin:alice:X", "ticket": "TB"}
         if method == "tokens":
             return {"tokens": [{"id": "abc", "kind": "app", "name": "PC", "created": 1, "last_used": 2}]}
+        if method in ("share_create", "share_list", "share_revoke") and params.get("session") != "SESSION-1":
+            raise rpc.RpcError("refuse", "Session expirée.")
+        if method == "share_create":
+            return {"token": SHARE_TOKEN, "expires": 1000}
+        if method == "share_list":
+            return {"shares": [{"token": SHARE_TOKEN, "conversation": "/home/alice/c.jsonl",
+                                "title": "T", "created": 1, "expires": 1000}]}
+        if method == "share_revoke":
+            return {"revoked": params.get("token") == SHARE_TOKEN}
+        if method == "share_open":
+            if params.get("token") != SHARE_TOKEN or getattr(self, "share_dead", False):
+                raise rpc.RpcError("introuvable", "Lien inconnu.")
+            return {"user": "alice", "hash": "H", "conversation": "/home/alice/c.jsonl",
+                    "expires": 1000, "ticket": "TS"}
         return {}
 
 
@@ -66,6 +81,12 @@ class FakeBridgeClient:
         self.calls.append((method, params))
         if method == "boom":
             raise rpc.RpcError("refuse", "non")
+        if method == "share.check":
+            if params.get("conversation") != "c.jsonl":
+                raise rpc.RpcError("introuvable", "Conversation introuvable.")
+            return {"conversation": "/home/alice/c.jsonl", "title": "Titre"}
+        if method == "share.render":
+            return {"title": "Titre <b>", "markdown": "# Bonjour\n\n<script>alert(1)</script>"}
         if method == "machines.attach" and params.get("machine") == "eteint":
             raise rpc.RpcError("introuvable", "eteint est hors ligne.")
         if method == "machines.attach" and params.get("machine") == "neuf" and self.on_event:
@@ -84,6 +105,11 @@ class FakeBridges:
         c = FakeBridgeClient()
         self.connected.append((user, ticket, shash, c))
         self.protocols = getattr(self, "protocols", []) + [client_protocol]
+        return c
+
+    async def connect_share(self, opened):
+        c = FakeBridgeClient()
+        self.shared = getattr(self, "shared", []) + [(opened, c)]
         return c
 
 
@@ -321,6 +347,109 @@ class WebTest(AioHTTPTestCase):
             self.assertIn("script-src 'self'", csp)
             self.assertEqual(r.headers.get("X-Content-Type-Options"), "nosniff")
             self.assertEqual(r.headers.get("Referrer-Policy"), "no-referrer")
+
+
+class ShareWebTest(AioHTTPTestCase):
+    """Phase 78 : liens de partage (RPC du chat et page publique `/partage/<jeton>`)."""
+
+    get_application = WebTest.get_application
+    login = WebTest.login
+
+    async def ws(self, query=""):
+        await self.login()
+        return await self.client.ws_connect("/api/ws" + query, headers={"Origin": ORIGIN})
+
+    async def test_create_list_revoke_through_ws(self):
+        ws = await self.ws()
+        bridge = self.bridges.connected[0][3]
+        await ws.send_json({"id": 1, "method": "share.create",
+                            "params": {"conversation": "c.jsonl", "hours": 24}})
+        msg = await ws.receive_json(timeout=5)
+        self.assertEqual(msg["result"], {"token": SHARE_TOKEN, "expires": 1000,
+                                         "url": ORIGIN + "/partage/" + SHARE_TOKEN})
+        # le pont vérifie la conversation, ccs-auth reçoit son chemin résolu et la session
+        self.assertIn(("share.check", {"conversation": "c.jsonl"}), bridge.calls)
+        method, params = [c for c in self.auth.calls if c[0] == "share_create"][0]
+        self.assertEqual((params["conversation"], params["title"], params["hours"], params["session"]),
+                         ("/home/alice/c.jsonl", "Titre", 24, "SESSION-1"))
+        await ws.send_json({"id": 2, "method": "share.list", "params": {}})
+        msg = await ws.receive_json(timeout=5)
+        self.assertEqual(msg["result"]["shares"][0]["url"], ORIGIN + "/partage/" + SHARE_TOKEN)
+        await ws.send_json({"id": 3, "method": "share.revoke", "params": {"token": SHARE_TOKEN}})
+        self.assertEqual((await ws.receive_json(timeout=5))["result"], {"revoked": True})
+        await ws.send_json({"id": 4, "method": "share.create", "params": {"conversation": "autre"}})
+        self.assertEqual((await ws.receive_json(timeout=5))["error"]["code"], "introuvable")
+        await ws.close()
+
+    async def test_internal_share_methods_refused(self):
+        ws = await self.ws()
+        bridge = self.bridges.connected[0][3]
+        for i, method in enumerate(("share.render", "share.check", "share.open", "share_open")):
+            await ws.send_json({"id": i, "method": method, "params": {}})
+            msg = await ws.receive_json(timeout=5)
+            if method == "share_open":            # simple méthode inconnue relayée au pont
+                continue
+            self.assertEqual(msg["error"]["code"], "refuse", method)
+        self.assertFalse([c for c in bridge.calls if c[0].startswith("share.")])
+        await ws.close()
+
+    async def test_share_refused_for_other_account_or_machine(self):
+        self.auth.admin = True
+        ws = await self.ws("?as=bob")
+        await ws.send_json({"id": 1, "method": "share.create", "params": {"conversation": "c.jsonl", "hours": 1}})
+        self.assertEqual((await ws.receive_json(timeout=5))["error"]["code"], "refuse")
+        await ws.close()
+        ws = await self.client.ws_connect("/api/ws?machine=pc", headers={"Origin": ORIGIN})
+        await ws.receive_json(timeout=5)                     # machines.ready
+        await ws.send_json({"id": 2, "method": "share.list", "params": {}})
+        self.assertEqual((await ws.receive_json(timeout=5))["error"]["code"], "refuse")
+        await ws.close()
+        self.assertFalse([c for c in self.auth.calls if c[0].startswith("share_")])
+
+    async def test_public_page_without_login(self):
+        r = await self.client.get("/partage/" + SHARE_TOKEN)
+        self.assertEqual(r.status, 200)
+        body = await r.text()
+        self.assertIn("<h1>Bonjour</h1>", body)
+        self.assertNotIn("<script>", body)                   # tout est échappé
+        self.assertIn("&lt;script&gt;", body)
+        self.assertNotIn("Titre <b>", body)
+        self.assertEqual(r.headers["X-Robots-Tag"], "noindex, nofollow")
+        self.assertEqual(r.headers["Cache-Control"], "no-store")
+        csp = r.headers["Content-Security-Policy"]
+        self.assertIn("default-src 'none'", csp)
+        self.assertNotIn("script-src", csp)
+        opened, bridge = self.bridges.shared[0]
+        self.assertEqual(opened["ticket"], "TS")
+        self.assertEqual(bridge.calls, [("share.render", {})])
+        self.assertTrue(bridge.closed)
+        self.assertEqual(self.bridges.connected, [])         # aucune connexion normale au pont
+
+    async def test_public_page_404(self):
+        for token in ("t" * 43, "court", "x" * 101, SHARE_TOKEN + "%2F.."):
+            r = await self.client.get("/partage/" + token)
+            self.assertEqual(r.status, 404, token)
+            self.assertNotIn("Bonjour", await r.text())
+        self.auth.share_dead = True                          # expiré ou révoqué
+        r = await self.client.get("/partage/" + SHARE_TOKEN)
+        self.assertEqual(r.status, 404)
+        self.assertEqual(r.headers["X-Robots-Tag"], "noindex, nofollow")
+        self.assertEqual(r.headers["Cache-Control"], "no-store")
+        self.assertFalse(getattr(self.bridges, "shared", []))
+
+    async def test_share_link_opens_nothing_else(self):
+        """Le lien ne donne accès à aucune autre route : API, WebSocket, sous-chemins."""
+        r = await self.client.get("/partage/" + SHARE_TOKEN)
+        self.assertEqual(r.status, 200)
+        self.assertNotIn("Set-Cookie", r.headers)
+        r = await self.client.get("/api/session")
+        self.assertIn(r.status, (401, 403))
+        r = await self.client.get("/api/ws", headers={"Origin": ORIGIN})
+        self.assertEqual(r.status, 401)
+        for path in ("/partage/" + SHARE_TOKEN + "/x", "/partage/", "/partage"):
+            r = await self.client.get(path)
+            self.assertNotEqual(r.status, 200, path)
+        self.assertEqual(self.bridges.connected, [])
 
 
 class ClientIpTest(unittest.TestCase):

@@ -17,6 +17,7 @@ import { openSavedSheet } from "./chat-saved.js";
 import { FindBar } from "./chat-search.js";
 import { openGallery } from "./chat-gallery.js";
 import { FilesPanel } from "./files.js";
+import { shareConversation } from "./sessions-conv.js";
 import { GitPanel } from "./git.js";
 import { RoadmapPanel } from "./roadmap.js";
 import { openViewer } from "./viewer.js";
@@ -153,6 +154,9 @@ export class ChatView {
     this.model = el("select", { "aria-label": "Modèle" }, el("option", { value: "" }, "Modèle par défaut"));
     this.context = el("span", { class: "subtle context" }, "");
     this.summary = el("span", { class: "opt-summary subtle" }, "");
+    // secours pris d'office quand Claude est plein (champ `fallback` de chat.open / chat.attach)
+    this.fallback = null;
+    this.fallbackBadge = el("span", { class: "fallback-badge", hidden: true }, "");
     for (const sel of [this.model, this.effort, this.rights]) sel.disabled = true;     // jusqu'aux vraies options
     // hors abonnement (profil API, OpenRouter…) : retour sur le compte Claude à la main
     this.accountBtn = el("button", { type: "button", class: "small", hidden: true, onclick: () => this.backToAccount() }, "Revenir sur le compte");
@@ -173,7 +177,7 @@ export class ChatView {
       this.working, this.todos, this.thumbs, this.quoteBar,
       el("div", { class: "composer-row" }, attach, saved, this.input, this.micBtn, send, this.fileInput),
       this.bar,
-      el("div", { class: "composer-foot" }, this.optBtn, this.context, this.stopBtn));
+      el("div", { class: "composer-foot" }, this.optBtn, this.fallbackBadge, this.context, this.stopBtn));
     this.form.addEventListener("submit", (e) => { e.preventDefault(); this.send(); });
     this.completer = new Completer({ input: this.input, host: this.form, onChange: () => this.edited(),
       sources: { commands: async () => (await this.workInfo()).commands, files: async () => (await this.fileIndex()).list } });
@@ -200,6 +204,7 @@ export class ChatView {
       { label: "Étiquettes", run: () => this.openDrawer("tags") },
       { label: "Chercher", run: () => this.findbar.show() },
       { label: "Galerie", run: () => this.openGallery() },
+      { label: "Partager", run: () => this.share() },
     ];
     const actions = el("div", { class: "chat-actions" });
     for (const it of items) {
@@ -401,6 +406,11 @@ export class ChatView {
     const parts = [this.opts?.provider || "", this.model.value ? label(this.model) : "", this.effort.value ? label(this.effort) : "", label(this.rights)];
     this.summary.textContent = parts.filter(Boolean).join(" · ");
     this.accountBtn.hidden = !this.opts?.provider;
+    // badge du secours, tant que la conversation y est encore (fournisseur changé : plus de badge)
+    const fb = this.fallback;
+    const on = Boolean(fb?.name && this.opts?.provider === fb.name);
+    this.fallbackBadge.hidden = !on;
+    if (on) this.fallbackBadge.textContent = `Secours : ${fb.name} (${fb.free ? "gratuit" : "facturé"})`;
   }
 
   async backToAccount() {
@@ -784,6 +794,7 @@ export class ChatView {
       if (!r) return;
     }
     if (r.session_id) this.setSession(r.session_id);
+    if ("fallback" in r) this.fallback = r.fallback ? { name: r.fallback, free: Boolean(r.fallback_free) } : null;
     if (r.options) this.applyOptions(r.options); else if (!this.optionsReady) this.markReady();   // ancien pont : comme avant
     this.stoppedCard?.remove();
     this.stoppedCard = null;
@@ -941,6 +952,13 @@ export class ChatView {
     this.follow = true;                              // nouveau message : on revient en bas
     return this.append(this.paintTags(userNode(text, images, this.msgActions, this.renderQuote, msgId,
       this.imageLoader(msgId, true))));
+  }
+
+  // « Partager » : lien public en lecture seule vers le journal de la conversation affichée.
+  share() {
+    const path = this.journal || this.history?.path;
+    if (!path) { toast("Rien à partager pour l'instant : envoie d'abord un message.", { kind: "error" }); return; }
+    shareConversation(this.api, path, this.node.querySelector(".chat-title .title")?.textContent || "");
   }
 
   // Relit dans le journal les images du message `msgId` (envoyé d'un autre appareil, ou d'avant).

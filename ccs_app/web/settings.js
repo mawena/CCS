@@ -1,11 +1,13 @@
 // Réglages : thème (gardé dans le navigateur), les réglages du bureau (enregistrés par le pont,
 // validés comme au bureau, chacun confirmé par un toast), le téléphone (ntfy) et les appareils
-// connectés (jetons d'application, appareils retenus), révocables.
+// connectés (jetons d'application, appareils retenus) et les liens de partage, révocables.
 import { post } from "./api.js";
 import { clear, confirmSheet, el, toast } from "./dom.js";
 import { canInstall, install, installSteps, installed } from "./install.js";
+import { fallbackGroup } from "./pages-fallback.js";
 import { phoneGroup } from "./pages-phone.js";
 import { settingRow } from "./pages-util.js";
+import { copyLink, shareExpiry } from "./sessions-conv.js";
 import { autoRead, canDictate, canSpeak, setAutoRead, speak } from "./voice.js";
 
 const THEME_KEY = "ccs-theme";
@@ -143,8 +145,9 @@ function installGroup() {
 export function mountSettings(root, api) {
   const wrap = el("div", { class: "settings-wrap" });
   const forms = el("div", { class: "settings-wrap" });
+  const shares = el("section", { class: "card flat" });
   const devices = el("section", { class: "card flat" });
-  wrap.append(themeGroup(), voiceGroup(), installGroup(), forms, devices);
+  wrap.append(themeGroup(), voiceGroup(), installGroup(), forms, shares, devices);
   root.append(wrap);
 
   async function loadSettings() {
@@ -153,7 +156,7 @@ export function mountSettings(root, api) {
       clear(forms).append(el("p", { class: "form-error" }, e.message));
       return;
     }
-    clear(forms).append(phoneGroup(api, s, loadSettings),
+    clear(forms).append(phoneGroup(api, s, loadSettings), fallbackGroup(api),
       ...GROUPS.map(([title, rows]) => el("section", { class: "card flat settings-group" }, el("h2", {}, title),
         ...rows.map((r) => settingRow(api, s, r)))));
   }
@@ -178,6 +181,33 @@ export function mountSettings(root, api) {
     }
   }
 
+  // Liens de partage encore valides (share.list) : copier, révoquer (share.revoke).
+  async function loadShares() {
+    clear(shares).append(el("h2", {}, "Liens de partage"),
+      el("p", { class: "subtle" }, "Conversations partagées en lecture seule. Un lien révoqué ne s'ouvre plus."));
+    let list;
+    try { list = (await api.call("share.list", {})).shares || []; } catch (e) {
+      shares.append(el("p", { class: "form-error" }, e.message || "Liste indisponible."));
+      return;
+    }
+    if (!list.length) { shares.append(el("p", { class: "subtle" }, "Aucun lien de partage actif")); return; }
+    for (const s of list) {
+      shares.append(el("div", { class: "row share-row" },
+        el("div", { class: "grow" }, el("strong", {}, s.title || "(sans titre)"),
+          el("div", { class: "subtle" }, `Expire le ${shareExpiry(s.expires)}`)),
+        el("button", { class: "small flat", onclick: () => copyLink(s.url) }, "Copier"),
+        el("button", { class: "small flat", onclick: async () => {
+          if (!await confirmSheet({ title: "Révoquer ce lien ?", body: `« ${s.title || "(sans titre)"} » ne sera plus lisible par ce lien.`, confirm: "Révoquer", danger: true })) return;
+          let res;
+          try { res = await api.call("share.revoke", { token: s.token }); } catch (e) { toast(e.message || "Révocation impossible.", { kind: "error" }); return; }
+          if (!res || res.revoked === false) toast("Ce lien n'existe plus.", { kind: "error" });
+          else toast("Lien révoqué.", { kind: "success" });
+          loadShares();
+        } }, "Révoquer")));
+    }
+  }
+
   loadSettings();
+  loadShares();
   loadDevices();
 }

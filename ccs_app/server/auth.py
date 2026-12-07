@@ -20,6 +20,7 @@ import time
 
 from . import pam_auth, paths, portier, rpc, totp
 from .ratelimit import Limiter
+from .shares import ShareStore, ticket_message
 from .tokens import TokenStore, session_hash
 
 log = logging.getLogger("ccs.auth")
@@ -72,8 +73,9 @@ class AuthService:
     def __init__(self, tokens, pam_check=pam_auth.authenticate, allowed=pam_auth.allowed,
                  spawn_bridge=start_bridge, clock=time.time, host="ccs.mawena.cloud",
                  refuse_delay=1.0, chown=_chown, limiter=None, portier_config=portier.load,
-                 admins_file=None, list_users=None):
+                 admins_file=None, list_users=None, shares=None):
         self.tokens = tokens
+        self.shares = shares if shares is not None else ShareStore(paths.shares_file(), clock=clock)
         self.pam_check = pam_check
         self.allowed = allowed
         self.spawn_bridge = spawn_bridge
@@ -97,7 +99,9 @@ class AuthService:
             ("login", "login"), ("enroll", "enroll"), ("pair", "pair"), ("check", "check"),
             ("check_app", "check_app"), ("logout", "logout"), ("app_token", "app_token"),
             ("tokens", "tokens_list"), ("revoke", "revoke"), ("portier", "portier"),
-            ("users", "users"), ("as_user", "as_user"))}
+            ("users", "users"), ("as_user", "as_user"),
+            ("share_create", "share_create"), ("share_list", "share_list"),
+            ("share_revoke", "share_revoke"), ("share_open", "share_open"))}
 
     # ---- outils ----------------------------------------------------------------------
 
@@ -353,6 +357,46 @@ class AuthService:
     async def revoke(self, params):
         user = self._session_user(params)
         return {"revoked": self.tokens.revoke(user, self._str(params, "token_id"))}
+
+    # ---- liens de partage en lecture seule (phase 78) ---------------------------------
+
+    async def share_create(self, params):
+        """Nouveau lien pour une conversation du compte. `ccs-web` a d'abord fait vérifier le
+        chemin par le pont du compte ; le rendu le revérifie de toute façon sous ce compte."""
+        user = self._session_user(params)
+        conversation, hours = self._str(params, "conversation"), params.get("hours")
+        if not conversation or not self.shares.valid_hours(hours):
+            raise rpc.RpcError("invalide", "Durée de 1 à 720 heures et conversation attendues.")
+        try:
+            entry = self.shares.create(user, conversation, hours, self._str(params, "title"))
+        except OverflowError:
+            raise rpc.RpcError("invalide", "Trop de liens de partage actifs : révoque-en.") from None
+        log.info("partage créé par %s (%d h)", user, hours)
+        return {"token": entry["token"], "expires": entry["expires"]}
+
+    async def share_list(self, params):
+        user = self._session_user(params)
+        keep = ("token", "conversation", "title", "created", "expires")
+        return {"shares": [{k: e.get(k) for k in keep} for e in self.shares.list(user)]}
+
+    async def share_revoke(self, params):
+        user = self._session_user(params)
+        return {"revoked": self.shares.revoke(user, self._str(params, "token"))}
+
+    async def share_open(self, params):
+        """Pour la page publique : partage valide → ticket du pont restreint à cette
+        conversation et à cette échéance. Sinon « introuvable », sans plus de détail."""
+        entry = self.shares.lookup(self._str(params, "token"))
+        if entry is None or not self.allowed(entry["user"]):
+            raise rpc.RpcError("introuvable", "Partage introuvable.")
+        user = entry["user"]
+        key = self._ensure_key(user)
+        if not paths.bridge_socket(user).exists():
+            await asyncio.to_thread(self.spawn_bridge, user)
+        msg = ticket_message(entry["hash"], entry["conversation"], entry["expires"])
+        return {"user": user, "hash": entry["hash"], "conversation": entry["conversation"],
+                "expires": int(entry["expires"]),
+                "ticket": hmac.new(key, msg, hashlib.sha256).hexdigest()}
 
 
 async def serve():

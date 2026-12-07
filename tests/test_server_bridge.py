@@ -1,6 +1,7 @@
 """Pont par utilisateur : ticket obligatoire, comptes Claude, réglages, arrêt au repos."""
 
 import asyncio
+import json
 import hashlib
 import hmac
 import os
@@ -11,7 +12,7 @@ from pathlib import Path
 from unittest import mock
 
 from ccs_app import settings
-from ccs_app.server import bridge, rpc
+from ccs_app.server import bridge, bridge_share, rpc, shares
 from ccs_app.server.tokens import session_hash
 from tests.helpers import make_home
 
@@ -192,7 +193,7 @@ class EntryPointTest(unittest.TestCase):
     def test_build_attaches_every_hub(self):
         b = bridge.build("alice", KEY, start_daemon=False, install_claude=False)
         self.assertEqual(set(b.hubs), {"chat", "data", "term", "work", "admin", "git", "files", "machines",
-                                  "root", "network", "jarvis", "pilot", "audio", "input", "market", "office", "export"})
+                                  "root", "network", "jarvis", "pilot", "audio", "input", "market", "office", "export", "fallback", "share"})
 
     def test_build_passes_chat_options(self):
         b = bridge.build("alice", KEY, start_daemon=False, install_claude=False,
@@ -287,6 +288,164 @@ class BroadcastTest(unittest.IsolatedAsyncioTestCase):
             await b.broadcast(event, {})
         self.assertEqual(here.got, ["root.used", "notice", "audio"])
         self.assertEqual(relayed.got, ["notice", "audio"])
+
+
+def journal_line(kind, uuid, ts, content):
+    return json.dumps({"type": kind, "timestamp": ts, "uuid": uuid, "sessionId": "sess-secrete-42",
+                       "cwd": "/home/alice/projet-secret", "gitBranch": "branche-secrete",
+                       "message": {"role": kind, "content": content}}) + "\n"
+
+
+class ShareBridgeTest(BridgeTest):
+    """Connexion de partage (phase 78) : ticket restreint à une conversation, seul
+    `share.render` est ouvert."""
+    for _name in [n for n in dir(BridgeTest) if n.startswith("test")]:
+        locals()[_name] = None  # ne pas rejouer les tests hérités
+    del _name
+
+    async def asyncSetUp(self):
+        await super().asyncSetUp()
+        d = Path(os.environ["HOME"]) / ".claude" / "projects" / "-home-alice-projet-secret"
+        d.mkdir(parents=True, exist_ok=True)
+        self.journal = d / "abc.jsonl"
+        self.journal.write_text(
+            journal_line("user", "u1", "2026-12-01T10:00:00Z", [{"type": "text", "text": "Bonjour, aide-moi"}])
+            + journal_line("assistant", "a1", "2026-12-01T10:01:00Z", [
+                {"type": "text", "text": "Je regarde le dossier."},
+                {"type": "tool_use", "id": "t1", "name": "Bash",
+                 "input": {"command": "cat /etc/motdepasse-outil"}}])
+            + journal_line("user", "u2", "2026-12-01T10:01:30Z", [
+                {"type": "tool_result", "tool_use_id": "t1", "content": "resultat-outil-secret"}])
+            + journal_line("assistant", "a2", "2026-12-01T10:02:00Z", [{"type": "text", "text": "Voilà la réponse."}]))
+
+    async def start(self, local=False):
+        self.bridge = bridge.Bridge("alice", KEY, clock=self.clock, start_daemon=False, install_claude=False)
+        bridge_share.ShareApi(self.bridge, clock=self.clock)
+        await self.bridge.start(self.sock)
+        self.addAsyncCleanup(self.bridge.stop)
+
+    def share_params(self, conversation=None, expires=None, h="empreinte-du-partage", key=KEY):
+        conversation = str(self.journal) if conversation is None else conversation
+        expires = int(self.clock.t) + 3600 if expires is None else expires
+        t = hmac.new(key, shares.ticket_message(h, conversation, expires), hashlib.sha256).hexdigest()
+        return {"share": {"hash": h, "conversation": conversation, "expires": expires}, "ticket": t}
+
+    async def share_client(self, **kw):
+        c = await self.client(hello=False)
+        r = await c.call("hello", **self.share_params(**kw))
+        self.assertEqual(r, {"user": "alice", "share": True})
+        return c
+
+    async def test_render_markdown_without_tools_or_cwd(self):
+        await self.start()
+        c = await self.share_client()
+        r = await c.call("share.render")
+        md = r["markdown"]
+        self.assertIn("Bonjour, aide-moi", md)
+        self.assertIn("Voilà la réponse.", md)
+        for secret in ("motdepasse-outil", "resultat-outil-secret", "projet-secret", "branche-secrete",
+                       "sess-secrete-42", "Bash"):
+            self.assertNotIn(secret, md)
+            self.assertNotIn(secret, r["title"])
+
+    async def test_bad_tickets_refused(self):
+        await self.start()
+        good = self.share_params()
+        other = str(self.journal.with_name("autre.jsonl"))
+        cases = [
+            dict(good, ticket="0" * 64),
+            dict(good, share=dict(good["share"], conversation=other)),          # autre conversation
+            dict(good, share=dict(good["share"], expires=good["share"]["expires"] + 3600)),  # prolongé
+            self.share_params(key=b"z" * 32),                                     # autre clé
+            self.share_params(expires=int(self.clock.t)),                         # déjà expiré
+            dict(good, share=dict(good["share"], expires=True)),
+            dict(good, share="pas un dict"),
+            {"share": good["share"]},                                             # sans ticket
+        ]
+        for params in cases:
+            c = await self.client(hello=False)
+            with self.assertRaises(rpc.RpcError) as cm:
+                await c.call("hello", **params)
+            self.assertEqual(cm.exception.code, "refuse", params)
+            with self.assertRaises(rpc.RpcError):
+                await c.call("share.render")
+
+    async def test_ticket_expires_during_connection(self):
+        await self.start()
+        c = await self.share_client()
+        await c.call("share.render")
+        self.clock.t += 3600
+        with self.assertRaises(rpc.RpcError) as cm:
+            await c.call("share.render")
+        self.assertEqual(cm.exception.code, "refuse")
+
+    async def test_render_refuses_path_outside_home(self):
+        await self.start()
+        c = await self.share_client(conversation="/etc/passwd")
+        with self.assertRaises(rpc.RpcError) as cm:
+            await c.call("share.render")
+        self.assertEqual(cm.exception.code, "refuse")
+
+    async def test_share_connection_cannot_call_guarded_over_socket(self):
+        self.bridge = bridge.build("alice", KEY, clock=self.clock, start_daemon=False, install_claude=False)
+        await self.bridge.start(self.sock)
+        self.addAsyncCleanup(self.bridge.stop)
+        for method, params in (("accounts.state", {}), ("projects.list", {}), ("files.read", {"path": str(self.journal)}),
+                               ("share.check", {"conversation": str(self.journal)})):
+            c = await self.share_client()
+            with self.assertRaises(rpc.RpcError) as cm:
+                await c.call(method, **params)
+            self.assertEqual(cm.exception.code, "refuse", method)
+
+    async def test_share_connection_cannot_call_any_guarded_method(self):
+        """Toutes les méthodes du pont complet (build), sauf hello et share.render, refusent une
+        connexion de partage avant d'appeler le moindre hub."""
+        b = bridge.build("alice", KEY, clock=self.clock, start_daemon=False, install_claude=False)
+        handlers = b.handlers()
+        for m in ("projects.list", "conversations.messages", "conversations.export", "share.check", "files.read"):
+            self.assertIn(m, handlers)
+        self.assertTrue(any(n.startswith("files.") for n in handlers))
+        self.assertEqual(set(b._share_handlers), {"share.render"})
+        for name, fn in handlers.items():
+            if name in ("hello", "share.render"):
+                continue
+            conn = mock.Mock()
+            conn.peer = {"share": {"conversation": str(self.journal), "expires": int(self.clock.t) + 3600}}
+            with self.assertRaises(rpc.RpcError, msg=name) as cm:
+                await fn(conn, {})
+            self.assertEqual(cm.exception.code, "refuse", name)
+        await asyncio.sleep(0.06)            # laisse partir les fermetures programmées
+
+    async def test_normal_connection_cannot_render(self):
+        await self.start()
+        c = await self.client()                          # hello normal (session)
+        self.assertIn("profiles", await c.call("accounts.state"))
+        with self.assertRaises(rpc.RpcError) as cm:
+            await c.call("share.render")
+        self.assertEqual(cm.exception.code, "refuse")
+        c2 = await self.client(hello=False)              # sans hello du tout
+        with self.assertRaises(rpc.RpcError) as cm:
+            await c2.call("share.render")
+        self.assertEqual(cm.exception.code, "refuse")
+
+    async def test_share_check_on_normal_connection(self):
+        await self.start()
+        c = await self.client()
+        r = await c.call("share.check", conversation=str(self.journal))
+        self.assertEqual(r["conversation"], str(self.journal))
+        with self.assertRaises(rpc.RpcError):
+            await c.call("share.check", conversation="/etc/passwd")
+
+    async def test_local_bridge_refuses_share_hello(self):
+        self.bridge = bridge.Bridge("alice", None, local=True, clock=self.clock, start_daemon=False,
+                                    install_claude=False)
+        bridge_share.ShareApi(self.bridge, clock=self.clock)
+        await self.bridge.start(self.sock)
+        self.addAsyncCleanup(self.bridge.stop)
+        c = await self.client(hello=False)
+        with self.assertRaises(rpc.RpcError) as cm:
+            await c.call("hello", **self.share_params())
+        self.assertEqual(cm.exception.code, "refuse")
 
 
 if __name__ == "__main__":

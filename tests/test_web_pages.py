@@ -12,7 +12,7 @@ from ccs_app.server import web
 
 WEB = Path(web.WEB_DIR)
 MINE = ["home.js", "settings.js", "analysis.js", "git.js", "pages-util.js", "pages-health.js",
-        "pages-tasks.js", "pages-phone.js", "search-all.js",
+        "pages-tasks.js", "pages-phone.js", "pages-fallback.js", "search-all.js",
         "project-marks.js", "quota.js", "quota-badge.js"]
 
 
@@ -124,6 +124,19 @@ class PagesTest(unittest.TestCase):
         css = text("pages.css")
         self.assertIn(':root[data-theme="dark"]', css)
         self.assertIn(':root[data-theme="light"]', css)
+
+    def test_fallback_group_uses_the_bridge_contract(self):
+        src = text("pages-fallback.js")
+        for method in ("fallback.state", "fallback.set", "fallback.clear", "fallback.key"):
+            self.assertIn(f'"{method}"', src)
+        for state in ("pret", "epuise", "sans_cle"):
+            self.assertIn(state, src)
+        self.assertIn('type: "password"', src)
+        self.assertIn("fallbackGroup(api)", text("settings.js"))
+        self.assertIn('"/pages-fallback.js"', text("sw.js"))
+        chat = text("chat.js")                       # badge dans la conversation
+        self.assertIn("r.fallback_free", chat)
+        self.assertIn("Secours : ", chat)
 
     def test_qr_is_an_image_source_not_html(self):
         src = text("pages-phone.js")

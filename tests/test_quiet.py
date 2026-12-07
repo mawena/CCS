@@ -208,6 +208,7 @@ class HoldTest(QuietBase):
             "session80:p:1", "session95:p:1", "eta:p:1", "weekly_forecast:p:1", "weekly_ahead:p:1",
             "exhausted:p:1")}, {"seuil"})
         self.assertEqual(quiet.kind(alert("model_advice:x")), "autre")
+        self.assertEqual(quiet.kind(alert("bloque:c1-2:1700000000")), "attente")   # chat bloqué
 
 
 class SendFilterTest(QuietBase):
