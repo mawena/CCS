@@ -1,3 +1,12 @@
+ccs (1.37.0) noble; urgency=medium
+
+  * Widget d'avancement des sessions sur Android et iPhone.
+  * Export d'une conversation en Markdown ou PDF depuis le web, Android et l'iPhone.
+  * Tâches récurrentes (chaque jour ou certains jours), réglables depuis le web.
+  * Pages web en pleine largeur.
+
+ -- Charles GAMLIGO <gamligocharles3@gmail.com>  Tue, 08 Dec 2026 12:00:00 +0100
+
 ccs (1.36.2) noble; urgency=high
 
   * Retour automatique à l'abonnement même pendant un tour ou avec des tâches de fond.
