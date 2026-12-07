@@ -31,6 +31,7 @@
 .composer-foot { display: flex; align-items: center; gap: 8px; min-height: 36px; }
 .composer-foot .opt { gap: 8px; min-width: 0; max-width: 100%; }
 .composer-foot .opt-summary { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.composer-foot .fallback-badge { flex: none; padding: 2px 8px; border-radius: 99px; font-size: 0.8em; font-weight: 700; background: var(--warning); color: #1e1e22; white-space: nowrap; }
 .composer-foot .opt::after { content: "▾"; }
 .composer-foot .opt[aria-expanded="true"]::after { content: "▴"; }
 .composer-foot .context { margin-left: auto; white-space: nowrap; }

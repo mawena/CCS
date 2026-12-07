@@ -715,7 +715,8 @@ renouvellement (`~/.local/state/ccs/free_quota.json`) et la conversation est rel
 suivant ; le message indique « gratuit » ou « facturé à l'usage ». Dès qu'un compte Claude se libère,
 la conversation revient sur l'abonnement, quel que soit le maillon. Groq gratuit limite une requête
 à 8 000 jetons par minute : une conversation plus longue le fait sauter pour la journée.
-Ancien réglage `"fallback": "api"` toujours accepté.
+Ancien réglage `"fallback": "api"` toujours accepté. Dans le web, **Réglages > Secours quand Claude
+est plein** règle la même chaîne (ordre, état, « Remettre à prêt », clé d'une IA gratuite).
 
 ## Raccourcis clavier
 

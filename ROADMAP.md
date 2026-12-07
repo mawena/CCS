@@ -15,7 +15,7 @@ l'API payante (avec son plafond) en dernier recours.
 - [x] 1. Vérifier les offres gratuites actuelles (limites, appel d'outils, usage des données)
 - [x] 2. Préréglages : OpenRouter gratuit (modèles `:free`), Gemini et Groq (par le proxy OpenAI)
 - [x] 3. Ordre de secours réglable (gratuits puis API payante) ; passage au suivant quand un quota gratuit est épuisé ; retour à l'abonnement dès qu'il revient
-- [ ] 4. Réglage dans le web, Android et iPhone ; tests, README, CHANGELOG
+- [ ] 4. Réglage dans le web, Android et iPhone ; tests, README, CHANGELOG (pont et web faits)
 
 ## Phase 74 — Compte rendu du matin par mail
 - [ ] 1. Résumé de la nuit (chats, tâches, échecs, coûts, ce qui attend une réponse) envoyé par claude@mawena.cloud
