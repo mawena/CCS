@@ -9,12 +9,13 @@ import asyncio
 import base64
 import json
 import logging
+import re
 from pathlib import Path
 
 from aiohttp import WSMsgType, web
 
 from .. import __version__
-from . import paths, portier, protocol, rpc
+from . import paths, portier, protocol, rpc, share_page
 from .tokens import DEVICE_AGE, MAX_AGE, session_hash
 
 log = logging.getLogger("ccs.web")
@@ -25,6 +26,12 @@ DEFAULT_CONFIG = {"listen": "127.0.0.1:8420", "origin": "https://ccs.mawena.clou
 # lus par l'explorateur (docs/chat-riche.md) ; frame-src blob: pour les PDF de la visionneuse.
 CSP = ("default-src 'self'; img-src 'self' data: blob: https:; media-src 'self' blob: https:; frame-src 'self' blob:; style-src 'self' 'unsafe-inline'; script-src 'self'; "
        "connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
+# page publique d'un lien de partage : ni script, ni image, ni connexion, ni cadre
+SHARE_CSP = ("default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; "
+             "base-uri 'none'; form-action 'none'")
+SHARE_PREFIX = "/partage/"
+SHARE_TOKEN = re.compile(r"[A-Za-z0-9_-]{20,100}")
+SHARE_METHODS = ("share.create", "share.list", "share.revoke")
 SESSION, DEVICE = "ccs_session", "ccs_device"
 RECHECK_S = 300          # une session expirée ou révoquée ferme ses WebSocket au plus tard après ce délai
 CLOSED_BY_AUTH = 4001
@@ -91,6 +98,15 @@ class BridgeConnector:
         await c.call("hello", **params)
         return c
 
+    async def connect_share(self, opened):
+        """Connexion restreinte d'une page de partage : `opened` vient de `share_open`."""
+        c = rpc.RpcClient()
+        await c.connect_unix(paths.bridge_socket(opened["user"]))
+        await c.call("hello", ticket=opened["ticket"],
+                     share={"hash": opened["hash"], "conversation": opened["conversation"],
+                            "expires": opened["expires"]})
+        return c
+
 
 def make_app(auth, bridges, config):
     allowed = {config["origin"], f"http://{config['listen']}"}
@@ -102,10 +118,15 @@ def make_app(auth, bridges, config):
         for stop in list(open_ws.pop(token, {}).values()):
             stop.set()
 
-    async def add_headers(_request, response):
-        response.headers["Content-Security-Policy"] = CSP
+    async def add_headers(request, response):
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["Referrer-Policy"] = "no-referrer"
+        if request.path.startswith(SHARE_PREFIX):
+            response.headers["Content-Security-Policy"] = SHARE_CSP
+            response.headers["X-Robots-Tag"] = "noindex, nofollow"
+            response.headers["Cache-Control"] = "no-store"
+            return
+        response.headers["Content-Security-Policy"] = CSP
         response.headers.setdefault("Cache-Control", "no-store")
     app.on_response_prepare.append(add_headers)
 
@@ -346,12 +367,40 @@ def make_app(auth, bridges, config):
                 await ws.send_json({"event": "machines.ready" if client_protocol else "machine.ready",
                                     "data": ready})
 
+        async def share_call(name, params):
+            """Liens de partage : tenus par ccs-auth, pour le compte connecté seulement (ni
+            consultation d'un autre compte, ni autre machine)."""
+            if machine or bridge_token != token:
+                raise rpc.RpcError("refuse", "Partage possible seulement pour ton propre compte, "
+                                             "sur cette machine.")
+            who_ = who_params(request)
+            if name == "share.create":
+                checked = await bridge.call("share.check", conversation=params.get("conversation"))
+                r = await auth.call("share_create", conversation=checked["conversation"],
+                                    title=checked.get("title", ""), hours=params.get("hours"), **who_)
+                return {"token": r["token"], "url": share_url(r["token"]), "expires": r["expires"]}
+            if name == "share.list":
+                r = await auth.call("share_list", **who_)
+                return {"shares": [dict(e, url=share_url(e["token"])) for e in r.get("shares", [])]}
+            r = await auth.call("share_revoke", token=str(params.get("token") or ""), **who_)
+            return {"revoked": bool(r.get("revoked"))}
+
         async def handle(msg):
             mid = msg.get("id")
             method, params = msg.get("method"), msg.get("params") or {}
+            name = protocol.normalize(method, {})[0] if isinstance(method, str) else ""
             if (not isinstance(method, str) or not isinstance(params, dict)
-                    or protocol.normalize(method, {})[0] in ("hello", "machines.attach")):
+                    or name in ("hello", "machines.attach")
+                    or (name.startswith("share.") and name not in SHARE_METHODS)):
                 reply = {"id": mid, "error": {"code": "refuse", "message": "Requête refusée."}}
+            elif name in SHARE_METHODS:
+                try:
+                    reply = {"id": mid, "result": await share_call(name, params)}
+                except rpc.RpcError as e:
+                    reply = {"id": mid, "error": {"code": e.code, "message": e.message}}
+                except OSError:
+                    reply = {"id": mid, "error": {"code": "indisponible",
+                                                  "message": "Service de connexion indisponible."}}
             else:
                 try:
                     reply = {"id": mid, "result": await bridge.call(method, **params)}
@@ -510,6 +559,32 @@ def make_app(auth, bridges, config):
                 await ws.close()
         return ws
 
+    def share_url(share_token):
+        return config["origin"].rstrip("/") + SHARE_PREFIX + share_token
+
+    def share_missing():
+        return web.Response(status=404, text=share_page.NOT_FOUND, content_type="text/html")
+
+    async def share_handler(request):
+        """Page publique d'un lien de partage, SANS authentification : seule route ouverte à
+        un inconnu (en plus de la page de connexion). Toute erreur donne la même 404."""
+        share_token = request.match_info.get("token", "")
+        if not SHARE_TOKEN.fullmatch(share_token):
+            return share_missing()
+        try:
+            opened = await auth.call("share_open", token=share_token)
+            bridge = await bridges.connect_share(opened)
+        except (OSError, rpc.RpcError, KeyError, TypeError):
+            return share_missing()
+        try:
+            r = await bridge.call("share.render")
+        except (OSError, rpc.RpcError):
+            return share_missing()
+        finally:
+            await bridge.close()
+        return web.Response(text=share_page.render(r.get("title", ""), r.get("markdown", "")),
+                            content_type="text/html")
+
     async def index(_request):
         return web.FileResponse(WEB_DIR / "index.html", headers={"Cache-Control": "no-cache"})
 
@@ -526,6 +601,7 @@ def make_app(auth, bridges, config):
     app.router.add_post("/api/app-token", app_token)   # compatibilité 1.x (applis mobiles), à retirer en 2.0
     app.router.add_get("/api/ws", ws_handler)
     app.router.add_get("/api/jarvis/oreille", jarvis_handler)
+    app.router.add_get(SHARE_PREFIX + "{token}", share_handler)
     app.router.add_get("/", index)
     app.router.add_static("/", WEB_DIR, show_index=False, follow_symlinks=False)
     return app

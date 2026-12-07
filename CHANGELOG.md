@@ -7,6 +7,7 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnage
 
 ### Ajouté
 
+- **Lien de partage en lecture seule** (version web) : bouton « Partager » dans le chat (durée 1 h, 24 h, 7 j ou 30 j, copie du lien), liste avec révocation dans Réglages → « Liens de partage ». Page publique `/partage/<jeton>` sans connexion : conversation rendue sans les outils ni chemins, en-têtes `noindex` et `no-store`, CSP stricte, 404 si le jeton est inconnu, expiré ou révoqué (comparaison en temps constant). Méthodes `share.create`, `share.list`, `share.revoke`. Cache `ccs-v54`.
 - **IA gratuites de secours** (serveur) : préréglages `openrouter-free` (modèles `:free`), `groq` et `gemini` (par le proxy OpenAI), marqués gratuits dans `ccs provider`.
 - **Chaîne de secours** `limit_resume.fallback_chain` (défaut : `openrouter-free`, `groq`, `gemini`, `api`) : quand l'abonnement est plein, la conversation passe sur le premier maillon prêt ; quota gratuit épuisé (429) → maillon noté épuisé jusqu'à son renouvellement et relance sur le suivant ; retour à l'abonnement depuis n'importe quel maillon. Message « gratuit » ou « facturé à l'usage ». L'ancien réglage `fallback` reste accepté.
 - `ccs provider chain` : état de chaque maillon (prêt, épuisé jusqu'à…, sans clé).
