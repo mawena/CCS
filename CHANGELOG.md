@@ -7,6 +7,8 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnage
 
 ### Ajouté
 
+- **Modèles de chat** (web) : « Enregistrer comme modèle » dans la feuille « Nouvelle session » (dossier, machine, compte, fournisseur, modèle, effort, droits, plus un nom et un message de départ), liste « Depuis un modèle » qui ouvre le chat d'un clic et envoie le message, section « Modèles de chat » des réglages (renommer, supprimer).
+- Pont : méthodes `templates.list`, `templates.save`, `templates.delete` et `templates.start` (traitées sur le serveur, modèles gardés dans `modeles-chat.json`).
 - **Relance d'un chat bloqué** (réglage `stuck_chat` : `enabled`, `minutes` 15, `action` `notify` ou `nudge`) : un chat en plein tour immobile depuis `minutes` minutes déclenche un avis (notification bureau et téléphone, note dans le fil), puis un second une période plus tard ; `nudge` envoie aussi « Continue. », une seule fois par blocage. Exclus : permission ou question en attente, pause de quota. Contrôle chaque minute dans la boucle du pont.
 - **Lien de partage en lecture seule** (version web) : bouton « Partager » dans le chat (durée 1 h, 24 h, 7 j ou 30 j, copie du lien), liste avec révocation dans Réglages → « Liens de partage ». Page publique `/partage/<jeton>` sans connexion : conversation rendue sans les outils ni chemins, en-têtes `noindex` et `no-store`, CSP stricte, 404 si le jeton est inconnu, expiré ou révoqué (comparaison en temps constant). Méthodes `share.create`, `share.list`, `share.revoke`. Cache `ccs-v54`.
 - **IA gratuites de secours** (serveur) : préréglages `openrouter-free` (modèles `:free`), `groq` et `gemini` (par le proxy OpenAI), marqués gratuits dans `ccs provider`.

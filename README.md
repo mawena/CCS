@@ -535,6 +535,16 @@ sans les outils, les chemins ni aucun accès au pont ; la page n'est ni indexée
 Réglages → « Liens de partage » liste les liens actifs ; « Révoquer » coupe un lien aussitôt.
 Un lien expiré, révoqué ou inconnu renvoie une simple page 404.
 
+## Modèles de chat
+
+Dans la version web, la feuille « Nouvelle session » garde ses choix comme modèle :
+**Enregistrer comme modèle** reprend le dossier, la machine, le compte, le fournisseur, le
+modèle, l'effort et les droits, et demande un nom et un message de départ (facultatif). La liste
+**Depuis un modèle**, en haut de la même feuille, ouvre le chat d'un clic et lui envoie le message
+de départ. **Réglages > Modèles de chat** sert à les renommer ou les supprimer. Les modèles sont
+gardés sur le serveur (`~/.local/state/ccs/modeles-chat.json`), communs à tous les appareils ;
+les applis y accèdent par les méthodes `templates.*` du pont (voir `docs/interfaces.md`).
+
 ## Historique des conversations
 
 L'onglet **Sessions** (« Tous les projets » pour tout voir) et `ccs conversations` listent

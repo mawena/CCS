@@ -5,6 +5,7 @@ import { post } from "./api.js";
 import { clear, confirmSheet, el, toast } from "./dom.js";
 import { canInstall, install, installSteps, installed } from "./install.js";
 import { fallbackGroup } from "./pages-fallback.js";
+import { templatesGroup } from "./chat-templates.js";
 import { phoneGroup } from "./pages-phone.js";
 import { settingRow } from "./pages-util.js";
 import { copyLink, shareExpiry } from "./sessions-conv.js";
@@ -156,7 +157,7 @@ export function mountSettings(root, api) {
       clear(forms).append(el("p", { class: "form-error" }, e.message));
       return;
     }
-    clear(forms).append(phoneGroup(api, s, loadSettings), fallbackGroup(api),
+    clear(forms).append(phoneGroup(api, s, loadSettings), fallbackGroup(api), templatesGroup(api),
       ...GROUPS.map(([title, rows]) => el("section", { class: "card flat settings-group" }, el("h2", {}, title),
         ...rows.map((r) => settingRow(api, s, r)))));
   }
