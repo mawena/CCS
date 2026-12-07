@@ -3,6 +3,20 @@
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnage
 [SemVer](https://semver.org/lang/fr/).
 
+## [1.37.0] — 2026-12-08
+
+### Ajouté
+
+- **Widget d'avancement** sur Android et iPhone : les sessions en cours, leur libellé et leurs barres d'avancement (tâche et global) sur l'écran d'accueil ; un toucher ouvre la session.
+- **Export d'une conversation partout** : bouton « Exporter » (Markdown ou PDF) dans le web, l'application Android et l'iPhone, par la méthode `conversations.export` du pont (PDF par LibreOffice s'il est installé, sinon Markdown proposé).
+- **Pages web en pleine largeur** : Accueil, Réseau, Fichiers, Analyse… occupent toute la largeur de l'écran au lieu d'être bornées à 1280 px.
+- **Tâches récurrentes** : `ccs task add "…" --when 08:00 --repeat daily|lun,mer,ven` (accepte aussi `mon,wed,fri` et `0,2,4`). Finie ou échouée, une tâche récurrente revient en file pour sa prochaine occurrence ; le dernier passage (état, durée, coût) reste visible ; `cancel` arrête la répétition.
+- **Web et application** : choix « Une fois / Chaque jour / Certains jours » quand une heure est donnée, répétition et dernier passage affichés dans la liste.
+
+### Corrigé
+
+- `ccs task show` ne reste plus bloqué entre deux passages d'une tâche récurrente.
+
 ## [1.36.2] — 2026-12-08
 
 ### Corrigé

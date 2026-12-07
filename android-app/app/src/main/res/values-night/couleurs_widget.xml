@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Couleurs du widget d'avancement, thème sombre. -->
+<resources>
+    <color name="widget_fond">#222226</color>
+    <color name="widget_texte">#F2F2F4</color>
+    <color name="widget_texte_doux">#A0A0AA</color>
+    <color name="widget_accent">#62A0EA</color>
+    <color name="widget_piste">#3A3A40</color>
+</resources>

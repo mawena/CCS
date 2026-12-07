@@ -528,7 +528,7 @@ pour qu'elle reprenne depuis là (l'original reste en place).
 
 **Aperçu…** (menu « ⋮ » d'une conversation ou d'une session) relit une
 conversation sans la reprendre : tes demandes, les réponses de Claude, les
-outils utilisés en une ligne. Tu peux la copier ou l'**exporter en Markdown**.
+outils utilisés en une ligne. Tu peux la copier ou l'**exporter en Markdown** ; depuis le web, Android ou l'iPhone, le bouton « Exporter » donne aussi un **PDF**.
 Chaque conversation affiche aussi son **coût** (« ≈ 3,40 $ », tokens au
 survol) : tokens consommés (sous-agents compris) et ce qu'elle aurait coûté au
 tarif de l'API. Ton abonnement ne facture pas au token : ce montant sert
@@ -612,6 +612,15 @@ ccs root forget    # l'effacer tout de suite
 - Chaque machine (VPS, PC…) garde son propre mot de passe. Les chats lancés par CCS ont
   `SUDO_ASKPASS` : `sudo -A` y marche aussi, mais `ccs root` reste préférable (chaque commande
   y est signalée).
+
+## Tâches récurrentes
+
+Une tâche à heure fixe peut se répéter : `ccs task add "Fais la revue du jour" --when 08:00 --repeat daily`,
+ou seulement certains jours avec `--repeat lun,mer,ven` (`mon,wed,fri` et `0,2,4` marchent aussi).
+À la fin de chaque passage, réussi ou non, la tâche revient en file pour l'occurrence suivante. La
+liste montre le dernier passage (état, durée, coût), `ccs task show` le journal du dernier passage,
+et `ccs task cancel` arrête la répétition. La version web et l'application proposent le même choix
+(une fois, chaque jour, certains jours) dès qu'une heure est donnée.
 
 ## Autres fournisseurs de modèles (OpenRouter, DeepSeek…)
 
@@ -1324,7 +1333,8 @@ chaque tunnel est dans le journal d'audit de Ricochet.
 chat complet (sous-agents, autorisations, questions, pièces jointes, `/clear`), fichiers, Git,
 feuille de route, tâches de nuit, réglages, terminal (émulateur de Termux) — plus des
 notifications de fin de tour et d'attente (avec Autoriser / Refuser), le partage Android vers un
-chat et des raccourcis d'appli. Connexion par appairage (mot de passe + code) ou par Portier,
+chat, des raccourcis d'appli et un **widget d'écran d'accueil** (avancement des sessions en
+cours, barres de la tâche et du travail global). Connexion par appairage (mot de passe + code) ou par Portier,
 puis jeton d'appareil gardé chiffré, révocable dans Réglages → Appareils.
 
 L'APK est joint à chaque release GitHub (`ccs-<version>.apk`). Pour le construire (SDK Android
@@ -1339,7 +1349,8 @@ projets, chat complet, fichiers, Git, feuille de route, tâches de nuit, réglag
 (émulateur SwiftTerm), choix de la **machine pilotée** (le PC par le relais Ricochet, comme
 sur le web et Android) et page des **travaux distants** — avec des notifications **locales** de fin de tour et d'attente
 (Autoriser / Refuser depuis la notification) et le partage vers un chat (« Ouvrir dans CCS »
-pour les fichiers, `ccs://partager?texte=…` pour le texte et les liens).
+pour les fichiers, `ccs://partager?texte=…` pour le texte et les liens), plus un **widget**
+d'écran d'accueil qui montre l'avancement des sessions (mis à jour quand l'appli tourne).
 
 Gratuite, sans compte développeur payant : l'`.ipa` non signé est construit sur Codemagic et
 installé avec **SideStore**, qui le signe avec ton identifiant Apple. Limites d'Apple : appli à

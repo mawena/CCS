@@ -27,6 +27,8 @@ DANGER_TEXT = ("« Tout » lance la tâche sans aucune vérification, sans perso
                "à réserver à un dossier jetable ou à une machine isolée.")
 WHEN_CHOICES = (("Dès qu'il y a du quota", "quota"), ("Cette nuit (meilleur créneau)", "nuit"),
                 ("À une heure précise…", "heure"))
+# répétition d'une tâche à heure fixe : une fois, chaque jour ou des jours choisis
+REPEAT_CHOICES = (("Une fois", None), ("Chaque jour", "daily"), ("Certains jours…", "days"))
 RIGHTS_ORDER = ("lecture", "modifications", "tout")
 RIGHTS_HELP = {"lecture": "Claude lit et analyse ; tout ce qui demande une permission est refusé.",
                "modifications": "Claude modifie les fichiers du dossier sans demander ; le reste est refusé.",
@@ -39,14 +41,31 @@ STATE_ICONS = {tasks.QUEUED: "alarm-symbolic", tasks.RUNNING: "media-playback-st
 def row_subtitle(task):
     """Deuxième ligne d'une tâche : état, motif d'attente ou durée et coût, dossier."""
     parts = [tasks.STATE_LABELS[task.state]]
+    if task.repeat:
+        parts.append(tasks.when_text(task))
     if task.state in (tasks.QUEUED, tasks.WAITING):
-        parts.append(task.note or tasks.when_text(task))
+        if task.note or not task.repeat:
+            parts.append(task.note or tasks.when_text(task))
     else:
         extra = tasks.summary(task) or (task.error or "")
         if extra:
             parts.append(extra)
+    if tasks.last_run_text(task):
+        parts.append(tasks.last_run_text(task))
     parts.append(short_path(task.cwd))
     return " · ".join(parts)
+
+
+def resumable(task):
+    """Tâche à reprendre dans un onglet : finie, échouée ou annulée avec une conversation, ou
+    récurrente en attente de son prochain passage (conversation du dernier passage) ; None sinon."""
+    if task.session_id and task.state in (tasks.DONE, tasks.FAILED, tasks.CANCELLED):
+        return task
+    last = task.extra.get("last_run") if task.repeat else None
+    if task.state == tasks.QUEUED and isinstance(last, dict) and last.get("session_id"):
+        import dataclasses
+        return dataclasses.replace(task, session_id=last["session_id"])
+    return None
 
 
 class NewTaskDialog(Adw.Dialog):
@@ -104,6 +123,19 @@ class NewTaskDialog(Adw.Dialog):
         self.time_row = Adw.EntryRow(title="Heure (HH:MM)", text="")
         self.time_row.connect("changed", lambda *_: self.update())
         when.add(self.time_row)
+        self.repeat_row = Adw.ComboRow(title="Répétition", model=Gtk.StringList.new([l for l, _v in REPEAT_CHOICES]))
+        self.repeat_row.connect("notify::selected", lambda *_: self.update())
+        when.add(self.repeat_row)
+        self.days_row = Adw.ActionRow(title="Jours")
+        days_box = Gtk.Box(spacing=4, valign=Gtk.Align.CENTER, css_classes=["linked"])
+        self.day_btns = []
+        for name in tasks.DAYS:
+            b = Gtk.ToggleButton(label=name)
+            b.connect("toggled", lambda *_: self.update())
+            days_box.append(b)
+            self.day_btns.append(b)
+        self.days_row.add_suffix(days_box)
+        when.add(self.days_row)
         page.add(when)
 
         view = Adw.ToolbarView(content=page)
@@ -137,18 +169,35 @@ class NewTaskDialog(Adw.Dialog):
         except ValueError:
             return None
 
+    def timed(self):
+        return WHEN_CHOICES[self.when_row.get_selected()][1] == "heure"
+
+    def repeat(self):
+        """None (une fois ou pas d'heure), `"daily"` ou les jours cochés (0 = lundi, [] si aucun)."""
+        i = self.repeat_row.get_selected()
+        kind = REPEAT_CHOICES[i][1] if 0 <= i < len(REPEAT_CHOICES) else None
+        if not self.timed() or kind is None:
+            return None
+        if kind == "daily":
+            return "daily"
+        return [d for d, b in enumerate(self.day_btns) if b.get_active()]
+
     def values(self):
         return {"message": self.text(), "cwd": self.folder, "model": self.model(),
-                "rights": self.rights(), "when": self.when()}
+                "rights": self.rights(), "when": self.when(), "repeat": self.repeat()}
 
     def update(self):
         self.danger_row.set_visible(self.rights() == "tout")
-        timed = WHEN_CHOICES[self.when_row.get_selected()][1] == "heure"
+        timed = self.timed()
         self.time_row.set_visible(timed)
+        self.repeat_row.set_visible(timed)
+        repeat = self.repeat()
+        self.days_row.set_visible(timed and isinstance(repeat, list))
         when = self.when()
         bad_time = timed and when in (None, "quota", "nuit")
         self.time_row.set_css_classes(["error"] if timed and self.time_row.get_text() and bad_time else [])
-        self.ok_btn.set_sensitive(bool(self.text()) and os.path.isdir(self.folder) and not bad_time)
+        self.ok_btn.set_sensitive(bool(self.text()) and os.path.isdir(self.folder) and not bad_time
+                                  and repeat != [])
 
     # ---- actions ---------------------------------------------------------------------
 
@@ -312,8 +361,7 @@ class TasksView(Gtk.Box):
         self.detail_title.set_label(f"Tâche {t.id} · {tasks.STATE_LABELS[t.state]}")
         self.cancel_btn.set_visible(t.state in tasks.ACTIVE)
         self.delete_btn.set_visible(t.state in tasks.FINISHED)
-        self.resume_btn.set_visible(self.on_resume is not None and bool(t.session_id)
-                                    and t.state in (tasks.DONE, tasks.FAILED, tasks.CANCELLED))
+        self.resume_btn.set_visible(self.on_resume is not None and bool(resumable(t)))
         self.read_log(t)
 
     def read_log(self, task):
@@ -380,5 +428,6 @@ class TasksView(Gtk.Box):
 
     def on_resume_clicked(self, *_):
         t = self.task(self.selected) if self.selected else None
-        if t is not None and t.session_id and self.on_resume is not None:
+        t = resumable(t) if t is not None else None
+        if t is not None and self.on_resume is not None:
             self.on_resume(t)

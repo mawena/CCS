@@ -88,6 +88,9 @@ class PagesTest(unittest.TestCase):
         for needle in ("tasks.list", "tasks.log", "tasks.add", "tasks.cancel", "tasks.remove",
                        "chat.open", "session_id", "#/sessions/", "confirmSheet("):
             self.assertIn(needle, src)
+        # répétition des tâches à heure fixe (phase 70)
+        for needle in ("repeat:", '"daily"', "Chaque jour", "Certains jours", "last_run", "Choisis au moins un jour"):
+            self.assertIn(needle, src)
 
     def test_every_setting_path_exists_in_defaults(self):
         for name in ("settings.js", "pages-phone.js"):

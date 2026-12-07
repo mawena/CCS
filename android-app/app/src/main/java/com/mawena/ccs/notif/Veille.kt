@@ -141,6 +141,7 @@ class Veille(private val ctx: Context, private val client: CcsClient, private va
     private suspend fun synchroniser(tous: Boolean) {
         if (!seuilLu) lireSeuil()
         val chats = client.appeler("chat.list", ListeChats.serializer()).chats
+        com.mawena.ccs.widget.WidgetAvancement.publier(ctx, chats)   // widget à jour (phase 71)
         executer(veilleur.garderSeulement(chats.map { it.chatId }.toSet()))
         derniers.keys.retainAll(chats.map { it.chatId }.toSet())
         for (c in chats) {

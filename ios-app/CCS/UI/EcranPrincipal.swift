@@ -126,6 +126,12 @@ struct EcranPrincipal: View {
             onglet = .plus
             if piles[.plus]?.last != .jarvis { piles[.plus] = [.jarvis] }
         }
+        // toucher du widget d'avancement (ccs://sessions) : onglet Sessions (chat ouvert gardé)
+        .onChange(of: modele.ouvrirSessions, initial: true) { _, ouvrir in
+            guard ouvrir else { return }
+            modele.ouvrirSessions = false
+            onglet = .sessions
+        }
         // notification du son partagé : onglet Réseau, sous-onglet Son, sélecteur de diffusion
         .onChange(of: modele.ouvrirSon, initial: true) { _, ouvrir in
             guard ouvrir else { return }

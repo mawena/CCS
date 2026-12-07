@@ -3,8 +3,9 @@ import UIKit
 
 /**
  * Transferts par le RPC, morceau par morceau (`files.download`, `files.upload`), comme
- * `web/files-manage.js` : un message RPC est borné. Les fichiers téléchargés vont dans un
- * dossier temporaire, puis dans la feuille de partage d'iOS ou « Enregistrer dans Fichiers ».
+ * `web/files-manage.js` : un message RPC est borné. Les fichiers téléchargés (et les exports de
+ * conversation, `conversations.export`) vont dans un dossier temporaire, puis dans la feuille de
+ * partage d'iOS ou « Enregistrer dans Fichiers ».
  */
 @MainActor
 enum Transferts {
@@ -20,24 +21,51 @@ enum Transferts {
 
     /// Télécharge `chemin` dans un dossier temporaire neuf ; `progres(reçu, total)`.
     static func telecharger(_ client: CcsClient, _ chemin: String, progres: @escaping (Int64, Int64) -> Void = { _, _ in }) async throws -> URL {
+        return try await recevoir(nom: { (_: MorceauFichier) in Fichiers.nom(chemin) }, progres: progres) { recu in
+            try await client.appeler("files.download", ["path": .chaine(chemin), "offset": .nombre(Double(recu))],
+                                     delai: 120, en: MorceauFichier.self)
+        }
+    }
+
+    /**
+     * Exporte la conversation du journal `chemin` (`conversations.export`) en Markdown ou en PDF,
+     * dans un dossier temporaire neuf, sous le nom rendu par le pont (nettoyé). Le premier appel
+     * peut être long (conversion en PDF) ; les erreurs du pont remontent telles quelles.
+     */
+    static func exporter(_ client: CcsClient, conversation chemin: String, titre: String, format: FormatExport,
+                         progres: @escaping (Int64, Int64) -> Void = { _, _ in }) async throws -> URL {
+        return try await recevoir(nom: { (m: MorceauExport) in format.nomFichier(m.name, titre: titre) }, progres: progres) { recu in
+            try await client.appeler("conversations.export", [
+                "path": .chaine(chemin), "format": .chaine(format.rawValue), "offset": .nombre(Double(recu)),
+            ], delai: FormatExport.delai, en: MorceauExport.self)
+        }
+    }
+
+    /**
+     * Boucle commune des téléchargements morceau par morceau : `morceau(reçu)` demande la suite
+     * à partir de l'octet `reçu`, jusqu'à `done` (ou un morceau vide). Le fichier, nommé d'après
+     * le premier morceau (`nom`), est écrit dans un dossier temporaire neuf.
+     */
+    private static func recevoir<M: MorceauRecu>(nom: (M) -> String, progres: (Int64, Int64) -> Void,
+                                                 morceau: (Int64) async throws -> M) async throws -> URL {
         let fm = FileManager.default
+        var r = try await morceau(0)
         // les partages précédents ne servent plus
         try? fm.removeItem(at: dossierPartage)
         let dossier = dossierPartage.appendingPathComponent(UUID().uuidString, isDirectory: true)
         try fm.createDirectory(at: dossier, withIntermediateDirectories: true)
-        let url = dossier.appendingPathComponent(nettoyer(Fichiers.nom(chemin)))
+        let url = dossier.appendingPathComponent(nettoyer(nom(r)))
         guard fm.createFile(atPath: url.path, contents: nil) else { throw ErreurHttp(message: "Écriture impossible sur le téléphone.") }
         let h = try FileHandle(forWritingTo: url)
         defer { try? h.close() }
         var recu: Int64 = 0
         while true {
-            let r = try await client.appeler("files.download", ["path": .chaine(chemin), "offset": .nombre(Double(recu))],
-                                             delai: 120, en: MorceauFichier.self)
             let octets = Data(base64Encoded: r.data) ?? Data()
             try h.write(contentsOf: octets)
             recu += Int64(octets.count)
             progres(recu, r.size)
             if r.done || octets.isEmpty { break }
+            r = try await morceau(recu)
         }
         return url
     }

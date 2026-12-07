@@ -150,6 +150,18 @@ class DataBridgeTest(unittest.IsolatedAsyncioTestCase):
             await self.c.call("tasks.add", message="", cwd=str(self.project))
         self.assertEqual(cm.exception.code, "invalide")
 
+    async def test_tasks_add_repeat(self):
+        t = await self.c.call("tasks.add", message="revue", cwd=str(self.project), when="08:00",
+                              repeat=["lun", "mer"])
+        self.assertEqual(t["task"]["repeat"], [0, 2])
+        t = await self.c.call("tasks.add", message="revue", cwd=str(self.project), when="08:00", repeat="daily")
+        self.assertEqual(t["task"]["repeat"], "daily")
+        for bad in ({"when": "nuit", "repeat": "daily"}, {"when": "08:00", "repeat": ["xyz"]},
+                    {"when": "08:00", "repeat": {"a": 1}}, {"when": "08:00", "repeat": []}):
+            with self.assertRaises(rpc.RpcError) as cm:
+                await self.c.call("tasks.add", message="x", cwd=str(self.project), **bad)
+            self.assertEqual(cm.exception.code, "invalide")
+
     async def test_analysis_report(self):
         r = await self.c.call("analysis.report", days=7)
         self.assertEqual(r["days"], 7)

@@ -71,11 +71,34 @@ struct ImageFichier: LisibleJSON {
     }
 }
 
-struct MorceauFichier: LisibleJSON {
+/// Morceau d'un téléchargement par le RPC : taille totale, octets en base64, dernier ou non.
+protocol MorceauRecu {
+    var size: Int64 { get }
+    var data: String { get }
+    var done: Bool { get }
+}
+
+struct MorceauFichier: LisibleJSON, MorceauRecu {
     var size: Int64 = 0
     var data = ""
     var done = false
     init(json j: JSON) {
+        size = Int64(j.entier("size"))
+        data = j.texte("data")
+        done = j.bool("done")
+    }
+}
+
+/// Morceau de `conversations.export` : comme `files.download`, avec le nom et le type du fichier.
+struct MorceauExport: LisibleJSON, MorceauRecu {
+    var name = ""
+    var mime = ""
+    var size: Int64 = 0
+    var data = ""
+    var done = false
+    init(json j: JSON) {
+        name = j.texte("name")
+        mime = j.texte("mime")
         size = Int64(j.entier("size"))
         data = j.texte("data")
         done = j.bool("done")

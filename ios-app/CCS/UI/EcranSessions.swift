@@ -290,6 +290,7 @@ struct EcranSessions: View {
         if let r = try? await client.appeler("chat.list", en: ListeChats.self) {
             chats = r.chats
             etats = [:]
+            PartageWidget.publier(r.chats)
         }
     }
 

@@ -121,10 +121,13 @@ fun EcranSessions(
     val demandes = remember { Demandes() }
     val connecte = etat is EtatConnexion.Connecte
 
+    val ctxWidget = androidx.compose.ui.platform.LocalContext.current.applicationContext
     suspend fun chargerChats() {
         runCatching { client.appeler("chat.list", ListeChats.serializer()) }.onSuccess {
             chats = it.chats
             etats.clear()
+            // Widget d'écran d'accueil : mêmes sessions, aussitôt (phase 71).
+            com.mawena.ccs.widget.WidgetAvancement.publier(ctxWidget, it.chats)
         }
     }
 

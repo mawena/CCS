@@ -6,4 +6,10 @@
     <string name="raccourci_sessions_long">Sessions et chats en cours</string>
     <string name="raccourci_jarvis_court">Jarvis</string>
     <string name="raccourci_jarvis_long">Parler à Jarvis</string>
+
+    <!-- Widget d'avancement (phase 71) -->
+    <string name="widget_nom">Avancement CCS</string>
+    <string name="widget_description">Sessions en cours et leurs barres d\'avancement</string>
+    <string name="widget_titre">CCS · en cours</string>
+    <string name="widget_ouvre_ccs">Ouvre CCS pour te connecter.</string>
 </resources>

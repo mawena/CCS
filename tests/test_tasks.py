@@ -305,6 +305,102 @@ class TickTest(HomeTestCase):
         self.assertEqual((len(alerts), r.started, tasks.get(u.id).state), (1, [], "queued"))
 
 
+class RepeatTest(HomeTestCase):
+    """Tâches récurrentes (phase 70) : `repeat` avec une heure fixe."""
+
+    def tick(self, runner, now=NOW):
+        return tasks.tick(now, None, state(), False, runner, TZ)
+
+    def test_normalize_repeat(self):
+        n = tasks.normalize_repeat
+        self.assertIsNone(n(None))
+        self.assertIsNone(n("une fois"))
+        self.assertEqual(n("daily"), "daily")
+        self.assertEqual(n("Chaque jour"), "daily")
+        for value in ("lun,mer,ven", "mon,wed,fri", "0,2,4", "ven, lundi, mer", [4, 0, "mer", 2]):
+            self.assertEqual(n(value), [0, 2, 4], value)
+        self.assertEqual(n("0,1,2,3,4,5,6"), "daily")
+        for bad in ("xyz", "7", ",", [], [True], {"a": 1}):
+            with self.assertRaises(ValueError, msg=repr(bad)):
+                n(bad)
+
+    def test_next_run_skips_days_not_chosen(self):
+        # jeudi 12/11/2026, 15:00 à Paris
+        at = tasks.next_run("08:00", "daily", NOW, TZ)
+        self.assertEqual(at.astimezone(TZ).strftime("%a %d %H:%M"), "Fri 13 08:00")
+        at = tasks.next_run("08:00", [0], NOW, TZ)                       # lundi
+        self.assertEqual(at.astimezone(TZ).strftime("%a %d %H:%M"), "Mon 16 08:00")
+        at = tasks.next_run("15:00", [3], NOW, TZ)                       # jeudi, maintenant compris
+        self.assertEqual(at, NOW)
+        at = tasks.next_run("15:00", [3], NOW, TZ, strict=True)          # sauf après un passage
+        self.assertEqual(at.astimezone(TZ).strftime("%d %H:%M"), "19 15:00")
+
+    def test_add_needs_a_clock_time(self):
+        with self.assertRaises(ValueError):
+            tasks.add("x", cwd=str(self.home), when="nuit", repeat="daily")
+        t = tasks.add("x", cwd=str(self.home), when="08:00", repeat="mon,wed", now=NOW, tz=TZ)
+        self.assertEqual(t.repeat, [0, 2])
+        self.assertEqual(datetime.fromtimestamp(t.not_before, TZ).strftime("%a %H:%M"), "Mon 08:00")
+        self.assertEqual(tasks.when_text(t), "lun, mer à 08:00")
+        self.assertIsNone(tasks.add("y", cwd=str(self.home), when="08:00").repeat)
+
+    def test_old_files_and_bad_values_load_without_repeat(self):
+        t = tasks.add("x", cwd=str(self.home), when="08:00", repeat="daily", now=NOW, tz=TZ)
+        data = json.loads(tasks.path().read_text())
+        item = data["tasks"][0] if isinstance(data, dict) else data[0]
+        del item["repeat"]
+        self.assertIsNone(tasks.Task.from_dict(item).repeat)             # fichier d'avant la phase 70
+        self.assertIsNone(tasks.Task.from_dict({**item, "repeat": "bidule"}).repeat)
+        self.assertIsNone(tasks.Task.from_dict({**item, "when": "nuit", "repeat": "daily"}).repeat)
+        self.assertEqual(tasks.get(t.id).repeat, "daily")
+
+    def test_finished_run_goes_back_to_the_queue(self):
+        t = tasks.add("Revue", cwd=str(self.home), when="08:00", repeat="daily", now=NOW, tz=TZ)
+        run_at = NOW + timedelta(hours=17)                               # vendredi 08:00 à Paris
+        tasks.update(t.id, state="running", pid=5, started=run_at.timestamp(), attempts=1,
+                     extra={"offset": 10, "run_started": 1.0})
+        end = run_at + timedelta(minutes=3)
+        a, = self.tick(FakeRunner({t.id: R(ok=True, duration=180, cost=0.5, total=True, session_id="s1")}), end)
+        got = tasks.get(t.id)
+        self.assertEqual((got.state, got.pid, got.attempts, got.session_id, got.started, got.finished, got.cost),
+                         ("queued", None, 0, None, None, None, None))
+        self.assertEqual(datetime.fromtimestamp(got.not_before, TZ).strftime("%a %d %H:%M"), "Sat 14 08:00")
+        self.assertNotIn("offset", got.extra)
+        last = got.extra["last_run"]
+        self.assertEqual((last["state"], last["cost"], last["duration"], last["session_id"]),
+                         ("done", 0.5, 180, "s1"))
+        self.assertEqual((a.title, a.key), ("Tâche finie", f"task:{t.id}:done"))
+        self.assertIn("Prochain passage : sam 08:00", a.body)
+        self.assertIn("dernier passage : Finie", tasks.line(got))
+        self.assertIn("chaque jour à 08:00", tasks.line(got))
+
+    def test_failed_run_also_repeats_and_cancel_stops(self):
+        t = tasks.add("x", cwd=str(self.home), when="08:00", repeat=[4], now=NOW, tz=TZ)
+        tasks.update(t.id, state="running", pid=5)
+        a, = self.tick(FakeRunner({t.id: R(error="boom")}))
+        got = tasks.get(t.id)
+        self.assertEqual((got.state, got.error, got.extra["last_run"]["state"], got.extra["last_run"]["error"]),
+                         ("queued", None, "failed", "boom"))
+        self.assertEqual(a.title, "Tâche échouée")
+        self.assertIn("boom", a.body)
+        tasks.cancel(t.id)
+        self.assertEqual(tasks.get(t.id).state, "cancelled")
+
+    def test_cli_repeat_and_follow(self):
+        out, err = io.StringIO(), io.StringIO()
+        code = tasks.command(["add", "m", "-C", str(self.home), "--when", "08:00", "--repeat", "lun,mer,ven"],
+                             out, err, now=NOW)
+        self.assertEqual(code, 0, err.getvalue())
+        self.assertIn("lun, mer, ven à 08:00", out.getvalue())
+        self.assertEqual(tasks.get("1").repeat, [0, 2, 4])
+        code = tasks.command(["add", "m", "-C", str(self.home), "--repeat", "daily"], io.StringIO(), err, now=NOW)
+        self.assertEqual(code, 1)                                         # pas d'heure
+        tasks.update("1", extra={"last_run": {"finished": 1.0, "state": "done", "duration": 5}})
+        out = io.StringIO()
+        self.assertEqual(tasks.follow("1", out, wait=True), 0)            # ne bloque pas entre deux passages
+        self.assertIn("Prochain passage", out.getvalue().replace("prochain", "Prochain"))
+
+
 class CommandTest(HomeTestCase):
     def run_cmd(self, *args):
         out, err = io.StringIO(), io.StringIO()

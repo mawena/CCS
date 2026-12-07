@@ -3,6 +3,7 @@
 import { ago, clear, contextMenu, el, errorState, loading, promptSheet, toast } from "./dom.js";
 import { quoteBlock } from "./chat-message.js";
 import { split } from "./chat-quote.js";
+import { fromBase64, saveBlob } from "./files-manage.js";
 
 const base = (p) => (p || "").split("/").filter(Boolean).pop() || p;
 export const titleOf = (c) => c.title || c.first_prompt || "(sans titre)";
@@ -58,6 +59,8 @@ export function convRow(c, ctx, { showProject = true } = {}) {
     { label: "Aperçu", run: () => preview(c, ctx) },
     { label: "Renommer…", run: () => rename(c, ctx, name) },
     null,
+    { label: "Exporter en Markdown", run: () => exportConversation(ctx.api, c, "md") },
+    { label: "Exporter en PDF", run: () => exportConversation(ctx.api, c, "pdf") },
     { label: "Copier le chemin du projet", run: () => copy(c.cwd) },
     ...(ctx.trash ? [null, { label: "Supprimer…", danger: true, run: () => ctx.trash(c) }] : []),
   ]));
@@ -69,6 +72,8 @@ function convMenu(c, ctx, nameNode) {
   const { close } = sheet(titleOf(c), el("p", { class: "subtle" }, base(c.cwd)), [
     el("button", { type: "button", onclick: () => { close(); preview(c, ctx); } }, "Aperçu"),
     el("button", { type: "button", onclick: () => { close(); rename(c, ctx, nameNode); } }, "Renommer"),
+    el("button", { type: "button", onclick: () => { close(); exportConversation(ctx.api, c, "md"); } }, "Exporter en Markdown"),
+    el("button", { type: "button", onclick: () => { close(); exportConversation(ctx.api, c, "pdf"); } }, "Exporter en PDF"),
     ctx.trash ? el("button", { type: "button", class: "danger", onclick: () => { close(); ctx.trash(c); } }, "Supprimer") : null,
     el("button", { type: "button", class: "primary", disabled: !c.folder_exists, onclick: () => { close(); ctx.resume(c); } }, "Reprendre"),
   ]);
@@ -107,6 +112,32 @@ function preview(c, ctx) {
     }
   };
   load();
+}
+
+// ---- exporter (Markdown ou PDF) ---------------------------------------------------------------
+
+// Le pont produit le fichier (`conversations.export`) puis le livre morceau par morceau ; le
+// navigateur l'enregistre dans ses téléchargements. Le PDF peut prendre quelques secondes.
+export async function exportConversation(api, c, format) {
+  const label = format === "pdf" ? "PDF" : "Markdown";
+  const note = toast(`Export en ${label} de « ${titleOf(c)} »…`, { timeout: 600000 });
+  try {
+    const parts = [];
+    let got = 0, r;
+    do {
+      r = await api.call("conversations.export", { path: c.path, format, offset: got });
+      const bytes = fromBase64(r.data);
+      parts.push(bytes);
+      got += bytes.length;
+      if (!bytes.length) break;
+    } while (!r.done);
+    saveBlob(new Blob(parts, { type: r.mime }), r.name);
+    toast(`« ${r.name} » téléchargé.`);
+  } catch (e) {
+    toast(e.message || "Export impossible.", { kind: "error" });
+  } finally {
+    note();
+  }
 }
 
 // ---- renommer -------------------------------------------------------------------------------
