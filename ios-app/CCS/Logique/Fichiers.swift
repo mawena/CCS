@@ -162,3 +162,47 @@ enum Fichiers {
         return l
     }
 }
+
+/// Format d'export d'une conversation (`conversations.export`).
+enum FormatExport: String, CaseIterable {
+    case markdown = "md"
+    case pdf = "pdf"
+
+    var libelle: String {
+        switch self {
+        case .markdown: return "Markdown"
+        case .pdf: return "PDF"
+        }
+    }
+
+    /// Délai d'un appel : la conversion en PDF peut prendre une à deux minutes.
+    static let delai: TimeInterval = 180
+
+    /**
+     * Nom sûr du fichier exporté : celui que rend le pont (sinon le titre de la conversation),
+     * sans « / », « : » ni caractère de contrôle, sans point en tête, borné à 120 caractères,
+     * et terminé par l'extension du format.
+     */
+    func nomFichier(_ nom: String, titre: String = "") -> String {
+        let ext = "." + rawValue
+        func propre(_ t: String) -> String {
+            let s = String(t.unicodeScalars.map { u -> Character in
+                if CharacterSet.controlCharacters.contains(u) || u == "/" || u == ":" || u == "\\" { return "_" }
+                return Character(u)
+            })
+            return s.trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+        func sansPointEnTete(_ t: String) -> String {
+            var s = Substring(t)
+            while s.hasPrefix(".") { s = s.dropFirst() }
+            return s.trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+        var base = propre(nom)
+        if base.lowercased().hasSuffix(ext) { base = String(base.dropLast(ext.count)) }
+        base = sansPointEnTete(base)
+        if base.isEmpty { base = sansPointEnTete(propre(titre)) }
+        if base.isEmpty { base = "conversation" }
+        if base.count > 120 { base = String(base.prefix(120)).trimmingCharacters(in: .whitespaces) }
+        return base + ext
+    }
+}

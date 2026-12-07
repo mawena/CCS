@@ -86,6 +86,26 @@ final class FichiersTests: XCTestCase {
         XCTAssertEqual(RacinesFichiers(json: JSON.lire(#"{"home": "/home/c", "roots": ["/home/c", "/srv"]}"#)!).roots, ["/home/c", "/srv"])
     }
 
+    func testExportConversation() {
+        // nom du pont gardé, extension assurée selon le format
+        XCTAssertEqual(FormatExport.markdown.nomFichier("Mon titre.md"), "Mon titre.md")
+        XCTAssertEqual(FormatExport.pdf.nomFichier("Mon titre.PDF"), "Mon titre.pdf")
+        XCTAssertEqual(FormatExport.pdf.nomFichier("Mon titre"), "Mon titre.pdf")
+        // caractères gênants remplacés, point en tête retiré
+        XCTAssertEqual(FormatExport.markdown.nomFichier("a/b:c\nd.md"), "a_b_c_d.md")
+        XCTAssertEqual(FormatExport.markdown.nomFichier("..cache.md"), "cache.md")
+        // nom vide : le titre, sinon « conversation »
+        XCTAssertEqual(FormatExport.pdf.nomFichier("", titre: "Réglages / nginx"), "Réglages _ nginx.pdf")
+        XCTAssertEqual(FormatExport.markdown.nomFichier(" .md ", titre: ""), "conversation.md")
+        XCTAssertEqual(FormatExport.pdf.nomFichier(String(repeating: "x", count: 300) + ".pdf").count, 124)
+        XCTAssertEqual(FormatExport.allCases.map(\.rawValue), ["md", "pdf"])
+        let m = MorceauExport(json: JSON.lire(#"{"name": "t.pdf", "mime": "application/pdf", "size": 12, "data": "YQ==", "done": true}"#)!)
+        XCTAssertEqual(m.name, "t.pdf")
+        XCTAssertEqual(m.mime, "application/pdf")
+        XCTAssertEqual(m.size, 12)
+        XCTAssertTrue(m.done)
+    }
+
     func testColoration() {
         let j = Coloration.jetons("let x = \"a\" // note\n42", "swift")
         XCTAssertEqual(j.first, Coloration.Jeton(debut: 0, fin: 3, genre: .motCle))

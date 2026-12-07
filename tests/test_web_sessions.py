@@ -92,6 +92,17 @@ class SessionsWebTest(unittest.TestCase):
                          "conversations.rename", "conversations.cost", "roadmap.prompt"} <= used)
         self.assertEqual(sorted(used - known), [])
 
+    def test_conversation_export(self):
+        """Phase 72 : « Exporter en Markdown / PDF » dans le menu « ⋯ » et le clic droit ; boucle sur
+        les morceaux de `conversations.export`, puis Blob typé remis au navigateur."""
+        text = source("sessions-conv.js")
+        self.assertEqual(text.count('exportConversation(ctx.api, c, "md")'), 2)
+        self.assertEqual(text.count('exportConversation(ctx.api, c, "pdf")'), 2)
+        body = text.split("export async function exportConversation")[1].split("// ---- renommer")[0]
+        for token in ('"conversations.export", { path: c.path, format, offset: got }', "r.done",
+                      "new Blob(parts, { type: r.mime })", "saveBlob(", 'kind: "error"', "note()"):
+            self.assertIn(token, body)
+
     def test_new_session_options_and_project_route(self):
         text = source("sessions-new.js")
         for token in ("projects.folders", "accounts.switch", "localStorage", "chat.providers",
