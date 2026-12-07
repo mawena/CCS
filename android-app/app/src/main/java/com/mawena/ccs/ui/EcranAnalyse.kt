@@ -38,12 +38,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mawena.ccs.logique.Format
 import com.mawena.ccs.logique.PERIODES
+import com.mawena.ccs.reseau.CoteCouts
+import com.mawena.ccs.reseau.Couts
+import com.mawena.ccs.reseau.CoutsParJour
 import com.mawena.ccs.reseau.GrosConsommateur
 import com.mawena.ccs.reseau.Rapport
 import kotlinx.serialization.json.buildJsonObject
@@ -87,6 +91,8 @@ fun EcranAnalyse(modele: ModeleAppli, retour: () -> Unit) {
                     }
                 }
             }
+            // Dépenses par projet et par jour (phase 77), indépendantes du rapport de jetons
+            item { CarteCouts(modele, jours) }
             val r = rapport
             when {
                 erreur != null -> item { EtatErreur(erreur!!) { essai++ } }
@@ -194,6 +200,92 @@ private fun Heures(parHeure: List<Double>) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = if (i == 4) androidx.compose.ui.text.style.TextAlign.End else androidx.compose.ui.text.style.TextAlign.Start,
                 )
+            }
+        }
+    }
+}
+
+/**
+ * Graphique des dépenses (`costs.by_project_day`, comme `analysis-costs.js`) : barres empilées par
+ * jour, une couleur par projet, bascule abonnement / API et totaux par projet.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun CarteCouts(modele: ModeleAppli, jours: Int) {
+    var donnees by remember { mutableStateOf<CoutsParJour?>(null) }
+    var erreur by remember { mutableStateOf<String?>(null) }
+    var cote by remember { mutableStateOf(CoteCouts.Abonnement) }
+    var essai by remember { mutableIntStateOf(0) }
+
+    LaunchedEffect(jours, essai) {
+        donnees = null
+        erreur = null
+        try {
+            donnees = modele.depot.client.appeler("costs.by_project_day", CoutsParJour.serializer(), buildJsonObject { put("days", jours) })
+        } catch (e: Exception) {
+            erreur = e.texte()
+        }
+    }
+
+    CarteAnalyse {
+        Text("Dépenses par projet et par jour", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+        val cotes = CoteCouts.entries
+        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+            cotes.forEachIndexed { i, c ->
+                SegmentedButton(
+                    selected = c == cote, onClick = { cote = c },
+                    shape = SegmentedButtonDefaults.itemShape(i, cotes.size),
+                    icon = {},
+                ) { Text(c.libelle, maxLines = 1, style = MaterialTheme.typography.labelMedium) }
+            }
+        }
+        val d = donnees
+        when {
+            erreur != null -> {
+                Text(erreur!!, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
+                OutlinedButton(onClick = { essai++ }) { Text("Réessayer") }
+            }
+            d == null -> Text("Lecture des dépenses…", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            else -> {
+                val part = d.part(cote)
+                val g = Couts.graphique(d, cote)
+                if (g.series.isEmpty() || g.pic <= 0.0) {
+                    Text("Aucune dépense sur cette période.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                } else {
+                    Text(Couts.dollars(part.total), fontSize = 32.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                    // Barres empilées : le premier projet en bas, comme la version web
+                    Row(
+                        Modifier.fillMaxWidth().height(140.dp),
+                        horizontalArrangement = Arrangement.spacedBy(2.dp),
+                        verticalAlignment = Alignment.Bottom,
+                    ) {
+                        g.jours.forEach { j ->
+                            val frac = (j.total / g.pic).toFloat().coerceIn(0f, 1f)
+                            Column(
+                                Modifier.weight(1f).fillMaxHeight(frac).clip(RoundedCornerShape(topStart = 2.dp, topEnd = 2.dp)),
+                            ) {
+                                if (j.total > 0) {
+                                    for (i in j.valeurs.indices.reversed()) {
+                                        val v = j.valeurs[i]
+                                        if (v > 0) Box(Modifier.fillMaxWidth().weight((v / j.total).toFloat()).background(Color(g.series[i].couleur)))
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    Row(Modifier.fillMaxWidth()) {
+                        Text(Couts.jourCourt(g.jours.first().date), Modifier.weight(1f), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(Couts.jourCourt(g.jours.last().date), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    g.series.forEach { s ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Pastille(Color(s.couleur))
+                            Text(Format.base(s.nom).ifBlank { s.nom }, Modifier.weight(1f).padding(start = 8.dp), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium)
+                            Text(Couts.dollars(s.total), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+                }
+                Text(Couts.note(part, cote), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }

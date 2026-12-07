@@ -98,6 +98,7 @@ fun EcranSessions(
     modele: ModeleAppli,
     ouvrirProjet: (String) -> Unit,
     ouvrirChat: (DestChat) -> Unit,
+    ouvrirRecherche: () -> Unit = {},
 ) {
     val client = modele.depot.client
     val etat by modele.etat.collectAsStateWithLifecycle()
@@ -219,6 +220,13 @@ fun EcranSessions(
                         },
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
                     )
+                }
+                // Recherche dans le texte de toutes les conversations (phase 76)
+                item {
+                    androidx.compose.material3.TextButton(onClick = ouvrirRecherche, Modifier.padding(horizontal = 8.dp)) {
+                        Icon(Icons.Filled.Search, null, Modifier.padding(end = 8.dp))
+                        Text("Chercher dans le texte des conversations")
+                    }
                 }
                 if (chats.isNotEmpty()) {
                     item { TitreSection("En cours", Modifier.padding(horizontal = 16.dp)) }

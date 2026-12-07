@@ -65,6 +65,7 @@ enum Destination: Hashable {
     case terminaux
     case terminal(String)
     case jarvis
+    case recherche
 }
 
 /// Écran principal : bandeau de connexion, onglets, une pile de navigation par onglet.
@@ -186,6 +187,7 @@ struct EcranPrincipal: View {
         case .terminaux: EcranTerminaux()
         case .terminal(let id): EcranTerminal(id: id)
         case .jarvis: EcranJarvis()
+        case .recherche: EcranRecherche()
         }
     }
 }

@@ -6,6 +6,7 @@ import androidx.navigation.NavBackStackEntry
 /** Routes de navigation hors onglets : Analyse, écran Projet et écran Chat. */
 object Routes {
     const val ANALYSE = "analyse"
+    const val RECHERCHE = "recherche"
     const val PROJET = "projet?cwd={cwd}"
     const val CHAT = "chat?cwd={cwd}&sid={sid}&chemin={chemin}&titre={titre}&chat={chat}&envoi={envoi}&jeton={jeton}"
     const val REGLAGES = "reglages"
@@ -32,6 +33,7 @@ object Routes {
         route == null -> null
         route.startsWith("projet") || route.startsWith("chat") || route.startsWith("git") -> Onglet.Sessions.route
         route.startsWith("fichier") -> Onglet.Fichiers.route
+        route == RECHERCHE -> Onglet.Sessions.route
         route == ANALYSE -> Onglet.Accueil.route
         route == REGLAGES || route == JARVIS || route.startsWith("terminal") -> Onglet.Plus.route
         else -> route
