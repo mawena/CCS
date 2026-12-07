@@ -540,10 +540,16 @@ class DataApi:
         extra, info = None, params.get("roadmap")
         if isinstance(info, dict) and all(isinstance(info.get(k), str) for k in ("path", "text", "phase")):
             extra = {"roadmap": {"path": str(safe_path(info["path"])), "text": info["text"], "phase": info["phase"]}}
+        # répétition : None, "daily" ou une liste de jours (0 = lundi), validée par tasks.normalize_repeat
+        repeat = params.get("repeat")
+        if not (repeat is None or isinstance(repeat, str)
+                or (isinstance(repeat, list) and len(repeat) <= 7
+                    and all(isinstance(d, (int, str)) and not isinstance(d, bool) for d in repeat))):
+            raise rpc.RpcError("invalide", "répétition invalide")
         try:
             task = await asyncio.to_thread(tasks.add, params.get("message") or "", str(cwd),
                                            params.get("model"), params.get("rights") or tasks.DEFAULT_RIGHTS,
-                                           params.get("when") or "quota", None, None, extra)
+                                           params.get("when") or "quota", None, None, extra, repeat=repeat)
         except ValueError as e:
             raise rpc.RpcError("invalide", str(e)) from None
         return {"task": _plain(task)}

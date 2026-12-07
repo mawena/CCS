@@ -9,6 +9,11 @@ Moments (`when`) :
 - `HH:MM` : à partir de cette heure (aujourd'hui, sinon demain), `not_before` est fixé à l'ajout ;
 - `nuit` : au meilleur créneau (`best_time`) de la plage de nuit des réglages.
 
+Répétition (`repeat`, seulement avec `HH:MM`) : None (une fois), `"daily"` ou une liste de jours
+(0 = lundi). Une tâche récurrente qui finit (finie ou échouée) n'est pas close : elle est remise
+en file à la prochaine occurrence, le dernier passage gardé dans `extra["last_run"]` ; seule
+l'annulation l'arrête. Le journal est celui du passage en cours ou du dernier passage.
+
 Une seule tâche à la fois, jamais pendant une pause de CCS. La décision (`decide`) est pure ;
 `tick` l'applique en s'appuyant sur `task_runner` (processus, journal, relance après limite).
 Les alertes de fin et d'échec sont des `alerts.Alert`, envoyées par l'appelant.
@@ -48,8 +53,20 @@ RETRY_S = 300           # attente avant de réessayer quand aucun compte n'est d
 NIGHT_DURATION_H = 3.0  # durée supposée d'une tâche de nuit pour choisir le créneau
 TIME_RE = re.compile(r"^([01]?\d|2[0-3]):([0-5]\d)$")
 ID_RE = re.compile(r"^[0-9]{1,9}$")
+DAYS = ("lun", "mar", "mer", "jeu", "ven", "sam", "dim")
+DAY_NAMES = {**{d: i for i, d in enumerate(DAYS)},
+             **{d: i for i, d in enumerate(("lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"))},
+             **{d: i for i, d in enumerate(("mon", "tue", "wed", "thu", "fri", "sat", "sun"))},
+             **{d: i for i, d in enumerate(("monday", "tuesday", "wednesday", "thursday", "friday", "saturday",
+                                            "sunday"))},
+             **{str(i): i for i in range(7)}}
+DAILY_WORDS = ("daily", "chaque jour", "chaque-jour", "quotidien", "tous les jours", "every day")
+ONCE_WORDS = ("", "once", "une fois", "non", "none")
+# ce qui est propre à un passage : remis à zéro quand une tâche récurrente repart
+RUN_EXTRA = ("offset", "run_started", "queued", "roadmap_unchecked")
 USAGE = ('usage : ccs task [add "<message>" [-C dossier] [--model m] '
-         '[--rights read|edit|all] [--when quota|night|HH:MM] [--provider nom]]\n'
+         '[--rights read|edit|all] [--when quota|night|HH:MM] [--repeat daily|lun,mer,ven] '
+         '[--provider nom]]\n'
          '       ccs task [show <id>] [cancel <id>] [remove <id>]')
 
 
@@ -77,6 +94,7 @@ class Task:
     note: str = ""                       # dernier motif d'attente ou d'échec, lisible
     extra: dict = field(default_factory=dict)
     provider: str | None = None          # autre fournisseur que Claude (providers.py)
+    repeat: str | list | None = None     # None (une fois), "daily" ou jours (0 = lundi), avec HH:MM
 
     def to_dict(self):
         return asdict(self)
@@ -103,6 +121,10 @@ class Task:
             t.rights = DEFAULT_RIGHTS
         if t.when != "quota" and t.when != "nuit" and not TIME_RE.match(str(t.when)):
             t.when = "quota"
+        try:
+            t.repeat = normalize_repeat(t.repeat) if TIME_RE.match(t.when) else None
+        except ValueError:
+            t.repeat = None
         return t
 
 
@@ -111,7 +133,8 @@ _TYPES = {"model": (str, type(None)), "provider": (str, type(None)), "rights": (
           "finished": (int, float, type(None)), "session_id": (str, type(None)),
           "account": (str, type(None)), "attempts": (int,), "retry_at": (int, float, type(None)),
           "pid": (int, type(None)), "duration": (int, float, type(None)),
-          "cost": (int, float, type(None)), "error": (str, type(None)), "note": (str,), "extra": (dict,)}
+          "cost": (int, float, type(None)), "error": (str, type(None)), "note": (str,), "extra": (dict,),
+          "repeat": (str, list, type(None))}
 
 
 def _ok(value, types):
@@ -202,6 +225,57 @@ def normalize_when(text):
     return f"{int(m.group(1)):02d}:{m.group(2)}"
 
 
+def normalize_repeat(value):
+    """Répétition : None (une fois), `"daily"` ou liste triée de jours (0 = lundi). Accepte
+    `daily`, `chaque jour`, `lun,mer,ven`, `mon,wed,fri`, `0,2,4` ou une liste ; les 7 jours
+    donnent `"daily"`. ValueError sinon."""
+    if value is None:
+        return None
+    if isinstance(value, str):
+        text = " ".join(value.strip().lower().split())
+        if text in ONCE_WORDS:
+            return None
+        if text in DAILY_WORDS:
+            return "daily"
+        items = [x.strip() for x in re.split(r"[,;\s]+", text) if x.strip()]
+    elif isinstance(value, (list, tuple)):
+        items = [str(x).strip().lower() if not isinstance(x, bool) else "?" for x in value]
+    else:
+        raise ValueError(f"répétition inconnue : {value!r}")
+    days = set()
+    for item in items:
+        if item.rstrip(".") not in DAY_NAMES:
+            raise ValueError(f"jour inconnu : {item!r} (lun…dim, mon…sun ou 0…6)")
+        days.add(DAY_NAMES[item.rstrip(".")])
+    if not days:
+        raise ValueError("aucun jour choisi pour la répétition")
+    return "daily" if len(days) == 7 else sorted(days)
+
+
+def repeat_text(repeat):
+    """« chaque jour », « lun, mer, ven » ; « » pour une seule fois."""
+    if not repeat:
+        return ""
+    if repeat == "daily":
+        return "chaque jour"
+    return ", ".join(DAYS[d] for d in repeat)
+
+
+def next_run(hhmm, repeat, now, tz=None, strict=False):
+    """Prochain instant (UTC) à HH:MM local un jour permis par `repeat` (tous si None ou
+    "daily") ; `now` compris sauf si `strict`."""
+    tz = tz or _local_tz()
+    h, m = (int(x) for x in hhmm.split(":"))
+    local = now.astimezone(tz)
+    days = range(7) if repeat in (None, "daily") else repeat
+    for off in range(8):
+        day = local.date() + timedelta(days=off)
+        at = datetime(day.year, day.month, day.day, h, m, tzinfo=tz)
+        if day.weekday() in days and (at > local or (at == local and not strict)):
+            return at.astimezone(timezone.utc)
+    raise ValueError("aucun jour pour la répétition")
+
+
 def next_occurrence(hhmm, now, tz=None):
     """Prochain instant (UTC) où il est HH:MM à l'heure locale, `now` compris."""
     tz = tz or _local_tz()
@@ -230,16 +304,20 @@ def normalize_rights(rights):
 
 
 def add(message, cwd=None, model=None, rights=DEFAULT_RIGHTS, when="quota", now=None, tz=None,
-        extra=None, provider=None):
+        extra=None, provider=None, repeat=None):
     """Ajoute une tâche en attente et la renvoie. Lève ValueError (message vide, droits ou
     moment inconnus, dossier inexistant, modèle invalide), OSError. `extra` : données propres à
-    la tâche (ex. `{"roadmap": {"path", "text", "phase"}}` pour une tâche de la feuille de route)."""
+    la tâche (ex. `{"roadmap": {"path", "text", "phase"}}` pour une tâche de la feuille de route).
+    `repeat` : None, `"daily"` ou des jours (voir `normalize_repeat`), seulement avec `HH:MM`."""
     from . import launch_options
     message = (message or "").strip()
     if not message:
         raise ValueError("le message de la tâche est vide")
     rights = normalize_rights(rights)
     when = normalize_when(when)
+    repeat = normalize_repeat(repeat)
+    if repeat and not TIME_RE.match(when):
+        raise ValueError("la répétition demande une heure (--when HH:MM)")
     folder = os.path.normpath(os.path.abspath(os.path.expanduser(cwd or os.getcwd())))
     if not os.path.isdir(folder):
         raise ValueError(f"dossier introuvable : {folder}")
@@ -248,11 +326,11 @@ def add(message, cwd=None, model=None, rights=DEFAULT_RIGHTS, when="quota", now=
     launch_options.claude_args(model=model, provider=provider)   # valide le modèle et la clé
     model = launch_options._model(model)
     now = now or datetime.now(timezone.utc)
-    not_before = next_occurrence(when, now, tz).timestamp() if TIME_RE.match(when) else None
+    not_before = next_run(when, repeat, now, tz).timestamp() if TIME_RE.match(when) else None
     with _locked():
         tasks, nxt = _read()
         task = Task(str(nxt), message, folder, model, rights, when, not_before, QUEUED, now.timestamp(),
-                    extra=dict(extra or {}), provider=provider)
+                    extra=dict(extra or {}), provider=provider, repeat=repeat)
         tasks.append(task)
         _write(tasks, nxt + 1)
     return task
@@ -446,6 +524,8 @@ def finished_alert(task):
         body += f"\n{task.error}"
     if extra:
         body += f"\n{extra}"
+    if task.repeat and task.not_before:
+        body += f"\nProchain passage : {_when_short(task.not_before)}"
     return alerts_alert(f"task:{task.id}:{task.state}", "Tâche finie" if ok else "Tâche échouée",
                         body, 1 if ok else 2, task.id)
 
@@ -473,7 +553,7 @@ def tick(now=None, settings=None, state=None, paused=False, runner=None, tz=None
         if t.state == RUNNING:
             res = runner.poll(t, now)
             if res is not None:
-                alert = _apply_result(t, res, now, cfg)
+                alert = _apply_result(t, res, now, cfg, tz)
                 if alert:
                     out.append(alert)
     if not cfg["enabled"]:
@@ -486,22 +566,51 @@ def tick(now=None, settings=None, state=None, paused=False, runner=None, tz=None
             update(pick.id, note=msg or "", retry_at=now.timestamp() + RETRY_S,
                    **({"state": WAITING} if pick.state == WAITING else {}))
         elif pick.state == WAITING and pick.attempts >= cfg["max_attempts"]:
-            alert = _fail(pick, f"limite atteinte {pick.attempts} fois : abandon", now)
-            out.append(alert)
+            alert = _fail(pick, f"limite atteinte {pick.attempts} fois : abandon", now, tz)
+            if alert:
+                out.append(alert)
         else:
             try:
                 runner.start(pick, now, resume=pick.state == WAITING, attempts=pick.attempts + (pick.state == WAITING))
             except (OSError, ValueError) as e:
-                out.append(_fail(pick, f"lancement impossible : {e}", now))
+                alert = _fail(pick, f"lancement impossible : {e}", now, tz)
+                if alert:
+                    out.append(alert)
     return out
 
 
-def _fail(task, message, now):
-    t = update(task.id, state=FAILED, finished=now.timestamp(), pid=None, error=message, note=message)
-    return finished_alert(t) if t else None
+def _fail(task, message, now, tz=None):
+    return _end(task, FAILED, now, error=message, note=message, pid=None, tz=tz)
 
 
-def _apply_result(task, res, now, cfg):
+def _end(task, state, now, tz=None, **changes):
+    """Fin d'un passage (finie ou échouée) : la tâche est close, sauf si elle se répète ; elle
+    repart alors en file à sa prochaine occurrence, le passage gardé dans `extra["last_run"]`.
+    Renvoie l'alerte de fin (ou None si la tâche n'existe plus)."""
+    if not task.repeat:
+        t = update(task.id, state=state, finished=now.timestamp(), **changes)
+        return finished_alert(t) if t else None
+    import dataclasses
+    ended = dataclasses.replace(task, state=state, finished=now.timestamp(), **changes)
+    try:
+        nb = next_run(task.when, task.repeat, now, tz, strict=True).timestamp()
+    except ValueError:
+        nb = None
+    extra = {k: v for k, v in ended.extra.items() if k not in RUN_EXTRA}
+    extra["last_run"] = {"finished": now.timestamp(), "state": state, "cost": ended.cost,
+                         "duration": ended.duration, "error": ended.error, "session_id": ended.session_id,
+                         "roadmap_unchecked": bool(ended.extra.get("roadmap_unchecked"))}
+    t = update(task.id, state=QUEUED if nb else state, not_before=nb, started=None,
+               finished=None if nb else now.timestamp(), session_id=None, account=None, attempts=0,
+               retry_at=None, pid=None, duration=None, cost=None, error=None if nb else ended.error,
+               note="", extra=extra)
+    if t is None:
+        return None
+    ended.not_before = nb
+    return finished_alert(ended)
+
+
+def _apply_result(task, res, now, cfg, tz=None):
     """Applique la fin d'un lancement (`task_runner.Result`) ; renvoie l'alerte éventuelle."""
     total = (task.duration or 0) + (res.duration or 0)
     changes = {"pid": None, "duration": total, "session_id": res.session_id or task.session_id}
@@ -515,17 +624,13 @@ def _apply_result(task, res, now, cfg):
         if task.attempts >= cfg["max_attempts"] or not (res.session_id or task.session_id):
             reason = (f"limite atteinte {task.attempts} fois : abandon" if task.attempts >= cfg["max_attempts"]
                       else "limite atteinte, conversation introuvable pour la reprendre")
-            t = update(task.id, state=FAILED, finished=now.timestamp(), error=reason, note=reason, **changes)
-            return finished_alert(t)
+            return _end(task, FAILED, now, tz, error=reason, note=reason, **changes)
         update(task.id, state=WAITING, retry_at=now.timestamp(), note="limite atteinte : reprise après la bascule",
                **changes)
         return None
     if res.ok:
-        t = update(task.id, state=DONE, finished=now.timestamp(), error=None, note="", **changes)
-    else:
-        t = update(task.id, state=FAILED, finished=now.timestamp(), error=res.error or "échec", note=res.error or "",
-                   **changes)
-    return finished_alert(t)
+        return _end(task, DONE, now, tz, error=None, note="", **changes)
+    return _end(task, FAILED, now, tz, error=res.error or "échec", note=res.error or "", **changes)
 
 
 # --------------------------------------------------------------------------
@@ -537,7 +642,32 @@ def when_text(task, tz=None):
         return "cette nuit"
     if task.when == "quota":
         return "dès qu'il y a du quota"
+    if task.repeat:
+        return f"{repeat_text(task.repeat)} à {task.when}"
     return f"à partir de {task.when}"
+
+
+def _when_short(ts, tz=None):
+    """« lun 08:00 » (heure locale)."""
+    at = datetime.fromtimestamp(ts, timezone.utc).astimezone(tz or _local_tz())
+    return f"{DAYS[at.weekday()]} {at:%H:%M}"
+
+
+def last_run_text(task):
+    """« dernier passage : Finie · 3 min 05 s · ≈ 0,12 $ » d'une tâche récurrente ; « » sinon."""
+    last = task.extra.get("last_run") if isinstance(task.extra, dict) else None
+    if not isinstance(last, dict) or last.get("state") not in STATES:
+        return ""
+    from . import costs
+    parts = [STATE_LABELS[last["state"]]]
+    if isinstance(last.get("duration"), (int, float)):
+        parts.append(_duration_text(last["duration"]))
+    if isinstance(last.get("cost"), (int, float)) and last["cost"]:
+        parts.append(f"≈ {costs.format_dollars(last['cost'])}")
+    text = "dernier passage : " + " · ".join(parts)
+    if last.get("state") == FAILED and last.get("error"):
+        text += f" ({_short(str(last['error']), 60)})"
+    return text
 
 
 def line(task):
@@ -545,16 +675,20 @@ def line(task):
     home = str(core.paths().home)
     cwd = "~" + task.cwd[len(home):] if task.cwd == home or task.cwd.startswith(home + "/") else task.cwd
     extra = task.note if task.state in (QUEUED, WAITING) and task.note else summary(task)
+    if task.repeat:
+        extra = " · ".join(x for x in (when_text(task), extra, last_run_text(task)) if x)
     return f"{task.id:>3}  {STATE_LABELS[task.state]:<30} {cwd}  {_short(task.message, 50)}" + (f"  ({extra})" if extra else "")
 
 
 def parse_add(args):
-    """Arguments de `ccs task add` : dict (message, cwd, model, rights, when) ; ValueError."""
+    """Arguments de `ccs task add` : dict (message, cwd, model, rights, when, provider, repeat) ;
+    ValueError."""
     out = {"message": None, "cwd": None, "model": None, "rights": DEFAULT_RIGHTS, "when": "quota",
-           "provider": None}
+           "provider": None, "repeat": None}
     keys = {"-C": "cwd", "--dir": "cwd", "--dossier": "cwd", "--model": "model", "--modele": "model",
             "--modèle": "model", "--rights": "rights", "--droits": "rights", "--when": "when",
-            "--quand": "when", "--provider": "provider", "--fournisseur": "provider"}
+            "--quand": "when", "--provider": "provider", "--fournisseur": "provider", "--repeat": "repeat",
+            "--repeter": "repeat", "--répéter": "repeat"}
     args = list(args)
     i = 0
     while i < len(args):
@@ -602,7 +736,14 @@ def follow(task_id, out, wait=True, sleep=None):
         except OSError:
             pass
         t = get(task_id)
-        if not wait or t is None or t.state in FINISHED:
+        # tâche récurrente : on s'arrête à la fin du passage (elle est remise en file)
+        between = t is not None and t.repeat and t.state == QUEUED
+        if not wait or t is None or t.state in FINISHED or between:
+            if between:
+                last = last_run_text(t)
+                nxt = f"prochain passage : {_when_short(t.not_before)}" if t.not_before else ""
+                print("— " + " ; ".join(x for x in (last[:1].upper() + last[1:], nxt) if x), file=out)
+                return 0 if not wait or (t.extra.get("last_run") or {}).get("state") in (None, DONE) else 1
             if t is not None:
                 print(f"— {STATE_LABELS[t.state]}" + (f" : {summary(t)}" if summary(t) else ""), file=out)
             return 0 if t is not None and t.state == DONE else (0 if not wait else 1)

@@ -92,11 +92,11 @@ Venice (modèles « uncensored » avec outils : `glm-5-3-flash-uncensored`,
 - [x] 2. Préréglage `venice` (clé `~/.config/venice/cle`) pointant sur ce proxy ; vérifier l'appel d'outils de bout en bout
 - [x] 3. Arrêt du proxy avec la dernière session (RAM)
 
-## Phase 70 — Chats planifiés (en cours)
+## Phase 70 — Chats planifiés
 Les tâches (`ccs task`, `tasks.py`) partent déjà une fois à `HH:MM`, `nuit` ou `quota`. À faire :
-- [ ] 1. Tâches récurrentes : chaque jour à HH:MM, ou certains jours de la semaine (`repeat`)
-- [ ] 2. Réglage depuis le web (liste, ajout, suppression, répétition)
-- [ ] 3. Tests, README, CHANGELOG
+- [x] 1. Tâches récurrentes : chaque jour à HH:MM, ou certains jours de la semaine (`repeat`)
+- [x] 2. Réglage depuis le web (liste, ajout, suppression, répétition)
+- [x] 3. Tests, README, CHANGELOG
 
 ## Phase 71 — Widget d'avancement sur les téléphones
 - [ ] 1. Android : widget d'écran d'accueil avec les barres d'avancement des sessions

@@ -210,7 +210,7 @@ réécrit. CCS n'écrit que ses propres raccourcis personnalisés, ne retire
 jamais les autres et garde leur ordre. Sur un autre bureau, affiche les
 commandes à associer à la main. Alias : \fBccs shortcuts\fR.
 .TP
-.B ccs task \fR[\fBadd\fR \fI"message"\fR [\fB\-C \fIdossier\fR] [\fB\-\-model \fImodèle\fR] [\fB\-\-rights \fBlecture\fR|\fBmodifications\fR|\fBtout\fR] [\fB\-\-when \fBquota\fR|\fBnuit\fR|\fIHH:MM\fR] [\fB\-\-provider \fInom\fR]]
+.B ccs task \fR[\fBadd\fR \fI"message"\fR [\fB\-C \fIdossier\fR] [\fB\-\-model \fImodèle\fR] [\fB\-\-rights \fBlecture\fR|\fBmodifications\fR|\fBtout\fR] [\fB\-\-when \fBquota\fR|\fBnuit\fR|\fIHH:MM\fR] [\fB\-\-repeat \fBdaily\fR|\fIlun,mer,ven\fR] [\fB\-\-provider \fInom\fR]]
 .br
 .B ccs task \fR[\fBshow\fR|\fBcancel\fR|\fBremove\fR] \fIid\fR
 File de tâches : Claude exécute un message sans fenêtre, dans un dossier, pendant
@@ -222,6 +222,11 @@ une permission est refusé), \fBmodifications\fR (défaut) ou \fBtout\fR
 une tâche à la fois, par la file de Gagarine en priorité « fond » quand elle
 existe, avec le compte actif ; après une limite, il bascule puis reprend (3
 tentatives). \fBvoir\fR suit le journal. Alias : \fBtaches\fR, \fBtasks\fR.
+Avec une heure, \fB\-\-repeat\fR rend la tâche récurrente : \fBdaily\fR (chaque
+jour) ou des jours (\fBlun,mer,ven\fR, \fBmon,wed,fri\fR ou \fB0,2,4\fR, 0 = lundi).
+À la fin de chaque passage, finie ou échouée, elle revient en file pour la
+prochaine occurrence ; la liste montre le dernier passage, \fBshow\fR le journal
+du dernier passage. \fBcancel\fR arrête la répétition.
 Avec \fB\-\-provider\fR, la tâche tourne chez un autre fournisseur de modèles
 (voir \fBccs provider\fR), sans compte Claude.
 .TP
