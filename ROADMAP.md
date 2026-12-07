@@ -148,7 +148,6 @@ de pc-bureau (ceux de Chrome Linux sont chiffrés par le trousseau).
 - [ ] 10. Connexion réelle par Charles : `ccs market login` devant lp-work
 - [ ] 11. Essai réel par Charles : vendeur https://www.facebook.com/marketplace/profile/100058059515617/ (Mozich Trompa, Lomé), « routeur le moins cher compatible WireGuard » → attendu : Cudy AC1200 dual band 22 000 CFA (https://www.facebook.com/marketplace/item/2421778705023492/, client WireGuard d'origine, WR1200) ; alternatives Cudy WR1300 25 000, MikroTik hAP lite 22 000 (déconseillé, instable sous RouterOS 7), TP-Link 842N 7 000 (OpenWrt seulement)
 - [ ] 12. Essai réel de la recherche par mot-clé (`/marketplace/lome/search?query=…`) : ville `lome` à confirmer, sélecteurs des cartes à ajuster si besoin
-- [ ] 13. Plus tard : onglet Market dans les applis Android et iPhone
 
 
 ## Phase 46 — Fournisseurs de modèles (OpenRouter et autres, budget 50 $/mois)
@@ -307,13 +306,13 @@ Réglages ; les réponses de Claude affichent images, sons, vidéos et composant
 - [x] 1. Module `api_key` : état (clé masquée), enregistrement, essai, suppression, secours
 - [x] 2. Méthodes du pont `apikey.*`
 - [x] 3. Carte « API Anthropic » sous les comptes : web, bureau, Android, iPhone
-- [ ] 4. Release 1.29.0 et installation partout
+- [x] 4. Release 1.29.0 et installation partout
 
 ## Phase 65 — Avancement des sessions
 - [x] 1. Commande `ccs chat avancement` et consigne aux chats (réglage `chat.progress`)
 - [x] 2. Lecture du journal (annonce, sinon TodoWrite) et `progress` dans `chat.list`
 - [x] 3. Barres « Tâche » et « Global » dans la liste « En cours » (web), option web et bureau
-- [ ] 4. Affichage bureau, Android et iPhone
+- [x] 4. Affichage bureau, Android et iPhone (1.35.0)
 - [x] 5. Release 1.30.0 (publiée avec la 1.31.0)
 
 ## Phase 66 — Clic droit et Ctrl+PageUp (web)

@@ -3,11 +3,13 @@ package com.mawena.ccs.ui
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
@@ -27,6 +29,7 @@ import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
@@ -50,10 +53,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import com.mawena.ccs.logique.EtatChat
 import com.mawena.ccs.logique.Format
 import com.mawena.ccs.logique.Renommage
+import com.mawena.ccs.reseau.Avancement
 import com.mawena.ccs.reseau.ChatOuvert
 import com.mawena.ccs.reseau.EtatConnexion
 import com.mawena.ccs.reseau.ListeChats
@@ -70,6 +77,7 @@ import kotlinx.serialization.json.put
 
 private const val PAS_PROJETS = 40
 private const val PAS_CONVERSATIONS = 60
+private const val RELECTURE_AVANCEMENT_MS = 20_000L
 
 /** Couleur de la pastille d'un état de chat (« En cours »). */
 @Composable
@@ -166,6 +174,17 @@ fun EcranSessions(
         montresProjets = PAS_PROJETS
         montresConvs = PAS_CONVERSATIONS
         charger()
+    }
+    // Avancement des sessions : relu toutes les 20 s, écran visible (comme le web), s'il y a des chats.
+    val cycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(connecte) {
+        if (!connecte) return@LaunchedEffect
+        cycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                delay(RELECTURE_AVANCEMENT_MS)
+                if (chats.isNotEmpty()) chargerChats()
+            }
+        }
     }
     // État des chats en direct (StateChanged) ; un chat inconnu : la liste est relue.
     LaunchedEffect(Unit) {
@@ -373,7 +392,12 @@ private fun LigneChat(ch: ChatOuvert, etat: String, surFermer: (() -> Unit)?, su
     val e = EtatChat.de(etat)
     ListItem(
         headlineContent = { Text(Format.base(ch.cwd), maxLines = 1, overflow = TextOverflow.Ellipsis) },
-        supportingContent = { Text("${e.libelle} · ${Format.base(ch.cwd)}") },
+        supportingContent = {
+            Column {
+                Text("${e.libelle} · ${Format.base(ch.cwd)}")
+                BarresAvancement(ch.progress, Modifier.padding(top = 4.dp))
+            }
+        },
         leadingContent = { Pastille(couleurEtat(e.ton), 12.dp) },
         trailingContent = surFermer?.let { f ->
             { IconButton(onClick = f) { Icon(Icons.Filled.Close, "Fermer ${Format.base(ch.cwd)}") } }
@@ -381,6 +405,36 @@ private fun LigneChat(ch: ChatOuvert, etat: String, surFermer: (() -> Unit)?, su
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
         modifier = Modifier.clickable(onClick = surOuvrir),
     )
+}
+
+/** Barres « Tâche N % » et « Global N % » puis le libellé (`progress.js`) ; rien sans `task`. */
+@Composable
+fun BarresAvancement(p: Avancement?, modifier: Modifier = Modifier) {
+    val tache = p?.tache ?: return
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            BarreAvancement("Tâche", tache, Modifier.weight(1f))
+            p.global?.let { BarreAvancement("Global", it, Modifier.weight(1f)) }
+        }
+        if (p.libelle.isNotEmpty()) {
+            Text(
+                p.libelle, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+@Composable
+private fun BarreAvancement(nom: String, valeur: Int, modifier: Modifier) {
+    Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text("$nom $valeur %", style = MaterialTheme.typography.labelSmall, maxLines = 1)
+        LinearProgressIndicator(
+            progress = { valeur / 100f },
+            modifier = Modifier.weight(1f).height(4.dp),
+            drawStopIndicator = {},
+        )
+    }
 }
 
 @Composable

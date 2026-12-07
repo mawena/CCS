@@ -25,6 +25,8 @@ struct VueChat {
     /// Couleur de « Contexte … » : vert, orange, rouge selon le seuil du contexte lourd.
     var niveauContexte: Jetons.Niveau? = nil
     var cout = ""
+    /// Avancement annoncé (`chat.progress`), relu au rattachement et à chaque fin de tour.
+    var avancement: Avancement? = nil
     var historiqueComplet = true
     /// Erreur d'ouverture (`chat.open` refusé).
     var ouverture: String? = nil
@@ -266,6 +268,7 @@ final class ModeleChat {
         fil.changerEtat(r.texte("state"))
         vue.pret = true
         publier(tout: true)
+        lireAvancement()
         await demarrerHistorique(r.doubleOuNul("history_before"))
     }
 
@@ -339,6 +342,7 @@ final class ModeleChat {
                 demanderContexte()
             case .tourFini:
                 lireCout()
+                lireAvancement()
                 if direct, Prefs.lireReponses, case .tour(let ok, _, _, _, _, let interrompu, _) = ev, ok && !interrompu {
                     lireDerniereReponse()
                 }
@@ -739,6 +743,20 @@ final class ModeleChat {
                     genre: "warning", action: .compacter
                 )
                 publier()
+            }
+        }
+    }
+
+    /// Avancement de la session (`chat.progress`) ; pont ancien ou erreur : l'en-tête reste tel quel.
+    private func lireAvancement() {
+        guard let id = chatId else { return }
+        Task { @MainActor [weak self] in
+            guard let s = self,
+                  let r = try? await s.client.appeler("chat.progress", ["chat_id": .chaine(id)], en: ReponseAvancement.self),
+                  s.chatId == id else { return }
+            if s.vue.avancement != r.progress {
+                s.vue.avancement = r.progress
+                s.publier()
             }
         }
     }

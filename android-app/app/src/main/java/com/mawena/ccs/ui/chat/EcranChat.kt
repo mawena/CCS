@@ -72,6 +72,7 @@ import com.mawena.ccs.logique.BarreAgents
 import com.mawena.ccs.logique.StatutAgent
 import com.mawena.ccs.logique.Format
 import com.mawena.ccs.ui.BarreHaut
+import com.mawena.ccs.ui.BarresAvancement
 import com.mawena.ccs.ui.DestChat
 import com.mawena.ccs.ui.EtatErreur
 import com.mawena.ccs.ui.LocalAvis
@@ -241,6 +242,7 @@ fun EcranChat(
                 if (position >= 0) { mc.voirAgent(null); allerA(trouves[position], mc.vue.value.lignes, defile) }
             }
         }
+        BarresAvancement(vue.avancement, Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp))
         if (vue.agents.isNotEmpty()) PastillesAgents(vue) { mc.voirAgent(it) }
 
         val enAgent = vue.agentVu != null

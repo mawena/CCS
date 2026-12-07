@@ -21,6 +21,8 @@ import com.mawena.ccs.logique.NiveauContexte
 import com.mawena.ccs.logique.Tache
 import com.mawena.ccs.logique.Vocal
 import com.mawena.ccs.logique.VueAgent
+import com.mawena.ccs.reseau.Avancement
+import com.mawena.ccs.reseau.AvancementChat
 import com.mawena.ccs.reseau.ChatOuvert
 import com.mawena.ccs.reseau.CodecRpc
 import com.mawena.ccs.reseau.Cout
@@ -69,6 +71,7 @@ data class VueChat(
     val contexte: String = "",
     val niveauContexte: NiveauContexte? = null,  // couleur de « Contexte … » (seuil de l'alerte)
     val cout: String = "",
+    val avancement: Avancement? = null,         // `chat.progress`, relu à chaque fin de tour
     val historiqueComplet: Boolean = true,
     val ouverture: String? = null,              // erreur d'ouverture (chat.open refusé)
     val pret: Boolean = false,                  // chat ouvert et rattaché une fois
@@ -298,6 +301,7 @@ class ModeleChat(private val depot: Depot, private val dest: DestChat) : ViewMod
         fil.changerEtat(r.texte("state"))
         _vue.value = _vue.value.copy(pret = true)
         publier(tout = true)
+        lireAvancement()
         demarrerHistorique((r["history_before"] as? JsonPrimitive)?.doubleOrNull)
     }
 
@@ -358,6 +362,7 @@ class ModeleChat(private val depot: Depot, private val dest: DestChat) : ViewMod
             Effet.DemanderContexte -> demanderContexte()
             Effet.TourFini -> {
                 lireCout()
+                lireAvancement()
                 if (direct && ev is EvChat.Tour && ev.ok && !ev.interrompu) lireFinDeTour()
             }
             Effet.MesureContexte -> fil.contexte?.let { verifierContexte(it) }
@@ -719,6 +724,17 @@ class ModeleChat(private val depot: Depot, private val dest: DestChat) : ViewMod
             val p = chemin ?: return@launch
             val c = runCatching { client.appeler("conversations.cost", Cout.serializer(), buildJsonObject { put("path", p) }) }.getOrNull() ?: return@launch
             _vue.value = _vue.value.copy(cout = c.short)
+        }
+    }
+
+    /** Avancement du chat (`chat.progress`) ; un ancien pont sans la méthode : rien n'est montré. */
+    private fun lireAvancement() {
+        val id = chatId ?: return
+        viewModelScope.launch {
+            val r = runCatching {
+                client.appeler("chat.progress", AvancementChat.serializer(), buildJsonObject { put("chat_id", id) })
+            }.getOrNull() ?: return@launch
+            _vue.value = _vue.value.copy(avancement = r.progress)
         }
     }
 

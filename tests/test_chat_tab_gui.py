@@ -149,6 +149,18 @@ class ChatTabTest(HomeTestCase):
         tab.composer.set_text(text)
         tab.composer.submit()
 
+    def test_progress_bars_above_composer(self):
+        from ccs_app.gui.remote_machine import progress_box
+        tab, _ = self.make(spawn=False)
+        self.assertFalse(tab.progress_bar.get_visible())
+        tab._show_progress(progress_box({"task": 40, "overall": 10, "label": "Essai"}))
+        self.assertTrue(tab.progress_bar.get_visible())
+        tab._show_progress(progress_box({"task": 70}))        # remplace, n'empile pas
+        box = tab.progress_bar.get_first_child()
+        self.assertIsNone(box.get_next_sibling())
+        tab._show_progress(None)
+        self.assertFalse(tab.progress_bar.get_visible())
+
     def test_send_shows_bubble_and_streams_answer(self):
         tab, _owner = self.make("permissions-allow-toujours.jsonl")
         self.assertIsNone(tab.engine.pid)                          # pas de processus avant l'envoi

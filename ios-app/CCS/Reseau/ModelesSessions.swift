@@ -110,6 +110,30 @@ struct OptionsChat: LisibleJSON, Equatable {
     }
 }
 
+/// Avancement d'une session (`progress` de `chat.list`, réponse de `chat.progress`) : pourcentage de la
+/// tâche en cours (0-100), global facultatif et libellé. Absent, nul ou sans `task` : pas d'avancement.
+struct Avancement: Equatable {
+    var tache = 0
+    var global: Int?
+    var libelle = ""
+
+    /// nil quand `j` n'est pas un objet ou n'a pas de `task` numérique ; valeurs ramenées dans 0-100.
+    init?(json j: JSON?) {
+        guard let j = j, case .objet = j, let t = j.entierOuNul("task") else { return nil }
+        tache = Avancement.borne(t)
+        global = j.entierOuNul("overall").map(Avancement.borne)
+        libelle = j.texte("label").trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    static func borne(_ n: Int) -> Int { return min(100, max(0, n)) }
+}
+
+/// Réponse de `chat.progress` (en-tête du chat).
+struct ReponseAvancement: LisibleJSON {
+    var progress: Avancement?
+    init(json j: JSON) { progress = Avancement(json: j["progress"]) }
+}
+
 /// Un chat ouvert dans le pont (`chat.list`) ou la réponse de `chat.open`.
 struct ChatOuvert: LisibleJSON, Identifiable, Equatable {
     var chatId = ""
@@ -120,6 +144,7 @@ struct ChatOuvert: LisibleJSON, Identifiable, Equatable {
     var sessionId: String?
     var path: String?
     var historiqueAvant: Double?
+    var progress: Avancement?
 
     var id: String { return chatId }
 
@@ -132,6 +157,7 @@ struct ChatOuvert: LisibleJSON, Identifiable, Equatable {
         sessionId = j.texteOuNul("session_id")
         path = j.texteOuNul("path")
         historiqueAvant = j.doubleOuNul("history_before")
+        progress = Avancement(json: j["progress"])
     }
 }
 
