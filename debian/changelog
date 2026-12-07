@@ -1,3 +1,9 @@
+ccs (1.36.2) noble; urgency=high
+
+  * Retour automatique à l'abonnement même pendant un tour ou avec des tâches de fond.
+
+ -- Charles GAMLIGO <gamligocharles3@gmail.com>  Tue, 08 Dec 2026 09:00:00 +0100
+
 ccs (1.36.1) noble; urgency=medium
 
   * Retour automatique à l'abonnement après le profil API, même après un redémarrage.

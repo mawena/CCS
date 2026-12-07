@@ -314,6 +314,16 @@ class FallbackTest(HomeTestCase):
         self.assertIsNone(chat.fallback)
         self.assertIn("repasse sur l'abonnement", chat.buf[-1]["event"]["text"])
 
+    def test_back_to_subscription_even_mid_turn(self):
+        hub, chat, bridge_chat = self._hub()
+        now = time.time()
+        limit_events.record(SID, now, "perso", None, False, "planned", resume_at=now + 3600)
+        self._pass(hub, now=now)
+        chat.engine.state = "busy"                                # tour en cours (tâches de fond)
+        self._pass(hub, free=True, now=now + bridge_chat.FALLBACK_MIN_S)
+        self.assertIsNone(chat.engine.options.provider)
+        self.assertIsNone(chat.fallback)
+
     def test_without_key_waits_and_says_so(self):
         hub, chat, _ = self._hub()
         now = time.time()
