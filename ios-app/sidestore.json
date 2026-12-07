@@ -14,6 +14,15 @@
       "category": "developer",
       "versions": [
         {
+          "version": "1.36.0",
+          "buildVersion": "55",
+          "date": "2026-12-07",
+          "localizedDescription": "Vignettes des images jointes dans l'historique du chat, agrandies au toucher.",
+          "downloadURL": "https://github.com/mawena/CCS/releases/download/v1.36.0/CCS-1.36.0.ipa",
+          "size": 2733297,
+          "minOSVersion": "17.0"
+        },
+        {
           "version": "1.35.0",
           "buildVersion": "54",
           "date": "2026-12-07",
