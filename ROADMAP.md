@@ -148,7 +148,6 @@ de pc-bureau (ceux de Chrome Linux sont chiffrés par le trousseau).
 - [ ] 10. Connexion réelle par Charles : `ccs market login` devant lp-work
 - [ ] 11. Essai réel par Charles : vendeur https://www.facebook.com/marketplace/profile/100058059515617/ (Mozich Trompa, Lomé), « routeur le moins cher compatible WireGuard » → attendu : Cudy AC1200 dual band 22 000 CFA (https://www.facebook.com/marketplace/item/2421778705023492/, client WireGuard d'origine, WR1200) ; alternatives Cudy WR1300 25 000, MikroTik hAP lite 22 000 (déconseillé, instable sous RouterOS 7), TP-Link 842N 7 000 (OpenWrt seulement)
 - [ ] 12. Essai réel de la recherche par mot-clé (`/marketplace/lome/search?query=…`) : ville `lome` à confirmer, sélecteurs des cartes à ajuster si besoin
-- [ ] 13. Plus tard : onglet Market dans les applis Android et iPhone
 
 
 ## Phase 46 — Fournisseurs de modèles (OpenRouter et autres, budget 50 $/mois)
