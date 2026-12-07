@@ -121,6 +121,17 @@ def _history_before(chat):
     return chat.opened_at
 
 
+def _is_api_profile(provider):
+    """`provider` est-il un profil API Anthropic (api, api-2…), le secours automatique ?"""
+    if not provider:
+        return False
+    try:
+        from .. import api_key  # noqa: import tardif (providers.json)
+        return provider in api_key.names()
+    except Exception:
+        return provider == limit_resume.AUTO_FALLBACK or provider.startswith("api-")
+
+
 def _info(chat):
     """Champs communs de chat.open, chat.attach et chat.list : options du moteur, conversation,
     journal et heure de début du tampon."""
@@ -195,7 +206,7 @@ class ChatHub:
             "chat.interrupt": self.interrupt, "chat.options": self.options,
             "chat.close": self.close, "chat.render": self.render, "chat.context": self.context,
             "chat.tags": self.tags, "chat.tag": self.tag, "chat.agent_log": self.agent_log,
-            "chat.providers": self.providers, "chat.progress": self.progress,
+            "chat.providers": self.providers, "chat.account": self.account, "chat.progress": self.progress,
         })
 
     # ---- état ------------------------------------------------------------------------
@@ -413,6 +424,18 @@ class ChatHub:
         await asyncio.to_thread(chat.engine.set_options, _options(raw))
         return {}
 
+    async def account(self, _conn, params):
+        """Bouton « Revenir sur le compte » : la conversation quitte le fournisseur (profil API,
+        OpenRouter…) et repasse sur l'abonnement Claude, relancée avec --resume au prochain message."""
+        chat = self._get(params)
+        if await asyncio.to_thread(chat.engine.switch_provider, None):
+            chat.fallback = None
+            self._record(chat, events.Notice(
+                "Retour sur le compte Claude : la conversation reprend sur l'abonnement "
+                "au prochain message.", "info"))
+            self._persist()
+        return {"options": dataclasses.asdict(chat.engine.options)}
+
     async def progress(self, _conn, params):
         """Avancement d'un chat (en-tête du chat) : null si le réglage est coupé ou rien d'annoncé."""
         chat = self._get(params)
@@ -482,6 +505,7 @@ class ChatHub:
                             "session_id": engine.session_id,
                             "options": dataclasses.asdict(engine.options),
                             "busy": bool(chat.working or engine.state in BUSY),
+                            "fallback": chat.fallback is not None,
                             "title": chat.title})
             except Exception:       # moteur incomplet (tests) : ce chat n'est pas gardé
                 continue
@@ -536,12 +560,21 @@ class ChatHub:
             return None
         if sid is not None and not (isinstance(sid, str) and _SESSION_ID.fullmatch(sid)):
             return None
+        opts = raw.get("options") if isinstance(raw.get("options"), dict) else {}
+        fallback = raw.get("fallback")
+        if not isinstance(fallback, bool):   # fichier d'avant 1.35.1 : un profil API est un secours
+            fallback = _is_api_profile(opts.get("provider"))
         try:
-            options = _options(raw.get("options"))
+            options = _options(opts)
         except Exception:
-            return None
+            if not fallback:
+                return None
+            try:                             # secours sans clé utilisable : rouvert sur l'abonnement
+                options, fallback = _options({**opts, "provider": None}), False
+            except Exception:
+                return None
         title = raw.get("title") if isinstance(raw.get("title"), str) else None
-        return chat_id, cwd, sid or None, options, raw.get("busy") is True, title
+        return chat_id, cwd, sid or None, options, raw.get("busy") is True, title, fallback
 
     async def restore(self):
         """Démarrage du pont : rouvre les chats du fichier d'état, suspendus ; ceux qui
@@ -564,7 +597,7 @@ class ChatHub:
                 if entry is None:
                     log.warning("chat d'avant le redémarrage ignoré : %r", raw)
                 continue
-            chat_id, cwd, sid, options, busy, title = entry
+            chat_id, cwd, sid, options, busy, title, fallback = entry
             boot, n = _CHAT_ID.fullmatch(chat_id).groups()
             if boot == self.boot:         # même tirage (rare) : les nouveaux numéros passent après
                 self._ids = itertools.count(max(int(n) + 1, next(self._ids)))
@@ -574,6 +607,8 @@ class ChatHub:
                                       on_event=self._on_event(chat), claude=self.claude,
                                       environ=self.environ)
             chat.engine.state = "suspended"       # pas de processus : le prochain message le lance
+            if fallback and options.provider:     # secours gardé : retour à l'abonnement possible
+                chat.fallback = (options.provider, 0)
             self.chats[chat_id] = chat
             if busy and sid:
                 resume.append(chat)
