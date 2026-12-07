@@ -514,6 +514,24 @@ class ChatBridgeTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(set(hub3.chats), {"cabc123-1", "cabc123-3"})
         self.assertIsNone(hub3.chats["cabc123-1"].engine.options.provider)
 
+    async def test_account_button_returns_to_subscription(self):
+        path = self.hub.state_file()
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps({"version": 1, "chats": [
+            {"chat_id": "cabc123-1", "cwd": str(self.project), "session_id": "a",
+             "options": {"provider": "api"}, "busy": False}]}), encoding="utf-8")
+        _, hub2 = self.second_hub()
+        with mock.patch.object(bridge_chat.providers, "key_problem", return_value=None):
+            await hub2.restore()
+        chat = hub2.chats["cabc123-1"]
+        r = await hub2.account(None, {"chat_id": "cabc123-1"})
+        self.assertIsNone(r["options"]["provider"])
+        self.assertIsNone(chat.engine.options.provider)
+        self.assertIsNone(chat.fallback)
+        saved = json.loads(path.read_text())["chats"][0]
+        self.assertIsNone(saved["options"]["provider"])
+        self.assertFalse(saved["fallback"])
+
     async def test_list_waits_for_the_restore(self):
         path = self.hub.state_file()
         path.parent.mkdir(parents=True, exist_ok=True)

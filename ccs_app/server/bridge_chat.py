@@ -206,7 +206,7 @@ class ChatHub:
             "chat.interrupt": self.interrupt, "chat.options": self.options,
             "chat.close": self.close, "chat.render": self.render, "chat.context": self.context,
             "chat.tags": self.tags, "chat.tag": self.tag, "chat.agent_log": self.agent_log,
-            "chat.providers": self.providers, "chat.progress": self.progress,
+            "chat.providers": self.providers, "chat.account": self.account, "chat.progress": self.progress,
         })
 
     # ---- état ------------------------------------------------------------------------
@@ -423,6 +423,18 @@ class ChatHub:
         raw["provider"] = chat.engine.options.provider   # fixé à l'ouverture : claude n'en change pas en route
         await asyncio.to_thread(chat.engine.set_options, _options(raw))
         return {}
+
+    async def account(self, _conn, params):
+        """Bouton « Revenir sur le compte » : la conversation quitte le fournisseur (profil API,
+        OpenRouter…) et repasse sur l'abonnement Claude, relancée avec --resume au prochain message."""
+        chat = self._get(params)
+        if await asyncio.to_thread(chat.engine.switch_provider, None):
+            chat.fallback = None
+            self._record(chat, events.Notice(
+                "Retour sur le compte Claude : la conversation reprend sur l'abonnement "
+                "au prochain message.", "info"))
+            self._persist()
+        return {"options": dataclasses.asdict(chat.engine.options)}
 
     async def progress(self, _conn, params):
         """Avancement d'un chat (en-tête du chat) : null si le réglage est coupé ou rien d'annoncé."""

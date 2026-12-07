@@ -154,7 +154,9 @@ export class ChatView {
     this.context = el("span", { class: "subtle context" }, "");
     this.summary = el("span", { class: "opt-summary subtle" }, "");
     for (const sel of [this.model, this.effort, this.rights]) sel.disabled = true;     // jusqu'aux vraies options
-    this.bar = el("div", { class: "chat-bar", hidden: true }, this.model, this.effort, this.rights);
+    // hors abonnement (profil API, OpenRouter…) : retour sur le compte Claude à la main
+    this.accountBtn = el("button", { type: "button", class: "small", hidden: true, onclick: () => this.backToAccount() }, "Revenir sur le compte");
+    this.bar = el("div", { class: "chat-bar", hidden: true }, this.model, this.effort, this.rights, this.accountBtn);
     this.optBtn = el("button", { type: "button", class: "small flat opt", "aria-expanded": "false", onclick: () => this.toggleOptions() },
       el("strong", {}, "Options"), this.summary);
 
@@ -398,6 +400,15 @@ export class ChatView {
     // autre fournisseur que Claude (OpenRouter…) : toujours visible
     const parts = [this.opts?.provider || "", this.model.value ? label(this.model) : "", this.effort.value ? label(this.effort) : "", label(this.rights)];
     this.summary.textContent = parts.filter(Boolean).join(" · ");
+    this.accountBtn.hidden = !this.opts?.provider;
+  }
+
+  async backToAccount() {
+    this.accountBtn.disabled = true;
+    try {
+      const r = await this.call("chat.account");
+      if (r?.options) this.applyOptions(r.options);
+    } finally { this.accountBtn.disabled = false; }
   }
 
   // Remplit les trois listes avec les options réelles du chat (C2) ; n'écrase rien tant qu'elles manquent.

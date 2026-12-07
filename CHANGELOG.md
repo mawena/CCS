@@ -8,6 +8,7 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnage
 ### Corrigé
 
 - **Retour à l'abonnement après le profil API** : une conversation passée sur l'API faute de compte libre restait sur l'API après un redémarrage de CCS (le secours n'était pas gardé dans l'état des chats). Il l'est désormais ; les chats d'avant sur un profil `api`/`api-N` sont repris comme secours et repassent sur l'abonnement dès qu'un compte se libère. Un secours dont la clé n'est plus utilisable est rouvert sur l'abonnement au lieu d'être perdu.
+- **Bouton « Revenir sur le compte »** (Options du chat, version web) : affiché quand la conversation est sur un autre fournisseur (profil API, OpenRouter…), il la remet à la main sur l'abonnement Claude, reprise au prochain message (méthode `chat.account` du pont).
 
 ## [1.36.0] — 2026-12-07
 
