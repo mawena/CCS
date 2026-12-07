@@ -3,6 +3,12 @@
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnage
 [SemVer](https://semver.org/lang/fr/).
 
+## [1.36.1] — 2026-12-07
+
+### Corrigé
+
+- **Retour à l'abonnement après le profil API** : une conversation passée sur l'API faute de compte libre restait sur l'API après un redémarrage de CCS (le secours n'était pas gardé dans l'état des chats). Il l'est désormais ; les chats d'avant sur un profil `api`/`api-N` sont repris comme secours et repassent sur l'abonnement dès qu'un compte se libère. Un secours dont la clé n'est plus utilisable est rouvert sur l'abonnement au lieu d'être perdu.
+
 ## [1.36.0] — 2026-12-07
 
 ### Ajouté
