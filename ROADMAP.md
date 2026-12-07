@@ -105,6 +105,6 @@ Les tâches (`ccs task`, `tasks.py`) partent déjà une fois à `HH:MM`, `nuit` 
 
 ## Phase 72 — Export d'une conversation partout
 L'export Markdown existe dans la CLI (`ccs export`) et le bureau. À faire :
-- [ ] 1. Méthode du pont (Markdown, et PDF)
-- [ ] 2. Bouton Exporter dans le web, Android et iPhone
+- [x] 1. Méthode du pont (Markdown, et PDF)
+- [x] 2. Bouton Exporter dans le web, Android et iPhone
 - [ ] 3. Release

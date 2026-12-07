@@ -528,7 +528,7 @@ pour qu'elle reprenne depuis là (l'original reste en place).
 
 **Aperçu…** (menu « ⋮ » d'une conversation ou d'une session) relit une
 conversation sans la reprendre : tes demandes, les réponses de Claude, les
-outils utilisés en une ligne. Tu peux la copier ou l'**exporter en Markdown**.
+outils utilisés en une ligne. Tu peux la copier ou l'**exporter en Markdown** ; depuis le web, Android ou l'iPhone, le bouton « Exporter » donne aussi un **PDF**.
 Chaque conversation affiche aussi son **coût** (« ≈ 3,40 $ », tokens au
 survol) : tokens consommés (sous-agents compris) et ce qu'elle aurait coûté au
 tarif de l'API. Ton abonnement ne facture pas au token : ce montant sert

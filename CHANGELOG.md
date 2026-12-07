@@ -7,6 +7,7 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnage
 
 ### Ajouté
 
+- **Export d'une conversation partout** : bouton « Exporter » (Markdown ou PDF) dans le web, l'application Android et l'iPhone, par la méthode `conversations.export` du pont (PDF par LibreOffice s'il est installé, sinon Markdown proposé).
 - **Pages web en pleine largeur** : Accueil, Réseau, Fichiers, Analyse… occupent toute la largeur de l'écran au lieu d'être bornées à 1280 px.
 - **Tâches récurrentes** : `ccs task add "…" --when 08:00 --repeat daily|lun,mer,ven` (accepte aussi `mon,wed,fri` et `0,2,4`). Finie ou échouée, une tâche récurrente revient en file pour sa prochaine occurrence ; le dernier passage (état, durée, coût) reste visible ; `cancel` arrête la répétition.
 - **Web et application** : choix « Une fois / Chaque jour / Certains jours » quand une heure est donnée, répétition et dernier passage affichés dans la liste.
