@@ -183,3 +183,11 @@ data class OutilHistorique(
 
 @Serializable
 data class Messages(val messages: List<MessageHistorique> = emptyList())
+
+/** Une image jointe à un message, relue dans le journal (`conversations.images`). */
+@Serializable
+data class ImageJointe(@SerialName("media_type") val mediaType: String = "", val data: String = "")
+
+/** Réponse de `conversations.images` : les images d'un message (5 au plus). */
+@Serializable
+data class ImagesMessage(val images: List<ImageJointe> = emptyList())
