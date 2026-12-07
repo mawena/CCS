@@ -137,6 +137,22 @@ class TasksViewTest(HomeTestCase):
         v.refresh()
         self.assertFalse(v.resume_btn.get_visible())
 
+    def test_recurring_task_shows_repeat_and_last_run(self):
+        from ccs_app.gui.tasks_view import row_subtitle
+        t = tasks.add("revue", cwd=str(self.home), when="08:00", repeat="lun,mer")
+        tasks.update(t.id, extra={"last_run": {"finished": 1.0, "state": "done", "cost": None,
+                                               "duration": 65, "error": None, "session_id": "s-9"}})
+        t = tasks.get(t.id)
+        text = row_subtitle(t)
+        self.assertIn("lun, mer à 08:00", text)
+        self.assertIn("dernier passage : Finie", text)
+        got = []
+        v = self.view(on_resume=got.append)
+        v.show_task(t.id)
+        self.assertTrue(v.resume_btn.get_visible())              # conversation du dernier passage
+        v.on_resume_clicked()
+        self.assertEqual(got[0].session_id, "s-9")
+
     def test_add_task_reports_errors_as_toasts(self):
         v = self.view()
         self.assertIsNone(v.add_task({"message": " ", "cwd": str(self.home), "model": None,
@@ -163,7 +179,7 @@ class NewTaskDialogTest(HomeTestCase):
         self.type(d, "Fais ceci")
         self.assertTrue(d.ok_btn.get_sensitive())
         self.assertEqual(d.values(), {"message": "Fais ceci", "cwd": str(self.home), "model": None,
-                                      "rights": "modifications", "when": "quota"})
+                                      "rights": "modifications", "when": "quota", "repeat": None})
 
     def test_all_rights_show_the_warning(self):
         d = self.dialog()
@@ -190,6 +206,27 @@ class NewTaskDialogTest(HomeTestCase):
         d.when_row.set_selected(1)
         self.assertEqual(d.when(), "nuit")
         self.assertFalse(d.time_row.get_visible())
+
+    def test_repeat_needs_a_clock_time_and_a_day(self):
+        d = self.dialog()
+        self.type(d, "x")
+        self.assertFalse(d.repeat_row.get_visible())             # pas d'heure : pas de répétition
+        d.repeat_row.set_selected(1)
+        self.assertIsNone(d.repeat())
+        d.when_row.set_selected(2)
+        d.time_row.set_text("08:00")
+        self.assertTrue(d.repeat_row.get_visible())
+        self.assertEqual(d.repeat(), "daily")
+        self.assertFalse(d.days_row.get_visible())
+        d.repeat_row.set_selected(2)
+        self.assertTrue(d.days_row.get_visible())
+        self.assertFalse(d.ok_btn.get_sensitive())               # aucun jour coché
+        d.day_btns[0].set_active(True)
+        d.day_btns[4].set_active(True)
+        self.assertTrue(d.ok_btn.get_sensitive())
+        self.assertEqual(d.values()["repeat"], [0, 4])
+        d.repeat_row.set_selected(0)
+        self.assertIsNone(d.repeat())
 
     def test_add_hands_the_values_over(self):
         d = self.dialog()

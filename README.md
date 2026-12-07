@@ -613,6 +613,15 @@ ccs root forget    # l'effacer tout de suite
   `SUDO_ASKPASS` : `sudo -A` y marche aussi, mais `ccs root` reste préférable (chaque commande
   y est signalée).
 
+## Tâches récurrentes
+
+Une tâche à heure fixe peut se répéter : `ccs task add "Fais la revue du jour" --when 08:00 --repeat daily`,
+ou seulement certains jours avec `--repeat lun,mer,ven` (`mon,wed,fri` et `0,2,4` marchent aussi).
+À la fin de chaque passage, réussi ou non, la tâche revient en file pour l'occurrence suivante. La
+liste montre le dernier passage (état, durée, coût), `ccs task show` le journal du dernier passage,
+et `ccs task cancel` arrête la répétition. La version web et l'application proposent le même choix
+(une fois, chaque jour, certains jours) dès qu'une heure est donnée.
+
 ## Autres fournisseurs de modèles (OpenRouter, DeepSeek…)
 
 Claude Code peut tourner sur un autre service que Claude, pour des modèles ouverts moins filtrés

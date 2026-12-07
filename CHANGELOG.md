@@ -3,6 +3,17 @@
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnage
 [SemVer](https://semver.org/lang/fr/).
 
+## [Non publié]
+
+### Ajouté
+
+- **Tâches récurrentes** : `ccs task add "…" --when 08:00 --repeat daily|lun,mer,ven` (accepte aussi `mon,wed,fri` et `0,2,4`). Finie ou échouée, une tâche récurrente revient en file pour sa prochaine occurrence ; le dernier passage (état, durée, coût) reste visible ; `cancel` arrête la répétition.
+- **Web et application** : choix « Une fois / Chaque jour / Certains jours » quand une heure est donnée, répétition et dernier passage affichés dans la liste.
+
+### Corrigé
+
+- `ccs task show` ne reste plus bloqué entre deux passages d'une tâche récurrente.
+
 ## [1.36.0] — 2026-12-07
 
 ### Ajouté
