@@ -734,7 +734,7 @@ class ChatHub:
             can = engine.state in ("idle", "suspended")
             if cfg["enabled"] and await self._to_fallback(chat, ev, can, cfg["fallback"], ts):
                 continue
-            if chat.fallback is not None and can and ev is None:
+            if chat.fallback is not None and ev is None:   # même en plein tour : pris au prochain message
                 if chat.fallback[0] != engine.options.provider:
                     chat.fallback = None           # fournisseur changé à la main
                 elif ts - chat.fallback[1] >= FALLBACK_MIN_S:
@@ -745,6 +745,10 @@ class ChatHub:
                         self._record(chat, events.Notice(
                             "Un compte Claude est libre : la conversation repasse sur l'abonnement "
                             "au prochain message.", "info"))
+            if engine.options.provider is None:
+                leave = getattr(engine, "leave_paid_if_idle", None)
+                if leave is not None:
+                    await asyncio.to_thread(leave)
             actions = await asyncio.to_thread(chat.follower.step, ev, ts,
                                               can, cfg["enabled"], sid, chat.cwd)
             for act in actions:
