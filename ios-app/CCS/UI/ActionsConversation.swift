@@ -25,7 +25,7 @@ extension Conversation {
     }
 }
 
-/// Ce qui est ouvert autour d'une conversation : aperçu, renommage, suppression.
+/// Ce qui est ouvert autour d'une conversation : aperçu, renommage, suppression, export.
 @MainActor
 @Observable
 final class EtatActions {
@@ -33,10 +33,32 @@ final class EtatActions {
     var renommer: Conversation? = nil
     var nouveauTitre = ""
     var supprimer: Conversation? = nil
+    /// Export en cours (texte du bandeau de travail), puis fichier à partager.
+    var export: String? = nil
+    var exporte: FichierLocal? = nil
 
     func demanderRenommage(_ c: Conversation) {
         nouveauTitre = c.titre
         renommer = c
+    }
+
+    /// Exporte `c` (`conversations.export`), puis ouvre la feuille de partage d'iOS.
+    func exporter(_ c: Conversation, en format: FormatExport, modele: ModeleAppli) {
+        guard export == nil, !c.path.isEmpty else { return }
+        export = format == .pdf
+            ? "Export en PDF de « \(c.titre) »… (jusqu'à 2 min)"
+            : "Export en Markdown de « \(c.titre) »…"
+        Task { @MainActor in
+            defer { export = nil }
+            do {
+                let url = try await Transferts.exporter(modele.client, conversation: c.path, titre: c.titre, format: format)
+                exporte = FichierLocal(url: url, enregistrer: false)
+            } catch {
+                modele.avis.dire(texteErreur(error), action: "Réessayer") { [weak self] in
+                    self?.exporter(c, en: format, modele: modele)
+                }
+            }
+        }
     }
 }
 
@@ -105,6 +127,7 @@ struct LigneConversation: View {
 /// Menu « ⋯ » d'une conversation (`convMenu` de `sessions-conv.js`).
 @MainActor
 struct MenuConversation: View {
+    @Environment(ModeleAppli.self) private var modele
     @Environment(\.naviguer) private var naviguer
     let c: Conversation
     let actions: EtatActions
@@ -127,6 +150,18 @@ struct MenuConversation: View {
         } label: {
             Label("Renommer", systemImage: "pencil")
         }
+        Menu {
+            ForEach(FormatExport.allCases, id: \.self) { f in
+                Button {
+                    actions.exporter(c, en: f, modele: modele)
+                } label: {
+                    Label("Exporter en \(f.libelle)", systemImage: f == .pdf ? "doc.richtext" : "doc.plaintext")
+                }
+            }
+        } label: {
+            Label("Exporter", systemImage: "square.and.arrow.up")
+        }
+        .disabled(c.path.isEmpty || actions.export != nil)
         if suppression {
             Button(role: .destructive) {
                 actions.supprimer = c
@@ -139,7 +174,7 @@ struct MenuConversation: View {
 
 /**
  * Suites du menu d'une conversation : Aperçu (12 derniers messages sans ouvrir), Renommer,
- * Supprimer (corbeille, avec « Annuler »).
+ * Supprimer (corbeille, avec « Annuler »), Exporter (bandeau de travail, puis feuille de partage).
  */
 @MainActor
 struct ModificateurActions: ViewModifier {
@@ -150,6 +185,12 @@ struct ModificateurActions: ViewModifier {
 
     func body(content: Content) -> some View {
         content
+            .safeAreaInset(edge: .top, spacing: 0) {
+                if let t = actions.export {
+                    BandeauTravail(texte: t).background(.bar)
+                }
+            }
+            .presenterFichier($actions.exporte)
             .sheet(item: $actions.apercu) { c in
                 Apercu(c: c) {
                     actions.apercu = nil

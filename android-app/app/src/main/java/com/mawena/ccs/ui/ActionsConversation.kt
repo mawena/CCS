@@ -14,12 +14,15 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.PictureAsPdf
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
@@ -30,6 +33,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -37,32 +41,46 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
+import com.mawena.ccs.logique.Export
 import com.mawena.ccs.logique.Format
 import com.mawena.ccs.reseau.Conversation
 import com.mawena.ccs.reseau.Corbeille
 import com.mawena.ccs.reseau.Messages
 import com.mawena.ccs.reseau.MiseCorbeille
 import com.mawena.ccs.reseau.Renomme
+import com.mawena.ccs.reseau.RpcException
+import com.mawena.ccs.ui.fichiers.Transferts
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
-/** Ce qui est ouvert autour d'une conversation : menu, aperçu, renommage, suppression. */
+/** Ce qui est ouvert autour d'une conversation : menu, aperçu, renommage, suppression, export. */
 class EtatActions {
     var menu by mutableStateOf<Conversation?>(null)
     var apercu by mutableStateOf<Conversation?>(null)
     var renommer by mutableStateOf<Conversation?>(null)
     var supprimer by mutableStateOf<Conversation?>(null)
+    var export by mutableStateOf<ExportEnCours?>(null)
+}
+
+/** Export en cours : conversation, format et avancement (`-1` : inconnu, la conversion n'a pas fini). */
+class ExportEnCours(val conversation: Conversation, val format: Export.Format) {
+    var progres by mutableFloatStateOf(-1f)
+    var tache: Job? = null
 }
 
 /**
  * Menu « ⋯ » d'une conversation (`convMenu` de `sessions-conv.js`) et ses suites : Aperçu (12
- * derniers messages sans ouvrir), Renommer, Supprimer (corbeille, avec « Annuler »), Reprendre.
+ * derniers messages sans ouvrir), Renommer, Exporter (Markdown ou PDF, `conversations.export`, puis
+ * feuille de partage), Supprimer (corbeille, avec « Annuler »), Reprendre.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -76,6 +94,26 @@ fun ActionsConversation(
     val client = modele.depot.client
     val avis = LocalAvis.current
     val portee = rememberCoroutineScope()
+    val contexte = LocalContext.current
+
+    fun exporter(c: Conversation, format: Export.Format) {
+        if (etat.export != null) return
+        val enCours = ExportEnCours(c, format)
+        etat.export = enCours
+        enCours.tache = portee.launch {
+            try {
+                Transferts.exporter(contexte, client, c.path, c.titre, format) { recu, total ->
+                    enCours.progres = if (total > 0) (recu.toFloat() / total).coerceIn(0f, 1f) else -1f
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                avis.dire(if (e is RpcException) Export.message(e.code, e.message) else e.texte())
+            } finally {
+                if (etat.export === enCours) etat.export = null
+            }
+        }
+    }
 
     etat.menu?.let { c ->
         ModalBottomSheet(onDismissRequest = { etat.menu = null }) {
@@ -95,9 +133,30 @@ fun ActionsConversation(
                 Action("Reprendre", Icons.AutoMirrored.Filled.OpenInNew, actif = c.dossierExiste) { ouvrir(c) }
                 Action("Aperçu", Icons.Filled.Visibility) { etat.apercu = c }
                 Action("Renommer", Icons.Filled.Edit) { etat.renommer = c }
+                Action("Exporter en Markdown", Icons.Filled.Description, actif = etat.export == null) { exporter(c, Export.Format.Markdown) }
+                Action("Exporter en PDF", Icons.Filled.PictureAsPdf, actif = etat.export == null) { exporter(c, Export.Format.Pdf) }
                 if (suppression) Action("Supprimer", Icons.Filled.Delete, danger = true) { etat.supprimer = c }
             }
         }
+    }
+
+    etat.export?.let { x ->
+        AlertDialog(
+            onDismissRequest = {},
+            title = { Text("Export en ${x.format.libelle}") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("« ${x.conversation.titre} »", maxLines = 2, fontWeight = FontWeight.SemiBold)
+                    Text(
+                        if (x.format == Export.Format.Pdf && x.progres < 0f) "Conversion en PDF : jusqu'à deux minutes…" else "Préparation du partage…",
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    val p = x.progres
+                    if (p >= 0f) LinearProgressIndicator(progress = { p }, Modifier.fillMaxWidth()) else LinearProgressIndicator(Modifier.fillMaxWidth())
+                }
+            },
+            confirmButton = { TextButton(onClick = { x.tache?.cancel(); etat.export = null }) { Text("Annuler") } },
+        )
     }
 
     etat.apercu?.let { c -> Apercu(modele, c, fermer = { etat.apercu = null }, reprendre = { etat.apercu = null; ouvrir(c) }) }

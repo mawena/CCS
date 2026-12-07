@@ -33,8 +33,15 @@ data class FichierLu(
 @Serializable
 data class ImageFichier(val mime: String = "", val data: String = "")
 
+/** Un morceau de `files.download` ou de `conversations.export` (celui-ci donne aussi `name` et `mime`). */
 @Serializable
-data class MorceauFichier(val size: Long = 0, val data: String = "", val done: Boolean = false)
+data class MorceauFichier(
+    val size: Long = 0,
+    val data: String = "",
+    val done: Boolean = false,
+    val name: String? = null,
+    val mime: String? = null,
+)
 
 @Serializable
 data class InfoFichier(val dir: Boolean = false, val count: Int = 0, val size: Long = 0)

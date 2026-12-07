@@ -7,38 +7,59 @@ import android.provider.OpenableColumns
 import android.webkit.MimeTypeMap
 import androidx.core.content.FileProvider
 import com.mawena.ccs.donnees.Telechargements
+import com.mawena.ccs.logique.Export
 import com.mawena.ccs.logique.Fichiers
 import com.mawena.ccs.reseau.CcsClient
+import com.mawena.ccs.reseau.CodecRpc
 import com.mawena.ccs.reseau.MorceauFichier
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import java.io.File
 import java.util.Base64
 
 /**
- * Transferts par le RPC, morceau par morceau (`files.download`, `files.upload`), comme
+ * Transferts par le RPC, morceau par morceau (`files.download`, `conversations.export`, `files.upload`), comme
  * `web/files-manage.js` : un message RPC est borné.
  */
 object Transferts {
     /** Télécharge `chemin` du serveur dans `cible` ; `progres(reçu, total)`. */
     suspend fun telecharger(client: CcsClient, chemin: String, cible: File, progres: (Long, Long) -> Unit = { _, _ -> }) {
-        withContext(Dispatchers.IO) {
-            cible.outputStream().buffered().use { out ->
-                var recu = 0L
-                while (true) {
-                    val r = client.appeler("files.download", MorceauFichier.serializer(), buildJsonObject {
-                        put("path", chemin); put("offset", recu)
-                    })
-                    val octets = Base64.getDecoder().decode(r.data)
-                    out.write(octets)
-                    recu += octets.size
-                    progres(recu, r.size)
-                    if (r.done || octets.isEmpty()) break
-                }
+        recevoir(client, "files.download", cible, progres = progres) { recu ->
+            buildJsonObject { put("path", chemin); put("offset", recu) }
+        }
+    }
+
+    /**
+     * Boucle commune des téléchargements par morceaux : appelle `methode` avec `params(reçu)` jusqu'à
+     * `done` (ou un morceau vide) et écrit les octets dans `cible`. Rend le premier morceau (pour son
+     * nom et son type, données vidées) ; `delaiMs` nul : délai ordinaire du client.
+     */
+    private suspend fun recevoir(
+        client: CcsClient,
+        methode: String,
+        cible: File,
+        delaiMs: Long? = null,
+        progres: (Long, Long) -> Unit,
+        params: (Long) -> JsonObject,
+    ): MorceauFichier? = withContext(Dispatchers.IO) {
+        var premier: MorceauFichier? = null
+        cible.outputStream().buffered().use { out ->
+            var recu = 0L
+            while (true) {
+                val r = if (delaiMs == null) client.appeler(methode, MorceauFichier.serializer(), params(recu))
+                else CodecRpc.json.decodeFromJsonElement(MorceauFichier.serializer(), client.appeler(methode, params(recu), delaiMs))
+                if (premier == null) premier = r.copy(data = "")
+                val octets = Base64.getDecoder().decode(r.data)
+                out.write(octets)
+                recu += octets.size
+                progres(recu, r.size)
+                if (r.done || octets.isEmpty()) break
             }
         }
+        premier
     }
 
     private fun dossierPartage(context: Context): File = File(context.cacheDir, "partage").apply { mkdirs() }
@@ -58,13 +79,44 @@ object Transferts {
 
     /** Télécharge le fichier puis ouvre la feuille de partage d'Android. */
     suspend fun partager(context: Context, client: CcsClient, chemin: String, progres: (Long, Long) -> Unit = { _, _ -> }) {
+        val f = File(nouveauPartage(context), Telechargements.nettoyer(Fichiers.nom(chemin)))
+        telecharger(client, chemin, f, progres)
+        val mime = MimeTypeMap.getSingleton().getMimeTypeFromExtension(Fichiers.extension(f.name)) ?: "application/octet-stream"
+        ouvrirPartage(context, f, mime)
+    }
+
+    /**
+     * Exporte la conversation du journal `path` (`conversations.export`, Markdown ou PDF) puis ouvre la
+     * feuille de partage avec le nom et le type donnés par le pont ; `titre` sert si le pont n'en donne pas.
+     */
+    suspend fun exporter(
+        context: Context,
+        client: CcsClient,
+        path: String,
+        titre: String,
+        format: Export.Format,
+        progres: (Long, Long) -> Unit = { _, _ -> },
+    ) {
+        val sous = nouveauPartage(context)
+        val tmp = File(sous, "export-${System.nanoTime()}")
+        val premier = recevoir(client, "conversations.export", tmp, Export.DELAI_MS, progres) { recu ->
+            Export.params(path, format, recu)
+        }
+        val f = File(sous, Export.nomFichier(premier?.name, titre, format))
+        withContext(Dispatchers.IO) { if (!tmp.renameTo(f)) error("Impossible de préparer « ${f.name} ».") }
+        ouvrirPartage(context, f, Export.mime(premier?.mime, format))
+    }
+
+    /** Vide le dossier de partage (fichiers des partages précédents) et rend un sous-dossier neuf. */
+    private suspend fun nouveauPartage(context: Context): File {
         val dossier = dossierPartage(context)
         withContext(Dispatchers.IO) { dossier.listFiles()?.forEach { it.deleteRecursively() } }
-        val sous = File(dossier, System.nanoTime().toString()).apply { mkdirs() }
-        val f = File(sous, Telechargements.nettoyer(Fichiers.nom(chemin)))
-        telecharger(client, chemin, f, progres)
+        return File(dossier, System.nanoTime().toString()).apply { mkdirs() }
+    }
+
+    /** Feuille de partage d'Android pour `f` (par le FileProvider de l'appli). */
+    private fun ouvrirPartage(context: Context, f: File, mime: String) {
         val uri = FileProvider.getUriForFile(context, "${context.packageName}.fichiers", f)
-        val mime = MimeTypeMap.getSingleton().getMimeTypeFromExtension(Fichiers.extension(f.name)) ?: "application/octet-stream"
         val envoi = Intent(Intent.ACTION_SEND).apply {
             type = mime
             putExtra(Intent.EXTRA_STREAM, uri)
