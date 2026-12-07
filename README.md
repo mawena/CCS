@@ -1388,6 +1388,12 @@ chat, des raccourcis d'appli et un **widget d'écran d'accueil** (avancement des
 cours, barres de la tâche et du travail global). Connexion par appairage (mot de passe + code) ou par Portier,
 puis jeton d'appareil gardé chiffré, révocable dans Réglages → Appareils.
 
+Dans les deux applis mobiles : **recherche dans toutes les conversations** (bouton de l'écran
+Sessions, filtre par projet et par date, extraits surlignés), **dépenses par projet et par jour**
+dans Analyse (barres empilées, bascule Abonnement / API, totaux par projet) et **lien de partage
+en lecture seule** d'une conversation (menu de la conversation, 1 h, 24 h ou 7 jours, feuille de
+partage du système ; liste et révocation dans Réglages → Liens de partage).
+
 L'APK est joint à chaque release GitHub (`ccs-<version>.apk`). Pour le construire (SDK Android
 sur `lp-work`) : voir [android-app/README.md](android-app/README.md). Il est signé avec la clé
 de débogage de `lp-work` : construire toujours là pour installer les mises à jour par-dessus.

@@ -44,6 +44,7 @@ struct EcranAnalyse: View {
                 } else {
                     Chargement(texte: "Lecture des journaux…")
                 }
+                CarteCouts(jours: jours, essai: essai)
             }
             .padding(16)
         }
@@ -153,4 +154,110 @@ private struct Heures: View {
             }
         }
     }
+}
+
+/**
+ * Coûts par projet et par jour (`costs.by_project_day`, phase 77) : barres empilées, une couleur par
+ * projet, bascule abonnement (équivalent API) / API réelle, totaux par projet.
+ */
+@MainActor
+private struct CarteCouts: View {
+    @Environment(ModeleAppli.self) private var modele
+    let jours: Int
+    let essai: Int
+    @State private var cote: CoteCouts = .abonnement
+    @State private var couts: CoutsParJour? = nil
+    @State private var erreur: String? = nil
+
+    private struct Cle: Equatable {
+        let jours: Int
+        let essai: Int
+    }
+
+    var body: some View {
+        CarteFond {
+            Text("Coûts par jour").font(.headline)
+            Picker("Coûts", selection: $cote) {
+                ForEach(CoteCouts.allCases) { c in Text(c.libelle).tag(c) }
+            }
+            .pickerStyle(.segmented)
+            if let e = erreur {
+                Text(e).font(.caption).foregroundStyle(.red)
+            } else if let r = couts {
+                let part = r.part(cote)
+                let g = Couts.graphique(r, cote)
+                Text(Couts.dollars(part.total))
+                    .font(.system(size: 28, weight: .bold))
+                    .foregroundStyle(Color.accentCcs)
+                Text(Couts.note(part, cote)).font(.caption).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                if g.series.isEmpty {
+                    Text("Aucun coût sur cette période.").font(.subheadline).foregroundStyle(.secondary)
+                } else {
+                    BarresEmpilees(graphique: g)
+                    ForEach(Array(g.series.enumerated()), id: \.offset) { _, s in
+                        HStack(spacing: 8) {
+                            RoundedRectangle(cornerRadius: 2).fill(couleurCouts(s.couleur)).frame(width: 12, height: 12)
+                            Text(s.nom).font(.subheadline).lineLimit(1).truncationMode(.middle)
+                            Spacer()
+                            Text(Couts.dollars(s.total)).font(.subheadline.weight(.semibold))
+                        }
+                    }
+                }
+            } else {
+                ProgressView().frame(maxWidth: .infinity)
+            }
+        }
+        .task(id: Cle(jours: jours, essai: essai)) {
+            couts = nil
+            erreur = nil
+            do {
+                couts = try await modele.client.appeler("costs.by_project_day", ["days": .de(jours)], delai: 90, en: CoutsParJour.self)
+            } catch {
+                if !Task.isCancelled { erreur = texteErreur(error) }
+            }
+        }
+    }
+}
+
+/// Une barre par jour, segments empilés dans l'ordre des séries (la première en bas).
+@MainActor
+private struct BarresEmpilees: View {
+    let graphique: GraphiqueCouts
+
+    var body: some View {
+        let pic = max(graphique.pic, 0.000001)
+        let jours = graphique.jours
+        VStack(spacing: 4) {
+            HStack(alignment: .bottom, spacing: 2) {
+                ForEach(Array(jours.enumerated()), id: \.offset) { _, j in
+                    GeometryReader { g in
+                        VStack(spacing: 0) {
+                            Spacer(minLength: 0)
+                            ForEach(Array(j.valeurs.enumerated().reversed()), id: \.offset) { i, v in
+                                if v > 0 {
+                                    Rectangle()
+                                        .fill(couleurCouts(graphique.series[i].couleur))
+                                        .frame(height: g.size.height * min(1, v / pic))
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            .frame(height: 140)
+            if let premier = jours.first, let dernier = jours.last {
+                HStack {
+                    Text(Couts.jourCourt(premier.date)).font(.caption2).foregroundStyle(.secondary)
+                    Spacer()
+                    Text(Couts.jourCourt(dernier.date)).font(.caption2).foregroundStyle(.secondary)
+                }
+            }
+        }
+    }
+}
+
+/// Couleur SwiftUI d'une couleur 0xRRGGBB.
+private func couleurCouts(_ rvb: UInt32) -> Color {
+    Color(red: Double((rvb >> 16) & 0xFF) / 255, green: Double((rvb >> 8) & 0xFF) / 255, blue: Double(rvb & 0xFF) / 255)
 }

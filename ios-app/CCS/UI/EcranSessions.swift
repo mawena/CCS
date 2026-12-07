@@ -61,6 +61,13 @@ struct EcranSessions: View {
             }
             ToolbarItem(placement: .primaryAction) {
                 Button {
+                    naviguer(.recherche)
+                } label: {
+                    Label("Chercher dans les conversations", systemImage: "text.magnifyingglass")
+                }
+            }
+            ToolbarItem(placement: .primaryAction) {
+                Button {
                     nouvelleDans = ""
                     nouvelle = true
                 } label: {

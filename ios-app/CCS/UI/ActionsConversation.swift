@@ -36,6 +36,8 @@ final class EtatActions {
     /// Export en cours (texte du bandeau de travail), puis fichier à partager.
     var export: String? = nil
     var exporte: FichierLocal? = nil
+    /// Conversation dont on crée un lien public de partage (`share.create`).
+    var partager: Conversation? = nil
 
     func demanderRenommage(_ c: Conversation) {
         nouveauTitre = c.titre
@@ -162,6 +164,12 @@ struct MenuConversation: View {
             Label("Exporter", systemImage: "square.and.arrow.up")
         }
         .disabled(c.path.isEmpty || actions.export != nil)
+        Button {
+            actions.partager = c
+        } label: {
+            Label("Partager un lien", systemImage: "link")
+        }
+        .disabled(c.path.isEmpty)
         if suppression {
             Button(role: .destructive) {
                 actions.supprimer = c
@@ -197,6 +205,9 @@ struct ModificateurActions: ViewModifier {
                     naviguer(c.destination)
                 }
                 .environment(modele)
+            }
+            .sheet(item: $actions.partager) { c in
+                FeuilleLienPartage(c: c).environment(modele)
             }
             .alert("Renommer la conversation", isPresented: Binding<Bool>(
                 get: { actions.renommer != nil }, set: { if !$0 { actions.renommer = nil } }
@@ -266,6 +277,102 @@ struct ModificateurActions: ViewModifier {
 extension View {
     func actionsConversation(_ actions: EtatActions, changee: @escaping () -> Void) -> some View {
         return modifier(ModificateurActions(actions: actions, changee: changee))
+    }
+}
+
+/**
+ * Lien public de partage d'une conversation (phase 78) : choix de la durée (1 h, 24 h, 7 jours),
+ * `share.create`, puis feuille de partage d'iOS avec l'adresse. Un refus du serveur (`refuse`)
+ * s'affiche dans la feuille, sans la fermer.
+ */
+@MainActor
+private struct FeuilleLienPartage: View {
+    @Environment(ModeleAppli.self) private var modele
+    @Environment(\.dismiss) private var fermer
+    let c: Conversation
+
+    @State private var heures = LiensPartage.dureeDefaut
+    @State private var enCours = false
+    @State private var erreur: String? = nil
+    @State private var lien: LienCree? = nil
+    @State private var feuille = false
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    Text(c.titre).lineLimit(2)
+                } footer: {
+                    Text("Toute personne qui a le lien peut lire la conversation, sans compte, jusqu'à son expiration. Révocable dans les réglages.")
+                }
+                Section("Durée du lien") {
+                    Picker("Durée", selection: $heures) {
+                        ForEach(LiensPartage.durees, id: \.heures) { d in Text(d.libelle).tag(d.heures) }
+                    }
+                    .pickerStyle(.segmented)
+                    .disabled(enCours || lien != nil)
+                }
+                if let e = erreur {
+                    Section { Text(e).foregroundStyle(.red) }
+                }
+                if let l = lien, let url = URL(string: l.url) {
+                    Section {
+                        Text(l.url).font(.footnote).textSelection(.enabled)
+                        Text(LiensPartage.expiration(l.expires)).font(.footnote).foregroundStyle(.secondary)
+                        Button {
+                            feuille = true
+                        } label: {
+                            Label("Partager le lien", systemImage: "square.and.arrow.up")
+                        }
+                        Button {
+                            UIPasteboard.general.url = url
+                            modele.avis.dire("Lien copié.")
+                        } label: {
+                            Label("Copier", systemImage: "doc.on.doc")
+                        }
+                    }
+                } else {
+                    Section {
+                        Button {
+                            creer()
+                        } label: {
+                            HStack {
+                                Text("Créer le lien")
+                                if enCours { Spacer(); ProgressView() }
+                            }
+                        }
+                        .disabled(enCours)
+                    }
+                }
+            }
+            .navigationTitle("Partager la conversation")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button(lien == nil ? "Annuler" : "Fermer") { fermer() } }
+            }
+            .sheet(isPresented: $feuille) {
+                if let l = lien, let url = URL(string: l.url) {
+                    FeuillePartageIOS(elements: [url]).presentationDetents([.medium, .large])
+                }
+            }
+        }
+    }
+
+    private func creer() {
+        enCours = true
+        erreur = nil
+        Task { @MainActor in
+            defer { enCours = false }
+            do {
+                let l = try await modele.client.appeler("share.create", [
+                    "conversation": .chaine(c.path), "hours": .de(heures),
+                ], en: LienCree.self)
+                lien = l
+                feuille = true
+            } catch {
+                erreur = texteErreur(error)
+            }
+        }
     }
 }
 
