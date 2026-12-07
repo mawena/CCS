@@ -58,10 +58,73 @@ def config(settings):
             "outside": outside if outside in OUTSIDE else "notify",
             # Profil sans session (clé d'API) : pris d'office quand aucun compte n'est libre,
             # quitté dès qu'un compte se libère (bridge_chat). Plus de réglage à activer.
-            "fallback": AUTO_FALLBACK}
+            "fallback": AUTO_FALLBACK,
+            # Chaîne de secours : IA gratuites d'abord, API payante en dernier (phase 73)
+            "chain": _chain(cfg.get("fallback_chain"))}
 
 
 AUTO_FALLBACK = "api"
+DEFAULT_CHAIN = ("openrouter-free", "groq", "gemini", AUTO_FALLBACK)
+
+
+def _chain(value):
+    """Réglage `limit_resume.fallback_chain` : liste de noms de fournisseurs (sans doublon).
+    Absent ou illisible : DEFAULT_CHAIN. Les noms inconnus sont ignorés à l'usage."""
+    if not isinstance(value, (list, tuple)):
+        return list(DEFAULT_CHAIN)
+    out = []
+    for item in value:
+        if isinstance(item, str) and item.strip() and item.strip().casefold() not in out:
+            out.append(item.strip().casefold())
+    return out
+
+
+def _api_names():
+    try:
+        from . import api_key
+        return list(api_key.names())
+    except Exception:
+        return [AUTO_FALLBACK]
+
+
+def _position(chain, name):
+    """Place de `name` (nom résolu : `api-2` compte pour « api ») dans la chaîne, ou -1."""
+    if name in chain:
+        return chain.index(name)
+    if AUTO_FALLBACK in chain and name in _api_names():
+        return chain.index(AUTO_FALLBACK)
+    return -1
+
+
+def link_state(link, now=None):
+    """État d'un maillon : (nom résolu, état, jusqu'à). État : « prêt », « épuisé » (quota
+    gratuit, jusqu'à l'horodatage donné) ou « sans clé » (clé absente ou mal protégée)."""
+    from . import free_quota
+    name = resolve_fallback(link)
+    if not fallback_ready(name):
+        return name, "sans clé", None
+    until = free_quota.exhausted_until(name, now)
+    if until:
+        return name, "épuisé", until
+    return name, "prêt", None
+
+
+def chain_status(chain, now=None):
+    """[(maillon, nom résolu, état, jusqu'à)] pour toute la chaîne (`ccs provider chain`, pont)."""
+    return [(link, *link_state(link, now)) for link in chain]
+
+
+def resolve_chain(chain, after=None, now=None):
+    """Premier maillon prêt (clé prête, quota non épuisé) de la chaîne, après le maillon
+    `after` (nom résolu) s'il est donné ; None s'il n'en reste aucun."""
+    start = _position(chain, after) + 1 if after else 0
+    if after and start == 0:
+        return None      # le fournisseur courant n'est pas dans la chaîne : pas de suite
+    for link in chain[start:]:
+        name, state, _ = link_state(link, now)
+        if state == "prêt":
+            return name
+    return None
 
 
 def fallback_name(value):

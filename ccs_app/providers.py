@@ -31,6 +31,7 @@ import re
 import shlex
 import stat
 import sys
+import time
 from dataclasses import dataclass, field
 
 from . import core
@@ -100,6 +101,47 @@ PRESETS = {
         ],
     },
 }
+# IA gratuites (`free`), essayées avant l'API payante quand l'abonnement est plein (réglage
+# `limit_resume.fallback_chain`). Quotas journaliers : quand l'un est épuisé, CCS passe au
+# maillon suivant (free_quota.py).
+# OpenRouter, modèles « :free » seulement : même adresse et même clé qu'« openrouter ».
+# 20 requêtes/min, 50/jour (1000/jour après un achat unique de 10 $).
+PRESETS["openrouter-free"] = {
+    "label": "OpenRouter gratuit",
+    "base_url": "https://openrouter.ai/api",
+    "key_file": "~/.config/openrouter/cle",
+    "models_url": "https://openrouter.ai/api/v1/models",
+    "free": True,
+    "default_model": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    # petits appels (titres, résumés) : gratuits aussi, sinon ils seraient facturés
+    "small_model": "google/gemma-4-31b-it:free",
+    "models": [
+        ["Nemotron 3 Ultra (défaut)", "nvidia/nemotron-3-ultra-550b-a55b:free"],
+        ["Flint 1.1", "recursive/flint-v1.1:free"],
+        ["Gemma 4 31B", "google/gemma-4-31b-it:free"],
+    ],
+}
+# Groq, API OpenAI (par le proxy local) : 30 requêtes/min, 1000/jour ; pas d'entraînement.
+PRESETS["groq"] = {
+    "label": "Groq (gratuit)",
+    "api": "openai",
+    "base_url": "https://api.groq.com/openai/v1",
+    "key_file": "~/.config/groq/cle",
+    "free": True,
+    "default_model": "openai/gpt-oss-120b",
+    "models": [["GPT-OSS 120B (défaut)", "openai/gpt-oss-120b"]],
+}
+# Gemini, API OpenAI (par le proxy local) : une vingtaine de requêtes/jour. Attention : Google
+# se sert des données de l'offre gratuite pour entraîner ses modèles.
+PRESETS["gemini"] = {
+    "label": "Gemini (gratuit, données utilisées pour l'entraînement)",
+    "api": "openai",
+    "base_url": "https://generativelanguage.googleapis.com/v1beta/openai",
+    "key_file": "~/.config/gemini/cle",
+    "free": True,
+    "default_model": "gemini-3.8-flash",
+    "models": [["Gemini 3.8 Flash (défaut)", "gemini-3.8-flash"]],
+}
 # API Anthropic payante (clé de la Console, crédits API) : les vrais modèles Claude, facturés au
 # jeton hors abonnement. Sert de secours quand tous les comptes sont pleins (réglage
 # `limit_resume.fallback`). `native` : les alias (opus, sonnet, haiku) gardent leur sens.
@@ -135,6 +177,7 @@ class Provider:
     small_model: str | None = None    # modèle des petits appels (alias haiku)
     daily_budget: float | None = None  # plafond en $ par jour (proxy OpenAI) ; None : sans plafond
     session_budget: float | None = None  # plafond en $ par session claude (proxy OpenAI)
+    free: bool = False                # offre gratuite (quota journalier, rien de facturé)
 
     def claude_url(self):
         """Adresse donnée à claude : le service lui-même, ou le proxy local pour OpenAI."""
@@ -191,7 +234,7 @@ def _build(name, raw):
                     raw.get("key_file"), default, tuple(models), raw.get("models_url"), api, extra,
                     bool(raw.get("native")), _workspace(raw.get("workspace")),
                     raw.get("small_model") or None, _budget(raw.get("daily_budget")),
-                    _budget(raw.get("session_budget")))
+                    _budget(raw.get("session_budget")), bool(raw.get("free")))
 
 
 def _budget(value):
@@ -419,7 +462,7 @@ def choices():
 
 USAGE = """usage : ccs provider [list | show <nom> | models <nom> [mots…] | key <nom> | test <nom> [modèle] | proxy [stop]
                       | depenses [jours] | budget <nom> [dollars]
-                      | budget-session <nom> [dollars]]
+                      | budget-session <nom> [dollars] | chain]
 
   list                 fournisseurs connus, adresse, état de la clé (défaut)
   show <nom>           détail et modèles proposés
@@ -431,6 +474,8 @@ USAGE = """usage : ccs provider [list | show <nom> | models <nom> [mots…] | ke
   depenses [jours]     dépenses des services OpenAI (Venice…) : coût, part en cache, sessions
   budget <nom> [$]     plafond de dépense par jour (0 : sans plafond ; sans montant : l'afficher)
   budget-session <nom> [$]  plafond de dépense par session claude (0 : sans plafond)
+  chain                chaîne de secours quand l'abonnement est plein (IA gratuites puis API) :
+                       état de chaque maillon (prêt, épuisé jusqu'à…, sans clé)
 
 Ajouter un fournisseur : {path}
 Utiliser : ccs task add "…" --provider openrouter [--model <modèle>] ; dans l'appli et sur le
@@ -443,7 +488,29 @@ def _list(out):
         state = "clé prête" if not problem else problem
         via = " (OpenAI, par le proxy local)" if p.api == "openai" else ""
         print(f"{name:<12} {p.label:<14} {p.base_url}{via}", file=out)
-        print(f"{'':<12} modèle par défaut : {p.default_model or '—'} ; {state}", file=out)
+        free = " ; gratuit" if p.free else ""
+        print(f"{'':<12} modèle par défaut : {p.default_model or '—'} ; {state}{free}", file=out)
+    return 0
+
+
+def _chain_cmd(out, now=None):
+    """`ccs provider chain` : maillons de `limit_resume.fallback_chain`, dans l'ordre essayé."""
+    from . import limit_resume, settings as settings_mod
+    chain = limit_resume.config(settings_mod.load_settings())["chain"]
+    if not chain:
+        print("Chaîne de secours vide : pas de bascule quand l'abonnement est plein.", file=out)
+        return 0
+    print("Chaîne de secours (abonnement plein) :", file=out)
+    for i, (link, name, state, until) in enumerate(limit_resume.chain_status(chain, now), 1):
+        try:
+            kind = "gratuit" if get(name).free else "payant"
+        except (KeyError, ValueError):
+            kind = "inconnu"
+        if state == "épuisé":
+            state = "épuisé jusqu'à " + time.strftime("%d/%m %H:%M", time.localtime(until))
+        elif state == "sans clé":
+            state = f"sans clé (« ccs provider key {name} »)"
+        print(f"  {i}. {name:<16} {kind:<8} {state}", file=out)
     return 0
 
 
@@ -451,7 +518,8 @@ def _show(name, out):
     p = get(name)
     via = f" (API OpenAI, par le proxy {p.claude_url()})" if p.api == "openai" else ""
     print(f"{p.label} ({p.name})\n  adresse : {p.base_url}{via}\n  clé : {p.key_path() or 'aucune'}"
-          f" — {key_problem(p) or 'prête'}\n  modèle par défaut : {p.default_model or '—'}", file=out)
+          f" — {key_problem(p) or 'prête'}\n  modèle par défaut : {p.default_model or '—'}"
+          + ("\n  offre gratuite (quota journalier)" if p.free else ""), file=out)
     for label, model in p.models:
         print(f"  • {label:<44} {model}", file=out)
     return 0
@@ -585,6 +653,8 @@ def command(argv, out=None):
             from . import api_costs
             api_costs.summary(int(argv[0]) if argv and argv[0].isdigit() else 1, out=out)
             return 0
+        if action in ("chain", "chaine", "chaîne"):
+            return _chain_cmd(out)
         if action in ("help", "aide", "-h", "--help"):
             print(USAGE.format(path=config_path()), file=out)
             return 0
@@ -606,6 +676,6 @@ def command(argv, out=None):
         raise ValueError(f"action inconnue : {action}")
     except ValueError as e:
         print(f"ccs provider : {e}", file=sys.stderr)
-        if action not in ("list", "show", "models", "key", "test", "budget", "budget-session", "depenses"):
+        if action not in ("list", "show", "models", "key", "test", "budget", "budget-session", "depenses", "chain"):
             print(USAGE.format(path=config_path()), file=sys.stderr)
         return 2

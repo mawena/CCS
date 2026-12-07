@@ -699,6 +699,24 @@ atteint la limite et qu'aucun compte Claude n'est libre, CCS la passe d'office s
 clé est enregistrée) et la relance ; dès qu'un compte à session se libère (contrôle chaque minute),
 elle revient dessus. Sans clé, CCS attend la levée de la limite comme avant.
 
+### Secours gratuit quand l'abonnement est plein
+
+Avant l'API payante, CCS essaie des IA gratuites, dans l'ordre de `limit_resume.fallback_chain`
+(défaut `["openrouter-free", "groq", "gemini", "api"]`) ; seuls les maillons dont la clé est
+enregistrée comptent :
+
+```
+ccs provider key openrouter-free   # ou groq, gemini (clés gratuites, ~/.config/<nom>/cle)
+ccs provider chain                 # état de chaque maillon : prêt, épuisé jusqu'à…, sans clé
+```
+
+Quand le quota gratuit d'un maillon est épuisé (erreur 429 du service), il est noté jusqu'à son
+renouvellement (`~/.local/state/ccs/free_quota.json`) et la conversation est relancée sur le maillon
+suivant ; le message indique « gratuit » ou « facturé à l'usage ». Dès qu'un compte Claude se libère,
+la conversation revient sur l'abonnement, quel que soit le maillon. Groq gratuit limite une requête
+à 8 000 jetons par minute : une conversation plus longue le fait sauter pour la journée.
+Ancien réglage `"fallback": "api"` toujours accepté.
+
 ## Raccourcis clavier
 
 Des raccourcis **globaux**, qui marchent même application fermée, tous

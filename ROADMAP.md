@@ -12,9 +12,9 @@ version : `CHANGELOG.md` ; conceptions et plans : `docs/superpowers/`. Phases te
 ## Phase 73 — IA gratuites de secours (en cours)
 Charles (07/12/2026) : quand l'abonnement Claude est plein, passer d'abord par des IA gratuites,
 l'API payante (avec son plafond) en dernier recours.
-- [ ] 1. Vérifier les offres gratuites actuelles (limites, appel d'outils, usage des données)
-- [ ] 2. Préréglages : OpenRouter gratuit (modèles `:free`), Gemini et Groq (par le proxy OpenAI)
-- [ ] 3. Ordre de secours réglable (gratuits puis API payante) ; passage au suivant quand un quota gratuit est épuisé ; retour à l'abonnement dès qu'il revient
+- [x] 1. Vérifier les offres gratuites actuelles (limites, appel d'outils, usage des données)
+- [x] 2. Préréglages : OpenRouter gratuit (modèles `:free`), Gemini et Groq (par le proxy OpenAI)
+- [x] 3. Ordre de secours réglable (gratuits puis API payante) ; passage au suivant quand un quota gratuit est épuisé ; retour à l'abonnement dès qu'il revient
 - [ ] 4. Réglage dans le web, Android et iPhone ; tests, README, CHANGELOG
 
 ## Phase 74 — Compte rendu du matin par mail

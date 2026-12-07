@@ -226,6 +226,21 @@ class FakeUpstream(BaseHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(raw)
             return
+        quota = {"quota-jour": (429, {"x-ratelimit-remaining-requests": "0",
+                                      "x-ratelimit-reset-requests": "2m0s"}, "Rate limit reached: requests per day (RPD)"),
+                 "quota-minute": (429, {"x-ratelimit-remaining-requests": "12", "retry-after": "7"},
+                                  "Rate limit reached: requests per minute (RPM)"),
+                 "trop-gros": (413, {}, "Request too large: tokens per minute (TPM): Limit 8000")}
+        if body["model"] in quota:
+            code, headers, msg = quota[body["model"]]
+            raw = json.dumps({"error": {"message": msg, "type": "tokens"}}).encode()
+            self.send_response(code)
+            for k, v in headers.items():
+                self.send_header(k, v)
+            self.send_header("Content-Length", str(len(raw)))
+            self.end_headers()
+            self.wfile.write(raw)
+            return
         if not body.get("stream"):
             raw = json.dumps({"id": "x", "choices": [{"finish_reason": "stop", "message": {"content": "ok"}}],
                               "usage": {"prompt_tokens": 4, "completion_tokens": 1}}).encode()
@@ -269,7 +284,16 @@ class RoundTripTest(unittest.TestCase):
         venice = SimpleNamespace(name="venice", base_url=base, label="Venice", daily_budget=None,
                                  extra_body={"venice_parameters": {"k": 1}})
         self.venice = venice
-        handler = type("H", (op.Handler,), {"lookup": staticmethod(lambda n: venice if n == "venice" else None)})
+        groq = SimpleNamespace(name="groq", base_url=base, label="Groq", daily_budget=None,
+                               extra_body={}, free=True)
+        from ccs_app import free_quota
+        self.free_quota = free_quota
+        state = Path(self.tmp.name) / "free_quota.json"
+        patcher = mock.patch.object(free_quota, "path", lambda: state)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        known = {"venice": venice, "groq": groq}
+        handler = type("H", (op.Handler,), {"lookup": staticmethod(known.get)})
         self.proxy = start(handler)
         self.url = f"http://127.0.0.1:{self.proxy.server_port}"
 
@@ -337,6 +361,41 @@ class RoundTripTest(unittest.TestCase):
         self.assertEqual(e.exception.code, 402)
         self.assertIn("budget", json.loads(e.exception.read())["error"]["message"])
         self.assertEqual(len(FakeUpstream.seen), 2)    # rien n'est parti chez le fournisseur
+
+
+    def _error(self, model):
+        with self.assertRaises(urllib.error.HTTPError) as e:
+            self.post("/groq/v1/messages", {"model": model, "messages": [{"role": "user", "content": "x"}]})
+        return e.exception.code, e.exception.headers, json.loads(e.exception.read())["error"]["message"]
+
+    def test_free_quota_of_the_day_marked_and_short_circuited(self):
+        code, headers, msg = self._error("quota-minute")       # limite par minute : telle quelle
+        self.assertEqual(code, 429)
+        self.assertNotIn(self.free_quota.EXHAUSTED_TEXT, msg)
+        self.assertIsNone(self.free_quota.exhausted_until("groq"))
+        code, headers, msg = self._error("quota-jour")         # quota du jour : noté, reconnaissable
+        self.assertEqual(code, 429)
+        self.assertEqual(headers.get("x-should-retry"), "false")
+        self.assertIn(self.free_quota.EXHAUSTED_TEXT, msg)
+        self.assertIn("Groq", msg)
+        self.assertIsNotNone(self.free_quota.exhausted_until("groq"))
+        sent = len(FakeUpstream.seen)
+        code, _, msg = self._error("m")                        # épuisé : rien ne part chez Groq
+        self.assertEqual((code, len(FakeUpstream.seen)), (429, sent))
+        self.assertIn(self.free_quota.EXHAUSTED_TEXT, msg)
+
+    def test_groq_request_too_large_for_tpm(self):
+        code, _, msg = self._error("trop-gros")
+        self.assertEqual(code, 429)
+        self.assertIn(self.free_quota.EXHAUSTED_TEXT, msg)
+        self.assertIsNotNone(self.free_quota.exhausted_until("groq"))
+
+    def test_paid_provider_errors_untouched(self):
+        with self.assertRaises(urllib.error.HTTPError) as e:
+            self.post("/venice/v1/messages", {"model": "quota-jour", "messages": []})
+        self.assertEqual(e.exception.code, 429)
+        self.assertNotIn(self.free_quota.EXHAUSTED_TEXT, json.loads(e.exception.read())["error"]["message"])
+        self.assertIsNone(self.free_quota.exhausted_until("venice"))
 
 
 class VeniceProviderTest(HomeTestCase):

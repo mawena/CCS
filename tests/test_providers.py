@@ -181,6 +181,33 @@ class ProvidersTest(HomeTestCase):
         with self.assertRaises(ValueError):
             tasks.add("x", cwd=str(self.home), provider="openrouter")
 
+    def test_free_presets(self):
+        """Préréglages gratuits du secours : OpenRouter « :free » direct, Groq et Gemini par le proxy."""
+        for name in ("openrouter-free", "groq", "gemini"):
+            self.assertTrue(providers.get(name).free, name)
+        self.assertFalse(providers.get("openrouter").free)
+        self.assertTrue(providers.get("openrouter-free").default_model.endswith(":free"))
+        self.assertTrue(providers.get("groq").key_path().endswith("/.config/groq/cle"))
+        self.assertTrue(providers.get("gemini").key_path().endswith("/.config/gemini/cle"))
+        out = io.StringIO()
+        providers.command(["list"], out)
+        self.assertIn("gratuit", out.getvalue())
+        out = io.StringIO()
+        providers.command(["show", "groq"], out)
+        self.assertIn("offre gratuite", out.getvalue())
+
+    def test_command_chain(self):
+        from ccs_app import free_quota
+        self.with_key()
+        free_quota.mark("openrouter-free", until=4102444800)
+        out = io.StringIO()
+        self.assertEqual(providers.command(["chain"], out), 0)
+        text = out.getvalue()
+        self.assertIn("Chaîne de secours", text)
+        self.assertIn("épuisé jusqu'à", text)
+        self.assertIn("ccs provider key groq", text)
+        self.assertNotIn("sk-or-essai", text)
+
     def test_command_list_and_show(self):
         out = io.StringIO()
         self.assertEqual(providers.command(["list"], out), 0)
