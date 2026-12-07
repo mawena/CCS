@@ -99,8 +99,8 @@ Les tâches (`ccs task`, `tasks.py`) partent déjà une fois à `HH:MM`, `nuit` 
 - [x] 3. Tests, README, CHANGELOG
 
 ## Phase 71 — Widget d'avancement sur les téléphones
-- [ ] 1. Android : widget d'écran d'accueil avec les barres d'avancement des sessions
-- [ ] 2. iPhone : widget (WidgetKit)
+- [x] 1. Android : widget d'écran d'accueil avec les barres d'avancement des sessions
+- [x] 2. iPhone : widget (WidgetKit)
 - [ ] 3. Constructions (APK sur lp-home, IPA sur Codemagic)
 
 ## Phase 72 — Export d'une conversation partout

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Couleurs du widget d'avancement (phase 71), thème clair ; le sombre est dans values-night. -->
+<resources>
+    <color name="widget_fond">#FAFAFB</color>
+    <color name="widget_texte">#1F1F23</color>
+    <color name="widget_texte_doux">#6E6E78</color>
+    <color name="widget_accent">#3584E4</color>
+    <color name="widget_piste">#DCDCE2</color>
+</resources>

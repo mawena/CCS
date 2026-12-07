@@ -169,6 +169,7 @@ final class Veille: NSObject, UNUserNotificationCenterDelegate {
         derniereSynchro = Date()
         if !seuilLu { await lireSeuil() }
         guard let chats = try? await client.appeler("chat.list", en: ListeChats.self).chats else { return }
+        PartageWidget.publier(chats)
         let ids = Set(chats.map { $0.chatId })
         executer(veilleur.garderSeulement(ids))
         derniers = derniers.filter { ids.contains($0.key) }

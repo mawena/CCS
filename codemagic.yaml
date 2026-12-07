@@ -43,13 +43,16 @@ workflows:
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" | xcpretty
           mkdir -p build/Payload
           cp -R build/CCS.xcarchive/Products/Applications/CCS.app build/Payload/
-          # extension de diffusion (son partagé) bien embarquée
+          # extensions bien embarquées : diffusion (son partagé) et widget d'avancement (phase 71)
           test -d build/Payload/CCS.app/PlugIns/Diffusion.appex || { echo "Diffusion.appex absente de CCS.app/PlugIns"; exit 1; }
+          test -d build/Payload/CCS.app/PlugIns/WidgetCCS.appex || { echo "WidgetCCS.appex absente de CCS.app/PlugIns"; exit 1; }
           # signature ad hoc avec les droits (groupe d'applis) : SideStore les lit dans le binaire
           # pour créer le groupe à la signature ; l'extension d'abord, puis l'appli
           codesign --force --sign - --entitlements Diffusion/Diffusion.entitlements build/Payload/CCS.app/PlugIns/Diffusion.appex
+          codesign --force --sign - --entitlements WidgetCCS/WidgetCCS.entitlements build/Payload/CCS.app/PlugIns/WidgetCCS.appex
           codesign --force --sign - --entitlements CCS/CCS.entitlements build/Payload/CCS.app
           codesign -d --entitlements - build/Payload/CCS.app/PlugIns/Diffusion.appex 2>&1 | grep -q application-groups
+          codesign -d --entitlements - build/Payload/CCS.app/PlugIns/WidgetCCS.appex 2>&1 | grep -q application-groups
           ls build/Payload/CCS.app/PlugIns
           (cd build && zip -qr CCS.ipa Payload)
     artifacts:
