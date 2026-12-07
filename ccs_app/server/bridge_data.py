@@ -95,6 +95,7 @@ class DataApi:
             "files.list": self.files_list, "files.read": self.files_read,
             "files.write": self.files_write, "roadmap.read": self.roadmap_read,
             "roadmap.toggle": self.roadmap_toggle, "analysis.report": self.analysis,
+            "costs.by_project_day": self.costs_by_project_day,
             "tasks.list": self.tasks_list, "tasks.add": self.tasks_add,
             "tasks.cancel": self.tasks_cancel, "projects.folders": self.folders,
             "projects.account": self.project_account, "files.image": self.files_image,
@@ -531,6 +532,14 @@ class DataApi:
             report = transcripts.aggregate(rows, periods, days)
             return {**_plain(report), "responses": len(rows)}
         return await asyncio.to_thread(work)
+
+    async def costs_by_project_day(self, _conn, params):
+        """Dépenses par projet et par jour, abonnement (équivalent API) et API séparés
+        (`costs.by_project_day`) ; `days` : 1 à 365 jours calendaires, 7 par défaut."""
+        days = params.get("days")
+        days = days if isinstance(days, int) and not isinstance(days, bool) else 7
+        days = max(1, min(days, 365))
+        return await asyncio.to_thread(costs.by_project_day, core.paths().config_dir / "projects", days)
 
     async def tasks_list(self, _conn, _params):
         return {"tasks": _plain(await asyncio.to_thread(tasks.all))}

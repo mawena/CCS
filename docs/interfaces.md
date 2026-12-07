@@ -156,6 +156,7 @@ Transport : un objet JSON par ligne (socket Unix du pont, ou WebSocket `/api/ws`
 | `doctor.run` | — | bilan de santé |
 | `phone.test` / `phone.renew` / `phone.qr` | — | essai ntfy, nouveau canal, QR du lien |
 | `analysis.report` | `days` | analyse des journaux |
+| `costs.by_project_day` | `days` (1 à 365, 7 par défaut) | dépenses par projet et par jour, abonnement et API séparés |
 | `tasks.list` | — | file de tâches |
 | `tasks.add` | `cwd`, `message`, `model`, `rights`, `when`, `roadmap {path,text,phase}` | ajoute une tâche |
 | `tasks.cancel` / `tasks.remove` / `tasks.log` | `id` | annule, retire, journal d'une tâche |
@@ -280,6 +281,14 @@ Depuis la 0.37.0 : `TurnResult.usage` = `{input, cache_read, cache_write, output
 context, cache_ttl_s, model}` (`token_use.turn_usage`, `{}` sans usage) ; `CacheExpired` =
 `{context, ttl_s, rewrite_usd, text}` ; `analysis.report` renvoie aussi `top` (gros
 consommateurs : `title, project, file, share, answers, avg_context, rewrite_share, causes`).
+
+`costs.by_project_day {days}` (phase 77) renvoie `{days, dates, projects, subscription, api}` :
+`dates` = les `days` derniers jours calendaires (heure locale du serveur, `AAAA-MM-JJ`, du plus
+ancien à aujourd'hui) ; `projects` = noms de projet du plus cher au moins cher, les deux parts
+réunies ; `subscription` (journaux Claude Code, équivalent API en $) et `api` (dépenses réelles
+du proxy OpenAI, en $) ont la même forme `{total, by_project {projet: $}, by_day {date:
+{projet: $}}, responses, unknown}`. `by_day` a une clé par date de `dates` (objet vide si rien).
+`unknown` : au moins une réponse sans tarif connu (comptée 0 $).
 
 ### 2.3 Compatibilité (toute la 1.x, `ccs_app/server/protocol.py`)
 

@@ -168,6 +168,22 @@ class DataBridgeTest(unittest.IsolatedAsyncioTestCase):
         self.assertIn("by_project", r)
         self.assertEqual(len(r["by_hour"]), 24)
 
+    async def test_costs_by_project_day(self):
+        r = await self.c.call("costs.by_project_day", days=3)
+        self.assertEqual(r["days"], 3)
+        self.assertEqual(len(r["dates"]), 3)
+        self.assertEqual(r["projects"], [])
+        for side in ("subscription", "api"):
+            self.assertEqual(set(r[side]), {"total", "by_project", "by_day", "responses", "unknown"})
+            self.assertEqual(sorted(r[side]["by_day"]), r["dates"])
+
+    async def test_costs_by_project_day_bounds_days(self):
+        self.assertEqual((await self.c.call("costs.by_project_day"))["days"], 7)
+        for bad in ("30", True, None, 2.5):
+            self.assertEqual((await self.c.call("costs.by_project_day", days=bad))["days"], 7, bad)
+        self.assertEqual((await self.c.call("costs.by_project_day", days=0))["days"], 1)
+        self.assertEqual((await self.c.call("costs.by_project_day", days=9999))["days"], 365)
+
     # ---- lot « sessions » : dossiers, compte, images, recherche, renommage, coût ----------
 
     async def test_projects_folders(self):

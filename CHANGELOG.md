@@ -12,6 +12,8 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnage
 - `ccs provider chain` : état de chaque maillon (prêt, épuisé jusqu'à…, sans clé).
 - **Secours dans le web** : section « Secours quand Claude est plein » des réglages (ordre des maillons, état, ajout et retrait, « Remettre à prêt », clé d'une IA gratuite) ; badge « Secours : <nom> (gratuit / facturé) » dans la conversation.
 - Pont : méthodes `fallback.state`, `fallback.set`, `fallback.clear` et `fallback.key` ; champs `fallback` et `fallback_free` dans l'état des chats envoyé aux appareils.
+- **Dépenses par projet et par jour** (onglet Analyse du web) : graphique en barres empilées (SVG fait main, une couleur par projet), bascule abonnement (équivalent API des journaux Claude Code) / API (dépenses réelles du proxy, rattachées au projet par la session, sans double compte), légende et total.
+- Pont : méthode `costs.by_project_day` (`days` de 1 à 365, 7 par défaut).
 
 ## [1.37.0] — 2026-12-08
 

@@ -2,6 +2,7 @@ import json
 import os
 import shutil
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -339,6 +340,111 @@ class LoaderTest(CostTestCase):
         self.loader.cancel()
         self.deliver()
         self.assertNotIn("après annulation", got)
+
+
+class ByProjectDayTest(CostTestCase):
+    """Dépenses par projet et par jour : abonnement (journaux) et API (proxy) séparés."""
+
+    NOW = 1793880000.0                          # 2026-11-05T12:00:00Z
+
+    def setUp(self):
+        super().setUp()
+        old = os.environ.get("TZ")
+        os.environ["TZ"] = "UTC"                 # jours calendaires reproductibles
+        time.tzset()
+
+        def restore():
+            if old is None:
+                os.environ.pop("TZ", None)
+            else:
+                os.environ["TZ"] = old
+            time.tzset()
+        self.addCleanup(restore)
+        self.api = self.dir / "depenses-api.jsonl"
+
+    def write_api(self, *rows):
+        self.api.write_text("".join(json.dumps(r) + "\n" for r in rows))
+
+    def run_report(self, days=3):
+        return costs.by_project_day(self.dir, days, api_path=self.api, now=self.NOW)
+
+    def row(self, msg_id, iso, cwd="/home/u/Work/App", **kw):
+        r = at(msg_id, iso, **kw)
+        r["cwd"] = cwd
+        return r
+
+    def test_dates_cover_the_period_and_empty_days(self):
+        r = self.run_report(days=3)
+        self.assertEqual(r["days"], 3)
+        self.assertEqual(r["dates"], ["2026-11-03", "2026-11-04", "2026-11-05"])
+        for side in ("subscription", "api"):
+            self.assertEqual(r[side]["by_day"], {d: {} for d in r["dates"]})
+            self.assertEqual((r[side]["total"], r[side]["responses"], r[side]["unknown"]), (0.0, 0, False))
+        self.assertEqual(r["projects"], [])
+
+    def test_subscription_by_project_and_day(self):
+        self.journal([self.row("m1", "2026-11-04T10:00:00.000Z", out=1_000_000),
+                      self.row("m2", "2026-11-05T09:00:00.000Z", out=500_000),
+                      self.row("m0", "2026-11-01T09:00:00.000Z", out=1_000_000)],   # hors période
+                     name="-home-u-Work-App/s1.jsonl")
+        self.journal([self.row("m3", "2026-11-05T08:00:00.000Z", out=100_000, cwd="/home/u/Work/Site")],
+                     name="-home-u-Work-Site/s2.jsonl")
+        sub = self.run_report()["subscription"]
+        self.assertAlmostEqual(sub["total"], 32.0)
+        self.assertEqual(sub["responses"], 3)
+        self.assertEqual(sub["by_project"], {"App": 30.0, "Site": 2.0})
+        self.assertEqual(sub["by_day"]["2026-11-04"], {"App": 20.0})
+        self.assertEqual(sub["by_day"]["2026-11-05"], {"App": 10.0, "Site": 2.0})
+        self.assertEqual(sub["by_day"]["2026-11-03"], {})
+
+    def test_worktrees_of_subagents_count_for_the_main_project(self):
+        self.journal([self.row("m1", "2026-11-05T08:00:00.000Z", out=1_000_000,
+                               cwd="/home/u/Work/App/.claude/worktrees/agent-a962")],
+                     name="-home-u-Work-App--claude-worktrees-agent-a962/s1.jsonl")
+        self.assertEqual(self.run_report()["subscription"]["by_project"], {"App": 20.0})
+
+    def test_unknown_price_counts_zero_and_is_flagged(self):
+        self.journal([self.row("m1", "2026-11-05T08:00:00.000Z", model="claude-inconnu-9", out=1_000_000)],
+                     name="-home-u-Work-App/s1.jsonl")
+        sub = self.run_report()["subscription"]
+        self.assertTrue(sub["unknown"])
+        self.assertEqual((sub["total"], sub["responses"]), (0.0, 1))
+
+    def test_api_spending_is_attached_to_the_session_project_without_double_count(self):
+        self.journal([self.row("m1", "2026-11-05T08:00:00.000Z", model="venice-glm", out=1_000_000),
+                      self.row("m2", "2026-11-05T08:05:00.000Z", out=1_000_000)],    # Claude : reste abonnement
+                     name="-home-u-Work-App/sess-1.jsonl")
+        self.write_api({"t": "2026-11-05T08:00:01", "provider": "venice", "model": "venice-glm",
+                        "session": "sess-1", "in": 10, "cache": 0, "out": 20, "usd": 0.25},
+                       {"t": "2026-11-04T23:00:00", "provider": "venice", "model": "venice-glm",
+                        "session": "orpheline", "usd": 0.05},
+                       {"t": "2026-10-01T10:00:00", "provider": "venice", "model": "venice-glm",
+                        "session": "sess-1", "usd": 9.0})                           # hors période
+        r = self.run_report()
+        self.assertEqual(r["subscription"]["by_project"], {"App": 20.0})
+        self.assertEqual(r["subscription"]["responses"], 1)
+        self.assertFalse(r["subscription"]["unknown"])           # la réponse du proxy est écartée
+        self.assertAlmostEqual(r["api"]["total"], 0.30)
+        self.assertEqual(r["api"]["responses"], 2)
+        self.assertEqual(r["api"]["by_project"], {"App": 0.25, "inconnu": 0.05})
+        self.assertEqual(r["api"]["by_day"]["2026-11-04"], {"inconnu": 0.05})
+        self.assertEqual(r["projects"], ["App", "inconnu"])
+
+    def test_api_session_outside_the_period_is_found_by_its_journal(self):
+        self.journal([self.row("m1", "2026-10-20T08:00:00.000Z", out=10, cwd="/home/u/Work/Vieux")],
+                     name="-home-u-Work-Vieux/ancienne.jsonl")
+        self.write_api({"t": "2026-11-05T10:00:00", "provider": "venice", "model": "m",
+                        "session": "ancienne", "usd": 1.5})
+        r = self.run_report()
+        self.assertEqual(r["api"]["by_project"], {"Vieux": 1.5})
+        self.assertEqual(r["subscription"]["total"], 0.0)
+
+    def test_projects_sorted_by_combined_spending(self):
+        self.journal([self.row("m1", "2026-11-05T08:00:00.000Z", out=100_000)], name="-home-u-Work-App/s1.jsonl")
+        self.journal([self.row("m2", "2026-11-05T08:00:00.000Z", out=100_000, cwd="/home/u/Work/Big")],
+                     name="-home-u-Work-Big/s2.jsonl")
+        self.write_api({"t": "2026-11-05T10:00:00", "model": "x", "session": "s2", "usd": 3})
+        self.assertEqual(self.run_report()["projects"], ["Big", "App"])
 
 
 if __name__ == "__main__":

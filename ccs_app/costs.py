@@ -12,13 +12,14 @@ identifiant, même usage) n'est comptée qu'une fois. Les sous-agents de la conv
 import json
 import re
 import threading
+import time
 from collections import OrderedDict
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import NamedTuple
 
-from . import core, transcripts
+from . import api_costs, core, transcripts
 
 # --------------------------------------------------------------------------
 # Tarifs de l'API ($ par million de tokens)
@@ -411,6 +412,117 @@ def conversation_cost(path, subagents=True):
         for f in subagent_files(path):
             total = total + file_cost(f)
     return total
+
+
+# --------------------------------------------------------------------------
+# Coûts par projet et par jour (onglet Analyse)
+# --------------------------------------------------------------------------
+
+def _session_of(path):
+    """Identifiant de session d'un journal : `<id>.jsonl`, ou `<id>/subagents/*.jsonl`."""
+    path = Path(path)
+    return path.parent.parent.name if path.parent.name == "subagents" else path.stem
+
+
+def _main_cwd(cwd):
+    """Dossier du projet : un worktree de sous-agent (`<projet>/.claude/worktrees/agent-…`)
+    compte pour son projet."""
+    head, sep, _tail = str(cwd or "").partition("/.claude/worktrees/")
+    return head if sep and head else cwd
+
+
+def _side():
+    return {"total": 0.0, "by_project": {}, "by_day": {}, "responses": 0, "unknown": False}
+
+
+def _add(side, day, project, dollars):
+    side["total"] += dollars
+    side["by_project"][project] = side["by_project"].get(project, 0.0) + dollars
+    per_day = side["by_day"][day]
+    per_day[project] = per_day.get(project, 0.0) + dollars
+    side["responses"] += 1
+
+
+def _round(side):
+    side["total"] = round(side["total"], 6)
+    side["by_project"] = {p: round(v, 6) for p, v in side["by_project"].items()}
+    side["by_day"] = {d: {p: round(v, 6) for p, v in per.items()} for d, per in side["by_day"].items()}
+    return side
+
+
+def by_project_day(projects_dir, days, api_path=None, now=None):
+    """Dépenses par projet et par jour (heure locale) sur les `days` derniers jours
+    calendaires, aujourd'hui compris, en deux parts :
+
+    - `subscription` : réponses des journaux Claude Code, en équivalent API (ce que
+      l'abonnement aurait coûté au token) ; tarif inconnu compté 0 et signalé `unknown` ;
+    - `api` : dépenses réelles du proxy OpenAI (`api_costs`, Venice…), rattachées au projet
+      par l'identifiant de session de claude.
+
+    Les réponses d'une session passée par le proxy, avec un modèle du journal du proxy, ne
+    comptent que côté `api` (pas deux fois). Renvoie {"days", "dates" (du plus ancien au plus
+    récent), "projects" (du plus cher au moins cher, les deux parts réunies), "subscription",
+    "api"} ; chaque part : {"total", "by_project" {projet: $}, "by_day" {date: {projet: $}},
+    "responses", "unknown"}."""
+    days = max(1, int(days))
+    now = time.time() if now is None else now
+    today = datetime.fromtimestamp(now).date()
+    first = today - timedelta(days=days - 1)
+    dates = [(first + timedelta(days=i)).isoformat() for i in range(days)]
+    since = datetime(first.year, first.month, first.day).timestamp()
+    projects_dir = Path(projects_dir)
+
+    api_rows = [e for e in api_costs.entries(api_path) if isinstance(e, dict)
+                and dates[0] <= str(e.get("t", ""))[:10] <= dates[-1]]
+    api_sessions = {str(e.get("session")) for e in api_rows if e.get("session")}
+    api_models = {str(e.get("model")) for e in api_rows if e.get("model")}
+
+    sub, api = _side(), _side()
+    for side in (sub, api):
+        side["by_day"] = {d: {} for d in dates}
+    session_project = {}
+    for path, answers in period_answers(projects_dir, since).items():
+        session = _session_of(path)
+        for a in answers:
+            project = transcripts.project_label(_main_cwd(a.cwd), path, projects_dir)
+            if path.parent.name != "subagents" or session not in session_project:
+                session_project.setdefault(session, project)
+            if session in api_sessions and a.model in api_models:
+                continue
+            day = datetime.fromtimestamp(a.ts).date().isoformat()
+            if day not in sub["by_day"]:
+                continue
+            if a.dollars is None:
+                sub["unknown"] = True
+            _add(sub, day, project, a.dollars or 0.0)
+
+    for e in api_rows:
+        session = str(e.get("session") or "")
+        project = session_project.get(session)
+        if project is None and session:
+            found = next(iter(sorted(projects_dir.glob(f"*/{glob_escape(session)}.jsonl"))), None)
+            if found is not None:
+                cwd = next((a.cwd for a in file_answers(found) if a.cwd), "")
+                project = session_project[session] = transcripts.project_label(_main_cwd(cwd), found,
+                                                                              projects_dir)
+        try:
+            usd = float(e.get("usd") or 0)
+        except (TypeError, ValueError):
+            usd, api["unknown"] = 0.0, True
+        _add(api, str(e.get("t"))[:10], project or "inconnu", usd)
+
+    totals = {}
+    for side in (sub, api):
+        for p, v in side["by_project"].items():
+            totals[p] = totals.get(p, 0.0) + v
+    projects = sorted(totals, key=lambda p: (-totals[p], p))
+    return {"days": days, "dates": dates, "projects": projects,
+            "subscription": _round(sub), "api": _round(api)}
+
+
+def glob_escape(text):
+    """Texte sans motif de glob (identifiant de session reçu d'un journal)."""
+    return re.sub(r"([*?\[])", r"[\1]", text)
 
 
 # --------------------------------------------------------------------------
