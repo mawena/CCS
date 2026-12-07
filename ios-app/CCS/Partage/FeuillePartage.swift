@@ -146,6 +146,11 @@ extension ModeleAppli {
             root.afficher()
             return
         }
+        // ccs://sessions : toucher du widget d'avancement, onglet Sessions
+        if u.scheme?.lowercased() == "ccs", u.host?.lowercased() == "sessions" {
+            ouvrirSessions = true
+            return
+        }
         // ccs://jarvis : écran Jarvis en écoute ; jarvis://pair?… : QR code d'appairage scanné
         if u.scheme?.lowercased() == "ccs", u.host?.lowercased() == "jarvis" {
             DemandeJarvis.partage.demanderEcoute()

@@ -260,6 +260,7 @@ class ModeleAppli(appli: Application) : AndroidViewModel(appli) {
         _identifiants.value = null
         com.mawena.ccs.notif.ServiceVeille.appliquer(getApplication())
         androidx.core.app.NotificationManagerCompat.from(getApplication()).cancelAll()
+        com.mawena.ccs.widget.WidgetAvancement.vider(getApplication())   // plus de sessions sur l'écran d'accueil
     }
 
     /** Rend false si l'adresse est invalide. */

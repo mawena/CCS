@@ -93,6 +93,18 @@
         <receiver
             android:name=".notif.RecepteurActions"
             android:exported="false" />
+        <!-- Widget d'écran d'accueil : sessions en cours et avancement (phase 71). -->
+        <receiver
+            android:name=".widget.WidgetAvancement"
+            android:exported="false"
+            android:label="@string/widget_nom">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_avancement" />
+        </receiver>
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fichiers"

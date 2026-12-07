@@ -1333,7 +1333,8 @@ chaque tunnel est dans le journal d'audit de Ricochet.
 chat complet (sous-agents, autorisations, questions, pièces jointes, `/clear`), fichiers, Git,
 feuille de route, tâches de nuit, réglages, terminal (émulateur de Termux) — plus des
 notifications de fin de tour et d'attente (avec Autoriser / Refuser), le partage Android vers un
-chat et des raccourcis d'appli. Connexion par appairage (mot de passe + code) ou par Portier,
+chat, des raccourcis d'appli et un **widget d'écran d'accueil** (avancement des sessions en
+cours, barres de la tâche et du travail global). Connexion par appairage (mot de passe + code) ou par Portier,
 puis jeton d'appareil gardé chiffré, révocable dans Réglages → Appareils.
 
 L'APK est joint à chaque release GitHub (`ccs-<version>.apk`). Pour le construire (SDK Android
@@ -1348,7 +1349,8 @@ projets, chat complet, fichiers, Git, feuille de route, tâches de nuit, réglag
 (émulateur SwiftTerm), choix de la **machine pilotée** (le PC par le relais Ricochet, comme
 sur le web et Android) et page des **travaux distants** — avec des notifications **locales** de fin de tour et d'attente
 (Autoriser / Refuser depuis la notification) et le partage vers un chat (« Ouvrir dans CCS »
-pour les fichiers, `ccs://partager?texte=…` pour le texte et les liens).
+pour les fichiers, `ccs://partager?texte=…` pour le texte et les liens), plus un **widget**
+d'écran d'accueil qui montre l'avancement des sessions (mis à jour quand l'appli tourne).
 
 Gratuite, sans compte développeur payant : l'`.ipa` non signé est construit sur Codemagic et
 installé avec **SideStore**, qui le signe avec ton identifiant Apple. Limites d'Apple : appli à

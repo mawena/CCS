@@ -22,6 +22,8 @@ final class ModeleAppli {
     let son: SonPartage
     /// L'écran Son est à ouvrir (notification « Touchez pour envoyer le son vers X »).
     var ouvrirSon = false
+    /// L'onglet Sessions est à ouvrir (toucher du widget, `ccs://sessions`).
+    var ouvrirSessions = false
     /// Sous-onglet ouvert dans l'onglet Réseau (Réseau, Son, Clavier, Souris).
     var sousOngletReseau: SousOngletReseau = .reseau
     /// Partage reçu (« Ouvrir dans CCS », `ccs://partager`) : la feuille de partage s'ouvre.
@@ -63,6 +65,7 @@ final class ModeleAppli {
         theme = Prefs.theme
         let i = Coffre.lire()
         identifiants = (i?.serveur == a) ? i : nil
+        PartageWidget.copierConfig(identifiants)
         client.surRefus = { [weak self] raison in
             self?.oublier()
             self?.avisConnexion = raison + " Reconnecte-toi."
@@ -92,6 +95,7 @@ final class ModeleAppli {
                 j.jeton = t
                 Coffre.ecrire(j)
                 self.identifiants = j
+                PartageWidget.copierConfig(j)
             }
             if self.identifiants != nil, case .arrete = self.client.etat { self.client.demarrer(j); self.veille.demarrer(); self.son.demarrer() }
         }
@@ -105,6 +109,7 @@ final class ModeleAppli {
     func connecte(_ i: Identifiants) {
         Coffre.ecrire(i)
         identifiants = i
+        PartageWidget.copierConfig(i)
         avisConnexion = nil
         client.demarrer(i)
         veille.demarrer()
@@ -196,6 +201,7 @@ final class ModeleAppli {
         client.arreter()
         Coffre.ecrire(nil)
         identifiants = nil
+        PartageWidget.vider()
         couts = [:]
         terminaux.oublier()
         veille.arreter()
