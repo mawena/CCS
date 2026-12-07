@@ -80,6 +80,20 @@ details.details > div { display: grid; gap: 8px; padding-bottom: 6px; }
 
 /* ---- analyse ---- */
 .analysis-empty .state-actions button { min-width: 160px; }
+/* dépenses par projet et par jour : barres empilées en SVG */
+.costs-card { grid-column: 1 / -1; display: grid; gap: 10px; min-width: 0; }
+.costs-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.costs-head h2 { margin: 0; }
+.costs-total { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; }
+.costs-svg { width: 100%; height: auto; max-height: 260px; display: block; }
+.costs-axis { stroke: var(--line); stroke-width: 1; }
+.costs-grid { stroke: var(--line); stroke-width: 1; stroke-dasharray: 3 4; }
+.costs-label { fill: var(--subtle); font-size: 11px; }
+.costs-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 13px; }
+.costs-key { display: inline-flex; align-items: center; gap: 6px; min-width: 0; max-width: 100%; }
+.costs-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 180px; }
+.costs-swatch { width: 10px; height: 10px; border-radius: 3px; flex: none; }
+.costs-empty { padding: 16px 0; }
 
 /* ---- git ---- */
 .git { display: grid; gap: 10px; align-content: start; min-width: 0; padding: 10px; }

@@ -871,6 +871,11 @@ mêmes fonctions que le bureau :
 - **Git** : état, diff, indexation par fichier et par bloc, commit (amend), derniers commits,
   fetch, pull et push (le push forcé demande confirmation).
 - **Analyse** sur 24 heures, 7, 30 ou 90 jours, avec les **gros consommateurs**.
+- **Dépenses par projet et par jour** (onglet Analyse) : barres empilées, une couleur par projet
+  (les six plus chers, le reste en « Autres »), bascule **Abonnement** (ce que les réponses
+  auraient coûté au tarif de l'API) / **API** (dépenses réelles des fournisseurs passés par le
+  proxy, Venice…, rattachées au projet par la session), légende et total ; méthode
+  `costs.by_project_day` du pont.
 - **Ordre des sessions** : tri de « En cours » et des onglets (ordre manuel, activité récente,
   nom, projet, état), glisser-déposer, « Monter » / « Descendre ».
 - **Réglages** : les réglages du bureau, le **téléphone** (ntfy, QR code, essai, « Montrer la
