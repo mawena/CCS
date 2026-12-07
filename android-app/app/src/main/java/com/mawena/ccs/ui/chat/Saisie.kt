@@ -346,9 +346,14 @@ suspend fun lireImage(ctx: Context, uri: Uri): PieceJointe? = withContext(Dispat
     }.getOrNull()
 }
 
-/** « Contexte … » coloré selon le seuil de l'alerte (vert, orange, rouge), puis le coût. */
+/** Badge de secours éventuel, « Contexte … » coloré selon le seuil de l'alerte (vert, orange, rouge), puis le coût. */
 private fun texteContexte(vue: VueChat, neutre: androidx.compose.ui.graphics.Color, rouge: androidx.compose.ui.graphics.Color) =
     androidx.compose.ui.text.buildAnnotatedString {
+        // En tête, pour rester visible quand la ligne est coupée.
+        if (vue.secours.isNotEmpty()) {
+            withStyle(androidx.compose.ui.text.SpanStyle(color = com.mawena.ccs.ui.Avertissement, fontWeight = FontWeight.SemiBold)) { append(vue.secours) }
+            if (vue.contexte.isNotEmpty() || vue.cout.isNotEmpty()) append(" · ")
+        }
         if (vue.contexte.isNotEmpty()) {
             val couleur = when (vue.niveauContexte) {
                 com.mawena.ccs.logique.NiveauContexte.Vert -> com.mawena.ccs.ui.Reussite

@@ -25,6 +25,8 @@ struct VueChat {
     /// Couleur de « Contexte … » : vert, orange, rouge selon le seuil du contexte lourd.
     var niveauContexte: Jetons.Niveau? = nil
     var cout = ""
+    /// « Secours : <nom> (gratuit/facturé) » quand un fournisseur de secours répond (chat.attach).
+    var secours = ""
     /// Avancement annoncé (`chat.progress`), relu au rattachement et à chaque fin de tour.
     var avancement: Avancement? = nil
     var historiqueComplet = true
@@ -269,6 +271,7 @@ final class ModeleChat {
         fil.repris()
         for item in r.liste("events") { traiter(item) }
         fil.changerEtat(r.texte("state"))
+        vue.secours = Secours.badge(r.texteOuNul("fallback"), gratuit: r.bool("fallback_free")) ?? ""
         vue.pret = true
         publier(tout: true)
         lireAvancement()
