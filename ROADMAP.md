@@ -3,51 +3,13 @@
 Claude Code partout : tous les appareils (bureau, web, Android, iPhone), toutes les machines
 (réseau maillé, calcul réparti), tous les comptes (comme un seul). Détails de chaque
 version : `CHANGELOG.md` ; conceptions et plans : `docs/superpowers/`. Phases terminées
-(1 à 35, 38, 39, 41, correctifs) : `docs/ROADMAP-fait.md`.
+(1 à 39, 41, 45, 46, 48 à 69, correctifs) : `docs/ROADMAP-fait.md`.
 
 ## Reste à faire (résumé)
 
-Tout ce qui reste attend un essai réel par Charles :
-
-- **Jarvis** (laptop-maison en ligne) : 36.5 phrase depuis le téléphone hors du Wi-Fi, 36.7d essai
-  Pixel et iPhone, 40.3 oreilles sur chaque appareil, puis 36.8 release
-- **Ajouter un PC** : 37.4 essai sur un vrai nouveau PC
-
-En cours : **phase 42, son partagé** (le son d'un appareil joué sur un autre, dans tous les sens).
-
-## Phase 36 — Oreilles de Jarvis
-
-Charles (22/11/2026) : CCS devient le transport des « oreilles » de Jarvis (assistant vocal,
-projet voisin `~/Work/perso/Jarvis`, plan `docs/oreilles-ccs.md` de Jarvis) : parler à Jarvis
-avec un bouton depuis la version web, puis depuis les applis, même hors de la maison. Le cerveau
-tourne sur `laptop-maison` (port 7341, WebSocket sur TLS épinglé) ; le pont du serveur l'atteint
-par le tunnel Ricochet. CCS ne fait que relayer : le cerveau garde l'appairage, le jeton et la
-vérification de la voix.
-
-- [x] 1. Pont : `jarvis_link` (tunnel `ricochet-agent tunnel`, TLS 1.3 épinglé sur l'empreinte SHA-256 du certificat, client WebSocket) et `bridge_jarvis` (`jarvis.open`, `send`, `close`, `settings`, `configure` ; événements `jarvis.message`, `jarvis.closed`), réglages `jarvis.machine`, `jarvis.port`, `jarvis.fingerprint`
-- [x] 2. ccs-web : `/api/jarvis/oreille` (mêmes contrôles que `/api/ws` : origine, session, jeton d'application ou Portier, revérification, déconnexion), relais texte et binaire, limites de taille, erreur claire (`relay_error`, code 4011)
-- [x] 3. Web : page « Jarvis » (appairage par l'adresse `jarvis://pair?…` ou code + empreinte, jeton gardé dans le navigateur ; bouton maintenir / toucher pour parler, micro rééchantillonné en 16 kHz, texte et voix de la réponse)
-- [x] 4. Tests (faux cerveau TLS local, faux `ricochet-agent`, ccs-web de bout en bout, page dans node), README, CHANGELOG
-- [ ] 5. Essai réel par Charles : `jarvis pair`, une phrase depuis le téléphone hors du Wi-Fi (le pont joint lp-home par le réseau maillé, 100.64.0.5 : plus besoin d'autoriser le port 7341 dans le tunnel Ricochet ; Jarvis 0.6.1 y tourne depuis le 23/11)
-- [x] 6. Bureau (GTK) : menu principal → « Parler à Jarvis… » ouvre la page web Jarvis du serveur appairé
-- [x] 7. Applis Android et iPhone : bouton Jarvis sur le même relais (voir README, « Parler à Jarvis »)
-  - [x] 7a. Logique commune testée (`logique/Jarvis.kt`, `Logique/Jarvis.swift`) : adresse `jarvis://pair?…`, messages `pair` / `hello` / `wake` / `listen_start` / `listen_end`, lecture des réponses du cerveau et du relais, trames `0x01`, rééchantillonnage 16 kHz, phrase (14 s, silence, rien dit)
-  - [x] 7b. Android : écran Plus → Parler à Jarvis (appairage, bouton maintenir / toucher), `AudioRecord` + `AudioTrack`, coffre chiffré, permission micro, raccourci d'appli et liens `ccs://jarvis`, `jarvis://pair`
-  - [x] 7c. iPhone : même écran, `AVAudioEngine` + `AVAudioPlayer`, trousseau, App Intent « Parler à Jarvis », liens `ccs://jarvis`, `jarvis://pair`
-  - [ ] 7d. Construire sur Codemagic (workflows `android` et `ios-natif`, jamais compilé ici) et essayer sur le Pixel et l'iPhone — construit et installé (1.8.0 Pixel, 1.8.1 iPhone par SideStore) ; reste l'essai avec lp-home
-- [ ] 8. Release (version mineure) après l'essai réel
-
-## Phase 37 — Ajouter un PC en une ligne (1.2.0, Ricochet 0.6.0)
-
-Charles (22/11/2026) : faciliter le plus possible l'ajout d'un PC au réseau de machines. Choix :
-le relais garde 15 min, pour une seule lecture, le script d'installation de la machine
-(`/rejoindre/<code>`) ; CCS le demande avec le jeton opérateur et donne la ligne à coller.
-
-- [x] 1. Ricochet : `POST /api/machines` accepte `utilisateur`, `ports`, `cles_ssh` et renvoie `lien` ; `GET /rejoindre/{code}` sert le script (agent, configuration, serveur SSH, clés autorisées) une seule fois ; interface : case « Joignable en SSH », clés, ligne courte
-- [x] 2. CCS : `ccs distant ajouter`, méthode `machines.add`, section « Ajouter un PC » de la page Machines du web ; tests, README, CHANGELOG
-- [x] 3. Releases Ricochet 0.7.0 et CCS 1.2.0, relais mis à jour, `jeton_operateur` dans `client.toml` du VPS
-- [ ] 4. Essai réel par Charles sur un nouveau PC
-- [x] 5. (1.11.0) « Ajouter un PC » dans l'appli du bureau, Android et iPhone ; option qui installe aussi CCS et Claude Code (sessions entières sur la machine, piste 13 de la phase 21)
+- **Nouvelles fonctions** (07/12/2026) : phases 70 à 74, dans l'ordre
+- **Jarvis** : 40.3 oreilles sur chaque appareil
+- **Essais réels par Charles** : 42.6 son partagé, 43.3 sous-agents visibles, 44.5 onglet Réseau
 
 ## Phase 40 — Jarvis maître de tout le réseau CCS
 
@@ -121,57 +83,6 @@ les versions web et mobile.
 - [x] 4. Ordre du web : Appareils, Son partagé, Travaux, Lancer une commande, Ajouter un appareil, Secours Ricochet ; tests GTK
 - [ ] 5. Essai réel par Charles sur lp-work (fiches, Mesurer, Renommer/Retirer, clé d'inscription)
 
-## Phase 45 — Market : Facebook Marketplace au Togo
-
-Charles (24/11/2026) : un onglet Market où il pose une question (« le routeur le moins cher
-compatible WireGuard à Lomé ») ; Market cherche sur Facebook Marketplace au Togo et répond dans le
-chat par un classement avec les liens des annonces. Il peut aussi donner le lien d'un vendeur. Pas
-de surveillance ni d'alertes. Décisions : requêtes **toujours par pc-bureau** (`ssh -D` par le
-réseau maillé, sortie vérifiée, pas de repli direct) ; compte Facebook personnel (risque connu).
-
-Conception : l'onglet = un chat Claude dédié (`~/.local/share/ccs/market/`, `CLAUDE.md` : mission,
-outils, format de réponse) ; Claude appelle `ccs market search|seller|item|status|login` (Bash) et
-vérifie les caractéristiques avec WebSearch/WebFetch. Chrome sans interface du VPS (navigateurs de
-Playwright, `--no-sandbox` : Ubuntu 24.04 bloque son bac à sable), piloté par CDP avec un petit
-client WebSocket écrit dans `market.py` ; cookies exportés une fois par CDP depuis Google Chrome
-de pc-bureau (ceux de Chrome Linux sont chiffrés par le trousseau).
-
-- [x] 1. `ccs_app/market.py` : tunnel `ssh -D` vers pc-bureau et vérification de l'adresse de sortie (refus net sans pc-bureau), Chrome sans interface par le tunnel (images bloquées, User-Agent de pc-bureau, fermé après chaque commande), client WebSocket + CDP
-- [x] 2. Lecture : cartes `prix | titre | ville` (prix en CFA, ancien prix), page d'annonce (`Détails` → état, description ; `Informations vendeur` → vendeur), page de connexion détectée
-- [x] 3. Vendeur : fenêtre `div[role="dialog"]` du vendeur, jamais Messenger ; défilement et union des annonces jusqu'à 5 tours sans nouveauté (limite 600)
-- [x] 4. Session : `ccs market login` (Chrome sur l'écran de pc-bureau, export des cookies par CDP, fichier 600), cookies réinjectés et remis à jour à chaque commande
-- [x] 5. CLI `ccs market search|seller|item|status|login` (`--json`, anciens noms français cachés), codes de sortie 2 (pc-bureau absent) et 3 (session)
-- [x] 6. Chat Market : dossier, `CLAUDE.md`, droits des outils ; `market.open` du pont (rejoint le chat ouvert ou reprend la dernière conversation)
-- [x] 7. Onglet Market du web (chat monté dans l'onglet) et du bureau GTK (ouvre le chat dans Sessions)
-- [x] 8. Tests (fixtures, faux CDP, faux SOCKS, pont, web dans node, GTK), README, man, interfaces
-- [x] 9. Tunnel SOCKS réel vers pc-bureau vérifié depuis le VPS (sortie 156.38.73.89, pas 84.46.246.202) ; Chrome sans interface par ce tunnel
-- [ ] 10. Connexion réelle par Charles : `ccs market login` devant lp-work
-- [ ] 11. Essai réel par Charles : vendeur https://www.facebook.com/marketplace/profile/100058059515617/ (Mozich Trompa, Lomé), « routeur le moins cher compatible WireGuard » → attendu : Cudy AC1200 dual band 22 000 CFA (https://www.facebook.com/marketplace/item/2421778705023492/, client WireGuard d'origine, WR1200) ; alternatives Cudy WR1300 25 000, MikroTik hAP lite 22 000 (déconseillé, instable sous RouterOS 7), TP-Link 842N 7 000 (OpenWrt seulement)
-- [ ] 12. Essai réel de la recherche par mot-clé (`/marketplace/lome/search?query=…`) : ville `lome` à confirmer, sélecteurs des cartes à ajuster si besoin
-
-
-## Phase 46 — Fournisseurs de modèles (OpenRouter et autres, budget 50 $/mois)
-
-Charles (24/11/2026) : faire tourner Claude Code chez d'autres fournisseurs (OpenRouter d'abord)
-pour des modèles peu censurés, avec un budget de 50 $/mois au plus (clé plafonnée côté fournisseur).
-Principe : `claude --settings '<json>' --model <id>` (ANTHROPIC_BASE_URL, alias opus/sonnet/haiku
-et sous-agents sur le modèle choisi, `apiKeyHelper` qui lit la clé dans un fichier 600 ; clé
-jamais dans la ligne de commande).
-
-- [x] 1. `ccs_app/providers.py` : préréglage OpenRouter, `~/.config/ccs/providers.json`, clé `~/.config/openrouter/cle` (600)
-- [x] 2. `ccs provider list|show|models|key|test` (ancien nom `fournisseur` caché), variable `CCS_PROVIDER`
-- [x] 3. Branchements : options de lancement, onglets du terminal (libellé), tâches (`--provider`), exécuteur de tâches, chats (fournisseur figé à l'ouverture)
-- [x] 4. Dialogue GTK « Nouvelle session » (fournisseur, modèles, clé absente signalée) et web (nouvelle session, chat, `chat.providers` du pont)
-- [x] 5. Fusion de develop (commandes en anglais) ; test du pont `chat.open` corrigé (option `provider`)
-- [x] 6. Comparatif des prix (OpenRouter, Venice, DeepInfra, Together, Featherless, Chutes, API directes DeepSeek, Moonshot, Z.ai) : modèles puissants avec outils, peu filtrés
-- [x] 7. Modèles par défaut à jour dans les préréglages (identifiants vérifiés au catalogue OpenRouter) ; préréglage `deepseek` (API directe compatible Anthropic, la moins chère pour DeepSeek)
-- [x] 8. Essai du dialogue GTK sous Xvfb et tests web
-- [x] 9. Documentation : README, `docs/man/ccs.1`, CHANGELOG
-- [x] 10. Essai réel sur le VPS : `ccs provider test openrouter` répond (GLM 5.3 et Nemotron gratuit) ; l'essai se limite à 256 jetons de sortie (sinon 402 avec peu de crédit)
-- [x] 10b. Défaut OpenRouter : DeepSeek V4.1 Flash `deepseek/deepseek-v4.1-flash-1017:floor` (OpenRouter choisit l'hébergeur le moins cher, ~0,03-0,05/0,10-0,50 $ avec cache), choix de Charles ; GLM 5.3 reste dans la liste
-- [ ] 11. Charles : créditer OpenRouter, clé plafonnée à 50 $/mois ; essai d'une vraie session (bureau, web, tâche)
-- [x] 12. Release 1.13.0
-
 ## Phase 47 — Venice et autres services compatibles OpenAI (proposée)
 
 Venice (modèles « uncensored » avec outils : `glm-5-3-flash-uncensored`,
@@ -181,161 +92,26 @@ Venice (modèles « uncensored » avec outils : `glm-5-3-flash-uncensored`,
 - [x] 2. Préréglage `venice` (clé `~/.config/venice/cle`) pointant sur ce proxy ; vérifier l'appel d'outils de bout en bout
 - [x] 3. Arrêt du proxy avec la dernière session (RAM)
 
-## Phase 48 — Nouvelle session : le bureau comme le web
+## Phase 70 — Chats planifiés (en cours)
+- [ ] 1. Envoyer un message à une session à une heure donnée ou chaque jour (pont, stockage, exécution)
+- [ ] 2. Réglage depuis le web (liste, ajout, suppression)
+- [ ] 3. Tests, README, CHANGELOG
 
-Le dialogue des paramètres d'une session ne s'affichait pas au bureau (ouverture directe d'un
-chat) ; il doit se comporter comme la feuille du web.
+## Phase 71 — Reprise après le quota
+- [ ] 1. Repérer une session arrêtée par la limite du quota et l'heure de remise à zéro
+- [ ] 2. Relancer la session (« continue ») à la remise à zéro, ou dès qu'un autre compte a du quota
+- [ ] 3. Indication dans le web, tests
 
-- [x] 1. Cause : bouton « Nouvelle session » d'un projet et « Nouvelle session » d'un chat au cache expiré sans dialogue ; dialogue de `--nouvelle-session` présenté avant l'affichage de la fenêtre
-- [x] 2. Tout nouveau chat passe par le dialogue (bouton du projet, cache expiré, bouton et menu, raccourci) ; la reprise d'une conversation reste directe, comme au web
-- [x] 3. Source commune des champs : `chat_options.new_session_form` (modèles, effort, droits, droits par défaut), envoyée au web par `chat.providers`
-- [x] 4. Dialogue du bureau : dossier, compte, fournisseur, modèle, effort, droits, boutons Terminal et Ouvrir un chat ; droits par défaut `chat.rights`
-- [x] 5. Effort dans `LaunchSpec` (`--effort`, Claude seulement) et dans la feuille web
-- [x] 6. Tests : dialogue sous Xvfb (ordre, défauts, effort, boutons, fenêtre pas encore affichée), bouton de projet, cache expiré, `new_session_form`, effort, `chat.providers`
-- [x] 7. Release 1.14.0
+## Phase 72 — Widget d'avancement sur les téléphones
+- [ ] 1. Android : widget d'écran d'accueil avec les barres d'avancement des sessions
+- [ ] 2. iPhone : widget et Live Activity
+- [ ] 3. Constructions (APK sur lp-home, IPA sur Codemagic)
 
+## Phase 73 — Messages enregistrés
+- [ ] 1. Liste de messages tout prêts gardée par le serveur (partagée entre appareils)
+- [ ] 2. Boutons d'envoi en un tap : web, bureau, Android, iPhone
 
-## Phase 49 — Market en option, ordre des onglets, chat riche
-
-Market devient une option de la nouvelle session ; les onglets finissent par Jarvis, Analyse,
-Réglages ; les réponses de Claude affichent images, sons, vidéos et composants (blocs `ccs`).
-
-- [x] 1. Market : option « Market (Marketplace Facebook) » de la nouvelle session (web et bureau), plus d'onglet Market ; la CLI ne change pas
-- [x] 2. Onglets : …, Jarvis, Analyse, Réglages (web et bureau)
-- [x] 3. Web : images agrandissables, lecteurs de sons et de vidéos (https ou fichiers locaux lus par l'explorateur), blocs `ccs` choix, formulaire, carte, cartes ; CSP `media-src 'self' blob: https:`
-- [x] 4. Bureau : choix, carte et cartes, photos https des cartes, lecteurs des médias locaux
-- [x] 5. Claude averti par `RICH_HINT` ; Market présente ses annonces en cartes et propose des choix
-- [x] 6. Tests (web, bureau sous Xvfb, moteur du chat, marché) ; `docs/chat-riche.md`
-- [ ] 7. Vérifier à l'écran : web (téléphone et ordinateur) et bureau, avec une vraie recherche Market
-- [x] 8. Bureau : formulaire, images Markdown https et médias distants
-- [x] 9. Rendu riche dans l'appli iOS
-- [x] 10. Rendu riche dans l'appli Android
-- [x] 11. Release 1.15.0 (avec les lecteurs et l'onglet Son de la phase 42)
-- [x] 12. Release 1.16.0 (audio Linux, Venice, rendu riche iOS et Android, lecteurs du Pixel)
-
-
-## Phase 50 — Arbre des machines dans Sessions
-- [x] Web (1.17.0) : machines à la racine, une connexion par machine, onglets côte à côte, tests node
-- [x] Appli GTK (1.34.0) : même arbre
-
-## Phase 51 — Sessions qui survivent aux mises à jour, vue partagée
-
-- [x] 1. Fichier d'état des chats ouverts, rouverts au démarrage du pont (mêmes identifiants, « continue »)
-- [x] 2. Arrêt propre sur SIGTERM, service `KillMode=mixed`, relance différée du pont du serveur
-- [x] 3. Postinst : plus de `try-restart` des ponts depuis 1.18.0
-- [x] 4. Paramètres de lancement gardés par conversation (web)
-- [x] 5. Poignée du panneau latéral, corrections d'affichage de l'arbre
-- [x] 6. Vue partagée : deux sessions côte à côte, glisser-déposer des onglets (comme VS Code)
-- [x] 6 bis. Composants du chat (blocs `ccs`) sans cadre de code
-- [x] 7. Release 1.18.0
-
-## Phase 52 — Liste des sessions plus compacte
-
-- [x] 1. Sections « Projets » et « Conversations récentes » repliables (web, état gardé)
-- [x] 2. Release 1.18.1
-
-## Phase 53 — Comptes Claude synchronisés entre machines
-
-- [x] 1. Agent de lecture et d'écriture des profils, transport SSH par le réseau maillé
-- [x] 2. Fusion : jeton le plus récent, noms en conflit jamais écrasés, compte actif mis à jour
-- [x] 3. Pierres tombales : suppression propagée, sauf compte actif ; retour si reconnecté
-- [x] 4. `ccs sync`, synchro après `ccs add` et toutes les 10 min par le démon
-- [x] 5. Web : supprimer un compte depuis l'accueil
-- [x] 6. Release 1.19.0
-
-## Phase 55 — Images dans le chat
-
-- [x] 1. `preview` : compte des images d'un message et `read_images` (journal) ; méthode `conversations.images`
-- [x] 2. Web : vignettes dans les bulles (envoi, historique, autre appareil), agrandies au clic
-- [x] 3. Bureau : images de l'historique ; iPhone et Android : compte des images de l'historique
-- [x] 4. iPhone et Android : vignettes relues par `conversations.images` (1.36.0)
-- [x] 5. Release 1.20.0
-
-## Phase 56 — Noms du réseau maillé partout
-
-- [x] 1. Identifiants des machines alignés sur les noms du réseau maillé : `srv-mawena-cloud`, `lp-work`, `lp-home` (code, docs, applis, tests)
-- [x] 2. Anciens noms acceptés (`pc-bureau`, `laptop-maison`, `mawena-cloud`) : `--machine`, `machines.toml`, clé SSH connue gardée
-- [x] 3. Genre d'appareil : `lp-` portable, `srv-` serveur (Python, web, iPhone, Android)
-- [x] 4. Release 1.21.0, puis clés de `~/.config/ccs/machines.toml` renommées
-- [x] 5. Identifiants Ricochet renommés (base du relais et `agent.toml` de chaque machine)
-
-## Phase 57 — GPU Modal dans `ccs remote`
-- [x] 1. Machine `modal` (`--machine modal`, `--gpu <carte>`) : bac à sable Modal, projet envoyé, `--fetch` rapporté, bac à sable détruit
-- [x] 2. Réglages `[machines.modal]` (carte, image, durée, limite), file d'attente et `--detach`
-- [x] 3. Visible dans `ccs remote machines` et la consigne des chats quand Modal est connecté
-- [x] 4. Release 1.22.0
-
-## Phase 58 — Sessions de toutes les machines dans les applis mobiles
-- [x] 1. Serveur : `machines.chats` renvoie les sessions de chaque machine en ligne (erreur par machine injoignable)
-- [x] 2. iOS : une section par machine dans Sessions ; toucher une session pilote sa machine puis l'ouvre
-- [x] 3. Android : même chose
-- [x] 4. Release 1.23.0 et installation partout
-
-## Phase 59 — Visionneuse et renommage des projets
-- [x] 1. Visionneuse web commune (images, vidéos, sons, PDF, textes, fichiers), galerie, zoom, ligne visée
-- [x] 2. Câblée dans le chat (médias, liens de fichiers, images jointes) et dans Fichiers
-- [x] 3. Renommer un projet proprement (dossier, sessions, réglages)
-- [x] 4. Release 1.24.0 et installation partout
-
-## Phase 60 — Visionneuse étendue, confort web et applis mobiles
-- [x] 1. Galerie de la conversation, vignettes dans Fichiers
-- [x] 2. Visionneuse : diff, recherche, documents bureautiques (LibreOffice)
-- [x] 3. Recherche dans toutes les conversations
-- [x] 4. Projets épinglés, couleur et étiquette
-- [x] 5. Notifications plus fines, tableau de bord et indicateur du quota
-- [x] 6. Applis mobiles : visionneuse native, renommage des projets, partage vers CCS
-- [x] 7. Release 1.25.0 et installation partout
-
-## Phase 61 — Retirer n'importe quel compte
-- [x] 1. `ccs remove` du compte actif : bascule, ou déconnexion locale si c'est le dernier
-- [x] 2. Web et bureau : « Supprimer » sur le compte actif, confirmation adaptée
-- [x] 3. Release 1.26.0 et installation partout
-
-## Phase 62 — Anneau du quota (web)
-- [x] 1. Indicateur à droite de « Déconnexion » : anneau de progression comme sur le bureau
-- [x] 2. Release 1.27.0 et installation partout
-
-## Phase 63 — API Anthropic en secours
-- [x] 1. Fournisseur natif « api » (api.anthropic.com, vrais modèles, clé `ccs provider key api`)
-- [x] 2. Réglage `limit_resume.fallback` : bascule sur l'API quand aucun compte n'est libre
-- [x] 3. Retour à l'abonnement dès qu'un compte se libère (au moins 15 min sur l'API)
-- [x] 4. Réglage dans les applis Android et iOS
-- [x] 5. Release 1.28.0 et installation partout
-
-## Phase 64 — Profil « API Anthropic »
-- [x] 1. Module `api_key` : état (clé masquée), enregistrement, essai, suppression, secours
-- [x] 2. Méthodes du pont `apikey.*`
-- [x] 3. Carte « API Anthropic » sous les comptes : web, bureau, Android, iPhone
-- [x] 4. Release 1.29.0 et installation partout
-
-## Phase 65 — Avancement des sessions
-- [x] 1. Commande `ccs chat avancement` et consigne aux chats (réglage `chat.progress`)
-- [x] 2. Lecture du journal (annonce, sinon TodoWrite) et `progress` dans `chat.list`
-- [x] 3. Barres « Tâche » et « Global » dans la liste « En cours » (web), option web et bureau
-- [x] 4. Affichage bureau, Android et iPhone (1.35.0)
-- [x] 5. Release 1.30.0 (publiée avec la 1.31.0)
-
-## Phase 66 — Clic droit et Ctrl+PageUp (web)
-- [x] 1. Menu de l'appli au clic droit partout (chat, sélection, terminal, champs, liens, images) ; Maj+clic droit = menu du navigateur
-- [x] 2. Ctrl+PageUp / Ctrl+PageDown retenus par la page : changent d'onglet CCS dans Firefox
-- [x] 3. Release 1.31.0
-
-## Phase 67 — Plusieurs clés API, Venice économe, soldes
-- [x] 1. Plusieurs clés API Anthropic (profils `api-2`…) et Workspace ID
-- [x] 2. Venice : cache par session, suivi des dépenses, plafonds par jour et par session, alerte à 80 %
-- [x] 3. Coût des sessions et dépenses du jour dans « En cours » (web)
-- [x] 4. Crédit restant de Venice et d'OpenRouter dans « En cours » (web)
-- [x] 5. Release 1.32.0 et installation sur le VPS et lp-work
-- [x] 6. Correctif 1.32.1 : `ccs chat --help`, dossier parent créé à l'ajout de projet (compte sans ~/Work)
-
-## Phase 68 — Super-administrateur (web)
-- [x] 1. `/etc/ccs/admins`, méthodes `users` et `as_user` de ccs-auth, `?as=` sur `/api/ws`
-- [x] 2. « Voir en tant que » dans le choix de la machine, indicateur 👤
-- [x] 3. Release 1.33.0, `/etc/ccs/admins` sur le VPS et installation
-
-## Phase 69 — Onglet Réseau : son, clavier, souris
-- [x] 1. Récepteur clavier/souris Linux (`ccs_app/entree.py`, uinput, règle udev dans le .deb), annoncé par le pont (`input.announce/list/send`)
-- [x] 2. Onglet Réseau à sous-onglets (Réseau, Son, Clavier, Souris) sur le web, Son retiré des onglets principaux
-- [x] 3. Même chose sur l'appli GTK
-- [x] 4. Même chose sur Android et iPhone : pavé tactile et clavier vers une machine du réseau maillé
-- [x] 5. Tests et release 1.34.0, installation partout
+## Phase 74 — Export d'une conversation
+- [ ] 1. Export Markdown et PDF côté pont
+- [ ] 2. Bouton dans le web et les applis
+- [ ] 3. Release
