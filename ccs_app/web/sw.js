@@ -1,6 +1,6 @@
 // Service worker : la charpente reste disponible hors ligne (la page affiche alors
 // « reconnexion »). L'API n'est jamais mise en cache.
-const CACHE = "ccs-v53";
+const CACHE = "ccs-v54";
 const SHELL = ["/", "/style.css", "/chat.css", "/sessions.css", "/pages.css", "/viewer.css",
   "/app.js", "/api.js", "/dom.js", "/login.js", "/views.js", "/home.js", "/sessions.js", "/chat.js",
   "/files.js", "/files-manage.js", "/viewer.js", "/chat-gallery.js", "/files-thumbs.js", "/search-all.js", "/project-marks.js", "/quota.js", "/quota-badge.js", "/files-browser.js", "/roadmap.js", "/terminal.js", "/analysis.js", "/analysis-costs.js", "/settings.js", "/git.js",
@@ -25,7 +25,8 @@ self.addEventListener("activate", (e) => {
 
 self.addEventListener("fetch", (e) => {
   const url = new URL(e.request.url);
-  if (e.request.method !== "GET" || url.origin !== location.origin || url.pathname.startsWith("/api/")) return;
+  if (e.request.method !== "GET" || url.origin !== location.origin || url.pathname.startsWith("/api/")
+      || url.pathname.startsWith("/partage/")) return;
   // réseau d'abord (toujours la dernière version), cache si hors ligne
   e.respondWith(fetch(e.request)
     .then((r) => { if (r.ok) { const copy = r.clone(); caches.open(CACHE).then((c) => c.put(e.request, copy)); } return r; })

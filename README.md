@@ -526,6 +526,15 @@ ou `ccs title <identifiant> <titre>` donne un titre à une conversation, comme
 `/rename` dans Claude Code : le titre est enregistré dans la conversation et
 s'affiche partout, VS Code compris.
 
+## Partager une conversation (lecture seule)
+
+Dans la version web, « Partager » (en-tête du chat, menu ⋯ ou clic droit sur une conversation)
+crée un lien `https://<serveur>/partage/<jeton>` valable 1 h, 24 h, 7 jours ou 30 jours, copié
+dans le presse-papiers. Qui a le lien lit la conversation sans se connecter : messages seulement,
+sans les outils, les chemins ni aucun accès au pont ; la page n'est ni indexée ni gardée en cache.
+Réglages → « Liens de partage » liste les liens actifs ; « Révoquer » coupe un lien aussitôt.
+Un lien expiré, révoqué ou inconnu renvoie une simple page 404.
+
 ## Historique des conversations
 
 L'onglet **Sessions** (« Tous les projets » pour tout voir) et `ccs conversations` listent

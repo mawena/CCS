@@ -167,6 +167,10 @@ Transport : un objet JSON par ligne (socket Unix du pont, ou WebSocket `/api/ws`
 | `projects.account` | `cwd` | comptes et compte présélectionné |
 | `conversations.messages` | `path`, `before`, `limit` | messages d'une conversation ; `role` : `user`, `assistant`, `tool`, `note` |
 | `conversations.rename` | `session_id`, `path`, `title` | renomme |
+| `share.create` | `conversation`, `hours` (1 à 720) | lien de partage en lecture seule (→ `token`, `url`, `expires`) ; traité par `ccs-web` et `ccs-auth`, refusé avec `?machine=` ou `?as=` |
+| `share.list` | — | liens de l'utilisateur : `shares [{token, url, conversation, title, created, expires}]` |
+| `share.revoke` | `token` | révoque un lien (→ `revoked`) |
+| *interne* `share.check`, `share.render` | `conversation` | réservées à `ccs-web` (refusées au client) : vérifier la conversation ; rendu `{title, markdown}` sur une connexion de partage (`hello` avec `share {hash, conversation, expires}` et un ticket propre au partage) |
 | `conversations.cost` | `path` | coût |
 | `conversations.trash` | `path`, `session_id`, `title`, `cwd` | corbeille (30 jours) (→ `trash_id`) |
 | `trash.list` | — | contenu de la corbeille : `items [{trash_id, session_id, cwd, title, trashed_at}]`, `days` |
@@ -356,6 +360,7 @@ en-tête `X-Portier-Utilisateur` (venant de nginx en local seulement). Les POST 
 | `POST /api/apptoken` | `name` | jeton durable pour les applications mobiles (ancienne route `/api/app-token` acceptée en 1.x) |
 | `GET /api/ws` | `?protocol=1`, `?machine=ID` (facultatifs) | WebSocket du pont (§ 2) |
 | `GET /api/jarvis/oreille` | `?fp=` (empreinte du cerveau, facultative) | WebSocket d'une oreille de Jarvis : premier message `pair` ou `hello` dès l'ouverture, puis relais texte et binaire avec le cerveau ; `relay_error` puis 4011 si Jarvis est injoignable |
+| `GET /partage/{jeton}` | — | page publique, sans connexion, d'une conversation partagée (lecture seule) : `X-Robots-Tag: noindex, nofollow`, `Cache-Control: no-store`, CSP stricte ; 404 identique si le jeton est invalide, expiré ou révoqué |
 | `GET /` et fichiers statiques | — | interface web (`ccs_app/web`) |
 
 Codes de fermeture de la WebSocket : 4001 (session expirée ou révoquée), 1012 (pont perdu),
@@ -363,7 +368,8 @@ Codes de fermeture de la WebSocket : 4001 (session expirée ou révoquée), 1012
 `machines.ready` (`machine.ready` pour un client sans `?protocol=`) arrive avant tout autre.
 
 *Interne* : `ccs-auth` (`/run/ccs/auth.sock`, même protocole) : `login`, `enroll`, `pair`,
-`check`, `check_app`, `logout`, `app_token`, `tokens`, `revoke`, `portier`.
+`check`, `check_app`, `logout`, `app_token`, `tokens`, `revoke`, `portier`, `share_create`,
+`share_list`, `share_revoke`, `share_open`.
 
 ---
 
@@ -442,6 +448,7 @@ sont lues et converties. Anciens noms : `projects.json` → `project-accounts.js
 | `${XDG_RUNTIME_DIR:-/run/user/UID ou /tmp/ccs-UID}/ccs/root.sock` | gardien du mot de passe root (dossier 0700, socket 0600, même uid seulement) ; le mot de passe n'est jamais écrit sur disque |
 | `/run/ccs/auth.sock`, `/run/ccs/bridge/<user>/{bridge.sock,key}` | serveur |
 | `/var/lib/ccs/{sessions.json, keys/<user>, totp/<user>}` | serveur |
+| `/var/lib/ccs/shares.json` (0600) | liens de partage : jeton, utilisateur, conversation, titre, création, expiration, révocation (purgés 7 jours après la fin) |
 | Claude Code : `$CLAUDE/.credentials.json`, `~/.claude.json`, `$CLAUDE/settings.json`, `projects/`, `sessions/`, `file-history/` | lus ; écrits pour la bascule, l'intégration et les titres |
 
 ---

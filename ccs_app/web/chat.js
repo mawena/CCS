@@ -17,6 +17,7 @@ import { openSavedSheet } from "./chat-saved.js";
 import { FindBar } from "./chat-search.js";
 import { openGallery } from "./chat-gallery.js";
 import { FilesPanel } from "./files.js";
+import { shareConversation } from "./sessions-conv.js";
 import { GitPanel } from "./git.js";
 import { RoadmapPanel } from "./roadmap.js";
 import { openViewer } from "./viewer.js";
@@ -203,6 +204,7 @@ export class ChatView {
       { label: "Étiquettes", run: () => this.openDrawer("tags") },
       { label: "Chercher", run: () => this.findbar.show() },
       { label: "Galerie", run: () => this.openGallery() },
+      { label: "Partager", run: () => this.share() },
     ];
     const actions = el("div", { class: "chat-actions" });
     for (const it of items) {
@@ -950,6 +952,13 @@ export class ChatView {
     this.follow = true;                              // nouveau message : on revient en bas
     return this.append(this.paintTags(userNode(text, images, this.msgActions, this.renderQuote, msgId,
       this.imageLoader(msgId, true))));
+  }
+
+  // « Partager » : lien public en lecture seule vers le journal de la conversation affichée.
+  share() {
+    const path = this.journal || this.history?.path;
+    if (!path) { toast("Rien à partager pour l'instant : envoie d'abord un message.", { kind: "error" }); return; }
+    shareConversation(this.api, path, this.node.querySelector(".chat-title .title")?.textContent || "");
   }
 
   // Relit dans le journal les images du message `msgId` (envoyé d'un autre appareil, ou d'avant).

@@ -64,3 +64,7 @@ def sessions_file():
 
 def web_config():
     return etc_dir() / "web.json"
+
+
+def shares_file():
+    return state_dir() / "shares.json"
