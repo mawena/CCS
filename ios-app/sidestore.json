@@ -14,6 +14,15 @@
       "category": "developer",
       "versions": [
         {
+          "version": "1.38.0",
+          "buildVersion": "57",
+          "date": "2026-12-09",
+          "localizedDescription": "IA gratuites de secours, modèles de chat, recherche dans les conversations, coûts par projet, lien de partage, relance d'un chat bloqué.",
+          "downloadURL": "https://github.com/mawena/CCS/releases/download/v1.38.0/CCS-1.38.0.ipa",
+          "size": 2948897,
+          "minOSVersion": "17.0"
+        },
+        {
           "version": "1.37.0",
           "buildVersion": "56",
           "date": "2026-12-07",
