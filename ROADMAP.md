@@ -7,7 +7,7 @@ version : `CHANGELOG.md` ; conceptions et plans : `docs/superpowers/`. Phases te
 
 ## Reste à faire (résumé)
 
-- **Nouvelles fonctions** (07/12/2026) : phases 70 à 74, dans l'ordre
+- **Nouvelles fonctions** (07/12/2026) : phases 70 à 72 (reprise après le quota et messages enregistrés : déjà là)
 - **Jarvis** : 40.3 oreilles sur chaque appareil
 - **Essais réels par Charles** : 42.6 son partagé, 43.3 sous-agents visibles, 44.5 onglet Réseau
 
@@ -93,25 +93,18 @@ Venice (modèles « uncensored » avec outils : `glm-5-3-flash-uncensored`,
 - [x] 3. Arrêt du proxy avec la dernière session (RAM)
 
 ## Phase 70 — Chats planifiés (en cours)
-- [ ] 1. Envoyer un message à une session à une heure donnée ou chaque jour (pont, stockage, exécution)
-- [ ] 2. Réglage depuis le web (liste, ajout, suppression)
+Les tâches (`ccs task`, `tasks.py`) partent déjà une fois à `HH:MM`, `nuit` ou `quota`. À faire :
+- [ ] 1. Tâches récurrentes : chaque jour à HH:MM, ou certains jours de la semaine (`repeat`)
+- [ ] 2. Réglage depuis le web (liste, ajout, suppression, répétition)
 - [ ] 3. Tests, README, CHANGELOG
 
-## Phase 71 — Reprise après le quota
-- [ ] 1. Repérer une session arrêtée par la limite du quota et l'heure de remise à zéro
-- [ ] 2. Relancer la session (« continue ») à la remise à zéro, ou dès qu'un autre compte a du quota
-- [ ] 3. Indication dans le web, tests
-
-## Phase 72 — Widget d'avancement sur les téléphones
+## Phase 71 — Widget d'avancement sur les téléphones
 - [ ] 1. Android : widget d'écran d'accueil avec les barres d'avancement des sessions
-- [ ] 2. iPhone : widget et Live Activity
+- [ ] 2. iPhone : widget (WidgetKit)
 - [ ] 3. Constructions (APK sur lp-home, IPA sur Codemagic)
 
-## Phase 73 — Messages enregistrés
-- [ ] 1. Liste de messages tout prêts gardée par le serveur (partagée entre appareils)
-- [ ] 2. Boutons d'envoi en un tap : web, bureau, Android, iPhone
-
-## Phase 74 — Export d'une conversation
-- [ ] 1. Export Markdown et PDF côté pont
-- [ ] 2. Bouton dans le web et les applis
+## Phase 72 — Export d'une conversation partout
+L'export Markdown existe dans la CLI (`ccs export`) et le bureau. À faire :
+- [ ] 1. Méthode du pont (Markdown, et PDF)
+- [ ] 2. Bouton Exporter dans le web, Android et iPhone
 - [ ] 3. Release
