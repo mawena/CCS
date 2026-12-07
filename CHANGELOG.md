@@ -14,6 +14,8 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnage
 - Pont : méthodes `fallback.state`, `fallback.set`, `fallback.clear` et `fallback.key` ; champs `fallback` et `fallback_free` dans l'état des chats envoyé aux appareils.
 - **Dépenses par projet et par jour** (onglet Analyse du web) : graphique en barres empilées (SVG fait main, une couleur par projet), bascule abonnement (équivalent API des journaux Claude Code) / API (dépenses réelles du proxy, rattachées au projet par la session, sans double compte), légende et total.
 - Pont : méthode `costs.by_project_day` (`days` de 1 à 365, 7 par défaut).
+- **Compte rendu du matin par mail** (`ccs morning`, ancien nom `ccs matin`) : résumé de la nuit (chats actifs, chats en attente d'une réponse ou d'une permission, tâches lancées ou finies, travaux distants, échecs, coût) envoyé par `mailcow` de `claude@mawena.cloud` à `charles.gamligo@mawena.cloud`. `--dry-run` l'affiche sans l'envoyer, `--to` change le destinataire. Le service l'envoie chaque matin une fois par jour, rattrapé jusqu'à 6 h après l'heure prévue, nouvel essai 30 min après un échec.
+- Réglages `morning_report` : `enabled` (désactivé par défaut), `time` (07:00), `night_start` (20:00), `to`, `from` ; heure ou adresse invalide → valeur par défaut.
 
 ## [1.37.0] — 2026-12-08
 

@@ -100,6 +100,11 @@ DEFAULTS = {
     # auto_compact : dans les chats, CCS envoie `/compact` tout seul au-delà du seuil.
     "context_alert": {"enabled": True, "threshold_tokens": 150000, "auto_compact": True},
     "budget": {"enabled": True, "alert_pcts": [80, 100]},
+    # Compte rendu du matin par mail (`ccs morning`) : envoyé chaque jour à `time` (HH:MM), il
+    # couvre la nuit depuis `night_start` la veille ; envoi par `mailcow envoyer` de `from` à `to`
+    # (adresses séparées par des virgules). Coupé par défaut : il faut mailcow sur la machine.
+    "morning_report": {"enabled": False, "time": "07:00", "night_start": "20:00",
+                       "to": "charles.gamligo@mawena.cloud", "from": "claude@mawena.cloud"},
     # Chats : idle_suspend_min : minutes d'inactivité avant de suspendre le processus claude d'un
     # chat (0 = jamais) ; rights : mode de permission des nouveaux chats ; auto_clear : Claude
     # peut effacer la conversation en fin de sujet (`ccs chat clear`) ; read_aloud : l'appli de
@@ -210,6 +215,17 @@ def _hhmm_ok(v):
     return bool(m) and int(m.group(1)) < 24 and int(m.group(2)) < 60
 
 
+_EMAIL = re.compile(r"[^@\s,<>]+@[^@\s,<>]+\.[^@\s,<>]+")
+
+
+def _emails_ok(v, several=False):
+    """Adresse e-mail simple (« a@b.c ») ; plusieurs, séparées par des virgules, si `several`."""
+    if not isinstance(v, str):
+        return False
+    parts = [p.strip() for p in v.split(",")] if several else [v]
+    return all(_EMAIL.fullmatch(p) for p in parts)
+
+
 def _days_ok(v):
     return isinstance(v, list) and all(isinstance(d, int) and not isinstance(d, bool)
                                        and 0 <= d <= 6 for d in v)
@@ -233,8 +249,11 @@ def _valid(path, v, default):
         return isinstance(v, str) and v in CHOICES[path]
     if path == "budget.alert_pcts":
         return (isinstance(v, list) and all(_is_number(x) and 0 < x <= 1000 for x in v))
-    if path in ("tasks.night.start", "tasks.night.end"):
+    if path in ("tasks.night.start", "tasks.night.end", "morning_report.time",
+                "morning_report.night_start"):
         return _hhmm_ok(v)
+    if path in ("morning_report.to", "morning_report.from"):
+        return _emails_ok(v, several=path.endswith(".to"))
     if isinstance(default, bool):
         return isinstance(v, bool)
     if _is_number(default):

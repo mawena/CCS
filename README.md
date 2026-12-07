@@ -167,6 +167,13 @@ En haut de l'onglet **Analyse**, et dans le terminal :
   projets et, à partir de 3 mois d'activité, la tendance sur 3 à 6 mois. Une
   notification le résume le 1er du mois ; la carte **Rapport mensuel** de
   l'onglet Analyse laisse choisir le mois.
+- **Compte rendu du matin par mail** (`ccs morning`) : chaque matin, un résumé de
+  la nuit envoyé de `claude@mawena.cloud` (par l'outil `mailcow envoyer`) : chats
+  actifs, chats qui attendent une réponse ou une permission, tâches lancées ou
+  finies, travaux distants, échecs, coût de la nuit et premiers projets. Désactivé
+  par défaut (`morning_report.enabled`) ; `ccs morning --dry-run` l'affiche sans
+  l'envoyer, `--to ADRESSE` change le destinataire. Rattrapé jusqu'à 6 h après
+  l'heure prévue si le service ne tournait pas, nouvel essai 30 min après un échec.
 
 Tout se règle dans **Réglages → Conseils** (conseil de modèle et son seuil,
 bilan, jour et heure du bilan, rapport mensuel et son heure) et **Réglages → Conseiller de formule**
@@ -1509,6 +1516,7 @@ make deb                  # construit dist/ccs_<version>_all.deb
 | `ccs advisor` | Conseiller de formule : combinaison conseillée, raisonnement, équivalent API |
 | `ccs week [--previous N]` | Bilan de la semaine (`--previous N` : N semaines plus tôt) |
 | `ccs month [--previous N]` | Rapport mensuel (dernier mois terminé par défaut ; `--previous N` : N mois plus tôt, 0 à 120) |
+| `ccs morning [--dry-run] [--to ADRESSE]` | Compte rendu de la nuit par mail (`--dry-run` : l'afficher sans l'envoyer ; ancien nom `ccs matin`) |
 | `ccs best-time [--duration 3h] [--within 24h]` | Meilleur moment pour une grosse tâche (durée 1 à 10 h, horizon 1 à 72 h) |
 | `ccs quiet [1h\|4h\|demain\|off\|reprendre\|status]` | Ne pas déranger : silence temporaire des notifications (`status` par défaut) |
 | `ccs update [--check]` | Installe la dernière version de CCS (ou seulement la vérifie) |
@@ -1552,7 +1560,10 @@ prévue `weekly_forecast` / `weekly_forecast_days`, rappel d'attente
 `monthly_report_hour`, ne pas déranger `quiet` : `enabled`, `start`, `end`,
 `days`, `allow_waiting`…), conseiller de formule (`advisor` : semaines analysées,
 marge, tarifs, formule d'un profil), orchestrateur et plage horaire
-(`orchestrator`), warm-up (`warmup`), nouvelles versions (`updates.enabled`).
+(`orchestrator`), warm-up (`warmup`), nouvelles versions (`updates.enabled`),
+compte rendu du matin (`morning_report` : `enabled`, heure d'envoi `time` « HH:MM »,
+début de la nuit `night_start`, destinataire `to` (plusieurs adresses séparées par
+des virgules), expéditeur `from`).
 Depuis la 0.8.0 : file de tâches (`tasks` : `enabled`, plage de la nuit `night.start` /
 `night.end`, `max_attempts`), téléphone (`phone` : `enabled`, `server`, `topic`,
 `events`, `show_content` : « Montrer la commande » dans la notification d'autorisation, faux par défaut ;

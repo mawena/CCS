@@ -996,6 +996,17 @@ def cmd_mois(args):
     return code
 
 
+def cmd_matin(args):
+    from . import morning_report
+    done = _waiting("Compte rendu de la nuit : chats, tâches et journaux de Claude Code…")
+    try:
+        code, text = morning_report.command(args)
+    finally:
+        done()
+    print(text, file=sys.stdout if code == 0 else sys.stderr)
+    return code
+
+
 def cmd_mise_a_jour(args):
     from . import installer
     code, text = installer.command(["--verifier"] if args.verifier else [],
@@ -1590,10 +1601,13 @@ def build_parser():
     _old_option(se, "--precedente", dest="precedente", type=_weeks_back)
     _old_option(se, "--precedent", dest="precedente", type=_weeks_back)
     se.set_defaults(func=cmd_semaine)
-    from . import monthly_report
+    from . import monthly_report, morning_report
     mo = _command(sub, "month", "rapport du mois écoulé", old=["mois"])
     monthly_report.add_arguments(mo)
     mo.set_defaults(func=cmd_mois)
+    mn = _command(sub, "morning", "compte rendu de la nuit, envoyé par mail", old=["matin"])
+    morning_report.add_arguments(mn)
+    mn.set_defaults(func=cmd_matin)
     bt = _command(sub, "best-time", "meilleur moment pour lancer une grosse tâche", old=["moment"])
     bt.add_argument("--duration", dest="duree", metavar="3h", help="durée de la tâche (3 h par défaut)")
     _old_option(bt, "--duree", dest="duree")
