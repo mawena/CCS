@@ -16,6 +16,9 @@ struct ChatRiche {
     var envoyer: ((String) -> Void)?
     /// Images du fil, dans l'ordre (galerie plein écran) ; nil : l'image touchée s'ouvre seule.
     var images: (() -> [String])? = nil
+    /// Chemin du journal de la conversation (images jointes relues par `conversations.images`) ;
+    /// nil : pas de vignettes, le compte seul.
+    var journal: (@MainActor () -> String?)? = nil
 }
 
 private struct CleChatRiche: EnvironmentKey {

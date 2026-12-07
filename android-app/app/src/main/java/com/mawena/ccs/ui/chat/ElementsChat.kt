@@ -94,6 +94,8 @@ class ActionsFil(
     /** Clé de la réponse lue à voix haute (null : aucune), et de quoi couper la lecture. */
     val lu: StateFlow<String?> = MutableStateFlow(null),
     val arreterLecture: () -> Unit = {},
+    /** Images jointes à un message (uuid, tout juste envoyé ?) ; null : rien de lisible. */
+    val imagesJointes: (suspend (String, Boolean) -> List<ByteArray>?)? = null,
 )
 
 /** Une ligne du fil. `etiquettes` : celles du message montré (s'il en a). */
@@ -157,7 +159,9 @@ private fun MessageToi(e: ElementFil.MsgToi, etiquettes: List<String>?, surligne
                 if (d != null) BlocCite(d.auteur, d.texte)
                 Text((d?.corps ?: e.texte), style = MaterialTheme.typography.bodyMedium)
                 if (e.images > 0) {
-                    Text("${e.images} image(s) jointe(s)", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    VignettesMessage(e, actions.imagesJointes) {
+                        Text("${e.images} image(s) jointe(s)", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
                 }
             }
         }

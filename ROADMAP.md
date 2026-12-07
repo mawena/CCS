@@ -248,7 +248,7 @@ Réglages ; les réponses de Claude affichent images, sons, vidéos et composant
 - [x] 1. `preview` : compte des images d'un message et `read_images` (journal) ; méthode `conversations.images`
 - [x] 2. Web : vignettes dans les bulles (envoi, historique, autre appareil), agrandies au clic
 - [x] 3. Bureau : images de l'historique ; iPhone et Android : compte des images de l'historique
-- [ ] 4. iPhone et Android : vignettes relues par `conversations.images`
+- [x] 4. iPhone et Android : vignettes relues par `conversations.images` (1.36.0)
 - [x] 5. Release 1.20.0
 
 ## Phase 56 — Noms du réseau maillé partout

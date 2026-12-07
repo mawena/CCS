@@ -3,6 +3,12 @@
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnage
 [SemVer](https://semver.org/lang/fr/).
 
+## [1.36.0] — 2026-12-07
+
+### Ajouté
+
+- **Vignettes des images jointes sur Android et iPhone** : dans l'historique d'un chat, les messages avec images montrent de vraies vignettes (relues par `conversations.images`, à la demande, en cache), ouvertes en grand au toucher ; le compte « N image(s) jointe(s) » reste en cas d'échec.
+
 ## [1.35.0] — 2026-12-07
 
 ### Ajouté

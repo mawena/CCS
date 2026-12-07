@@ -281,7 +281,7 @@ private struct FilChatVue: View {
         .environment(\.chatRiche, ChatRiche(cwd: mc.cwd, envoyer: mc.vue.agentVu == nil ? { t in mc.envoyerTexte(t) } : nil, images: {
             let v = mc.vue
             return Visionneuse.imagesDesTextes(Visionneuse.textesDuFil(v.agentVu == nil ? v.lignes : v.lignesAgent))
-        }))
+        }, journal: { mc.cheminJournal }))
         .environment(\.openURL, OpenURLAction { u in
             guard let f = LiensFichiers.lire(u) else { return .systemAction }
             naviguer(.fichier(chemin: f.chemin, ligne: f.ligne))

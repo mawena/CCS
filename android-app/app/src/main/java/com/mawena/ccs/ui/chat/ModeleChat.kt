@@ -15,6 +15,7 @@ import com.mawena.ccs.logique.EntreeEtiquettes
 import com.mawena.ccs.logique.Envoi
 import com.mawena.ccs.logique.EvChat
 import com.mawena.ccs.logique.FilChat
+import com.mawena.ccs.logique.ImagesJointes
 import com.mawena.ccs.logique.LigneFil
 import com.mawena.ccs.logique.ModeleIa
 import com.mawena.ccs.logique.NiveauContexte
@@ -26,6 +27,7 @@ import com.mawena.ccs.reseau.AvancementChat
 import com.mawena.ccs.reseau.ChatOuvert
 import com.mawena.ccs.reseau.CodecRpc
 import com.mawena.ccs.reseau.Cout
+import com.mawena.ccs.reseau.ImagesMessage
 import com.mawena.ccs.reseau.Messages
 import com.mawena.ccs.reseau.OptionsChat
 import com.mawena.ccs.reseau.RpcException
@@ -606,6 +608,18 @@ class ModeleChat(private val depot: Depot, private val dest: DestChat) : ViewMod
         publier(tout = true)
         return true
     }
+
+    /**
+     * Images jointes au message `uuid`, relues dans le journal (`conversations.images`), gardées en
+     * cache. `frais` : message tout juste envoyé, réessayé tant que sa ligne n'est pas écrite.
+     */
+    suspend fun imagesJointes(uuid: String, frais: Boolean): List<ByteArray>? =
+        ImagesJointes.charger(uuid, frais, ImagesJointes.cache, chemin = { chemin ?: historique?.chemin }, appel = { p ->
+            client.appeler("conversations.images", ImagesMessage.serializer(), buildJsonObject {
+                put("path", p)
+                put("uuid", uuid)
+            })
+        })
 
     fun interrompre() = appel("chat.interrupt")
 
