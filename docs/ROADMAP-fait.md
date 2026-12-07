@@ -1035,3 +1035,13 @@ Réglages ; les réponses de Claude affichent images, sons, vidéos et composant
 - [x] 3. Même chose sur l'appli GTK
 - [x] 4. Même chose sur Android et iPhone : pavé tactile et clavier vers une machine du réseau maillé
 - [x] 5. Tests et release 1.34.0, installation partout
+
+## Phases 40, 42, 43, 44, 47, 70 à 72 — terminées le 07/12/2026 ✅
+- [x] Phase 40 — Jarvis maître du réseau CCS : outils `jarvis.*` (1.8.0), routage du cerveau (Jarvis 0.6.0), oreilles partout (Jarvis 0.6.1)
+- [x] Phase 42 — Son partagé sur le réseau maillé : RTP/Opus entre tous les appareils, lecteurs MPRIS pilotés, onglet Son partout, macOS et Windows
+- [x] Phase 43 — Sous-agents visibles dans le chat web, même après rechargement ou `/compact`
+- [x] Phase 44 — Onglet Réseau du bureau au niveau du web
+- [x] Phase 47 — Venice et services compatibles OpenAI par le proxy local
+- [x] Phase 70 — Chats planifiés : tâches récurrentes, réglage depuis le web (1.37.0)
+- [x] Phase 71 — Widget d'avancement sur Android et iPhone (1.37.0)
+- [x] Phase 72 — Export d'une conversation en Markdown ou PDF partout (1.37.0)
