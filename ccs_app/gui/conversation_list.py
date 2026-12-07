@@ -254,6 +254,7 @@ class ConversationList(Gtk.Box):
         entries.append(("Ouvrir le dossier", "conv.folder") if c.folder_exists
                        else ("Reprendre depuis un autre dossier…", "conv.relocate"))
         entries.append(("Renommer…", "conv.rename"))
+        entries.append(("Partager…", "conv.share"))
         if tab is None:
             entries.append(("Supprimer…", "conv.trash"))
         more = Gtk.MenuButton(icon_name="view-more-symbolic", css_classes=["flat"], tooltip_text="Autres actions")

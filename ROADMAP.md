@@ -31,11 +31,11 @@ l'API payante (avec son plafond) en dernier recours.
 
 ## Phase 77 — Coûts par projet et par jour
 - [x] 1. Agrégation des coûts par projet et par jour (abonnement et API séparés)
-- [ ] 2. Graphique dans l'onglet Analyse (web, bureau, téléphones) ; tests (web fait)
+- [x] 2. Graphique dans l'onglet Analyse (web, bureau, téléphones) ; tests
 
 ## Phase 78 — Lien de partage en lecture seule
 - [x] 1. Lien signé vers une conversation, avec date d'expiration et révocation
-- [ ] 2. Page publique en lecture seule ; bouton « Partager » partout ; tests (pont et web faits)
+- [x] 2. Page publique en lecture seule ; bouton « Partager » partout ; tests
 
 ## Phase 79 — Relance d'un chat bloqué
 - [x] 1. Détecter un chat qui ne bouge plus depuis X minutes sans attendre de permission ni de réponse
