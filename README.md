@@ -254,6 +254,17 @@ avec une sauvegarde ; une ligne d'état que tu aurais déjà n'est jamais rempla
   `limit_resume` de `settings.json` :
   `{"enabled": true, "outside": "notify"}` (`"resume"` pour la relance en
   arrière-plan, `"fallback": "api"` pour continuer sur l'API Anthropic, voir plus bas).
+- **la relance d'un chat bloqué** : un chat (web, Android, iPhone, TUI) en plein
+  tour qui ne bouge plus depuis 15 min (aucune ligne de Claude, aucun événement)
+  te vaut un avis (notification et note dans le fil), puis un second avis s'il
+  est toujours bloqué une période plus tard. Ne comptent pas : un chat qui
+  attend une permission ou ta réponse, ni un chat en pause de quota (c'est
+  `limit_resume` qui s'en charge). Avec `"action": "nudge"`, CCS envoie aussi
+  « Continue. » comme un message normal, une seule fois par blocage. Clé
+  `stuck_chat` de `settings.json` :
+  `{"enabled": true, "minutes": 15, "action": "notify"}` (`minutes` de 1 à 1440,
+  `action` : `"notify"` ou `"nudge"` ; une valeur invalide reprend le défaut).
+  Les onglets du terminal ne sont pas surveillés.
 
 `ccs integration off` retire tout ce que CCS a ajouté, et seulement cela.
 

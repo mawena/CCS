@@ -7,6 +7,7 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnage
 
 ### Ajouté
 
+- **Relance d'un chat bloqué** (réglage `stuck_chat` : `enabled`, `minutes` 15, `action` `notify` ou `nudge`) : un chat en plein tour immobile depuis `minutes` minutes déclenche un avis (notification bureau et téléphone, note dans le fil), puis un second une période plus tard ; `nudge` envoie aussi « Continue. », une seule fois par blocage. Exclus : permission ou question en attente, pause de quota. Contrôle chaque minute dans la boucle du pont.
 - **IA gratuites de secours** (serveur) : préréglages `openrouter-free` (modèles `:free`), `groq` et `gemini` (par le proxy OpenAI), marqués gratuits dans `ccs provider`.
 - **Chaîne de secours** `limit_resume.fallback_chain` (défaut : `openrouter-free`, `groq`, `gemini`, `api`) : quand l'abonnement est plein, la conversation passe sur le premier maillon prêt ; quota gratuit épuisé (429) → maillon noté épuisé jusqu'à son renouvellement et relance sur le suivant ; retour à l'abonnement depuis n'importe quel maillon. Message « gratuit » ou « facturé à l'usage ». L'ancien réglage `fallback` reste accepté.
 - `ccs provider chain` : état de chaque maillon (prêt, épuisé jusqu'à…, sans clé).
