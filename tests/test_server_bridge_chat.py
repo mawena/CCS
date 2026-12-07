@@ -507,6 +507,11 @@ class ChatBridgeTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(hub2.chats["cabc123-1"].fallback, ("api", 0))
         self.assertIsNone(hub2.chats["cabc123-2"].fallback)
         self.assertIsNone(hub2.chats["cabc123-3"].fallback)
+        # statut envoyé aux appareils : secours en cours, payant
+        info = bridge_chat._info(hub2.chats["cabc123-1"])
+        self.assertEqual((info["fallback"], info["fallback_free"]), ("api", False))
+        info = bridge_chat._info(hub2.chats["cabc123-3"])
+        self.assertEqual((info["fallback"], info["fallback_free"]), (None, False))
         saved = {x["chat_id"]: x["fallback"] for x in json.loads(path.read_text())["chats"]}
         self.assertEqual(saved, {"cabc123-1": True, "cabc123-2": False, "cabc123-3": False})
         _, hub3 = self.second_hub()                                # clé API retirée depuis

@@ -10,6 +10,8 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnage
 - **IA gratuites de secours** (serveur) : préréglages `openrouter-free` (modèles `:free`), `groq` et `gemini` (par le proxy OpenAI), marqués gratuits dans `ccs provider`.
 - **Chaîne de secours** `limit_resume.fallback_chain` (défaut : `openrouter-free`, `groq`, `gemini`, `api`) : quand l'abonnement est plein, la conversation passe sur le premier maillon prêt ; quota gratuit épuisé (429) → maillon noté épuisé jusqu'à son renouvellement et relance sur le suivant ; retour à l'abonnement depuis n'importe quel maillon. Message « gratuit » ou « facturé à l'usage ». L'ancien réglage `fallback` reste accepté.
 - `ccs provider chain` : état de chaque maillon (prêt, épuisé jusqu'à…, sans clé).
+- **Secours dans le web** : section « Secours quand Claude est plein » des réglages (ordre des maillons, état, ajout et retrait, « Remettre à prêt », clé d'une IA gratuite) ; badge « Secours : <nom> (gratuit / facturé) » dans la conversation.
+- Pont : méthodes `fallback.state`, `fallback.set`, `fallback.clear` et `fallback.key` ; champs `fallback` et `fallback_free` dans l'état des chats envoyé aux appareils.
 
 ## [1.37.0] — 2026-12-08
 

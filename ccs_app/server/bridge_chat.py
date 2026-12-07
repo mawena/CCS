@@ -140,11 +140,14 @@ def _is_api_profile(provider):
 
 def _info(chat):
     """Champs communs de chat.open, chat.attach et chat.list : options du moteur, conversation,
-    journal et heure de début du tampon."""
+    journal, heure de début du tampon et secours en cours (`fallback` : fournisseur pris d'office
+    quand Claude est plein, ou None ; `fallback_free` : vrai si c'est une IA gratuite)."""
     sid = chat.engine.session_id
+    fallback = chat.fallback[0] if getattr(chat, "fallback", None) else None
     return {"options": dataclasses.asdict(chat.engine.options), "session_id": sid,
             "path": transcript_of(chat.cwd, sid), "history_before": _history_before(chat),
-            "pid": chat.engine.pid, "devices": len(chat.conns)}
+            "pid": chat.engine.pid, "devices": len(chat.conns),
+            "fallback": fallback, "fallback_free": free_quota.is_free(fallback)}
 
 
 def _uuid(raw):
