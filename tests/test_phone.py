@@ -145,6 +145,9 @@ class DecideTest(HomeTestCase):
         self.assertEqual(phone.decide(fin, q, NOW, duration=3600)[1], "mode")
         self.assertEqual(phone.decide(task, q, NOW)[1], "mode")
         self.assertIsNotNone(phone.decide(sw, q, NOW)[0])       # bascule : hors du mode
+        stuck = Alert("bloque:c1-2:1700000000", "Chat bloqué : App", "b", 1)
+        self.assertEqual(phone.event_of(stuck), "waiting")
+        self.assertIsNotNone(phone.decide(stuck, q, NOW)[0])    # chat bloqué : passe toujours
         long = settings(mode="long", long_min=5)
         self.assertIsNotNone(phone.decide(ask, long, NOW)[0])
         self.assertEqual(phone.decide(fin, long, NOW, duration=120)[1], "mode")
