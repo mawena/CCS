@@ -306,6 +306,26 @@ class ChatEngineTest(EngineCase):
         self.assertIn("api.anthropic.com", argv[argv.index("--settings") + 1])
         self.col.wait_state("idle")
 
+    def test_back_to_subscription_relaunches_despite_background(self):
+        from unittest import mock
+        from ccs_app import providers
+        patcher = mock.patch.object(providers, "key_problem", return_value=None)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        s = self.make(SCEN_LOCAL)
+        s.switch_provider("api")
+        s.send("x")
+        self.col.wait_state("idle")
+        s._background = True                                      # tâche de fond encore active
+        self.assertTrue(s.switch_provider(None))
+        self.assertTrue(s.leave_paid_if_idle())                   # processus payant arrêté
+        self.assertFalse(s.leave_paid_if_idle())
+        self.assertTrue(s.send("y"))                              # repart sur l'abonnement
+        argv = self.wait_argvs(2)[1]
+        self.assertIn("--resume", argv)
+        self.assertNotIn("api.anthropic.com", " ".join(argv))
+        self.col.wait_state("idle")
+
     def test_resume_uses_session_id(self):
         s = self.make(SCEN_LOCAL, session_id="abc-123")
         s.send("x")

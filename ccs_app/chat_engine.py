@@ -196,6 +196,7 @@ class ChatSession:
         self._silent = 0                    # commandes locales du moteur dont la réponse est cachée
         self._pending_cmds = []             # `/effort …` à envoyer avant le prochain message
         self._relaunch_needed = False       # changement refusé en direct : relance au prochain message
+        self._relaunch_urgent = False       # retour à l'abonnement : relance même avec des tâches de fond
         self._activity_at = 0.0             # dernier signe de vie de la CLI (hors result)
         self._background = False            # un sous-agent ou une tâche tourne en arrière-plan
         self._background_ids = set()        # appels d'outil des sous-agents de fond pas encore finis
@@ -545,9 +546,10 @@ class ChatSession:
         processus ne peut pas démarrer ou que l'écriture échoue. `uuid` : identifiant de sa ligne
         du journal (voir `proto.user_message`)."""
         self._forget_cache_timer()
-        if (self._relaunch_needed and self._proc is not None and not self._background
+        if (self._relaunch_needed and self._proc is not None
+                and (not self._background or self._relaunch_urgent)
                 and self.state not in ("busy", "permission")):
-            self._relaunch_needed = False
+            self._relaunch_needed = self._relaunch_urgent = False
             old = self._proc
             self.stop(grace_s=2)   # relance avec les options refusées en direct (`--resume`)
             with self._lock:       # sans attendre le fil de lecture : le processus est mort
@@ -665,7 +667,25 @@ class ChatSession:
             self.options = _replace(old, provider=provider)
             if self.options.provider != old.provider and self._proc is not None:
                 self._relaunch_needed = True
+                # Quitter un profil API facturé à l'usage ne doit pas attendre la fin des tâches
+                # de fond : le processus vivant continuerait de dépenser la clé.
+                self._relaunch_urgent = provider is None and old.provider is not None
         return self.options.provider != old.provider
+
+    def leave_paid_if_idle(self):
+        """Retour à l'abonnement en attente et tour fini : arrête le processus (encore lancé sur la
+        clé d'API) pour que le prochain message reparte sur l'abonnement. Vrai si c'est fait."""
+        with self._lock:
+            if not self._relaunch_urgent or self._proc is None or self.state != "idle" or self._perms:
+                return False
+            proc = self._proc
+            self._relaunch_needed = self._relaunch_urgent = False
+        self.stop(grace_s=2)
+        with self._lock:           # le prochain message relance sans attendre le fil de lecture
+            if self._proc is proc:
+                self._proc, self.pid = None, None
+        self._set_state("suspended")
+        return True
 
     def request_context(self):
         return self._control("get_context_usage")

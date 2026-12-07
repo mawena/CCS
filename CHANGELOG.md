@@ -16,6 +16,12 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnage
 
 - `ccs task show` ne reste plus bloqué entre deux passages d'une tâche récurrente.
 
+## [1.36.2] — 2026-12-08
+
+### Corrigé
+
+- **Retour automatique à l'abonnement, même en plein travail** : une conversation passée sur la clé API restait sur l'API si elle était occupée ou avait des tâches de fond au moment où un compte se libérait. Le retour est désormais décidé dès que le compte est utilisable ; le processus payant est arrêté à la fin du tour (ou relancé malgré les tâches de fond), et le message suivant repart sur l'abonnement.
+
 ## [1.36.1] — 2026-12-07
 
 ### Corrigé
