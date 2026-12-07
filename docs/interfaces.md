@@ -246,6 +246,10 @@ Transport : un objet JSON par ligne (socket Unix du pont, ou WebSocket `/api/ws`
 | `jarvis.start_session` | `project`, `machine?`, `message?`, `options?` | ouvre un chat dans un projet (→ `chat_id, machine`) |
 | `jarvis.local` / `jarvis.projects` | — | *interne* : sessions, projets de cette machine (appelés par le serveur) |
 | `market.workspace` | — | option « Market » de la nouvelle session : prépare `$DATA/ccs/market/` (CLAUDE.md, droits des outils) → `cwd` ; la feuille y ouvre ensuite un chat (`chat.open`) |
+| `templates.list` | — | modèles de chat enregistrés, triés par nom → `templates` : liste de `{id, name, message, cwd, machine, account, options: {model, effort, rights, provider}}` (`machine` "" = le serveur, `account` "" = le compte actif, options "" = par défaut) ; traité sur le serveur même quand une autre machine est pilotée |
+| `templates.save` | `template` | crée (sans `id`, ou `id` inconnu) ou met à jour un modèle → `template, templates` ; `name` (80 car.) et `cwd` (absolu ou `~`) obligatoires, 100 modèles au plus ; erreur `invalide` |
+| `templates.delete` | `id` | supprime un modèle → `templates` ; erreur `introuvable` |
+| `templates.start` | `id`, `overrides?` (mêmes champs, pour ce lancement seulement) | bascule de compte si besoin, ouvre le chat sur la machine du modèle puis envoie `message` s'il n'est pas vide → `chat_id, cwd, project, machine` ("" = le serveur), `local, sent` ; erreurs `introuvable` (modèle, machine inconnue ou hors ligne), `invalide` (compte inconnu), `interne` (bascule ratée) |
 
 ### 2.2 Événements
 

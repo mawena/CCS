@@ -131,7 +131,8 @@ class Bridge:
     def keeps_local(method):
         """Sur une connexion relayée vers une autre machine, ce qui reste traité ici (noms déjà
         ramenés aux nouveaux par `protocol.normalize`)."""
-        return method == "hello" or method.startswith(("machines.", "network.", "jarvis.", "audio.", "input."))
+        return method == "hello" or method.startswith(("machines.", "network.", "jarvis.", "audio.", "input.",
+                                                           "templates."))
 
     def _on_connect(self, conn):
         self.clients.add(conn)
@@ -373,7 +374,7 @@ def build(user, key, local=False, chat=None, **kwargs):
     moteur de chat (`claude`, `environ`), pour le banc d'essai."""
     from . import (bridge_admin, bridge_audio, bridge_chat, bridge_data, bridge_export, bridge_fallback, bridge_files,
                    bridge_git, bridge_input, bridge_jarvis, bridge_machines, bridge_market, bridge_network, bridge_office, bridge_pilot, bridge_root,
-                   bridge_term, bridge_work)
+                   bridge_templates, bridge_term, bridge_work)
     b = Bridge(user, key, local=local, **kwargs)
     b.hubs = {"chat": bridge_chat.ChatHub(b, **(chat or {})), "data": bridge_data.DataApi(b),
               "term": bridge_term.TermHub(b), "work": bridge_work.WorkApi(b),
@@ -387,4 +388,5 @@ def build(user, key, local=False, chat=None, **kwargs):
     b.hubs["market"] = bridge_market.MarketApi(b)        # dossier du chat Market (phase 45)
     b.hubs["export"] = bridge_export.ExportApi(b)        # export Markdown et PDF (phase 72)
     b.hubs["fallback"] = bridge_fallback.FallbackApi(b)  # secours quand Claude est plein (phase 73)
+    b.hubs["templates"] = bridge_templates.TemplatesApi(b)  # modèles de chat (phase 75)
     return b
