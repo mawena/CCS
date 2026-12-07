@@ -149,6 +149,7 @@ fun EcranChat(
             compacter = { mc.envoyerTexte("/compact") },
             lu = mc.lecteur.lu,
             arreterLecture = { mc.arreterLecture() },
+            imagesJointes = { uuid, frais -> mc.imagesJointes(uuid, frais) },
             voirEtiquette = { filtreEtiquette = it; voletEtiquettes = true },
             nouvelleSession = {
                 ouvrirChat(DestChat(mc.cwd, titre = Format.base(mc.cwd), jeton = java.util.UUID.randomUUID().toString()))
