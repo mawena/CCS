@@ -541,7 +541,10 @@ Dans la version web, la feuille « Nouvelle session » garde ses choix comme mod
 **Enregistrer comme modèle** reprend le dossier, la machine, le compte, le fournisseur, le
 modèle, l'effort et les droits, et demande un nom et un message de départ (facultatif). La liste
 **Depuis un modèle**, en haut de la même feuille, ouvre le chat d'un clic et lui envoie le message
-de départ. **Réglages > Modèles de chat** sert à les renommer ou les supprimer. Les modèles sont
+de départ. Les applis Android et iPhone proposent la même liste **Depuis un modèle** dans leur
+feuille « Nouvelle session » (le crayon retouche le premier message avant de lancer ; un chat
+lancé sur une autre machine la fait piloter avant de s'ouvrir), sans édition des modèles.
+**Réglages > Modèles de chat** (web) sert à les renommer ou les supprimer. Les modèles sont
 gardés sur le serveur (`~/.local/state/ccs/modeles-chat.json`), communs à tous les appareils ;
 les applis y accèdent par les méthodes `templates.*` du pont (voir `docs/interfaces.md`).
 
