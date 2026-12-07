@@ -177,6 +177,12 @@ struct Saisie: View {
                 .disabled(!mc.reglages.pretes)
                 Spacer(minLength: 4)
                 HStack(spacing: 0) {
+                    if !mc.vue.secours.isEmpty {
+                        Text(mc.vue.secours).fontWeight(.semibold).foregroundStyle(Color.avertissement)
+                        if !mc.vue.contexte.isEmpty || !mc.vue.cout.isEmpty {
+                            Text(" · ").foregroundStyle(.secondary)
+                        }
+                    }
                     if !mc.vue.contexte.isEmpty {
                         Text(mc.vue.contexte).foregroundStyle(couleurContexte)
                     }

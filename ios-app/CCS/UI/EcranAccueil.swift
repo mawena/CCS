@@ -19,6 +19,7 @@ struct EcranAccueil: View {
     @State private var bascule: String? = nil
     /// Clé d'API Anthropic ; nil si le pont ne connaît pas `apikey.state` (carte masquée).
     @State private var cleApi: EtatCleApi? = nil
+    @State private var secours: EtatSecours? = nil
 
     private var client: CcsClient { return modele.client }
 
@@ -46,6 +47,9 @@ struct EcranAccueil: View {
                     }
                     if let a = cleApi {
                         CarteCleApi(etat: a) { cleApi = $0 }
+                    }
+                    if let f = secours {
+                        CarteSecours(etat: f) { secours = $0 }
                     }
                     CartePause(etat: e) { Task { await charger() } }
                     SectionTaches(home: e.home)
@@ -126,6 +130,8 @@ struct EcranAccueil: View {
         }
         // pont ancien sans `apikey.state` : la carte est simplement masquée
         cleApi = try? await client.appeler("apikey.state", en: EtatCleApi.self)
+        // même règle pour la chaîne de secours (`fallback.state`)
+        secours = try? await client.appeler("fallback.state", en: EtatSecours.self)
         if version == nil {
             let serveur = modele.identifiants?.serveur ?? modele.adresse
             version = try? await ApiHttp.sante(serveur).version
