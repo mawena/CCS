@@ -5,6 +5,8 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnage
 
 ## [Non publié]
 
+## [1.38.0] — 2026-12-09
+
 ### Ajouté
 
 - **Modèles de chat** (web) : « Enregistrer comme modèle » dans la feuille « Nouvelle session » (dossier, machine, compte, fournisseur, modèle, effort, droits, plus un nom et un message de départ), liste « Depuis un modèle » qui ouvre le chat d'un clic et envoie le message, section « Modèles de chat » des réglages (renommer, supprimer).
