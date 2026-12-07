@@ -154,7 +154,7 @@ private struct MessageToi: View {
                     .font(.system(size: tailleTexteChat))
                     .fixedSize(horizontal: false, vertical: true)
                 if m.images > 0 {
-                    Text("\(m.images) image(s) jointe(s)").font(.caption).foregroundStyle(.secondary)
+                    VignettesJointes(uuid: m.msgId, nombre: m.images, recent: ImagesJointes.recent(cle: m.cle))
                 }
             }
             .padding(.horizontal, 12)

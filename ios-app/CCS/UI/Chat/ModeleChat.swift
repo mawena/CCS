@@ -129,6 +129,9 @@ final class ModeleChat {
 
     var sessionId: String? { return fil.sessionId }
 
+    /// Journal de la conversation (nil pour un chat neuf tant que le pont ne l'a pas donné).
+    var cheminJournal: String? { return chemin ?? historique?.chemin }
+
     /// Démarre une fois (premier affichage) : abonnements, ouverture, rattachement.
     func demarrer() {
         if demarre { return }
