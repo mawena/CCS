@@ -51,9 +51,16 @@ class LiftAtTest(HomeTestCase):
         self.assertEqual(limit_resume.plan(accounts, "perso", NOW, paused=until), until.timestamp())
 
     def test_config(self):
-        self.assertEqual(limit_resume.config({}), {"enabled": True, "outside": "notify", "fallback": "api"})
+        chain = list(limit_resume.DEFAULT_CHAIN)
+        self.assertEqual(limit_resume.config({}), {"enabled": True, "outside": "notify",
+                                                   "fallback": "api", "chain": chain})
         self.assertEqual(limit_resume.config({"limit_resume": {"enabled": False, "outside": "x"}}),
-                         {"enabled": False, "outside": "notify", "fallback": "api"})
+                         {"enabled": False, "outside": "notify", "fallback": "api", "chain": chain})
+        # chaîne réglée : nettoyée (casse, doublons) ; réglage invalide : défaut
+        cfg = {"limit_resume": {"fallback_chain": ["Groq", "groq", " api ", 3]}}
+        self.assertEqual(limit_resume.config(cfg)["chain"], ["groq", "api"])
+        self.assertEqual(limit_resume.config({"limit_resume": {"fallback_chain": "groq"}})["chain"], chain)
+        self.assertEqual(limit_resume.config({"limit_resume": {"fallback_chain": []}})["chain"], [])
 
 
 class AdvanceTest(HomeTestCase):
@@ -284,8 +291,8 @@ class FallbackTest(HomeTestCase):
         hub.chats["c1"] = chat
         return hub, chat, bridge_chat
 
-    def _pass(self, hub, ready=True, configured=True, free=False, now=None):
-        cfg = {"limit_resume": {"enabled": True}}
+    def _pass(self, hub, ready=True, configured=True, free=False, now=None, chain=("api",)):
+        cfg = {"limit_resume": {"enabled": True, "fallback_chain": list(chain)}}
         with mock.patch.object(limit_resume, "advance"), \
                 mock.patch.object(hub, "_settings", return_value=cfg), \
                 mock.patch.object(limit_resume, "fallback_ready", return_value=ready), \
@@ -313,6 +320,85 @@ class FallbackTest(HomeTestCase):
         self.assertIsNone(chat.engine.options.provider)
         self.assertIsNone(chat.fallback)
         self.assertIn("repasse sur l'abonnement", chat.buf[-1]["event"]["text"])
+
+    # ---- chaîne de secours : IA gratuites d'abord (phase 73) ----
+
+    FULL = ("openrouter-free", "groq", "gemini", "api")
+
+    def _quota(self, chat, bridge_chat, text="429 rate limit: free-models-per-day"):
+        from ccs_app import chat_protocol as proto
+        return proto.TurnResult(ok=False, subtype="error", text=text, is_limit=True)
+
+    def test_chain_free_first_then_next_then_back(self):
+        from ccs_app import free_quota
+        hub, chat, bridge_chat = self._hub()
+        now = time.time()
+        limit_events.record(SID, now, "perso", None, False, "planned", resume_at=now + 3600)
+        self._pass(hub, now=now, chain=self.FULL)
+        self.assertEqual(chat.engine.sent, [("continue", "openrouter-free")])
+        self.assertIn("(gratuit)", chat.buf[-1]["event"]["text"])
+        # quota gratuit épuisé en fin de tour : pas de marqueur de limite, maillon suivant
+        hub._record(chat, self._quota(chat, bridge_chat))
+        self.assertIsNotNone(chat.quota_hit)
+        self.assertNotIn(SID, limit_events.load_all())
+        self._pass(hub, now=now + 5, chain=self.FULL)
+        self.assertEqual(chat.engine.sent[-1], ("continue", "groq"))
+        self.assertIsNotNone(free_quota.exhausted_until("openrouter-free", now + 5))
+        self.assertEqual(chat.fallback, ("groq", now))
+        text = chat.buf[-1]["event"]["text"]
+        self.assertIn("Quota gratuit de « openrouter-free » épuisé", text)
+        self.assertIn("« groq » (gratuit)", text)
+        # un compte Claude se libère : retour à l'abonnement depuis n'importe quel maillon
+        self._pass(hub, free=True, now=now + bridge_chat.FALLBACK_MIN_S, chain=self.FULL)
+        self.assertIsNone(chat.engine.options.provider)
+        self.assertIsNone(chat.fallback)
+
+    def test_chain_skips_exhausted_and_ends_on_paid_api(self):
+        from ccs_app import free_quota
+        hub, chat, bridge_chat = self._hub()
+        now = time.time()
+        for name in ("openrouter-free", "groq"):
+            free_quota.mark(name, now + 3600, "test", now)
+        limit_events.record(SID, now, "perso", None, False, "planned", resume_at=now + 3600)
+        self._pass(hub, now=now, chain=self.FULL)
+        self.assertEqual(chat.engine.sent, [("continue", "gemini")])
+        hub._record(chat, self._quota(chat, bridge_chat, "RESOURCE_EXHAUSTED quota PerDay"))
+        self._pass(hub, now=now + 5, chain=self.FULL)
+        self.assertEqual(chat.engine.sent[-1], ("continue", "api"))
+        self.assertIn("(facturé à l'usage)", chat.buf[-1]["event"]["text"])
+
+    def test_chain_last_free_link_exhausted_waits_for_subscription(self):
+        hub, chat, bridge_chat = self._hub()
+        now = time.time()
+        limit_events.record(SID, now, "perso", None, False, "planned", resume_at=now + 3600)
+        self._pass(hub, now=now, chain=("openrouter-free",))
+        hub._record(chat, self._quota(chat, bridge_chat))
+        self._pass(hub, now=now + 5, chain=("openrouter-free",))
+        self.assertEqual(len(chat.engine.sent), 1)
+        self.assertIn("plus aucun secours", chat.buf[-1]["event"]["text"])
+        self._pass(hub, free=True, now=now + bridge_chat.FALLBACK_MIN_S, chain=("openrouter-free",))
+        self.assertIsNone(chat.engine.options.provider)
+
+    def test_manual_free_provider_only_warned(self):
+        from ccs_app import free_quota
+        hub, chat, bridge_chat = self._hub()
+        chat.engine.switch_provider("groq")         # choisi à la main : pas de bascule
+        now = time.time()
+        hub._record(chat, self._quota(chat, bridge_chat, "rate limit: tokens per minute (TPM)"))
+        self._pass(hub, now=now, chain=self.FULL)
+        self.assertEqual(chat.engine.sent, [])
+        self.assertEqual(chat.engine.options.provider, "groq")
+        self.assertIn("épuisé", chat.buf[-1]["event"]["text"])
+        until = free_quota.exhausted_until("groq", now)
+        self.assertTrue(until and until <= now + 121)   # limite par minute : 2 min
+
+    def test_subscription_limit_still_follows(self):
+        from ccs_app import chat_protocol as proto
+        hub, chat, _ = self._hub()
+        with mock.patch.object(chat.follower, "limit_hit") as hit:
+            hub._record(chat, proto.TurnResult(ok=False, subtype="error", text="limit", is_limit=True))
+        hit.assert_called_once()
+        self.assertIsNone(chat.quota_hit)
 
     def test_back_to_subscription_even_mid_turn(self):
         hub, chat, bridge_chat = self._hub()

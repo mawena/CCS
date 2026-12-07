@@ -146,6 +146,16 @@ class StopFailureHookTest(HookBase):
         self.assertIn("GiGit", self.sent[0].title)
         self.assertIn("continue", self.sent[0].body)
 
+    def test_free_provider_quota_is_not_a_subscription_limit(self):
+        """Le 429 d'une IA gratuite (session CCS_PROVIDER=groq) ne change pas de compte."""
+        from ccs_app import providers
+        with mock.patch.dict("os.environ", {providers.MARK: "groq"}), \
+                mock.patch.object(core, "run_ccs") as run:
+            msg = integration.stop_failure({"error": "rate_limit", "cwd": "/w"},
+                                           notifier=self.sent.append)
+        run.assert_not_called()
+        self.assertIn("gratuite", msg)
+
     def test_stale_state_triggers_collect(self):
         st = json.loads((self.store / "state.json").read_text())
         st["updated_at"] = time.time() - 3600

@@ -3,6 +3,14 @@
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnage
 [SemVer](https://semver.org/lang/fr/).
 
+## [Non publié]
+
+### Ajouté
+
+- **IA gratuites de secours** (serveur) : préréglages `openrouter-free` (modèles `:free`), `groq` et `gemini` (par le proxy OpenAI), marqués gratuits dans `ccs provider`.
+- **Chaîne de secours** `limit_resume.fallback_chain` (défaut : `openrouter-free`, `groq`, `gemini`, `api`) : quand l'abonnement est plein, la conversation passe sur le premier maillon prêt ; quota gratuit épuisé (429) → maillon noté épuisé jusqu'à son renouvellement et relance sur le suivant ; retour à l'abonnement depuis n'importe quel maillon. Message « gratuit » ou « facturé à l'usage ». L'ancien réglage `fallback` reste accepté.
+- `ccs provider chain` : état de chaque maillon (prêt, épuisé jusqu'à…, sans clé).
+
 ## [1.37.0] — 2026-12-08
 
 ### Ajouté
