@@ -3,7 +3,7 @@
 import { el } from "./dom.js";
 
 const SVG = "http://www.w3.org/2000/svg";
-const COLORS = ["#3584e4", "#e66100", "#2ec27e", "#9141ac", "#e5a50a", "#c01c28"];
+const COLORS = ["#6366f1", "#f59e0b", "#10b981", "#ec4899", "#06b6d4", "#ef4444"];
 const OTHER = "#9a9996";           // « Autres » : au-delà des six projets les plus chers
 const SIDES = [["subscription", "Abonnement (équiv. API)"], ["api", "API"]];
 
