@@ -34,17 +34,22 @@ import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.AttachFile
 import androidx.compose.material.icons.filled.BookmarkBorder
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Description
+import androidx.compose.material.icons.filled.Photo
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.InputChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
@@ -80,6 +85,7 @@ import com.mawena.ccs.logique.Citation
 import com.mawena.ccs.logique.Envoi
 import com.mawena.ccs.logique.Vocal
 import com.mawena.ccs.reseau.OptionsChat
+import com.mawena.ccs.ui.fichiers.Transferts
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -112,12 +118,13 @@ fun BandeauEtat(vue: VueChat) {
     }
 }
 
-/** Zone de saisie : citation, images, commandes `/`, texte multi-ligne, dictée, envoi ; pied : options, contexte, coût, Arrêter. */
+/** Zone de saisie : citation, images, documents, commandes `/`, texte multi-ligne, dictée, envoi ; pied : options, contexte, coût, Arrêter. */
 @Composable
 fun Saisie(modele: ModeleChat, vue: VueChat, appli: com.mawena.ccs.ui.ModeleAppli? = null) {
     val saisie by modele.saisie.collectAsStateWithLifecycle()
     val citation by modele.citation.collectAsStateWithLifecycle()
     val images by modele.images.collectAsStateWithLifecycle()
+    val documents by modele.documents.collectAsStateWithLifecycle()
     val commandes by modele.commandes.collectAsStateWithLifecycle()
     val envoi by modele.envoiEnCours.collectAsStateWithLifecycle()
     val reglages by modele.reglages.collectAsStateWithLifecycle()
@@ -125,6 +132,7 @@ fun Saisie(modele: ModeleChat, vue: VueChat, appli: com.mawena.ccs.ui.ModeleAppl
     LaunchedEffect(saisie) { if (saisie != champ.text) champ = TextFieldValue(saisie, TextRange(saisie.length)) }
     var options by remember { mutableStateOf(false) }
     var enregistres by remember { mutableStateOf(false) }
+    var menuJoindre by remember { mutableStateOf(false) }
     val ctx = LocalContext.current
     val portee = rememberCoroutineScope()
     val choisir = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(ModeleChat.MAX_IMAGES)) { uris ->
@@ -132,6 +140,24 @@ fun Saisie(modele: ModeleChat, vue: VueChat, appli: com.mawena.ccs.ui.ModeleAppl
             for (u in uris.take(ModeleChat.MAX_IMAGES - modele.images.value.size)) {
                 val p = lireImage(ctx, u)
                 if (p == null) modele.dire("Image illisible ou trop lourde (5 Mo au plus).") else modele.joindre(p)
+            }
+        }
+    }
+    // documents (PDF, Word, tableur…, ou images) : les images png/jpeg/gif/webp rejoignent les images,
+    // le reste part sur la machine au moment de l'envoi
+    val choisirDocuments = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+        portee.launch {
+            for (u in uris) {
+                val type = ctx.contentResolver.getType(u)
+                val image = if (Envoi.estImageJointe(type) && modele.images.value.size < ModeleChat.MAX_IMAGES) lireImage(ctx, u) else null
+                if (image != null) {
+                    modele.joindre(image)
+                    continue
+                }
+                // lu au moment de l'envoi : garder le droit de lecture si l'écran est recréé d'ici là
+                runCatching { ctx.contentResolver.takePersistableUriPermission(u, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+                val d = withContext(Dispatchers.IO) { runCatching { Transferts.decrire(ctx, u) }.getOrNull() }
+                if (d == null) modele.dire("Fichier illisible.") else modele.joindreDocument(d)
             }
         }
     }
@@ -198,9 +224,48 @@ fun Saisie(modele: ModeleChat, vue: VueChat, appli: com.mawena.ccs.ui.ModeleAppl
                     }
                 }
             }
+            if (documents.isNotEmpty()) {
+                Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    documents.forEach { d ->
+                        InputChip(
+                            selected = false,
+                            onClick = { modele.retirerDocument(d) },
+                            label = { Text(d.nom, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                            leadingIcon = { Icon(Icons.Filled.Description, null, Modifier.size(16.dp)) },
+                            trailingIcon = { Icon(Icons.Filled.Close, "Retirer le fichier", Modifier.size(16.dp)) },
+                        )
+                    }
+                }
+            }
             Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 8.dp, top = 4.dp), verticalAlignment = Alignment.Bottom) {
-                IconButton(onClick = { choisir.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }, enabled = images.size < ModeleChat.MAX_IMAGES) {
-                    Icon(Icons.Filled.AttachFile, "Joindre une image")
+                Box {
+                    IconButton(onClick = { menuJoindre = true }) {
+                        Icon(Icons.Filled.AttachFile, "Joindre une image ou un document")
+                    }
+                    DropdownMenu(expanded = menuJoindre, onDismissRequest = { menuJoindre = false }) {
+                        DropdownMenuItem(
+                            text = { Text("Image") },
+                            leadingIcon = { Icon(Icons.Filled.Photo, null) },
+                            enabled = images.size < ModeleChat.MAX_IMAGES,
+                            onClick = {
+                                menuJoindre = false
+                                choisir.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                            },
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Document") },
+                            leadingIcon = { Icon(Icons.Filled.Description, null) },
+                            enabled = documents.size < ModeleChat.MAX_DOCUMENTS,
+                            onClick = {
+                                menuJoindre = false
+                                try {
+                                    choisirDocuments.launch(arrayOf("*/*"))
+                                } catch (e: ActivityNotFoundException) {
+                                    modele.dire("Pas de sélecteur de fichiers sur ce téléphone.")
+                                }
+                            },
+                        )
+                    }
                 }
                 if (appli != null) IconButton(onClick = { enregistres = true }) {
                     Icon(Icons.Filled.BookmarkBorder, "Messages enregistrés")
@@ -229,7 +294,7 @@ fun Saisie(modele: ModeleChat, vue: VueChat, appli: com.mawena.ccs.ui.ModeleAppl
                 )
                 FilledIconButton(
                     onClick = { modele.envoyer() },
-                    enabled = !envoi && (champ.text.isNotBlank() || images.isNotEmpty()),
+                    enabled = !envoi && (champ.text.isNotBlank() || images.isNotEmpty() || documents.isNotEmpty()),
                     modifier = Modifier.padding(start = 6.dp, bottom = 4.dp),
                 ) {
                     if (envoi) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)

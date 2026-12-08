@@ -47,11 +47,13 @@ struct BandeauEtat: View {
     }
 }
 
-/// Zone de saisie : citation, images, commandes `/`, texte multi-ligne, dictée, envoi ; pied : options, contexte, coût, Arrêter.
+/// Zone de saisie : citation, images, documents, commandes `/`, texte multi-ligne, dictée, envoi ; pied : options, contexte, coût, Arrêter.
 @MainActor
 struct Saisie: View {
     let mc: ModeleChat
     @State private var choix: [PhotosPickerItem] = []
+    @State private var photos = false
+    @State private var fichiers = false
     @State private var options = false
     @State private var dictee = Dictee()
     @FocusState private var focus: Bool
@@ -60,7 +62,7 @@ struct Saisie: View {
         let saisie = mc.saisie
         let propositions = Envoi.completer(saisie, mc.commandes)
         let occupe = mc.vue.etat == "busy" || mc.vue.etat == "permission"
-        let peutEnvoyer = !mc.envoiEnCours && (!saisie.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !mc.images.isEmpty)
+        let peutEnvoyer = !mc.envoiEnCours && (!saisie.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !mc.images.isEmpty || !mc.documents.isEmpty)
         VStack(spacing: 4) {
             if !propositions.isEmpty {
                 ScrollView {
@@ -131,13 +133,65 @@ struct Saisie: View {
                     .padding(.horizontal, 10)
                 }
             }
-            HStack(alignment: .bottom, spacing: 6) {
-                PhotosPicker(selection: $choix, maxSelectionCount: max(1, ModeleChat.maxImages - mc.images.count), matching: .images) {
-                    Image(systemName: "photo.badge.plus").font(.title3)
+            if !mc.documents.isEmpty {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 6) {
+                        ForEach(mc.documents) { d in
+                            Button {
+                                mc.retirerDocument(d)
+                            } label: {
+                                HStack(spacing: 4) {
+                                    Image(systemName: "doc")
+                                    Text(d.nom).lineLimit(1).truncationMode(.middle)
+                                    Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
+                                }
+                                .font(.caption)
+                                .frame(maxWidth: 220)
+                                .padding(.horizontal, 10)
+                                .padding(.vertical, 6)
+                                .background(Capsule().fill(Color.carte))
+                            }
+                            .buttonStyle(.plain)
+                            .disabled(mc.envoiEnCours)
+                            .accessibilityLabel("Retirer « \(d.nom) »")
+                        }
+                    }
+                    .padding(.horizontal, 10)
                 }
-                .disabled(mc.images.count >= ModeleChat.maxImages)
-                .accessibilityLabel("Joindre une image")
+            }
+            if let t = mc.envoiDocuments {
+                BandeauTravail(texte: t, progres: mc.progresDocuments)
+            }
+            HStack(alignment: .bottom, spacing: 6) {
+                Menu {
+                    Button {
+                        photos = true
+                    } label: {
+                        Label("Photos", systemImage: "photo.on.rectangle")
+                    }
+                    .disabled(mc.images.count >= ModeleChat.maxImages)
+                    Button {
+                        fichiers = true
+                    } label: {
+                        Label("Document", systemImage: "doc")
+                    }
+                    .disabled(mc.documents.count >= ModeleChat.maxDocuments)
+                } label: {
+                    Image(systemName: "paperclip").font(.title3)
+                }
+                .disabled(mc.envoiEnCours)
+                .accessibilityLabel("Joindre une image ou un document")
                 .padding(.bottom, 6)
+                .photosPicker(isPresented: $photos, selection: $choix,
+                              maxSelectionCount: max(1, ModeleChat.maxImages - mc.images.count), matching: .images)
+                .fileImporter(isPresented: $fichiers, allowedContentTypes: [.item], allowsMultipleSelection: true) { r in
+                    switch r {
+                    case .success(let urls):
+                        if !urls.isEmpty { mc.joindreFichiers(urls) }
+                    case .failure(let e):
+                        mc.dire("Fichier impossible à joindre : " + texteErreur(e))
+                    }
+                }
                 TextField("Message à Claude…", text: Binding<String>(get: { mc.saisie }, set: { mc.saisir($0) }), axis: .vertical)
                     .lineLimit(1...8)
                     .focused($focus)
