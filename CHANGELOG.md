@@ -5,6 +5,8 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnage
 
 ## [Non publié]
 
+## [1.39.0] — 2026-12-10
+
 ### Ajouté
 
 - **Voix ElevenLabs** (Android, facultative) : réglage « Voix ElevenLabs » dans Réglages → Vocal ; « Lire » sur une réponse la fait lire par ElevenLabs (`eleven_flash_v2_5`), la lecture automatique garde la voix d'Android. Repli sur la voix d'Android hors ligne, sans clé sur le pont ou quand le quota du mois passe sous 5 000 crédits.
