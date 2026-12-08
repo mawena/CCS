@@ -165,8 +165,11 @@ class ModeleChat(private val depot: Depot, private val dest: DestChat) : ViewMod
     private val _messages = MutableSharedFlow<Message>(extraBufferCapacity = 8, onBufferOverflow = BufferOverflow.DROP_OLDEST)
     val messages: SharedFlow<Message> = _messages.asSharedFlow()
 
-    /** Lecture à voix haute des réponses (« Lire », et chaque fin de tour si le réglage est actif). */
-    val lecteur = Lecteur(depot.appli) { dire(it) }
+    /**
+     * Lecture à voix haute des réponses (« Lire », et chaque fin de tour si le réglage est actif) ;
+     * voix ElevenLabs du serveur pour « Lire » si le réglage est actif.
+     */
+    val lecteur = Lecteur(depot.appli, client, { depot.reglages.voixElevenLabs }) { dire(it) }
 
     /** Chat affiché (écran au premier plan) : la lecture automatique ne parle que dans ce cas. */
     @Volatile var aLEcran = false
@@ -521,7 +524,7 @@ class ModeleChat(private val depot: Depot, private val dest: DestChat) : ViewMod
     /** Fin de tour : lit la dernière réponse si le réglage « Lire les réponses » est actif et le chat affiché. */
     private fun lireFinDeTour() {
         if (!aLEcran || !depot.reglages.lireReponses) return
-        Vocal.derniereReponse(fil.fil.elements)?.let { lecteur.lire(it.cle, it.texte) }
+        Vocal.derniereReponse(fil.fil.elements)?.let { lecteur.lire(it.cle, it.texte, demande = false) }
     }
 
     private var commandesJob: Job? = null

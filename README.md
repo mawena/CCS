@@ -621,6 +621,19 @@ tour de Claude.
 | Android | reconnaissance vocale du téléphone | voix française d'Android | Réglages → Vocal |
 | iPhone | reconnaissance d'iOS (autorisations micro et reconnaissance) | voix française d'iOS | Réglages → Voix |
 
+**Voix ElevenLabs (Android, facultative).** Le réglage **« Voix ElevenLabs »** (Réglages →
+Vocal) fait lire les réponses, sur appui de « Lire » seulement, par une voix ElevenLabs
+plus naturelle. La synthèse se fait sur le pont CCS (modèle `eleven_flash_v2_5`, un
+demi-crédit par caractère) : la clé reste sur le serveur et n'entre jamais dans l'appli.
+La lecture automatique de chaque réponse garde la voix d'Android. L'appli revient aussi à
+la voix d'Android hors ligne, si le pont n'a pas de clé ou si le quota du mois tombe sous
+5 000 crédits. Configuration sur la machine du pont :
+
+- clé : fichier `~/.config/elevenlabs/cle` (droits `0600`) ou variable `CCS_ELEVENLABS_KEY` ;
+- voix : fichier `~/.config/elevenlabs/voix` ou variable `CCS_ELEVENLABS_VOICE` (identifiant
+  ElevenLabs ; Sarah par défaut) ;
+- les sons produits sont gardés un jour dans un cache privé : relire une réponse ne coûte rien.
+
 Au bureau, le bouton micro n'apparaît que si `faster-whisper` et un outil
 d'enregistrement (`pw-record`, `parecord` ou `arecord`) sont présents ; rien ne
 quitte la machine.

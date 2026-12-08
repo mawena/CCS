@@ -35,14 +35,15 @@ object Transferts {
     /**
      * Boucle commune des téléchargements par morceaux : appelle `methode` avec `params(reçu)` jusqu'à
      * `done` (ou un morceau vide) et écrit les octets dans `cible`. Rend le premier morceau (pour son
-     * nom et son type, données vidées) ; `delaiMs` nul : délai ordinaire du client.
+     * nom et son type, données vidées) ; `delaiMs` nul : délai ordinaire du client. Sert aussi à la
+     * voix ElevenLabs du chat (`voice.speak`, [com.mawena.ccs.ui.chat.Lecteur]).
      */
-    private suspend fun recevoir(
+    internal suspend fun recevoir(
         client: CcsClient,
         methode: String,
         cible: File,
         delaiMs: Long? = null,
-        progres: (Long, Long) -> Unit,
+        progres: (Long, Long) -> Unit = { _, _ -> },
         params: (Long) -> JsonObject,
     ): MorceauFichier? = withContext(Dispatchers.IO) {
         var premier: MorceauFichier? = null

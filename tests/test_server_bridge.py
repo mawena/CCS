@@ -193,7 +193,7 @@ class EntryPointTest(unittest.TestCase):
     def test_build_attaches_every_hub(self):
         b = bridge.build("alice", KEY, start_daemon=False, install_claude=False)
         self.assertEqual(set(b.hubs), {"chat", "data", "term", "work", "admin", "git", "files", "machines",
-                                  "root", "network", "jarvis", "pilot", "audio", "input", "market", "office", "export", "fallback", "share", "templates"})
+                                  "root", "network", "jarvis", "pilot", "audio", "input", "market", "office", "export", "fallback", "share", "templates", "voice"})
 
     def test_build_passes_chat_options(self):
         b = bridge.build("alice", KEY, start_daemon=False, install_claude=False,
