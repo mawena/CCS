@@ -1,5 +1,6 @@
 import SwiftUI
 import UIKit
+import UniformTypeIdentifiers
 
 /// Image jointe au prochain message.
 struct PieceJointe: Identifiable, Equatable {
@@ -10,6 +11,16 @@ struct PieceJointe: Identifiable, Equatable {
     let nom: String
 
     static func == (a: PieceJointe, b: PieceJointe) -> Bool { return a.id == b.id }
+}
+
+/// Document joint au prochain message (PDF, Word, tableur…) : envoyé sur la machine au moment de
+/// l'envoi (`files.attach_dir` puis `files.upload`), Claude le lit par son chemin.
+struct DocumentJoint: Identifiable, Equatable {
+    let id = UUID()
+    let url: URL
+    let nom: String
+
+    static func == (a: DocumentJoint, b: DocumentJoint) -> Bool { return a.id == b.id }
 }
 
 /// Ce que montre l'écran du chat, publié au plus toutes les 40 ms pendant une réponse.
@@ -53,6 +64,7 @@ struct ReglagesChat {
 final class ModeleChat {
     static let limite = 200
     static let maxImages = 5
+    static let maxDocuments = 10
 
     private let client: CcsClient
     private let avis: Avis
@@ -97,6 +109,10 @@ final class ModeleChat {
     private(set) var reglages = ReglagesChat()
     private(set) var citation: Citation.Cite? = nil
     private(set) var images: [PieceJointe] = []
+    private(set) var documents: [DocumentJoint] = []
+    /// Envoi des documents en cours : libellé et avancement (0…1).
+    private(set) var envoiDocuments: String? = nil
+    private(set) var progresDocuments: Double? = nil
     private(set) var saisie: String
     private(set) var envoiEnCours = false
     /// Message retenu : le cache a expiré, il relirait ce nombre de tokens au prix fort (confirmation).
@@ -519,6 +535,39 @@ final class ModeleChat {
         images.removeAll { $0.id == p.id }
     }
 
+    /**
+     * Fichiers choisis dans l'appli Fichiers : les images légères rejoignent les images du message
+     * (Claude les voit), le reste devient des documents envoyés au moment de l'envoi (200 Mo au plus).
+     */
+    func joindreFichiers(_ urls: [URL]) {
+        for url in urls {
+            let acces = url.startAccessingSecurityScopedResource()
+            defer { if acces { url.stopAccessingSecurityScopedResource() } }
+            let nom = url.lastPathComponent
+            let taille = Transferts.taille(url)
+            let type = (try? url.resourceValues(forKeys: [.contentTypeKey]))?.contentType
+            if let t = type, t.conforms(to: .image), images.count < ModeleChat.maxImages,
+               taille >= 0, taille <= 5 * 1024 * 1024,
+               let d = try? Data(contentsOf: url), let p = lireImage(d, type: t.preferredMIMEType ?? "image/jpeg", nom: nom) {
+                images.append(p)
+                continue
+            }
+            if documents.count >= ModeleChat.maxDocuments {
+                dire("\(ModeleChat.maxDocuments) documents au plus.")
+                break
+            }
+            if taille > Fichiers.maxTransfert {
+                dire("« \(nom) » : fichier trop lourd (200 Mo au plus).")
+                continue
+            }
+            documents.append(DocumentJoint(url: url, nom: nom))
+        }
+    }
+
+    func retirerDocument(_ d: DocumentJoint) {
+        documents.removeAll { $0.id == d.id }
+    }
+
     func dire(_ texte: String) { avis.dire(texte) }
 
     private func chargerCommandes() {
@@ -545,13 +594,13 @@ final class ModeleChat {
     func envoyer() {
         let texte = saisie.trimmingCharacters(in: .whitespacesAndNewlines)
         let imgs = images
-        if (texte.isEmpty && imgs.isEmpty) || envoiEnCours { return }
-        if let cmd = Envoi.commandeShell(texte, images: imgs.count) {
+        if (texte.isEmpty && imgs.isEmpty && documents.isEmpty) || envoiEnCours { return }
+        if let cmd = Envoi.commandeShell(texte, images: imgs.count + documents.count) {
             saisir("")
             lancerShell(cmd)
             return
         }
-        if let n = fil.cacheExpire, !(Envoi.estCommandeSlash(texte) && imgs.isEmpty) {
+        if let n = fil.cacheExpire, !(Envoi.estCommandeSlash(texte) && imgs.isEmpty && documents.isEmpty) {
             confirmationCache = n
             return
         }
@@ -575,19 +624,71 @@ final class ModeleChat {
     private func envoyerMaintenant() {
         let texte = saisie.trimmingCharacters(in: .whitespacesAndNewlines)
         let imgs = images
-        if (texte.isEmpty && imgs.isEmpty) || envoiEnCours { return }
+        let docs = documents
+        if (texte.isEmpty && imgs.isEmpty && docs.isEmpty) || envoiEnCours { return }
         envoiEnCours = true
         Task { @MainActor in
             let cite = citation
-            let ok = await livrer(texte, imgs, cite) { [weak self] in self?.envoyerMaintenant() }
+            var complet = texte
+            if !docs.isEmpty {
+                // les documents d'abord : si l'un n'arrive pas, le message ne part pas
+                do {
+                    let joints = try await envoyerDocuments(docs)
+                    complet = texte.isEmpty ? joints : texte + "\n\n" + joints
+                } catch {
+                    avis.dire("Le message n'est pas parti : envoi du fichier impossible (" + texteErreur(error) + ").",
+                              action: "Réessayer", faire: { [weak self] in self?.envoyerMaintenant() })
+                    envoiEnCours = false
+                    return
+                }
+            }
+            let ok = await livrer(complet, imgs, cite) { [weak self] in self?.envoyerMaintenant() }
             if ok {
                 let envoyees = Set(imgs.map { $0.id })
                 images.removeAll { envoyees.contains($0.id) }
-                if citation == cite && !(Envoi.estCommandeSlash(texte) && imgs.isEmpty) { citer(nil) }
+                let envoyes = Set(docs.map { $0.id })
+                documents.removeAll { envoyes.contains($0.id) }
+                if citation == cite && !(Envoi.estCommandeSlash(texte) && imgs.isEmpty && docs.isEmpty) { citer(nil) }
                 if saisie.trimmingCharacters(in: .whitespacesAndNewlines) == texte { saisir("") }
             }
             envoiEnCours = false
         }
+    }
+
+    /**
+     * Envoie les documents dans un dossier neuf de la machine (`files.attach_dir`) ; renvoie le
+     * texte qui les désigne : « Fichier joint : `chemin` » ou « Fichiers joints : » et un chemin par ligne.
+     */
+    private func envoyerDocuments(_ docs: [DocumentJoint]) async throws -> String {
+        envoiDocuments = docs.count > 1 ? "Envoi de \(docs.count) fichiers…" : "Envoi de « \(docs[0].nom) »…"
+        progresDocuments = nil
+        defer {
+            envoiDocuments = nil
+            progresDocuments = nil
+        }
+        let r = try await client.appeler("files.attach_dir", [:], delai: 30)
+        let dossier = r.texte("dir")
+        if dossier.isEmpty { throw ErreurHttp(message: "Dossier des pièces jointes introuvable.") }
+        var chemins: [String] = []
+        var pris = Set<String>()
+        for (i, d) in docs.enumerated() {
+            // deux fichiers du même nom ne s'écrasent pas
+            let base = Transferts.nettoyer(d.nom)
+            var nom = base
+            var n = 2
+            while pris.contains(nom) {
+                nom = "\(n)-" + base
+                n += 1
+            }
+            pris.insert(nom)
+            try await Transferts.envoyer(client, dossier: dossier, url: d.url, nom: nom, remplacer: false) { [weak self] a, b in
+                let part = b > 0 ? Double(a) / Double(b) : 0
+                self?.progresDocuments = (Double(i) + min(1, part)) / Double(docs.count)
+            }
+            chemins.append((dossier.hasSuffix("/") ? dossier : dossier + "/") + nom)
+        }
+        let liste = chemins.map { "`" + $0 + "`" }
+        return docs.count > 1 ? "Fichiers joints :\n" + liste.joined(separator: "\n") : "Fichier joint : " + liste[0]
     }
 
     /// Texte préparé ailleurs (bouton « Compacter ») : envoyé sans toucher à la saisie.
