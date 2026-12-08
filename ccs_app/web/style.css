@@ -638,3 +638,5 @@ body.resizing { user-select: none; cursor: col-resize; }
 @media (prefers-reduced-motion: reduce) {
   .twisty, .file-device { transition: none !important; }
 }
+.thumbs { flex-wrap: wrap; align-items: center; }
+.doc-chip { max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .85em; padding: 4px 8px; border-radius: 8px; }
