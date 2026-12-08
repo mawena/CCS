@@ -5,6 +5,19 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnage
 
 ## [Non publié]
 
+## [1.42.0] — 2026-12-13
+
+### Modifié
+- Web : refonte complète du design, dans un style d'outil de développement pro (gris zinc,
+  un seul accent indigo, bordures fines, police Inter, jetons de couleurs, d'espacements et
+  de rayons, clair et sombre).
+- Chat web : une seule boîte de saisie, avec les outils à gauche et Envoyer/Stop à droite.
+  Tes messages sont des bulles discrètes à droite ; les réponses de Claude occupent toute la
+  largeur (760 px au plus). Les blocs de code ont un en-tête et un bouton Copier. Les outils
+  sont repliables et les actions apparaissent au survol.
+- Web : barre du haut, navigation, boutons, listes, pages, visionneuse et liste des sessions
+  suivent le même langage (cibles de 44 px sur téléphone, focus visible).
+
 ## [1.41.0] — 2026-12-12
 
 ### Ajouté

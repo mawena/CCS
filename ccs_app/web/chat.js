@@ -77,7 +77,6 @@ function readImage(file) {
   });
 }
 
-const MIC_ICON = [["rect", { x: 9, y: 2, width: 6, height: 12, rx: 3 }], ["path", { d: "M19 10v1a7 7 0 0 1-14 0v-1" }], ["path", { d: "M12 18v4" }]];
 const EDIT_ICON = [["path", { d: "M12 20h9" }], ["path", { d: "M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z" }]];
 const REWIND_ICON = [["path", { d: "M3 12a9 9 0 1 0 3-6.7L3 8" }], ["path", { d: "M3 3v5h5" }]];
 // Chat qui a eu le focus en dernier : « / » et Ctrl+Échap hors saisie vont à sa saisie (vue partagée).
@@ -136,7 +135,9 @@ export class ChatView {
     this.renderQuote = (node, markdown) => this.quoteHtml(node, markdown);
 
     this.state = el("span", { class: "chat-state", hidden: true }, "");
-    this.stopBtn = el("button", { type: "button", class: "small danger stop", hidden: true, onclick: () => this.call("chat.interrupt") }, "Arrêter");
+    // Arrêter : prend la place du bouton Envoyer pendant une réponse (même endroit, même taille)
+    this.stopBtn = el("button", { type: "button", class: "stop", hidden: true, "aria-label": "Arrêter la réponse", title: "Arrêter (Échap)",
+      onclick: () => this.call("chat.interrupt") }, svgIcon("stop", { size: 16 }), el("span", { class: "send-label" }, "Arrêter"));
     this.thread = el("div", { class: "thread", role: "log", "aria-live": "polite", tabindex: "-1" });
     // Suivre le bas du fil tant que l'utilisateur n'est pas remonté lire plus haut : le texte
     // rendu après coup (Markdown) agrandit le fil sans passer par append().
@@ -181,20 +182,26 @@ export class ChatView {
     this.optBtn = el("button", { type: "button", class: "small flat opt", "aria-expanded": "false", onclick: () => this.toggleOptions() },
       el("strong", {}, "Options"), this.summary);
 
-    const send = el("button", { class: "primary send", type: "submit", "aria-label": "Envoyer" },
-      el("span", { class: "send-icon", "aria-hidden": "true" }, svgIcon("send", { size: 18 })), el("span", { class: "send-label" }, "Envoyer"));
-    const attach = el("button", { class: "flat icon", type: "button", "aria-label": "Joindre un fichier", title: "Joindre une image ou un document",
-      onclick: () => this.fileInput.click() }, svgIcon("paperclip", { size: 20 }));
-    const saved = el("button", { class: "flat icon", type: "button", "aria-label": "Messages enregistrés", title: "Messages enregistrés",
-      onclick: () => openSavedSheet({ api: this.api, cwd: this.cwd, currentText: () => this.input.value,
-        onInsert: (t) => this.insert(t) }) }, svgIcon("star", { size: 20 }));
-    this.micBtn = canDictate() ? el("button", { class: "flat icon mic", type: "button", "aria-label": "Dicter", title: "Dicter",
-      "aria-pressed": "false", onclick: () => this.toggleDictation() }, icon(MIC_ICON)) : null;
+    // Zone de saisie : une seule boîte (texte en haut, rangée d'outils dessous), puis le pied.
+    const send = this.sendBtn = el("button", { class: "primary send", type: "submit", "aria-label": "Envoyer", title: "Envoyer" },
+      svgIcon("send", { size: 16 }), el("span", { class: "send-label" }, "Envoyer"));
+    const tool = (label, title, name, onclick, extra = "") => el("button", { class: `flat icon tool-btn${extra}`, type: "button",
+      "aria-label": label, title, onclick }, svgIcon(name, { size: 18 }));
+    const attach = tool("Joindre un fichier", "Joindre une image ou un document", "paperclip", () => this.fileInput.click());
+    const saved = tool("Messages enregistrés", "Messages enregistrés", "star",
+      () => openSavedSheet({ api: this.api, cwd: this.cwd, currentText: () => this.input.value, onInsert: (t) => this.insert(t) }));
+    this.micBtn = canDictate() ? tool("Dicter", "Dicter", "mic", () => this.toggleDictation(), " mic") : null;
+    this.micBtn?.setAttribute("aria-pressed", "false");
     this.form = el("form", { class: "composer" },
-      this.working, this.todos, this.thumbs, this.quoteBar,
-      el("div", { class: "composer-row" }, attach, saved, this.input, this.micBtn, send, this.fileInput),
+      this.working, this.todos, this.quoteBar,
+      el("div", { class: "composer-box" },
+        this.thumbs, this.input,
+        el("div", { class: "composer-tools" },
+          el("div", { class: "tools-left" }, attach, saved, this.micBtn),
+          el("div", { class: "tools-right" }, this.stopBtn, send))),
+      this.fileInput,
       this.bar,
-      el("div", { class: "composer-foot" }, this.optBtn, this.fallbackBadge, this.context, this.stopBtn,
+      el("div", { class: "composer-foot" }, this.optBtn, this.fallbackBadge, this.context,
         el("button", { type: "button", class: "flat keys-help", "aria-label": "Raccourcis clavier", title: "Raccourcis clavier",
           onclick: () => openShortcuts() }, "?")));
     this.form.addEventListener("submit", (e) => { e.preventDefault(); this.send(); });
@@ -216,26 +223,29 @@ export class ChatView {
     resizable(this.drawer, "drawer", { min: 240, max: 1000 });
     this.menu = el("div", { class: "chat-menu", hidden: true });
     const items = [
-      { label: "Fichiers", run: () => this.openDrawer("files"), phone: true },
-      { label: "Feuille de route", run: () => this.openDrawer("roadmap") },
-      { label: "Git", run: () => this.openDrawer("git") },
-      { label: "Changements", run: () => this.openDrawer("changes") },
-      { label: "Étiquettes", run: () => this.openDrawer("tags") },
-      { label: "Chercher", run: () => this.findbar.show() },
-      { label: "Galerie", run: () => this.openGallery() },
-      { label: "Partager", run: () => this.share() },
+      { label: "Fichiers", icon: "folder", run: () => this.openDrawer("files"), phone: true },
+      { label: "Feuille de route", icon: "list", run: () => this.openDrawer("roadmap") },
+      { label: "Git", icon: "split", run: () => this.openDrawer("git") },
+      { label: "Changements", icon: "file", run: () => this.openDrawer("changes") },
+      { label: "Étiquettes", icon: "tag", run: () => this.openDrawer("tags") },
+      { label: "Chercher", icon: "search", run: () => this.findbar.show() },
+      { label: "Galerie", icon: "image", run: () => this.openGallery() },
+      { label: "Partager", icon: "upload", run: () => this.share() },
     ];
     const actions = el("div", { class: "chat-actions" });
     for (const it of items) {
-      actions.append(el("button", { type: "button", class: `small flat act${it.phone ? "" : " desk-only"}`, onclick: it.run }, it.label));
-      if (!it.phone) this.menu.append(el("button", { type: "button", class: "menu-item", onclick: () => { this.menu.hidden = true; it.run(); } }, it.label));
+      // en-tête : boutons fantômes en icône (libellé en infobulle) ; au téléphone, le menu « Plus » les nomme
+      actions.append(el("button", { type: "button", class: `flat icon act${it.phone ? "" : " desk-only"}`, "aria-label": it.label, title: it.label,
+        onclick: it.run }, svgIcon(it.icon, { size: 16 })));
+      if (!it.phone) this.menu.append(el("button", { type: "button", class: "menu-item", onclick: () => { this.menu.hidden = true; it.run(); } },
+        svgIcon(it.icon, { size: 16 }), el("span", {}, it.label)));
     }
-    actions.append(el("button", { type: "button", class: "small flat act phone-only", "aria-haspopup": "true",
-      onclick: () => { this.menu.hidden = !this.menu.hidden; } }, "Plus"));
+    actions.append(el("button", { type: "button", class: "flat icon act phone-only", "aria-haspopup": "true", "aria-label": "Plus", title: "Plus",
+      onclick: () => { this.menu.hidden = !this.menu.hidden; } }, svgIcon("ellipsis", { size: 16 })));
     this.node = el("section", { class: "chat" },
       el("header", { class: "chat-head" },
         el("button", { type: "button", class: "flat back-chat phone-only", "aria-label": "Retour aux sessions",
-          onclick: () => this.host?.back?.() }, "←"),
+          title: "Retour aux sessions", onclick: () => this.host?.back?.() }, svgIcon("back", { size: 18 })),
         el("div", { class: "chat-title grow" }, el("strong", { class: "title" }, title || cwd),
           el("div", { class: "chat-sub" }, this.state, el("span", { class: "subtle cwd" }, cwd))),
         actions, this.menu),
@@ -492,6 +502,12 @@ export class ChatView {
   grow() {
     this.input.style.height = "auto";
     this.input.style.height = `${Math.min(this.input.scrollHeight, 220)}px`;
+    this.syncSend();
+  }
+
+  // Pendant une réponse, Arrêter remplace Envoyer ; Envoyer revient dès qu'il y a un texte à glisser.
+  syncSend() {
+    if (this.sendBtn) this.sendBtn.hidden = !this.stopBtn.hidden && !this.input.value.trim();
   }
 
   toggleOptions() {
@@ -1374,6 +1390,7 @@ export class ChatView {
     this.state.hidden = !this.state.textContent;
     this.state.dataset.state = state;
     this.stopBtn.hidden = !["busy", "permission", "starting"].includes(state);
+    this.syncSend();
     this.node.classList.toggle("busy", state === "busy");
     this.working.hidden = !["busy", "starting"].includes(state);
     this.working.lastChild.textContent = state === "starting" ? "Démarrage…" : "Claude travaille…";

@@ -1,3 +1,12 @@
+ccs (1.42.0) noble; urgency=medium
+
+  * Web : refonte complète du design (zinc et indigo, bordures fines, Inter, jetons).
+  * Chat web : boîte de saisie unique, outils à gauche, Envoyer/Stop à droite ;
+    fil centré, réponses de Claude en pleine largeur, blocs de code avec bouton Copier.
+  * Web : coque, pages, visionneuse et sessions dans le même style.
+
+ -- Charles GAMLIGO <gamligocharles3@gmail.com>  Sun, 13 Dec 2026 12:00:00 +0100
+
 ccs (1.41.0) noble; urgency=medium
 
   * Chat (bureau et web) : Haut et Bas parcourent les messages déjà envoyés.
