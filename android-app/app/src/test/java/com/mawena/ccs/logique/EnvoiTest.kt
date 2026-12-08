@@ -10,6 +10,18 @@ import org.junit.Test
 
 class EnvoiTest {
     @Test
+    fun documentsJointsCommeLeWeb() {
+        assertEquals("lis-le\n\nFichier joint : `/c/a.pdf`", Envoi.avecFichiers("lis-le", listOf("/c/a.pdf")))
+        assertEquals("Fichiers joints :\n`/c/a.pdf`\n`/c/b.docx`", Envoi.avecFichiers("", listOf("/c/a.pdf", "/c/b.docx")))
+        assertEquals("seul", Envoi.avecFichiers("seul", emptyList()))
+        assertEquals("a_b.pdf", Envoi.nomJoint("a/b.pdf"))
+        assertEquals("fichier", Envoi.nomJoint(""))
+        assertTrue(Envoi.estImageJointe("image/PNG"))
+        assertFalse(Envoi.estImageJointe("image/heic"))
+        assertFalse(Envoi.estImageJointe(null))
+    }
+
+    @Test
     fun commandesSlashCommeLeWeb() {
         assertTrue(Envoi.estCommandeSlash("/clear"))
         assertTrue(Envoi.estCommandeSlash("  /compact garde le plan"))

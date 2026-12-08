@@ -15,6 +15,7 @@ import com.mawena.ccs.logique.EntreeEtiquettes
 import com.mawena.ccs.logique.Envoi
 import com.mawena.ccs.logique.EvChat
 import com.mawena.ccs.logique.FilChat
+import com.mawena.ccs.logique.Fichiers
 import com.mawena.ccs.logique.ImagesJointes
 import com.mawena.ccs.logique.LigneFil
 import com.mawena.ccs.logique.ModeleIa
@@ -32,6 +33,7 @@ import com.mawena.ccs.reseau.Messages
 import com.mawena.ccs.reseau.OptionsChat
 import com.mawena.ccs.reseau.RpcException
 import com.mawena.ccs.ui.DestChat
+import com.mawena.ccs.ui.fichiers.Transferts
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.delay
@@ -145,6 +147,10 @@ class ModeleChat(private val depot: Depot, private val dest: DestChat) : ViewMod
 
     private val _images = MutableStateFlow<List<PieceJointe>>(emptyList())
     val images: StateFlow<List<PieceJointe>> = _images.asStateFlow()
+
+    /** Documents joints (PDF, Word, tableur…) : envoyés sur la machine au moment de l'envoi, donnés à Claude par leur chemin. */
+    private val _documents = MutableStateFlow<List<Transferts.Choisi>>(emptyList())
+    val documents: StateFlow<List<Transferts.Choisi>> = _documents.asStateFlow()
 
     private val _saisie = MutableStateFlow(depot.prefs.lire(cleBrouillon()).orEmpty())
     val saisie: StateFlow<String> = _saisie.asStateFlow()
@@ -512,6 +518,14 @@ class ModeleChat(private val depot: Depot, private val dest: DestChat) : ViewMod
 
     fun joindre(p: PieceJointe) { if (_images.value.size < MAX_IMAGES) _images.value = _images.value + p }
     fun retirerImage(p: PieceJointe) { _images.value = _images.value - p }
+    fun joindreDocument(d: Transferts.Choisi) {
+        when {
+            d.taille > Fichiers.MAX_TRANSFERT -> dire("${d.nom} : fichier trop lourd (200 Mo au plus).")
+            _documents.value.size >= MAX_DOCUMENTS -> dire("$MAX_DOCUMENTS fichiers au plus par message.")
+            else -> _documents.value = _documents.value + d
+        }
+    }
+    fun retirerDocument(d: Transferts.Choisi) { _documents.value = _documents.value - d }
     fun dire(texte: String) { _messages.tryEmit(Message(texte)) }
 
     // ---- vocal -----------------------------------------------------------------------------------
@@ -548,8 +562,9 @@ class ModeleChat(private val depot: Depot, private val dest: DestChat) : ViewMod
         _confirmationCache.value = null
         val texte = _saisie.value.trim()
         val imgs = _images.value
-        if ((texte.isEmpty() && imgs.isEmpty()) || _envoi.value) return
-        Envoi.commandeShell(texte, imgs.size)?.let { cmd ->
+        val docs = _documents.value
+        if ((texte.isEmpty() && imgs.isEmpty() && docs.isEmpty()) || _envoi.value) return
+        Envoi.commandeShell(texte, imgs.size + docs.size)?.let { cmd ->
             saisir("")
             lancerShell(cmd)
             return
@@ -559,14 +574,34 @@ class ModeleChat(private val depot: Depot, private val dest: DestChat) : ViewMod
         viewModelScope.launch {
             try {
                 val cite = _citation.value
-                if (livrer(texte, imgs, cite) { envoyer() }) {
+                val chemins = try {
+                    envoyerDocuments(docs)
+                } catch (e: Exception) {
+                    _messages.tryEmit(Message("Le message n'est pas parti : envoi du fichier impossible (${e.message}).", "Réessayer") { envoyer(true) })
+                    return@launch
+                }
+                if (livrer(Envoi.avecFichiers(texte, chemins), imgs, cite) { envoyer() }) {
                     _images.value = _images.value - imgs.toSet()
+                    _documents.value = _documents.value - docs.toSet()
                     if (_citation.value == cite && !(Envoi.estCommandeSlash(texte) && imgs.isEmpty())) citer(null)
                     if (_saisie.value.trim() == texte) saisir("")
                 }
             } finally {
                 _envoi.value = false
             }
+        }
+    }
+
+    /** Envoie les documents dans un dossier neuf de la machine (`files.attach_dir`) ; rend leurs chemins. */
+    private suspend fun envoyerDocuments(docs: List<Transferts.Choisi>): List<String> {
+        if (docs.isEmpty()) return emptyList()
+        dire(if (docs.size > 1) "Envoi de ${docs.size} fichiers…" else "Envoi de « ${docs[0].nom} »…")
+        val dossier = client.appeler("files.attach_dir", buildJsonObject { }).jsonObject.texte("dir")
+        if (dossier.isEmpty()) error("dossier de réception introuvable")
+        return docs.map { d ->
+            val nom = Envoi.nomJoint(d.nom)
+            Transferts.envoyer(depot.appli, client, dossier, d.copy(nom = nom), remplacer = false)
+            "$dossier/$nom"
         }
     }
 
@@ -801,6 +836,7 @@ class ModeleChat(private val depot: Depot, private val dest: DestChat) : ViewMod
     companion object {
         const val LIMITE = 200
         const val MAX_IMAGES = 5
+        const val MAX_DOCUMENTS = 10
         private fun fr(n: Long) = String.format(java.util.Locale.FRANCE, "%,d", n)
         private fun JsonObject.texte(cle: String) = (this[cle] as? JsonPrimitive)?.contentOrNull.orEmpty()
     }
