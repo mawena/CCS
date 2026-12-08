@@ -5,6 +5,27 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnage
 
 ## [Non publié]
 
+## [2.0.0] — 2026-12-14
+
+### Modifié
+- Web : nouvelle interface « Braise », refaite de fond en comble. Les tons sont chauds
+  (pierre et braise), les titres sont en Fraunces et les boutons en pilules, avec du verre
+  dépoli. Thème clair et sombre.
+- Web (ordinateur) : la barre du haut laisse place à une **barre latérale** (marque, recherche,
+  navigation verticale, machine et déconnexion en bas). Elle se replie en icônes, et le repli
+  est gardé.
+- Web (téléphone) : une **barre flottante en pilule** en bas avec Accueil, Sessions, Fichiers,
+  Réseau et « Plus ». « Plus » ouvre une feuille avec les autres pages, la machine, la
+  recherche et la déconnexion.
+- Chat web : fil centré, bulles chaudes, outils en cartes compactes avec pastille d'état et
+  autorisations mises en avant. La saisie est une carte flottante avec un bouton d'envoi rond.
+- Sessions, pages, réglages (groupés façon iOS) et visionneuse suivent le même langage.
+
+### Ajouté
+- Web : **palette de commandes** (Ctrl K, Cmd K ou « / »). Elle permet d'aller à une page,
+  de rouvrir un chat en cours, de démarrer une session ou de chercher dans toutes les
+  conversations.
+
 ## [1.42.0] — 2026-12-13
 
 ### Modifié
