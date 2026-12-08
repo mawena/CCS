@@ -872,6 +872,11 @@ Le même chat, les mêmes sessions : on les retrouve d'un écran à l'autre.
 
 ### Ce que fait la version web
 
+Sur ordinateur, la navigation passe par une barre latérale qui se replie en icônes. Sur
+téléphone, c'est une barre flottante en bas (Accueil, Sessions, Fichiers, Réseau, « Plus »).
+La **palette de commandes** (Ctrl K, Cmd K ou « / ») mène à toute page, à tout chat en cours
+ou à une recherche dans les conversations.
+
 Elle est pensée pour le téléphone (chat en plein écran, bouton Retour du téléphone qui
 revient d'un chat à la liste, confirmations par cartes, messages brefs en bas) et couvre les
 mêmes fonctions que le bureau :

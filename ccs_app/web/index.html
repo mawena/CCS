@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
-<meta name="theme-color" content="#4f46e5">
+<meta name="theme-color" content="#c4471d">
 <meta name="color-scheme" content="light dark">
 <title>CCS</title>
 <link rel="manifest" href="/manifest.webmanifest">
@@ -57,13 +57,23 @@
 </main>
 
 <div id="shell" class="shell" hidden>
-  <header class="topbar">
-    <span class="brand"><img src="/icons/ccs.svg" alt=""> CCS</span>
-    <button id="machine" class="flat machine-btn" type="button" hidden>Ce serveur</button>
+  <aside id="sidebar" class="sidebar" aria-label="Menu">
+    <div class="side-head">
+      <a class="brand" href="#/accueil"><img src="/icons/ccs.svg" alt=""><span class="brand-name">CCS</span></a>
+      <button id="side-toggle" class="flat icon side-toggle" type="button" title="Réduire le menu" aria-expanded="true"></button>
+    </div>
+    <button id="palette-open" class="palette-btn" type="button" title="Rechercher (Ctrl K)">
+      <span class="palette-btn-ico" aria-hidden="true"></span><span class="palette-btn-label">Rechercher…</span><kbd>Ctrl K</kbd>
+    </button>
     <nav id="nav" class="nav" aria-label="Navigation"></nav>
-    <button id="logout" class="flat" type="button" title="Se déconnecter">Déconnexion</button>
-  </header>
-  <section id="view" class="view"></section>
+    <div class="side-foot">
+      <button id="machine" class="flat machine-btn" type="button" hidden>Ce serveur</button>
+      <button id="logout" class="flat logout-btn" type="button" title="Se déconnecter">Déconnexion</button>
+    </div>
+  </aside>
+  <div class="main">
+    <section id="view" class="view"></section>
+  </div>
 </div>
 </body>
 </html>

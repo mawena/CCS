@@ -1,27 +1,35 @@
-/* Accueil, Analyse, Réglages et Git (lot « pages » de la phase 14). */
+/* Pages, design « Braise » : Accueil, Analyse, Réglages, Git, Machines, Réseau, Jarvis, Quota.
+   Titres en Fraunces, cartes douces sans bordure dure, réglages groupés façon iOS. */
 
-/* ---- thème choisi dans Réglages (gardé dans le navigateur) : prime sur le réglage du système ---- */
+/* ---- thème choisi dans Réglages (gardé dans le navigateur) : prime sur le réglage du système.
+   Mêmes valeurs « Braise » que style.css (clair par défaut, sombre en prefers-color-scheme). ---- */
 :root[data-theme="light"] {
   color-scheme: light;
-  --bg: #f7f7f8; --surface: #ffffff; --surface-2: #f0f0f2; --card: var(--surface);
-  --fg: #18181b; --fg-muted: #71717a; --subtle: #71717a;
-  --line: #e4e4e7; --line-strong: #d4d4d8; --soft: rgba(24, 24, 27, 0.04);
-  --accent: #4f46e5; --accent-hover: #4338ca; --accent-soft: rgba(79, 70, 229, 0.10); --accent-fg: #ffffff;
-  --success: #16a34a; --warning: #d97706; --error: #dc2626;
-  --shadow-sm: 0 1px 2px rgba(16, 16, 20, 0.06);
-  --shadow: 0 0 0 1px var(--line), 0 1px 2px rgba(16, 16, 20, 0.05);
-  --shadow-lg: 0 0 0 1px var(--line), 0 12px 32px -8px rgba(16, 16, 20, 0.18);
+  --bg: var(--stone-50); --surface: var(--stone-0); --surface-2: var(--stone-100); --card: var(--surface);
+  --fg: var(--stone-900); --fg-muted: var(--stone-600); --subtle: var(--stone-500);
+  --line: var(--stone-200); --line-strong: var(--stone-300); --soft: rgba(42, 30, 20, 0.05);
+  --accent: var(--ember-600); --accent-hover: var(--ember-700); --accent-soft: rgba(226, 96, 47, 0.12); --accent-fg: #ffffff;
+  --accent-grad: linear-gradient(135deg, var(--ember-500), var(--ember-600) 60%, var(--ember-700));
+  --success: #2f8f4e; --warning: #c27c0e; --error: #c93a32;
+  --focus: 0 0 0 3px rgba(226, 96, 47, 0.32);
+  --shadow-sm: 0 1px 2px rgba(42, 30, 20, 0.06);
+  --shadow: 0 1px 2px rgba(42, 30, 20, 0.05), 0 4px 14px -4px rgba(42, 30, 20, 0.10);
+  --shadow-lg: 0 2px 6px rgba(42, 30, 20, 0.06), 0 24px 48px -12px rgba(42, 30, 20, 0.22);
+  --glass: color-mix(in srgb, var(--surface) 74%, transparent);
 }
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --bg: #0f0f11; --surface: #18181b; --surface-2: #1f1f23; --card: var(--surface);
-  --fg: #ececef; --fg-muted: #a1a1aa; --subtle: #a1a1aa;
-  --line: rgba(255, 255, 255, 0.08); --line-strong: rgba(255, 255, 255, 0.14); --soft: rgba(255, 255, 255, 0.05);
-  --accent: #6366f1; --accent-hover: #818cf8; --accent-soft: rgba(129, 140, 248, 0.14); --accent-fg: #ffffff;
-  --success: #22c55e; --warning: #f59e0b; --error: #ef4444;
+  --bg: var(--stone-950); --surface: var(--stone-900); --surface-2: var(--stone-850); --card: var(--surface);
+  --fg: #f3eee7; --fg-muted: #b3a99d; --subtle: #958b80;
+  --line: rgba(255, 236, 214, 0.08); --line-strong: rgba(255, 236, 214, 0.15); --soft: rgba(255, 236, 214, 0.06);
+  --accent: var(--ember-400); --accent-hover: var(--ember-300); --accent-soft: rgba(240, 130, 87, 0.15); --accent-fg: #1d0e07;
+  --accent-grad: linear-gradient(135deg, var(--ember-300), var(--ember-400) 55%, var(--ember-500));
+  --success: #4cc27a; --warning: #eaa83a; --error: #f06a5f;
+  --focus: 0 0 0 3px rgba(240, 130, 87, 0.38);
   --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
-  --shadow: 0 0 0 1px var(--line);
-  --shadow-lg: 0 0 0 1px var(--line-strong), 0 16px 40px -8px rgba(0, 0, 0, 0.6);
+  --shadow: 0 0 0 1px var(--line), 0 6px 18px -6px rgba(0, 0, 0, 0.5);
+  --shadow-lg: 0 0 0 1px var(--line-strong), 0 28px 56px -12px rgba(0, 0, 0, 0.7);
+  --glass: color-mix(in srgb, var(--surface) 68%, transparent);
 }
 
 /* En-têtes de section : petites capitales grises */
@@ -432,4 +440,137 @@ h2.job-cmd { font-size: 1em; white-space: normal; overflow-wrap: anywhere; }
 @media (max-width: 640px) {
   .mouse-pad { height: 55vh; }
   .kbd-grid { grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); }
+}
+
+/* =========================================================================================
+   Habillage « Braise » des pages (tableau de bord, réglages, comptes, réseau, machines…).
+   Chargé après style.css : ces règles l'affinent sans renommer aucune classe utilisée par les .js.
+   ========================================================================================= */
+
+/* ---- Titres de page : grande police d'affichage ---- */
+.page-head { gap: var(--sp-3); margin-bottom: var(--sp-1); }
+.page-head h2 {
+  font-family: var(--font-display); font-size: var(--fs-2xl); font-weight: 600;
+  line-height: 1.1; letter-spacing: -0.02em; color: var(--fg);
+}
+.page-head .button, .page-head button { min-height: 44px; border-radius: var(--radius-pill); }
+
+/* ---- Cartes douces : grand rayon, ombre, pas de bordure dure ---- */
+.view:not([data-view="sessions"]) .card:not(.flat) {
+  border: 0; border-radius: var(--radius-lg); background: var(--card);
+  box-shadow: var(--shadow); padding: var(--sp-5);
+}
+.view:not([data-view="sessions"]) .card.flat.section,
+.view:not([data-view="sessions"]) .card.flat.status-line {
+  border: 0; border-radius: var(--radius-lg); background: var(--surface);
+  box-shadow: var(--shadow-sm); padding: var(--sp-4) var(--sp-5);
+}
+
+/* ---- Grands chiffres clés ---- */
+.big-number {
+  font-family: var(--font-display); font-size: var(--fs-2xl); font-weight: 600;
+  line-height: 1; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; color: var(--fg);
+}
+
+/* ---- Grilles de tableau de bord ---- */
+.accounts, .analysis { gap: var(--sp-4); }
+.analysis { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr)); }
+.account { border-radius: var(--radius-lg); }
+.account::before { width: 4px; border-radius: 0 var(--radius-pill) var(--radius-pill) 0; inset: var(--sp-4) auto var(--sp-4) 0; }
+.account.active { box-shadow: var(--shadow), 0 0 0 2px var(--account, var(--accent)); }
+.account-head strong { font-size: var(--fs-lg); }
+.gauge-track, .bar-track { height: 8px; background: var(--soft); box-shadow: none; }
+.gauge-fill, .bar-fill { background: var(--accent-grad); }
+.gauge-fill.warn, .bar-fill.hot { background: var(--warning); }
+.gauge-fill.danger { background: var(--error); }
+
+/* ---- Tuiles d'action (boutons de page, rangée de raccourcis) ---- */
+.page-head a.button, .job-actions button, .net-actions .net-btn {
+  min-height: 44px; border-radius: var(--radius-pill); padding-inline: var(--sp-4);
+}
+
+/* ---- Sélecteurs segmentés en pilules ---- */
+.seg, .theme-choice {
+  gap: 2px; padding: 3px; border-radius: var(--radius-pill); background: var(--soft);
+  width: max-content; max-width: 100%;
+}
+.seg button, .theme-choice button {
+  min-height: 40px; border: 0; border-radius: var(--radius-pill); background: transparent;
+  color: var(--fg-muted); box-shadow: none; padding-inline: var(--sp-4);
+  transition: background var(--dur) var(--ease), color var(--dur) var(--ease);
+}
+.seg button:hover, .theme-choice button:hover { color: var(--fg); }
+.seg button[aria-pressed="true"], .theme-choice button[aria-pressed="true"] {
+  background: var(--surface); color: var(--fg); border: 0; box-shadow: var(--shadow-sm);
+}
+.theme-choice { width: 100%; }
+
+/* ---- Réglages groupés façon iOS ---- */
+.settings-wrap { gap: var(--sp-6); }
+.card.flat.settings-group {
+  gap: 0; padding: 0; border: 0; border-radius: var(--radius-lg); background: var(--surface);
+  box-shadow: var(--shadow-sm); overflow: hidden;
+}
+.settings-group > h2 { margin: 0; padding: var(--sp-4) var(--sp-5) var(--sp-2); }
+.settings-group > :not(h2) { padding: var(--sp-3) var(--sp-5); min-height: 44px; }
+.settings-group > :not(h2) + :not(h2) { border-top: 1px solid var(--line); }
+.settings-group > :last-child { padding-bottom: var(--sp-4); }
+.settings-group .row { padding-block: var(--sp-2); }
+.settings-group .field input, .settings-group .field select, .settings-group .field textarea { border-radius: var(--radius); }
+
+/* ---- Pastilles et listes ---- */
+.pill, .chip, .net-pill, .net-state { border: 0; border-radius: var(--radius-pill); }
+.chip { background: var(--soft); }
+.machine-card, .job, .top-consumers .top-row, .git-commits .commit, .son-player { border-top-color: var(--line); }
+.machine-card { padding-block: var(--sp-3); }
+.task, .health-check { border-radius: var(--radius); }
+
+/* ---- Réseau, Jarvis, quota : surfaces douces ---- */
+.net-hero {
+  border: 0; box-shadow: var(--shadow); padding: var(--sp-6);
+  background: linear-gradient(160deg, var(--accent-soft), var(--surface) 60%);
+}
+.net-hero h1 { font-family: var(--font-display); font-size: var(--fs-2xl); letter-spacing: -0.02em; }
+.net-hero-ico { border-radius: var(--radius-lg); }
+.net-stat { border: 0; border-radius: var(--radius-lg); background: var(--surface); box-shadow: var(--shadow-sm); }
+.net-stat-ico { border: 0; background: var(--accent-soft); color: var(--accent); }
+.net-stat-value { font-family: var(--font-display); font-size: var(--fs-xl); }
+.net-card { border: 0; border-radius: var(--radius-lg); box-shadow: var(--shadow-sm); transition: box-shadow var(--dur) var(--ease), transform var(--dur) var(--ease); }
+.net-card:hover { box-shadow: var(--shadow); transform: translateY(-1px); }
+.net-avatar { border-radius: var(--radius); }
+.net-ping, .net-addr { border: 0; background: var(--soft); }
+.net-tabs { border: 0; border-radius: var(--radius-pill); background: var(--soft); }
+.net-tab { min-height: 40px; border-radius: var(--radius-pill); }
+.net-tab[aria-selected="true"] { box-shadow: var(--shadow-sm); }
+.jarvis-talk { background: var(--accent-grad); box-shadow: var(--shadow-lg); }
+.jarvis-line { border: 0; border-radius: var(--radius-lg); background: var(--soft); }
+.jarvis-line.jarvis { background: var(--accent-soft); }
+.quota-chart .qbar { fill: var(--accent); }
+.quota-alert { border-left-width: 4px; }
+.diff { border: 0; border-radius: var(--radius-lg); box-shadow: var(--shadow-sm); }
+
+/* ---- Focus visible ---- */
+.seg button:focus-visible, .theme-choice button:focus-visible, .net-tab:focus-visible {
+  outline: 2px solid var(--focus); outline-offset: 2px;
+}
+
+/* ---- Téléphone ---- */
+@media (max-width: 719px) {
+  .page-head h2 { font-size: var(--fs-xl); }
+  .big-number { font-size: var(--fs-xl); }
+  .view:not([data-view="sessions"]) .card:not(.flat) { padding: var(--sp-4); border-radius: var(--radius); }
+  .settings-group > h2 { padding-inline: var(--sp-4); }
+  .settings-group > :not(h2) { padding-inline: var(--sp-4); }
+  .seg { width: 100%; }
+  .seg button { flex: 1 0 auto; }
+  .net-hero { padding: var(--sp-5); }
+  .net-hero h1 { font-size: var(--fs-xl); }
+  .net-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* ---- Mouvement réduit ---- */
+@media (prefers-reduced-motion: reduce) {
+  .seg button, .theme-choice button, .net-card, .net-tab, .gauge-fill { transition: none; }
+  .net-card:hover { transform: none; }
+  .skeleton { animation: none; }
 }
