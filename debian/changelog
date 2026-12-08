@@ -1,3 +1,11 @@
+ccs (2.0.0) noble; urgency=medium
+
+  * Web : refonte radicale « Braise » : barre latérale repliable, barre flottante
+    sur téléphone avec feuille « Plus », palette de commandes (Ctrl K).
+  * Web : chat, sessions, pages et visionneuse redessinés (panneaux flottants, pilules).
+
+ -- Charles GAMLIGO <gamligocharles3@gmail.com>  Mon, 14 Dec 2026 12:00:00 +0100
+
 ccs (1.42.0) noble; urgency=medium
 
   * Web : refonte complète du design (zinc et indigo, bordures fines, Inter, jetons).
