@@ -1053,3 +1053,4 @@ Réglages ; les réponses de Claude affichent images, sons, vidéos et composant
 - [x] Phase 78 — Lien de partage en lecture seule (1.38.0)
 - [x] Phase 79 — Relance d'un chat bloqué (1.38.0)
 - [x] Phase 80 — Voix ElevenLabs à la demande (1.39.0)
+- [x] Phase 81 — Pièces jointes : documents dans le chat (1.40.0)

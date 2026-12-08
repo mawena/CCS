@@ -5,6 +5,13 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnage
 
 ## [Non publié]
 
+## [1.40.0] — 2026-12-11
+
+### Ajouté
+
+- **Pièces jointes : documents** (web, Android, iPhone) : on peut joindre au chat un PDF, un document Word, un tableur ou tout autre fichier (200 Mo au plus chacun), en plus des images. Le fichier est envoyé sur le serveur, dans `~/.cache/ccs/pieces-jointes/` (vidé après 30 jours), et son chemin est ajouté au message pour que Claude le lise.
+- Pont : méthode `files.attach_dir` (dossier neuf pour un envoi de pièces jointes).
+
 ## [1.39.0] — 2026-12-10
 
 ### Ajouté
