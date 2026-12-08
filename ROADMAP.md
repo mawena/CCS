@@ -12,6 +12,6 @@ version : `CHANGELOG.md` ; conceptions et plans : `docs/superpowers/`. Phases te
 ## Phase 80 — Voix ElevenLabs à la demande (en cours)
 
 - [x] Pont : `voice.status` et `voice.speak` (`eleven_flash_v2_5`, clé sur le serveur, cache des MP3, refus sous 5 000 crédits), tests sans réseau
-- [ ] Android : réglage « Voix ElevenLabs », lecture sur « Lire » seulement, repli sur la voix d'Android (hors ligne, sans clé, quota bas), tests
+- [x] Android : réglage « Voix ElevenLabs », lecture sur « Lire » seulement, repli sur la voix d'Android (hors ligne, sans clé, quota bas), tests
 - [x] README, `docs/interfaces.md`
 - [ ] Release 1.39.0 (deb, APT, APK, IPA, GitHub) et installation partout

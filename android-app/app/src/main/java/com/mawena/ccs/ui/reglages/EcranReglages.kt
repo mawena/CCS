@@ -357,10 +357,11 @@ private fun GroupeNotifications(modele: ModeleAppli, r: JsonObject?) {
     }
 }
 
-/** Vocal (propre à ce téléphone) : lecture automatique des réponses de Claude. */
+/** Vocal (propre à ce téléphone) : lecture automatique des réponses de Claude, voix ElevenLabs du bouton « Lire ». */
 @Composable
 private fun GroupeVocal(modele: ModeleAppli) {
     val actif by modele.lireReponses.collectAsStateWithLifecycle()
+    val elevenLabs by modele.voixElevenLabs.collectAsStateWithLifecycle()
     Groupe(
         "Vocal",
         "Propre à ce téléphone. Micro de la saisie : dictée par la reconnaissance vocale du téléphone (le texte " +
@@ -373,6 +374,14 @@ private fun GroupeVocal(modele: ModeleAppli) {
         Text(
             "Chaque réponse terminée du chat affiché est lue, avec la voix française du téléphone (réglages " +
                 "d'Android, Synthèse vocale).",
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Row(Modifier.fillMaxWidth().clickable { modele.changerVoixElevenLabs(!elevenLabs) }, verticalAlignment = Alignment.CenterVertically) {
+            Text("Voix ElevenLabs (serveur)", Modifier.weight(1f))
+            Switch(elevenLabs, { modele.changerVoixElevenLabs(it) })
+        }
+        Text(
+            "Pour le bouton Lire ; voix d'Android si le quota du mois est bas ou hors ligne.",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }

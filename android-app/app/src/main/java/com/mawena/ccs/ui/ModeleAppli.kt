@@ -81,6 +81,15 @@ class ModeleAppli(appli: Application) : AndroidViewModel(appli) {
         _lireReponses.value = actif
     }
 
+    private val _voixElevenLabs = MutableStateFlow(depot.reglages.voixElevenLabs)
+    /** Réglage « Voix ElevenLabs (serveur) » du bouton « Lire » (propre à ce téléphone). */
+    val voixElevenLabs: StateFlow<Boolean> = _voixElevenLabs.asStateFlow()
+
+    fun changerVoixElevenLabs(actif: Boolean) {
+        depot.reglages.voixElevenLabs = actif
+        _voixElevenLabs.value = actif
+    }
+
     /** Machine pilotée (vide : ce serveur) ; tout l'appli la suit, notifications comprises. */
     val machine: StateFlow<String> = depot.client.machine
 

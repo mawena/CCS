@@ -32,6 +32,14 @@ class PrefsAppli(private val prefs: Preferences) {
         get() = prefs.lire(LIRE) == "1"
         set(v) = prefs.ecrire(LIRE, if (v) "1" else null)
 
+    /**
+     * Bouton « Lire » d'une réponse : voix ElevenLabs synthétisée par le serveur (voix d'Android si le
+     * quota du mois est bas ou hors ligne). La lecture automatique garde la voix d'Android. Désactivé par défaut.
+     */
+    var voixElevenLabs: Boolean
+        get() = prefs.lire(ELEVENLABS) == "1"
+        set(v) = prefs.ecrire(ELEVENLABS, if (v) "1" else null)
+
     /** La permission des notifications (Android 13+) a déjà été demandée une fois. */
     var permissionDemandee: Boolean
         get() = prefs.lire(PERMISSION) == "1"
@@ -49,6 +57,7 @@ class PrefsAppli(private val prefs: Preferences) {
         private const val PERMISSION = "notifications-demandees"
         private const val TERMINAL = "terminal-taille"
         private const val LIRE = "lire-reponses"
+        private const val ELEVENLABS = "voix-elevenlabs"
         const val MIN_TERMINAL = 8
         const val MAX_TERMINAL = 24
         const val NORMAL_TERMINAL = 12
