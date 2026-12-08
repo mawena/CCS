@@ -8,6 +8,10 @@ import { QuotaBadge } from "./quota-badge.js";
 import { RootWatch } from "./root.js";
 import { VIEWS } from "./views.js";
 import { svgIcon } from "./icons.js";
+import { installPalette, openPalette } from "./palette.js";
+
+// Onglets toujours visibles dans la barre flottante du téléphone ; les autres passent sous « Plus ».
+const PRIMARY = new Set(["accueil", "sessions", "fichiers", "reseau"]);
 
 const state = { api: null, user: null, cleanup: null, view: null, route: null, title: "CCS", waiting: 0, root: null };
 
@@ -35,10 +39,11 @@ function render() {
   const { name, sub } = route();
   if (name === state.view && state.route) { state.route(sub); return; }
   const tab = VIEWS[name].parent || name;
-  for (const a of document.querySelectorAll("#nav a")) {
+  for (const a of document.querySelectorAll("#nav a[data-view]")) {
     a.classList.toggle("active", a.dataset.view === tab);
     if (a.dataset.view === tab) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
   }
+  document.querySelector("#nav .nav-more")?.classList.toggle("active", !PRIMARY.has(tab));
   if (state.cleanup) { try { state.cleanup(); } catch (e) { console.error(e); } }
   const view = clear(document.getElementById("view"));
   view.dataset.view = name;
@@ -120,13 +125,44 @@ function switchMachine(id, name) {
   soonRefreshWaiting();
 }
 
+function navLink(name, v) {
+  return el("a", { href: `#/${name}`, dataset: { view: name }, class: PRIMARY.has(name) ? "" : "nav-secondary", title: v.title },
+    el("span", { class: "nav-icon", "aria-hidden": "true" }, svgIcon(v.icon, { size: 20 })), el("span", { class: "nav-label" }, v.title));
+}
+
 function buildNav() {
   const nav = clear(document.getElementById("nav"));
-  for (const [name, v] of Object.entries(VIEWS)) {
-    if (v.hidden) continue;
-    nav.append(el("a", { href: `#/${name}`, dataset: { view: name } },
-      el("span", { class: "nav-icon", "aria-hidden": "true" }, svgIcon(v.icon, { size: 22 })), el("span", { class: "nav-label" }, v.title)));
-  }
+  for (const [name, v] of Object.entries(VIEWS)) if (!v.hidden) nav.append(navLink(name, v));
+  // téléphone seulement : les pages secondaires, la machine et la déconnexion dans une feuille
+  nav.append(el("button", { type: "button", class: "nav-more", "aria-haspopup": "dialog", onclick: moreSheet },
+    el("span", { class: "nav-icon", "aria-hidden": "true" }, svgIcon("ellipsis", { size: 20 })), el("span", { class: "nav-label" }, "Plus")));
+}
+
+function moreSheet() {
+  const dlg = el("dialog", { class: "sheet more-sheet", "aria-label": "Plus" });
+  const go = (fn) => () => { dlg.close(); fn(); };
+  const item = (icon, label, fn, extra = "") => el("button", { type: "button", class: `more-item ${extra}`, onclick: go(fn) },
+    el("span", { class: "more-ico" }, svgIcon(icon, { size: 22 })), el("span", {}, label));
+  const tiles = Object.entries(VIEWS).filter(([n, v]) => !v.hidden && !PRIMARY.has(n))
+    .map(([n, v]) => item(v.icon, v.title, () => { location.hash = `#/${n}`; }, route().name === n ? "current" : ""));
+  const machine = document.getElementById("machine");
+  if (!machine.hidden) tiles.push(item(state.api?.machine ? "monitor" : "cloud", machineName(state.api), () => machine.click()));
+  tiles.push(item("search", "Rechercher", () => openPalette(state.api)));
+  tiles.push(item("log-out", "Déconnexion", () => document.getElementById("logout").click(), "danger"));
+  dlg.append(el("div", { class: "sheet-grip", "aria-hidden": "true" }), el("div", { class: "more-grid" }, ...tiles));
+  dlg.addEventListener("click", (e) => { if (e.target === dlg) dlg.close(); });
+  dlg.addEventListener("close", () => dlg.remove());
+  document.body.append(dlg);
+  dlg.showModal();
+}
+
+// Barre latérale repliable (ordinateur) : l'état reste d'une visite à l'autre.
+function setCollapsed(on) {
+  document.body.classList.toggle("side-collapsed", on);
+  const b = document.getElementById("side-toggle");
+  b.setAttribute("aria-expanded", String(!on));
+  b.title = on ? "Déplier le menu" : "Réduire le menu";
+  try { localStorage.setItem("ccs.side", on ? "repli" : ""); } catch { /* navigation privée */ }
 }
 
 function stopRoot() {
@@ -218,6 +254,16 @@ document.getElementById("logout").addEventListener("click", async () => {
   location.hash = "";
   showLogin(start);
 });
+
+document.getElementById("side-toggle").append(svgIcon("panel-left", { size: 18 }));
+document.querySelector(".palette-btn-ico").append(svgIcon("search", { size: 16 }));
+document.getElementById("logout").prepend(svgIcon("log-out", { size: 18 }));
+document.getElementById("side-toggle").addEventListener("click", () => setCollapsed(!document.body.classList.contains("side-collapsed")));
+document.getElementById("palette-open").addEventListener("click", () => openPalette(state.api));
+document.getElementById("brand-search")?.addEventListener("click", () => openPalette(state.api));
+try { if (localStorage.getItem("ccs.side") === "repli") setCollapsed(true); } catch { /* navigation privée */ }
+if (/Mac|iPhone|iPad/.test(navigator.platform)) document.querySelector(".palette-btn kbd").textContent = "⌘ K";
+installPalette(() => state.api);
 
 installContextMenus();
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
