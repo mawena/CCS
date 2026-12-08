@@ -991,6 +991,15 @@ echo charles | sudo tee /etc/ccs/admins
 Le droit est vérifié par `ccs-auth` (root) à chaque connexion ; chaque bascule est écrite dans
 le journal (`journalctl -u ccs-auth -u ccs-web | grep super-admin`).
 
+### Isolement des comptes
+
+Seuls les super-administrateurs voient les données des autres comptes. Le pont de tout autre
+compte tourne dans `ccs-bridge-isole@<compte>` : depuis le chat, Claude n'y voit que les
+processus de ce compte (`ProtectProc=invisible`), un `/tmp` à lui (`PrivateTmp`), un `/home`
+vide sauf son propre dossier (`ProtectHome=tmpfs`), et ni `/var/www`, `/srv`, `/var/backups`,
+`/etc/ccs` ni `/var/lib/ccs`. `ccs-auth` choisit le service d'après `/etc/ccs/admins` au
+démarrage du pont ; les deux services sont en conflit, un seul tourne par compte.
+
 ### Mode Portier (connexion unique)
 
 Derrière [Portier](https://portier.mawena.cloud) (connexion unique et double facteur pour les

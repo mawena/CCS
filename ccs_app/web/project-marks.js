@@ -2,6 +2,7 @@
 // donc les mêmes sur tous les appareils ; la liste « projects.list » les rend dans `marks`.
 
 import { choiceSheet, el, promptSheet, toast } from "./dom.js";
+import { svgIcon } from "./icons.js";
 
 export const COLORS = { rouge: "#e5484d", orange: "#f76b15", jaune: "#e2a336", vert: "#30a46c", bleu: "#3e63dd", violet: "#8e4ec6", gris: "#8b8d98" };
 export const LABEL_MAX = 24;
@@ -13,11 +14,12 @@ export function sortPinned(projects, marks = {}) {
   return pinned.concat(projects.filter((p) => !pin(p)));
 }
 
-// Petits signes devant le nom : 📌, pastille de couleur, étiquette.
+// Petits signes devant le nom : punaise (icône pin), pastille de couleur, étiquette.
 export function markSigns(mark) {
   if (!mark) return [];
   const out = [];
-  if (mark.pinned) out.push(el("span", { class: "project-pin", title: "Épinglé", "aria-label": "Épinglé" }, "📌"));
+  if (mark.pinned) out.push(el("span", { class: "project-pin", title: "Épinglé", "aria-label": "Épinglé" },
+    svgIcon("pin", { size: 14 })));
   if (COLORS[mark.color]) out.push(el("span", { class: `project-dot dot-${mark.color}`, title: mark.color, "aria-label": `Couleur ${mark.color}` }));
   if (mark.label) out.push(el("span", { class: "project-label" }, mark.label));
   return out;

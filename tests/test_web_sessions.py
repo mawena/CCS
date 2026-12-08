@@ -125,7 +125,7 @@ class SessionsWebTest(unittest.TestCase):
     def run_js(self, code):
         """Exécute `code` (module) à côté d'une copie des modules, déclarée « module » pour node."""
         with tempfile.TemporaryDirectory() as tmp:
-            for name in ("terminal.js", "dom.js", "sessions-order.js", "sessions-tree.js"):
+            for name in ("terminal.js", "dom.js", "icons.js", "sessions-order.js", "sessions-tree.js"):
                 shutil.copy(WEB / name, Path(tmp) / name)
             (Path(tmp) / "package.json").write_text('{"type": "module"}')
             r = subprocess.run([NODE, "--input-type=module", "-e", code], capture_output=True, text=True,

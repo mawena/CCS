@@ -2,8 +2,10 @@
 // sous-agents), autorisations et questions de Claude, liste de tâches épinglée, barre modèle /
 // effort / droits, saisie avec images. Les événements arrivent numérotés : après une coupure, le
 // chat redemande ce qu'il a manqué (`chat.attach` depuis son dernier numéro).
+import { svgIcon } from "./icons.js";
 import { choiceSheet, clear, contextMenu, copyText, defaultMenuItems, el, resizable, setHtml, toast } from "./dom.js";
-import { ChangesPanel } from "./chat-changes.js";
+import { ChangesPanel, rewindTo } from "./chat-changes.js";
+import { InputHistory, onFirstLine, onLastLine, openShortcuts } from "./chat-history.js";
 import { Completer } from "./chat-complete.js";
 import { progressView } from "./progress.js";
 import { contextAlert, contextLevel, fmtTokens, usageSummary } from "./chat-context.js";
@@ -76,6 +78,10 @@ function readImage(file) {
 }
 
 const MIC_ICON = [["rect", { x: 9, y: 2, width: 6, height: 12, rx: 3 }], ["path", { d: "M19 10v1a7 7 0 0 1-14 0v-1" }], ["path", { d: "M12 18v4" }]];
+const EDIT_ICON = [["path", { d: "M12 20h9" }], ["path", { d: "M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z" }]];
+const REWIND_ICON = [["path", { d: "M3 12a9 9 0 1 0 3-6.7L3 8" }], ["path", { d: "M3 3v5h5" }]];
+// Chat qui a eu le focus en dernier : « / » et Ctrl+Échap hors saisie vont à sa saisie (vue partagée).
+let activeChat = null;
 const SPEAK_ICON = [["path", { d: "M11 5 6 9H2v6h4l5 4z" }], ["path", { d: "M15.5 8.5a5 5 0 0 1 0 7" }], ["path", { d: "M19 5a10 10 0 0 1 0 14" }]];
 const DOWN_ICON = [["path", { d: "M12 5v14" }], ["path", { d: "m6 13 6 6 6-6" }]];
 
@@ -111,11 +117,17 @@ export class ChatView {
     this.draftKey = `ccs-draft:${cwd}|${chatId}`;      // identifiant du chat : unique d'un démarrage du pont à l'autre
     this.quote = null;           // message cité par la prochaine réponse : { author, text }
     this.quoteKey = `ccs-quote:${cwd}|${chatId}`;
-    this.msgActions = [{ key: "reply", label: "Répondre", icon: REPLY_ICON, run: (msg) => this.replyTo(msg) },
-      { key: "tag", label: "Étiqueter", icon: TAG_ICON, run: (msg) => this.tagMessage(msg) }];
+    const reply = { key: "reply", label: "Répondre", icon: REPLY_ICON, run: (msg) => this.replyTo(msg) };
+    const copy = { key: "copy", label: "Copier", icon: COPY_ICON, run: (msg) => this.copyMessage(msg) };
+    const tag = { key: "tag", label: "Étiqueter", icon: TAG_ICON, run: (msg) => this.tagMessage(msg) };
+    // Messages de l'utilisateur, comme l'extension VS Code : modifier (le texte revient dans la
+    // saisie) et revenir à l'état des fichiers d'avant ce message (caché tant qu'il n'a pas d'uuid).
+    this.msgActions = [reply, copy,
+      { key: "edit", label: "Modifier", icon: EDIT_ICON, run: (msg) => this.editMessage(msg) },
+      { key: "rewind", label: "Revenir avant", icon: REWIND_ICON, run: (msg) => this.rewindBefore(msg) }, tag];
     // Réponses de Claude : « Lire » en plus (synthèse vocale du système), si le navigateur la connaît.
-    this.replyActions = canSpeak() ? [...this.msgActions, { key: "speak", label: "Lire", icon: SPEAK_ICON, run: (msg) => this.readAloud(msg) }]
-      : this.msgActions;
+    this.replyActions = [reply, copy, tag,
+      ...(canSpeak() ? [{ key: "speak", label: "Lire", icon: SPEAK_ICON, run: (msg) => this.readAloud(msg) }] : [])];
     this.wasBusy = false;        // un tour de Claude est en cours : sa dernière réponse sera lue à la fin
     this.lastReply = null;
     this.tagMap = {};            // identifiant d'un message → { tags, role, excerpt, ts } (conversation en cours)
@@ -146,8 +158,11 @@ export class ChatView {
     this.thread.addEventListener("contextmenu", (e) => this.msgMenu(e));
     this.working = el("div", { class: "working", hidden: true, role: "status" }, el("span", { class: "spinner" }), el("span", {}, "Claude travaille…"));
     this.todos = el("div", { class: "todos", hidden: true });
-    this.input = el("textarea", { rows: 1, placeholder: "Écris à Claude…", "aria-label": "Message", enterkeyhint: "send",
-      autocapitalize: "sentences", autocomplete: "off" });
+    // grand écran : rappel de l'historique (Flèche haut) dans le texte d'attente ; pas au téléphone
+    this.input = el("textarea", { rows: 1, "aria-label": "Message", enterkeyhint: "send", autocapitalize: "sentences", autocomplete: "off",
+      placeholder: matchMedia("(max-width: 719px)").matches ? "Écris à Claude…" : "Écris à Claude… (↑ messages précédents)" });
+    // Flèche haut / bas : messages de l'utilisateur dans ce fil (historique repris compris)
+    this.recallHist = new InputHistory(() => [...this.thread.querySelectorAll(".msg.user")].map((m) => sourceText(m.raw || "")));
     this.thumbs = el("div", { class: "thumbs" });
     this.quoteBar = el("div", { class: "quote-bar", hidden: true });
     this.fileInput = el("input", { type: "file", multiple: true, hidden: true });
@@ -167,19 +182,21 @@ export class ChatView {
       el("strong", {}, "Options"), this.summary);
 
     const send = el("button", { class: "primary send", type: "submit", "aria-label": "Envoyer" },
-      el("span", { class: "send-icon", "aria-hidden": "true" }, "➤"), el("span", { class: "send-label" }, "Envoyer"));
+      el("span", { class: "send-icon", "aria-hidden": "true" }, svgIcon("send", { size: 18 })), el("span", { class: "send-label" }, "Envoyer"));
     const attach = el("button", { class: "flat icon", type: "button", "aria-label": "Joindre un fichier", title: "Joindre une image ou un document",
-      onclick: () => this.fileInput.click() }, "📎");
+      onclick: () => this.fileInput.click() }, svgIcon("paperclip", { size: 20 }));
     const saved = el("button", { class: "flat icon", type: "button", "aria-label": "Messages enregistrés", title: "Messages enregistrés",
       onclick: () => openSavedSheet({ api: this.api, cwd: this.cwd, currentText: () => this.input.value,
-        onInsert: (t) => this.insert(t) }) }, "★");
+        onInsert: (t) => this.insert(t) }) }, svgIcon("star", { size: 20 }));
     this.micBtn = canDictate() ? el("button", { class: "flat icon mic", type: "button", "aria-label": "Dicter", title: "Dicter",
       "aria-pressed": "false", onclick: () => this.toggleDictation() }, icon(MIC_ICON)) : null;
     this.form = el("form", { class: "composer" },
       this.working, this.todos, this.thumbs, this.quoteBar,
       el("div", { class: "composer-row" }, attach, saved, this.input, this.micBtn, send, this.fileInput),
       this.bar,
-      el("div", { class: "composer-foot" }, this.optBtn, this.fallbackBadge, this.context, this.stopBtn));
+      el("div", { class: "composer-foot" }, this.optBtn, this.fallbackBadge, this.context, this.stopBtn,
+        el("button", { type: "button", class: "flat keys-help", "aria-label": "Raccourcis clavier", title: "Raccourcis clavier",
+          onclick: () => openShortcuts() }, "?")));
     this.form.addEventListener("submit", (e) => { e.preventDefault(); this.send(); });
     this.completer = new Completer({ input: this.input, host: this.form, onChange: () => this.edited(),
       sources: { commands: async () => (await this.workInfo()).commands, files: async () => (await this.fileIndex()).list } });
@@ -228,6 +245,10 @@ export class ChatView {
     this.node.addEventListener("keydown", (e) => {
       if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "f") { e.preventDefault(); this.findbar.show(); }
     });
+    this.node.addEventListener("focusin", () => { activeChat = this; });
+    const globalKey = (e) => this.globalKey(e);
+    document.addEventListener("keydown", globalKey);
+    this.offs.push(() => { document.removeEventListener("keydown", globalKey); if (activeChat === this) activeChat = null; });
     const outside = (e) => { if (!this.menu.hidden && !this.menu.contains(e.target) && !e.target.closest?.(".chat-actions")) this.menu.hidden = true; };
     document.addEventListener("click", outside);
     this.offs.push(() => document.removeEventListener("click", outside));
@@ -267,8 +288,56 @@ export class ChatView {
       toast(`Droits : ${this.rights.selectedOptions[0].textContent}`);
       return;
     }
+    if ((e.key === "ArrowUp" || e.key === "ArrowDown") && this.recall(e)) return;
     if (e.key === "Escape" && this.quote) { e.preventDefault(); this.clearQuote(); return; }
     if (e.key === "Escape" && !this.input.value && !this.stopBtn.hidden) this.call("chat.interrupt");
+  }
+
+  // Flèche haut sur la première ligne (ou bas sur la dernière), sans sélection ni touche de
+  // modification : message précédent (ou suivant) de l'historique. Rend vrai si la touche est prise.
+  recall(e) {
+    if (e.shiftKey || e.ctrlKey || e.altKey || e.metaKey) return false;
+    const { value } = this.input;
+    const start = this.input.selectionStart ?? value.length;
+    const end = this.input.selectionEnd ?? start;
+    if (start !== end) return false;
+    const up = e.key === "ArrowUp";
+    if (up ? !(onFirstLine(value, start) || !value) : !onLastLine(value, start)) return false;
+    const text = up ? this.recallHist.up(value) : this.recallHist.down();
+    if (text === null) return false;
+    e.preventDefault();
+    this.input.value = text;
+    this.input.setSelectionRange?.(text.length, text.length);
+    this.grow();
+    this.saveDraft();
+    return true;
+  }
+
+  // Raccourcis hors de la saisie : Ctrl/Cmd+Échap ou « / » (hors champ de texte) vont à la saisie,
+  // Ctrl/Cmd+/ ouvre l'aide. Seul le chat visible (le dernier utilisé en vue partagée) répond.
+  globalKey(e) {
+    if (e.defaultPrevented || !this.visible() || (activeChat && activeChat !== this && activeChat.visible())) return;
+    if (document.querySelector?.("dialog[open]")) return;
+    const mod = e.ctrlKey || e.metaKey;
+    if (mod && !e.shiftKey && !e.altKey && e.key === "/") { e.preventDefault(); openShortcuts(); return; }
+    if (mod && !e.shiftKey && !e.altKey && e.key === "Escape") { e.preventDefault(); this.focusInput(); return; }
+    if (e.key !== "/" || mod || e.altKey) return;
+    const t = e.target;
+    if (t?.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(t?.tagName)) return;
+    e.preventDefault();
+    this.focusInput();
+  }
+
+  visible() {
+    if (!this.node.isConnected) return false;
+    for (let n = this.node; n && n.nodeType === 1; n = n.parentNode) if (n.hidden) return false;
+    return true;
+  }
+
+  focusInput() {
+    const end = this.input.value.length;
+    this.input.focus();
+    this.input.setSelectionRange?.(end, end);
   }
 
   edited() {
@@ -344,6 +413,34 @@ export class ChatView {
     ]);
   }
 
+  // Copier le texte du message (sans la citation, pour un message de l'utilisateur).
+  copyMessage(msg) {
+    msg.classList.remove("picked");
+    copyText(msg.author === ME ? sourceText(msg.raw) : msg.raw);
+  }
+
+  // Le texte du message revient dans la saisie, pour le reprendre ; un brouillon différent reste
+  // récupérable par « Annuler ».
+  editMessage(msg) {
+    msg.classList.remove("picked");
+    const text = sourceText(msg.raw || "");
+    const before = this.input.value;
+    this.recallHist.reset();
+    this.input.value = text;
+    this.edited();
+    this.focusInput();
+    if (before.trim() && before !== text) {
+      toast("Brouillon remplacé.", { action: { label: "Annuler", run: () => { this.input.value = before; this.edited(); this.focusInput(); } } });
+    }
+  }
+
+  // Fichiers remis comme avant ce message (points de retour du pont, comme le volet Changements).
+  async rewindBefore(msg) {
+    msg.classList.remove("picked");
+    if (!msg.msgId) return;
+    if (await rewindTo(this.api, this.chatId, this.cwd, msg.msgId)) this.filesP = null;
+  }
+
   replyTo(msg) {
     const q = quoteOf(msg);
     if (!q) return;
@@ -358,7 +455,7 @@ export class ChatView {
       el("div", { class: "quote-bar-text", dataset: { author: quote.author === CLAUDE ? "Réponse à Claude" : "Réponse à ton message" } },
         oneLine(quote.text, 200)),
       el("button", { type: "button", class: "flat icon", "aria-label": "Annuler la citation", title: "Annuler la citation",
-        onclick: () => { this.clearQuote(); this.input.focus(); } }, "×"));
+        onclick: () => { this.clearQuote(); this.input.focus(); } }, svgIcon("x", { size: 16 })));
     this.quoteBar.hidden = false;
     if (save) this.saveQuote();
   }
@@ -546,6 +643,7 @@ export class ChatView {
       if (choice !== "send") return;
       this.cacheExpired = null;
     }
+    this.recallHist.reset();                      // l'envoi remet le parcours de l'historique à zéro
     this.dropDictation?.();                    // ce qui arriverait encore de la dictée n'écrase pas l'envoi
     if (autoRead()) unlockSpeech();              // geste de l'utilisateur : la réponse pourra être lue
     this.sending = true;
@@ -747,7 +845,7 @@ export class ChatView {
       this.drawerTitle = el("strong", { class: "grow" }, "");
       this.drawerBody = el("div", { class: "drawer-body" });
       this.drawer.append(el("div", { class: "drawer-head" }, this.drawerTitle,
-        el("button", { type: "button", class: "small flat", "aria-label": "Fermer", onclick: () => { this.drawer.hidden = true; } }, "×")),
+        el("button", { type: "button", class: "small flat", "aria-label": "Fermer", onclick: () => { this.drawer.hidden = true; } }, svgIcon("x", { size: 18 }))),
         this.drawerBody);
     }
     this.drawer.dataset.kind = kind;

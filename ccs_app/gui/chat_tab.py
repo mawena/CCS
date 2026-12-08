@@ -232,6 +232,9 @@ class ChatTab(Gtk.Box):
             messages, pics = result
             if messages and not self._closed:
                 self.messages.load_history(messages, pics)
+                # Haut / Bas dans la saisie : les messages déjà envoyés de cette conversation
+                self.composer.set_history([chat_quote.source_text(m.text or "") for m in messages
+                                           if m.role == preview.USER])
             if then is not None and not self._closed:
                 then()
         in_thread(read, show)

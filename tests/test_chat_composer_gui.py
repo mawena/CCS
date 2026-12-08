@@ -74,10 +74,6 @@ class SavedInComposerTest(unittest.TestCase):
         self.assertEqual(self.c.saved_buttons, {})
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 @unittest.skipUnless(GTK, "affichage graphique requis (CCS_GUI_TESTS=1 sous xvfb-run)")
 class QuoteInComposerTest(unittest.TestCase):
     """Message cité au-dessus de la saisie (« Répondre » sur un message du fil)."""
@@ -134,3 +130,125 @@ class QuoteInComposerTest(unittest.TestCase):
         self.assertTrue(self.c.quote_bar.get_visible())
         self.c.clear()
         self.assertIsNone(self.c.quote)
+
+
+class InputHistoryTest(unittest.TestCase):
+    """Logique pure de Haut / Bas (sans affichage)."""
+
+    def setUp(self):
+        from ccs_app.gui.chat_composer import InputHistory
+        self.h = InputHistory()
+
+    def test_walk_back_and_return_to_draft(self):
+        for t in ("un", "deux", "trois"):
+            self.h.add(t)
+        self.assertEqual(self.h.older("brouillon"), "trois")
+        self.assertEqual(self.h.older("trois modifié"), "deux")
+        self.assertEqual(self.h.older("deux"), "un")
+        self.assertIsNone(self.h.older("un"))                 # rien de plus ancien
+        self.assertEqual(self.h.newer(), "deux")
+        self.assertEqual(self.h.newer(), "trois")
+        self.assertEqual(self.h.newer(), "brouillon")          # brouillon intact
+        self.assertIsNone(self.h.newer())                     # hors parcours
+        self.assertEqual(self.h.entries, ["un", "deux", "trois"])
+
+    def test_no_empty_nor_consecutive_duplicates(self):
+        for t in ("a", "a", "  ", "", "b", "a"):
+            self.h.add(t)
+        self.assertEqual(self.h.entries, ["a", "b", "a"])
+
+    def test_empty_history(self):
+        self.assertIsNone(self.h.older("x"))
+        self.assertIsNone(self.h.newer())
+
+    def test_seed_goes_before_sent_messages_once(self):
+        self.h.add("nouveau")
+        self.h.seed(["vieux", "", "vieux", " moyen ", "nouveau"])
+        self.assertEqual(self.h.entries, ["vieux", "moyen", "nouveau"])
+        self.h.seed(["autre"])                                 # relecture du journal : ignorée
+        self.assertEqual(self.h.entries, ["vieux", "moyen", "nouveau"])
+
+    def test_send_resets_walk(self):
+        self.h.add("a")
+        self.h.add("b")
+        self.h.older("")
+        self.h.add("c")
+        self.assertIsNone(self.h.pos)
+        self.assertEqual(self.h.older(""), "c")
+
+
+@unittest.skipUnless(GTK, "affichage graphique requis (CCS_GUI_TESTS=1 sous xvfb-run)")
+class HistoryKeysTest(unittest.TestCase):
+    """Haut / Bas dans la zone de saisie."""
+
+    def setUp(self):
+        self.c = Composer()
+        self.win = Gtk.Window()
+        self.win.set_child(self.c)
+        self.win.present()
+        self.addCleanup(self.win.destroy)
+        self.c.set_history(["ancien"])
+        for t in ("premier", "second"):
+            self.c.set_text(t)
+            self.c.submit()
+
+    def key(self, name, state=0):
+        from gi.repository import Gdk
+        return self.c._on_key(None, getattr(Gdk, "KEY_" + name), 0, state)
+
+    def cursor_offset(self):
+        return self.c.buffer.get_iter_at_mark(self.c.buffer.get_insert()).get_offset()
+
+    def test_up_down_walk_and_restore_draft(self):
+        self.c.set_text("brouillon")
+        self.assertTrue(self.key("Up"))
+        self.assertEqual(self.c.text, "second")
+        self.assertEqual(self.cursor_offset(), len("second"))     # curseur en fin de texte
+        self.assertTrue(self.key("Up"))
+        self.assertTrue(self.key("Up"))
+        self.assertEqual(self.c.text, "ancien")
+        self.assertFalse(self.key("Up"))                          # plus rien : touche normale
+        self.assertTrue(self.key("Down"))
+        self.assertTrue(self.key("Down"))
+        self.assertTrue(self.key("Down"))
+        self.assertEqual(self.c.text, "brouillon")
+        self.assertFalse(self.key("Down"))
+
+    def test_only_on_first_or_last_line(self):
+        self.c.set_text("ligne 1\nligne 2")
+        self.c.buffer.place_cursor(self.c.buffer.get_end_iter())
+        spin()
+        self.assertFalse(self.key("Up"))                          # curseur sur la 2e ligne
+        self.c.buffer.place_cursor(self.c.buffer.get_start_iter())
+        self.assertFalse(self.key("Down"))                        # curseur sur la 1re ligne
+        self.assertTrue(self.key("Up"))
+        self.assertEqual(self.c.text, "second")
+
+    def test_not_with_selection_or_modifier(self):
+        from gi.repository import Gdk
+        self.c.set_text("abc")
+        self.c.buffer.select_range(self.c.buffer.get_start_iter(), self.c.buffer.get_end_iter())
+        self.assertFalse(self.key("Up"))
+        self.c.buffer.place_cursor(self.c.buffer.get_end_iter())
+        self.assertFalse(self.key("Up", Gdk.ModifierType.SHIFT_MASK))
+        self.assertFalse(self.key("Up", Gdk.ModifierType.CONTROL_MASK))
+        self.assertEqual(self.c.text, "abc")
+
+    def test_completion_list_keeps_priority(self):
+        self.c.set_commands([("help", "aide"), ("hello", "salut")])
+        self.c.set_text("/h")
+        spin()
+        self.assertTrue(self.c.popover_visible())
+        self.assertTrue(self.key("Up"))
+        self.assertEqual(self.c.text, "/h")                       # la liste a bougé, pas le texte
+
+    def test_editing_recalled_message_keeps_history(self):
+        self.key("Up")
+        self.c.set_text("second modifié")
+        self.c.submit()
+        self.assertEqual(self.c.history.entries, ["ancien", "premier", "second", "second modifié"])
+        self.assertIsNone(self.c.history.pos)
+
+
+if __name__ == "__main__":
+    unittest.main()

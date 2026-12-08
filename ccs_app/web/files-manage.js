@@ -2,6 +2,7 @@
 // couper et coller.
 // Les transferts passent par le pont, morceau par morceau (une ligne RPC est bornée).
 import { confirmSheet, el, toast } from "./dom.js";
+import { svgIcon } from "./icons.js";
 
 export const CHUNK = 1024 * 1024;                 // octets par morceau, comme côté pont
 export const MAX_TRANSFER = 200 * 1024 * 1024;
@@ -25,65 +26,14 @@ export function size(n) {
   return `${(n / 1024 / 1024).toFixed(1).replace(".", ",")} Mo`;
 }
 
-// Icônes SVG au trait (24 × 24, couleur du texte), dessinées ici : aucune dépendance. Partagées
-// par le volet Fichiers, le gestionnaire de fichiers et leurs feuilles d'actions.
-const DOC = "M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z M14 3v5h5";
-const FOLDER = "M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z";
-const TRAY = " M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3";
-const ICONS = {
-  dir: FOLDER,
-  file: DOC,
-  text: `${DOC} M9 13h6 M9 17h6`,
-  doc: `${DOC} M9 13h6 M9 17h3`,
-  code: `${DOC} M10 12.5l-2 2 2 2 M14 12.5l2 2-2 2`,
-  config: `${DOC} M8.5 13h2 M13.5 13h2 M8.5 17h5`,
-  image: "M5 4h14a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1z M20 15l-5-5L5 20 M9 7.5a1.5 1.5 0 1 0 0 3a1.5 1.5 0 1 0 0-3z",
-  archive: "M4 4h16v4H4z M5 8v11a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8 M10 12h4",
-  media: "M5 4h14a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1z M10 9v6l5-3z",
-  "new-file": `${DOC} M12 11v6 M9 14h6`,
-  "new-dir": `${FOLDER} M12 10v6 M9 13h6`,
-  upload: `M12 15V4 M7.5 8.5L12 4l4.5 4.5${TRAY}`,
-  download: `M12 4v11 M7.5 10.5L12 15l4.5-4.5${TRAY}`,
-  paste: "M9 3h6v4H9z M9 5H6a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1h-3",
-  more: "M5 11a1 1 0 1 0 0 2a1 1 0 1 0 0-2z M12 11a1 1 0 1 0 0 2a1 1 0 1 0 0-2z M19 11a1 1 0 1 0 0 2a1 1 0 1 0 0-2z",
-  chevron: "M9 6l6 6-6 6",
-  grid: "M4 4h7v7H4z M13 4h7v7h-7z M4 13h7v7H4z M13 13h7v7h-7z",
-  list: "M8 6h12 M8 12h12 M8 18h12 M4 6h.01 M4 12h.01 M4 18h.01",
-  back: "M15 5l-7 7 7 7",
-  search: "M11 4a7 7 0 1 0 0 14a7 7 0 1 0 0-14z M20 20l-4-4",
-  home: "M4 11l8-7 8 7 M6 9.5V20h12V9.5",
-  wrap: "M4 6h16 M4 12h13a3 3 0 0 1 0 6h-4 M15 16l-2 2 2 2 M4 18h5",
-  edit: "M4 20h4L19 9l-4-4L4 16z M13 7l4 4",
-  save: "M5 12.5l4.5 4.5L19 7.5",
-  eye: "M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z M12 9a3 3 0 1 0 0 6a3 3 0 1 0 0-6z",
-  copy: "M9 9h10a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H9a1 1 0 0 1-1-1V10a1 1 0 0 1 1-1z M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1",
-  cut: "M6 4a3 3 0 1 0 0 6a3 3 0 1 0 0-6z M6 14a3 3 0 1 0 0 6a3 3 0 1 0 0-6z M8.5 8.5L20 19 M8.5 15.5L20 5",
-  trash: "M4 7h16 M10 11v6 M14 11v6 M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12 M9 7V4h6v3",
-  open: "M3 7a2 2 0 0 1 2-2h4l2 2h6a2 2 0 0 1 2 2v1 M3 7v10a2 2 0 0 0 2 2h12l3.5-8H7.5L4 19",
-  "zoom-in": "M10.5 4a6.5 6.5 0 1 0 0 13a6.5 6.5 0 1 0 0-13z M20 20l-4.8-4.8 M10.5 8v5 M8 10.5h5",
-  "zoom-out": "M10.5 4a6.5 6.5 0 1 0 0 13a6.5 6.5 0 1 0 0-13z M20 20l-4.8-4.8 M8 10.5h5",
-  fit: "M4 9V4h5 M15 4h5v5 M20 15v5h-5 M9 20H4v-5",
-  external: "M14 4h6v6 M20 4l-9 9 M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5",
-  close: "M6 6l12 12 M18 6L6 18",
-  warning: "M12 4L2.5 20h19z M12 10v4.5 M12 17.5h.01",
-  music: "M9 18V5l11-2v13 M9 18a3 3 0 1 1-6 0a3 3 0 1 1 6 0z M20 16a3 3 0 1 1-6 0a3 3 0 1 1 6 0z",
-};
-
+// Icônes : jeu commun d'icons.js (Lucide), partagé par le volet Fichiers, le gestionnaire de
+// fichiers et leurs feuilles d'actions. Les anciens noms (dir, new-file, cut…) y sont des alias.
 // Icône de chaque action des feuilles d'actions (clés de FileManager.menu et du gestionnaire).
 const ACTION_ICONS = { file: "new-file", dir: "new-dir", upload: "upload", paste: "paste", open: "open",
   project: "new-dir", download: "download", copy: "copy", move: "cut", rename: "edit", delete: "trash" };
 
 export function icon(name, cls = "") {
-  const ns = "http://www.w3.org/2000/svg";
-  const svg = document.createElementNS(ns, "svg");
-  const attrs = { class: `ico${cls ? ` ${cls}` : ""}`, viewBox: "0 0 24 24", width: "20", height: "20", fill: "none",
-    stroke: "currentColor", "stroke-width": "1.8", "stroke-linecap": "round", "stroke-linejoin": "round",
-    "aria-hidden": "true", focusable: "false" };
-  for (const [k, v] of Object.entries(attrs)) svg.setAttribute(k, v);
-  const path = document.createElementNS(ns, "path");
-  path.setAttribute("d", ICONS[name] || ICONS.file);
-  svg.append(path);
-  return svg;
+  return svgIcon(name, { size: 20, cls, fallback: "file" });
 }
 
 // Libellé d'un bouton à icône : le texte reste dans le bouton (lecteurs d'écran, tests) ; au

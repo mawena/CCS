@@ -30,7 +30,7 @@ FILE_TOKEN = re.compile(r"(?:^|\s)@([^\s@]*)$")
 COMMAND_TOKEN = re.compile(r"^/([^\s/]*)$")
 
 # Indications dans le texte gris de la zone vide (plus de ligne à part sous la saisie).
-HINT_IDLE = "Écris à Claude…  (@ fichiers · / commandes · Maj+Tab : droits)"
+HINT_IDLE = "Écris à Claude…  (@ fichiers · / commandes · ↑ précédents · Maj+Tab : droits)"
 HINT_PERMISSION = "Claude attend ton accord : 1 Autoriser · 2 Toujours · 3 Refuser — ou écris"
 AZERTY_DIGITS = "&é\"'(-è_ç"   # rangée du haut d'un clavier français, sans Maj : 1 à 9
 
@@ -60,6 +60,72 @@ def _command(item):
     if isinstance(item, (tuple, list)):
         return str(item[0]), str(item[1]) if len(item) > 1 else ""
     return str(item), ""
+
+
+class InputHistory:
+    """Messages déjà envoyés dans ce chat, rappelés par Haut / Bas comme dans le terminal
+    Claude Code (sans GTK : testable seul). `entries` va du plus ancien au plus récent ;
+    `pos` vaut None hors parcours, sinon l'index du message rappelé. Le brouillon en cours est
+    gardé au premier Haut et rendu quand on redescend après le plus récent."""
+
+    def __init__(self):
+        self.entries = []
+        self.pos = None
+        self.draft = ""
+        self._seeded = False
+
+    @staticmethod
+    def _clean(texts):
+        out = []
+        for text in texts:
+            text = (text or "").strip()
+            if text and (not out or out[-1] != text):
+                out.append(text)
+        return out
+
+    def seed(self, texts):
+        """Messages de l'historique affiché (du plus ancien au plus récent), placés avant ceux
+        envoyés depuis ; une seule fois : les relectures du journal les redonneraient."""
+        if self._seeded:
+            return
+        self._seeded = True
+        old = self._clean(texts)
+        if old and self.entries and old[-1] == self.entries[0]:
+            old.pop()
+        self.entries = old + self.entries
+        if self.pos is not None:
+            self.pos += len(old)
+
+    def add(self, text):
+        """Message envoyé : en tête de la liste, et le parcours repart de zéro."""
+        text = (text or "").strip()
+        if text and (not self.entries or self.entries[-1] != text):
+            self.entries.append(text)
+        self.reset()
+
+    def reset(self):
+        self.pos, self.draft = None, ""
+
+    def older(self, current):
+        """Texte à montrer après Haut (None : rien de plus ancien)."""
+        if not self.entries or self.pos == 0:
+            return None
+        if self.pos is None:
+            self.draft = current
+            self.pos = len(self.entries)
+        self.pos -= 1
+        return self.entries[self.pos]
+
+    def newer(self):
+        """Texte à montrer après Bas (None : hors parcours) ; après le plus récent, le brouillon."""
+        if self.pos is None:
+            return None
+        self.pos += 1
+        if self.pos >= len(self.entries):
+            draft = self.draft
+            self.reset()
+            return draft
+        return self.entries[self.pos]
 
 
 class Composer(Gtk.Box):
@@ -100,6 +166,7 @@ class Composer(Gtk.Box):
         self.sent_quote = None           # la citation du message en cours d'envoi (signal `send`)
         self._token = None               # (type, début, fin) de la complétion en cours
         self._queue_shown = None
+        self.history = InputHistory()    # Haut / Bas : messages déjà envoyés
 
         self._build_queue()
 
@@ -414,6 +481,7 @@ class Composer(Gtk.Box):
         if not text and not images:
             return False
         quote = self.quote
+        self.history.add(text)
         self.clear()
         self.sent_quote = quote          # lu par l'onglet pendant le signal
         try:
@@ -782,6 +850,35 @@ class Composer(Gtk.Box):
 
     # ---- clavier -------------------------------------------------------------------------
 
+    def set_history(self, texts):
+        """Amorce Haut / Bas avec les messages de l'utilisateur déjà affichés (plus ancien
+        d'abord)."""
+        self.history.seed(texts)
+
+    def _recall(self, up):
+        """Haut sur la première ligne (Bas sur la dernière), sans sélection : message précédent
+        (suivant). Faux si la touche doit garder son rôle normal."""
+        if self.buffer.get_has_selection():
+            return False
+        # lignes affichées (un long paragraphe replié en compte plusieurs) : Haut remonte
+        # d'abord dans le texte, puis seulement depuis la première ligne rappelle un message
+        edge = self.buffer.get_iter_at_mark(self.buffer.get_insert())
+        if up:
+            self.view.backward_display_line_start(edge)
+            if not edge.is_start():
+                return False
+        else:
+            self.view.forward_display_line_end(edge)
+            if not edge.is_end():
+                return False
+        text = self.history.older(self.text) if up else self.history.newer()
+        if text is None:
+            return False
+        self.buffer.set_text(text)
+        self.buffer.place_cursor(self.buffer.get_end_iter())
+        self._close_popover()            # pas de complétion ouverte par un message rappelé
+        return True
+
     def _on_key(self, _ctrl, keyval, _code, state):
         shift = bool(state & Gdk.ModifierType.SHIFT_MASK)
         ctrl = bool(state & Gdk.ModifierType.CONTROL_MASK)
@@ -805,6 +902,9 @@ class Composer(Gtk.Box):
         if keyval in (Gdk.KEY_Return, Gdk.KEY_KP_Enter) and not shift:
             self.submit()
             return True
+        if keyval in (Gdk.KEY_Up, Gdk.KEY_Down) and not (state & Gtk.accelerator_get_default_mod_mask()):
+            if self._recall(keyval == Gdk.KEY_Up):
+                return True
         if keyval == Gdk.KEY_Escape and self.quote:
             self.clear_quote()               # d'abord la citation ; Échap une 2e fois arrête Claude
             return True

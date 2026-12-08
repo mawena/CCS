@@ -2,13 +2,15 @@
 // avec la commande qui corrige et un bouton « Copier ».
 import { clear, el, errorState, loading, toast } from "./dom.js";
 import { busy, copyText } from "./pages-util.js";
+import { svgIcon } from "./icons.js";
 
-const GLYPH = { erreur: "✖", avertissement: "⚠", ok: "✔" };
+const GLYPH = { erreur: "circle-x", avertissement: "triangle-alert", ok: "circle-check" };
 const CLASS = { erreur: "err-text", avertissement: "warn-text", ok: "ok-text" };
 
 function checkRow(c) {
   return el("div", { class: "health-check" },
-    el("div", { class: "health-check-head" }, el("span", { class: CLASS[c.statut] || "", "aria-hidden": "true" }, GLYPH[c.statut] || "•"),
+    el("div", { class: "health-check-head" }, el("span", { class: CLASS[c.statut] || "", "aria-hidden": "true" },
+      svgIcon(GLYPH[c.statut] || "dot", { size: 16 })),
       el("strong", {}, c.nom), el("span", { class: "visually-hidden" }, c.statut)),
     el("div", { class: "subtle" }, c.detail),
     c.commande ? el("div", { class: "health-check-cmd" }, el("code", {}, c.commande),

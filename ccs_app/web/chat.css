@@ -124,6 +124,9 @@ dialog.saved { width: min(520px, calc(100vw - 24px)); }
   font-size: 0.85em; font-weight: 500; }
 .msg-act::after { content: attr(data-label); }
 .msg-act:hover, .msg-act:focus-visible { background: var(--soft); color: inherit; filter: none; }
+.msg-actions { flex-wrap: wrap; }
+/* « Revenir avant » : seulement quand le message a son uuid (point de retour du pont). */
+.msg:not([data-msg]) .msg-act[data-act="rewind"] { display: none; }
 @media (hover: hover) {
   /* Flottante sous le message : elle ne décale rien. Le bas du fil lui garde sa place, pour
      qu'elle ne soit pas coupée sous le dernier message. */
@@ -253,3 +256,33 @@ dialog.saved { width: min(520px, calc(100vw - 24px)); }
 .chat-progress { padding: 3px 12px 5px; border-bottom: 1px solid var(--border, #8884); }
 .chat-progress .run-progress { font-size: 0.8em; margin: 0; }
 .chat-progress .run-bar { width: 90px; }
+
+/* Aide des raccourcis : « ? » discret au bout du pied de la saisie ; 44 px au toucher. */
+.composer-foot .keys-help { flex: none; min-width: 28px; min-height: 28px; padding: 0 6px; border-radius: 8px;
+  color: var(--subtle); font-weight: 600; }
+.composer-foot .keys-help:hover, .composer-foot .keys-help:focus-visible { background: var(--soft); color: inherit; }
+@media (hover: none), (max-width: 719px) { .composer-foot .keys-help { min-width: 44px; min-height: 44px; } }
+dl.shortcuts { display: grid; grid-template-columns: max-content 1fr; gap: 6px 14px; margin: 8px 0 12px; align-items: baseline; }
+dl.shortcuts dt { margin: 0; white-space: nowrap; }
+dl.shortcuts dd { margin: 0; }
+dl.shortcuts kbd { font: inherit; font-size: 0.85em; padding: 1px 6px; border: 1px solid var(--line); border-radius: 6px;
+  background: var(--soft); }
+
+/* ---- volet étroit (vue partagée en colonnes) : la largeur du volet décide, pas celle de l'écran ---- */
+.chat { container: chat / inline-size; }
+.chat-actions { min-width: 0; }
+.composer textarea { min-width: 0; }
+@container chat (max-width: 719px) {
+  .desk-only { display: none; }
+  .phone-only { display: inline-flex; }
+  .chat-head .chat-sub .cwd { display: none; }
+  .chat-menu:not([hidden]) { display: grid; }
+}
+@container chat (max-width: 460px) {
+  .composer-row { flex-wrap: wrap; }
+  .composer-row textarea { order: -1; flex: 1 1 100%; }
+  .composer-row .icon { min-width: 40px; }
+  .composer-row .send { margin-left: auto; }
+  .chat-head .chat-state { max-width: 40cqi; overflow: hidden; text-overflow: ellipsis; }
+  .composer-foot { flex-wrap: wrap; }
+}

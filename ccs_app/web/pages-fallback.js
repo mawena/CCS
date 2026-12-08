@@ -4,6 +4,7 @@
 // complet. La clé collée n'est jamais réaffichée ni gardée dans la page.
 import { clear, el, toast } from "./dom.js";
 import { busy } from "./pages-util.js";
+import { svgIcon } from "./icons.js";
 
 const STATES = { pret: ["Prêt", "done"], epuise: ["Épuisé", "waiting"], sans_cle: ["Sans clé", "failed"] };
 
@@ -44,10 +45,10 @@ export function fallbackGroup(api) {
         el("span", { class: "grow" }, el("strong", {}, link.label),
           el("span", { class: "subtle" }, link.free ? " · gratuit" : " · facturé")),
         el("span", { class: `pill ${kind}` }, stateLabel(link)),
-        el("button", { class: "small", disabled: i === 0, "aria-label": `Monter ${link.label}`,
-          onclick: (e) => busy(e.currentTarget, () => save(move(i - 1))) }, "↑"),
-        el("button", { class: "small", disabled: i === chain.length - 1, "aria-label": `Descendre ${link.label}`,
-          onclick: (e) => busy(e.currentTarget, () => save(move(i + 1))) }, "↓"),
+        el("button", { class: "small", disabled: i === 0, "aria-label": `Monter ${link.label}`, title: "Monter",
+          onclick: (e) => busy(e.currentTarget, () => save(move(i - 1))) }, svgIcon("arrow-up", { size: 16 })),
+        el("button", { class: "small", disabled: i === chain.length - 1, "aria-label": `Descendre ${link.label}`, title: "Descendre",
+          onclick: (e) => busy(e.currentTarget, () => save(move(i + 1))) }, svgIcon("arrow-down", { size: 16 })),
         el("button", { class: "small", "aria-label": `Retirer ${link.label}`,
           onclick: (e) => busy(e.currentTarget, () => save(chain.filter((n) => n !== link.link), "Maillon retiré.")) }, "Retirer"));
       const extra = [];

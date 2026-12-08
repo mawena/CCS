@@ -547,6 +547,8 @@ class ChatTabTest(HomeTestCase):
         self.assertIsNone(tab.engine.pid)
         self.assertIsNone(tab.state.pid)
         self.assertEqual(tab.state.session_id, "sess-123")
+        # Haut dans la saisie rappelle les messages de la session reprise
+        self.assertEqual(tab.composer.history.entries, ["ancienne question"])
 
     def test_show_older_rereads_the_journal(self):
         # après un élagage (longue session), « Afficher » relit le fil depuis le journal

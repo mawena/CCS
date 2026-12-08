@@ -386,5 +386,32 @@ class ShareTest(AuthTest):
         self.assertEqual(self.spawned, ["alice"])
 
 
+class BridgeIsolationTest(unittest.TestCase):
+    """Un compte non administrateur a un pont isolé : depuis le chat, il ne voit ni les
+    processus, ni /tmp, ni les dossiers des autres comptes."""
+
+    def test_admin_gets_normal_bridge(self):
+        self.assertEqual(auth.bridge_unit("charles", {"charles"}), "ccs-bridge@charles.service")
+
+    def test_other_accounts_get_isolated_bridge(self):
+        self.assertEqual(auth.bridge_unit("brunot", {"charles"}), "ccs-bridge-isole@brunot.service")
+        self.assertEqual(auth.bridge_unit("brunot", set()), "ccs-bridge-isole@brunot.service")
+
+    def test_missing_admins_file_isolates_everyone(self):
+        with tempfile.TemporaryDirectory() as d:
+            self.assertEqual(auth.read_admins(Path(d) / "absent"), set())
+            f = Path(d) / "admins"
+            f.write_text("# commentaire\ncharles  # moi\n\n", encoding="utf-8")
+            self.assertEqual(auth.read_admins(f), {"charles"})
+
+    def test_start_bridge_starts_the_chosen_unit(self):
+        with mock.patch.object(auth, "read_admins", return_value=set()), \
+             mock.patch.object(auth.subprocess, "run") as run, \
+             mock.patch.object(auth.paths, "bridge_socket") as sock:
+            sock.return_value.exists.return_value = True
+            auth.start_bridge("brunot")
+        self.assertEqual(run.call_args[0][0], ["systemctl", "start", "ccs-bridge-isole@brunot.service"])
+
+
 if __name__ == "__main__":
     unittest.main()

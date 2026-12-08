@@ -1054,3 +1054,4 @@ Réglages ; les réponses de Claude affichent images, sons, vidéos et composant
 - [x] Phase 79 — Relance d'un chat bloqué (1.38.0)
 - [x] Phase 80 — Voix ElevenLabs à la demande (1.39.0)
 - [x] Phase 81 — Pièces jointes : documents dans le chat (1.40.0)
+- [x] Phase 82 — Chat pro et comptes isolés : Haut/Bas, icônes vectorielles, vue partagée, ponts isolés (1.41.0)
