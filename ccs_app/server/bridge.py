@@ -397,7 +397,7 @@ def build(user, key, local=False, chat=None, **kwargs):
     moteur de chat (`claude`, `environ`), pour le banc d'essai."""
     from . import (bridge_admin, bridge_audio, bridge_chat, bridge_data, bridge_export, bridge_fallback, bridge_files,
                    bridge_git, bridge_input, bridge_jarvis, bridge_machines, bridge_market, bridge_network, bridge_office, bridge_pilot, bridge_root,
-                   bridge_share, bridge_templates, bridge_term, bridge_work)
+                   bridge_share, bridge_templates, bridge_term, bridge_voice, bridge_work)
     b = Bridge(user, key, local=local, **kwargs)
     b.hubs = {"chat": bridge_chat.ChatHub(b, **(chat or {})), "data": bridge_data.DataApi(b),
               "term": bridge_term.TermHub(b), "work": bridge_work.WorkApi(b),
@@ -413,4 +413,5 @@ def build(user, key, local=False, chat=None, **kwargs):
     b.hubs["fallback"] = bridge_fallback.FallbackApi(b)  # secours quand Claude est plein (phase 73)
     b.hubs["share"] = bridge_share.ShareApi(b)           # lien de partage en lecture seule (phase 78)
     b.hubs["templates"] = bridge_templates.TemplatesApi(b)  # modèles de chat (phase 75)
+    b.hubs["voice"] = bridge_voice.VoiceApi(b)            # voix ElevenLabs à la demande (phase 80)
     return b
