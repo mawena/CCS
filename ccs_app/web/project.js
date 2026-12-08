@@ -6,6 +6,7 @@ import { FilesPanel } from "./files.js";
 import { GitPanel } from "./git.js";
 import { RoadmapPanel } from "./roadmap.js";
 import { convRow } from "./sessions-conv.js";
+import { svgIcon } from "./icons.js";
 
 const STEP = 30;
 const TABS = [["conversations", "Conversations"], ["files", "Fichiers"], ["roadmap", "Feuille de route"], ["git", "Git"]];
@@ -29,7 +30,8 @@ export class ProjectScreen {
     }
     this.node = el("section", { class: "project-screen" },
       el("header", { class: "project-head" },
-        el("button", { class: "flat back-project", "aria-label": "Retour à la liste", onclick: () => host.onBack() }, "← Sessions"),
+        el("button", { class: "flat back-project", "aria-label": "Retour à la liste", onclick: () => host.onBack() },
+          svgIcon("arrow-left", { size: 18 }), "Sessions"),
         el("div", { class: "grow project-title" }, el("h2", {}, baseName(cwd)), el("div", { class: "subtle project-path", title: cwd }, cwd)),
         el("div", { class: "project-actions" },
           el("button", { class: "primary", onclick: () => host.newChat(cwd) }, "Nouveau chat"),

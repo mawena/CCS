@@ -2,6 +2,8 @@
 Description=CCS — pont de %i (chats, fichiers, terminaux)
 Documentation=man:ccs(1)
 After=ccs-auth.service
+# un seul pont par compte : le pont isolé (comptes non administrateurs) remplace celui-ci
+Conflicts=ccs-bridge-isole@%i.service
 
 [Service]
 Type=simple

@@ -60,7 +60,7 @@ await settle();
 out = { signs, labels: items.map((i) => i.label), calls, reloaded, none: M.markSigns(undefined).length,
   colors: Object.keys(M.COLORS), max: M.LABEL_MAX };
 """)
-        self.assertEqual(out["signs"], [["project-pin", "📌"], ["project-dot dot-rouge", ""], ["project-label", "client"]])
+        self.assertEqual(out["signs"], [["project-pin", ""], ["project-dot dot-rouge", ""], ["project-label", "client"]])
         self.assertEqual(out["labels"], ["Désépingler", "Couleur…", "Étiquette…"])
         self.assertEqual(out["calls"], [["projects.mark", {"cwd": "/p", "pinned": False}]])
         self.assertEqual((out["reloaded"], out["none"]), (1, 0))

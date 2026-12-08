@@ -54,7 +54,7 @@ details.details > div { display: grid; gap: 8px; padding-bottom: 6px; }
 /* ---- bilan de santé ---- */
 .health-check { display: grid; gap: 4px; padding: 8px 0; border-top: 1px solid var(--line); }
 .health-check:first-of-type { border-top: 0; }
-.health-check-head { display: flex; gap: 8px; align-items: baseline; }
+.health-check-head { display: flex; gap: 8px; align-items: center; }
 .health-check-cmd { display: flex; gap: 8px; align-items: center; }
 .health-check-cmd code { flex: 1; min-width: 0; overflow-x: auto; white-space: nowrap; background: var(--soft); padding: 8px 10px; border-radius: 8px; }
 
@@ -291,7 +291,7 @@ h2.job-cmd { font-size: 1em; white-space: normal; overflow-wrap: anywhere; }
   font-weight: 700; background: var(--accent); color: var(--accent-fg); border: none; touch-action: none;
   user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; box-shadow: var(--shadow);
   transition: transform 0.12s ease, box-shadow 0.12s ease; }
-.jarvis-talk .jarvis-mic { font-size: 2.4em; line-height: 1; }
+.jarvis-talk .jarvis-mic { display: inline-flex; align-items: center; justify-content: center; line-height: 1; }
 .jarvis-talk.listening { transform: scale(1.06); background: var(--error);
   box-shadow: 0 0 0 8px color-mix(in srgb, var(--error) 25%, transparent); animation: jarvis-pulse 1.2s ease-in-out infinite; }
 @keyframes jarvis-pulse { 50% { box-shadow: 0 0 0 14px color-mix(in srgb, var(--error) 12%, transparent); } }
@@ -320,7 +320,7 @@ h2.job-cmd { font-size: 1em; white-space: normal; overflow-wrap: anywhere; }
 .son-player { display: grid; gap: 4px; padding: 6px 0; border-top: 1px solid var(--line); }
 .son-track { overflow-wrap: anywhere; }
 .son-keys { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
-.son-key { min-width: 36px; justify-content: center; }
+.son-key { min-width: 44px; min-height: 44px; justify-content: center; }
 .son-volume { flex: 1 1 120px; min-width: 90px; max-width: 220px; }
 
 /* Tableau de bord du quota */
@@ -347,7 +347,7 @@ h2.job-cmd { font-size: 1em; white-space: normal; overflow-wrap: anywhere; }
   -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2.5px));
           mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2.5px)); }
 .quota-badge .qb-label { color: var(--subtle); font-weight: 600; }
-.quota-badge .qb-jobs { color: var(--fg); font-weight: 600; }
+.quota-badge .qb-jobs { display: inline-flex; align-items: center; gap: 2px; color: var(--fg); font-weight: 600; }
 @media (max-width: 719px) {
   .quota-badge { padding: 0 6px; gap: 6px; }
   .quota-badge .qb-item:not(.top), .quota-badge .qb-label { display: none; }

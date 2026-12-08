@@ -132,5 +132,17 @@ class PackagingTest(unittest.TestCase):
         self.assertLess(text.index("adduser --system"), text.index("#DEBHELPER#"))
 
 
+    def test_isolated_bridge_hides_other_users(self):
+        text = (DEB / "ccs-serveur.ccs-bridge-isole@.service").read_text(encoding="utf-8")
+        for line in ("User=%i", "ProtectProc=invisible", "PrivateTmp=yes", "ProtectHome=tmpfs",
+                     "BindPaths=/home/%i", "Conflicts=ccs-bridge@%i.service", "KillMode=mixed",
+                     "ExecStart=/usr/bin/claude-accounts bridge --socket /run/ccs/bridge/%i/bridge.sock"):
+            self.assertIn(line, text.splitlines())
+        self.assertIn("/var/www", text)
+        normal = (DEB / "ccs-serveur.ccs-bridge@.service").read_text(encoding="utf-8")
+        self.assertIn("Conflicts=ccs-bridge-isole@%i.service", normal.splitlines())
+        self.assertIn("--name=ccs-bridge-isole@ --no-enable --no-start", (DEB / "rules").read_text())
+
+
 if __name__ == "__main__":
     unittest.main()

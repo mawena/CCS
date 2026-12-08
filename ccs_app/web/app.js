@@ -7,6 +7,7 @@ import { machineName, machineSheet, otherMachines, pickMachine } from "./machine
 import { QuotaBadge } from "./quota-badge.js";
 import { RootWatch } from "./root.js";
 import { VIEWS } from "./views.js";
+import { svgIcon } from "./icons.js";
 
 const state = { api: null, user: null, cleanup: null, view: null, route: null, title: "CCS", waiting: 0, root: null };
 
@@ -78,7 +79,9 @@ function showMachine() {
   const b = document.getElementById("machine");
   const api = state.api;
   if (!b || !api) return;
-  b.textContent = (api.as ? `👤 ${api.as} · ` : "") + `${api.machine ? "🖥" : "☁"} ${machineName(api)}`;
+  clear(b);
+  if (api.as) b.append(svgIcon("user", { size: 16 }), el("span", {}, `${api.as} ·`));
+  b.append(svgIcon(api.machine ? "monitor" : "cloud", { size: 16 }), el("span", {}, machineName(api)));
   b.classList.toggle("elsewhere", Boolean(api.machine || api.as));
   b.title = api.as ? `Tu regardes les sessions de ${api.as} (changer)`
     : api.machine ? `Tu pilotes ${machineName(api)} (changer de machine)` : "Changer de machine";
@@ -122,7 +125,7 @@ function buildNav() {
   for (const [name, v] of Object.entries(VIEWS)) {
     if (v.hidden) continue;
     nav.append(el("a", { href: `#/${name}`, dataset: { view: name } },
-      el("span", { class: "nav-icon", "aria-hidden": "true" }, v.icon), el("span", { class: "nav-label" }, v.title)));
+      el("span", { class: "nav-icon", "aria-hidden": "true" }, svgIcon(v.icon, { size: 22 })), el("span", { class: "nav-label" }, v.title)));
   }
 }
 
@@ -157,7 +160,7 @@ function start(user, info) {
     announced = d.machine;
   });
   state.api.on("machine-down", (d) => banner(`${machineName(state.api)} injoignable : ${d.reason || "sans détail"}. `
-    + "Nouvel essai bientôt ; ☁ en haut pour revenir au serveur.", "error"));
+    + "Nouvel essai bientôt ; bouton machine en haut pour revenir au serveur.", "error"));
   state.api.on("logged-out", () => { stopRoot(); state.api.close(); showLogin(start); });
   state.api.on("notice", (d) => banner(d.text, "info"));
   state.api.on("chat.event", soonRefreshWaiting);

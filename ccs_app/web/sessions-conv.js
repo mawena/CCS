@@ -4,6 +4,7 @@ import { ago, clear, contextMenu, el, errorState, loading, promptSheet, toast } 
 import { quoteBlock } from "./chat-message.js";
 import { split } from "./chat-quote.js";
 import { fromBase64, saveBlob } from "./files-manage.js";
+import { svgIcon } from "./icons.js";
 
 const base = (p) => (p || "").split("/").filter(Boolean).pop() || p;
 export const titleOf = (c) => c.title || c.first_prompt || "(sans titre)";
@@ -52,7 +53,8 @@ export function convRow(c, ctx, { showProject = true } = {}) {
   const main = el("button", { class: "conv-main", disabled: !c.folder_exists, onclick: () => ctx.resume(c) },
     el("span", { class: "conv-title" }, name, ctx.opened.has(c.session_id) ? el("span", { class: "badge open" }, "ouverte") : null),
     el("span", { class: "subtle conv-meta" }, meta, " ", cost));
-  const more = el("button", { class: "flat conv-more", "aria-label": `Actions pour ${titleOf(c)}`, onclick: () => convMenu(c, ctx, name) }, "⋯");
+  const more = el("button", { class: "flat conv-more", "aria-label": `Actions pour ${titleOf(c)}`, title: "Actions",
+    onclick: () => convMenu(c, ctx, name) }, svgIcon("ellipsis", { size: 18 }));
   const row = el("div", { class: "item conv" }, main, more);
   row.addEventListener("contextmenu", (e) => contextMenu(e, [
     { label: "Reprendre", disabled: !c.folder_exists, run: () => ctx.resume(c) },

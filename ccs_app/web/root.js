@@ -10,6 +10,7 @@
 // échéances sont recalculées sur celle du navigateur, bornées par les durées du gardien
 // (5 min pour une demande, 1 h pour le mot de passe gardé).
 import { el, toast } from "./dom.js";
+import { svgIcon } from "./icons.js";
 
 export const ASK_MS = 5 * 60_000;
 export const KEEP_MS = 60 * 60_000;
@@ -330,7 +331,7 @@ export class RootWatch {
     }
     if (!this.bar) {
       this.bar = el("div", { class: "root-bar", role: "status" },
-        el("span", { class: "root-bar-ico", "aria-hidden": "true" }, "🔒"),
+        el("span", { class: "root-bar-ico", "aria-hidden": "true" }, svgIcon("lock", { size: 16 })),
         el("span", { class: "grow root-bar-text" }),
         el("button", { type: "button", class: "small flat", onclick: () => this.forget() }, "Oublier"));
       const host = this.host || document.getElementById("shell") || document.body;

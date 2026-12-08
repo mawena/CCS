@@ -15,15 +15,16 @@ function placeholder(title) {
   return (root) => { root.append(el("div", { class: "card empty" }, el("h2", {}, title), el("p", { class: "subtle" }, "Bientôt ici."))); };
 }
 
+// icon : nom d'une icône d'icons.js (svgIcon).
 export const VIEWS = {
-  accueil: { title: "Accueil", icon: "⌂", mount: mountHome },
-  sessions: { title: "Sessions", icon: "💬", mount: mountSessions },
+  accueil: { title: "Accueil", icon: "house", mount: mountHome },
+  sessions: { title: "Sessions", icon: "messages", mount: mountSessions },
   // Sous-onglets Réseau, Son, Clavier et Souris (#/reseau/son…) ; #/son y mène (app.js).
-  reseau: { title: "Réseau", icon: "🌐", mount: mountReseauOnglets },
-  fichiers: { title: "Fichiers", icon: "📁", mount: mountFiles },
-  jarvis: { title: "Jarvis", icon: "🎙", mount: mountJarvis },
-  analyse: { title: "Analyse", icon: "▤", mount: mountAnalysis },
-  reglages: { title: "Réglages", icon: "⚙", mount: mountSettings },
-  quota: { title: "Quota", icon: "◔", mount: mountQuota, hidden: true, parent: "analyse" },
-  recherche: { title: "Recherche", icon: "🔎", mount: mountSearchAll, hidden: true, parent: "sessions" },
+  reseau: { title: "Réseau", icon: "globe", mount: mountReseauOnglets },
+  fichiers: { title: "Fichiers", icon: "folder", mount: mountFiles },
+  jarvis: { title: "Jarvis", icon: "mic", mount: mountJarvis },
+  analyse: { title: "Analyse", icon: "chart-column", mount: mountAnalysis },
+  reglages: { title: "Réglages", icon: "settings", mount: mountSettings },
+  quota: { title: "Quota", icon: "gauge", mount: mountQuota, hidden: true, parent: "analyse" },
+  recherche: { title: "Recherche", icon: "search", mount: mountSearchAll, hidden: true, parent: "sessions" },
 };

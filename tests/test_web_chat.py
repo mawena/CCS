@@ -488,3 +488,25 @@ class QuoteTest(unittest.TestCase):
                          [quote.QUOTE_MAX, quote.SELECTION_MAX, quote.CUT_MARK, quote.LABELS, quote.SHOWN])
         self.assertEqual(node("chat-quote.js", 'm.oneLine("a\\n\\n  b\\tc")'), quote.one_line("a\n\n  b\tc"))
         self.assertEqual(node("chat-quote.js", 'm.oneLine("x".repeat(200), 10)'), quote.one_line("x" * 200, 10))
+
+
+@unittest.skipUnless(NODE, "node absent")
+class InputHistoryPureTest(unittest.TestCase):
+    """Historique de saisie, sans DOM (chat-history.js)."""
+
+    def test_lines(self):
+        self.assertEqual(node("chat-history.js", '[m.onFirstLine("a\\nb", 1), m.onFirstLine("a\\nb", 3), m.onLastLine("a\\nb", 1), m.onLastLine("a\\nb", 2)]'),
+                         [True, False, False, True])
+
+    def test_recall_list_drops_empty_and_consecutive_duplicates(self):
+        self.assertEqual(node("chat-history.js", 'm.recallList(["a", " ", "b", "b ", "a"])'), ["a", "b", "a"])
+
+    def test_walk_keeps_the_draft(self):
+        expr = """(() => { const h = new m.InputHistory(() => ["un", "deux"]);
+          return [h.up("brouillon"), h.up("x"), h.up("x"), h.down(), h.down(), h.down(), h.browsing]; })()"""
+        self.assertEqual(node("chat-history.js", expr), ["deux", "un", None, "deux", "brouillon", None, False])
+
+    def test_empty_history_and_mod_key(self):
+        self.assertIsNone(node("chat-history.js", 'new m.InputHistory(() => []).up("x")'))
+        self.assertEqual(node("chat-history.js", '[m.modKey("Mozilla (Macintosh; Mac OS X)"), m.modKey("Linux"), m.shortcuts("Cmd").at(-1)[0]]'),
+                         ["Cmd", "Ctrl", "Cmd+/"])

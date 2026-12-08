@@ -36,6 +36,8 @@ const api = {
       case "work.commands": return { commands: [], context: { enabled: true, threshold_tokens: 150000 } };
       case "work.files": return { files: [] };
       case "conversations.messages": return { messages: history };
+      case "rewind.plan": return api.rewindPlan || { steps: [] };
+      case "rewind.apply": return { count: (api.rewindPlan?.steps || []).length };
       case "conversations.images": return { images: (api.images || {})[params.uuid] || [] };
       default: return {};
     }
@@ -175,7 +177,7 @@ out = { bar, sent: sent()[0], after: { hidden: view.quoteBar.hidden, quote: view
         bubble: bubble.textContent, raw: bubble.raw };
 """)
         composed = quote.compose("claude", "Deux options :\n\n- A\n- B", "Prends la B")
-        self.assertEqual(out["bar"], {"hidden": False, "text": "Deux options : - A - B×", "author": "Réponse à Claude", "focused": True})
+        self.assertEqual(out["bar"], {"hidden": False, "text": "Deux options : - A - B", "author": "Réponse à Claude", "focused": True})
         self.assertEqual(out["sent"]["text"], composed)
         self.assertEqual(out["sent"]["shown"], composed)
         self.assertEqual(out["after"], {"hidden": True, "quote": None, "input": ""})
@@ -726,3 +728,111 @@ await live(view, { type: "UserSent", text: "Avant", images: 0, nonce: "x" },
 out = [...view.thread.children].map((n) => n.textContent.slice(0, 13));
 """)
         self.assertEqual(out[-1], "Sujet terminé")
+
+
+@unittest.skipUnless(NODE, "node absent")
+class InputHistoryTest(unittest.TestCase):
+    """Flèche haut / bas : messages déjà envoyés ; actions Copier, Modifier, Revenir avant ; raccourcis."""
+
+    START = """
+history = [{ role: "user", text: "ancien", uuid: "u0" }, { role: "assistant", text: "ok" }];
+const view = open({ history: "/j.jsonl" });
+await settle();
+await live(view, { type: "UserSent", text: "premier", images: 0, nonce: "a", uuid: "u1" },
+                 { type: "AssistantText", msg_id: "m1", text: "Réponse" },
+                 { type: "UserSent", text: "second", images: 0, nonce: "b", uuid: "u2" });
+const key = (k, opts = {}) => { const e = new win.Event("keydown", { key: k, ...opts }); view.input.dispatchEvent(e); return e.defaultPrevented; };
+const at = (pos) => view.input.setSelectionRange(pos, pos);
+"""
+
+    def test_arrows_walk_the_history_and_bring_back_the_draft(self):
+        out = run(self.START + """
+type(view, "brouillon"); at(9);
+const seen = [];
+for (let i = 0; i < 4; i++) { key("ArrowUp"); seen.push(view.input.value); }
+const caret = view.input.selectionStart;
+const down = [];
+for (let i = 0; i < 4; i++) { key("ArrowDown"); down.push(view.input.value); }
+out = { seen, caret, down };
+""")
+        self.assertEqual(out["seen"], ["second", "premier", "ancien", "ancien"])
+        self.assertEqual(out["caret"], len("ancien"))
+        self.assertEqual(out["down"], ["premier", "second", "brouillon", "brouillon"])
+
+    def test_arrows_only_on_the_edge_lines_and_without_modifiers(self):
+        out = run(self.START + """
+type(view, "ligne 1\\nligne 2"); at(12);
+const middle = key("ArrowUp");                     // pas sur la première ligne : curseur seulement
+at(3);
+const shifted = key("ArrowUp", { shiftKey: true });
+view.input.setSelectionRange(0, 4);
+const selection = key("ArrowUp");
+at(3);
+const first = key("ArrowUp");
+out = { middle, shifted, selection, first, value: view.input.value };
+""")
+        self.assertEqual([out["middle"], out["shifted"], out["selection"]], [False, False, False])
+        self.assertTrue(out["first"])
+        self.assertEqual(out["value"], "second")
+
+    def test_sending_resets_the_walk(self):
+        out = run(self.START + """
+type(view, ""); key("ArrowUp"); key("ArrowUp");
+await submit(view);
+type(view, ""); key("ArrowUp");
+out = view.input.value;
+""")
+        self.assertEqual(out, "premier")
+
+    def test_copy_edit_and_rewind_actions(self):
+        out = run(self.START + """
+const [, , mine, claude] = msgs(view);
+const keys = { mine: mine.querySelectorAll(".msg-act").map((b) => b.dataset.act),
+               claude: claude.querySelectorAll(".msg-act").map((b) => b.dataset.act) };
+act(claude, "copy").click(); await settle();
+const copied = navigator.clipboard.text;
+type(view, "mon brouillon");
+act(mine, "edit").click(); await settle();
+const edited = { value: view.input.value, focused: document.activeElement === view.input,
+                 toast: document.body.querySelectorAll(".toast").map((t) => t.textContent).join(" | ") };
+api.rewindPlan = { steps: [{ path: "/p/a.txt", action: "modified", sha256: "x" }] };
+act(mine, "rewind").click(); await settle();
+const sheet = document.body.querySelectorAll("dialog").find((d) => d.open);
+const title = sheet?.querySelector("h2").textContent;
+sheet?.querySelectorAll("button").find((b) => b.textContent === "Revenir en arrière").click(); await settle();
+out = { keys, copied, edited, title, rewind: calls.filter((c) => c[0].startsWith("rewind.")).map((c) => [c[0], c[1].message_id]) };
+""")
+        self.assertEqual(out["keys"]["mine"][:4], ["reply", "copy", "edit", "rewind"])
+        self.assertNotIn("edit", out["keys"]["claude"])
+        self.assertIn("copy", out["keys"]["claude"])
+        self.assertEqual(out["copied"], "Réponse")
+        self.assertEqual(out["edited"]["value"], "premier")
+        self.assertTrue(out["edited"]["focused"])
+        self.assertIn("Brouillon remplacé", out["edited"]["toast"])
+        self.assertEqual(out["title"], "Revenir avant ce message ? (1 fichier)")
+        self.assertEqual(out["rewind"], [["rewind.plan", "u1"], ["rewind.apply", "u1"]])
+
+    def test_global_shortcuts_focus_the_input_and_open_the_help(self):
+        out = run(self.START + """
+const other = document.createElement("button");
+document.body.append(other); other.focus();
+const slash = new win.Event("keydown", { key: "/" }); other.dispatchEvent(slash);
+const focused = document.activeElement === view.input;
+other.focus();
+other.dispatchEvent(new win.Event("keydown", { key: "Escape", ctrlKey: true }));
+const ctrlEsc = document.activeElement === view.input;
+const inField = new win.Event("keydown", { key: "/" }); view.input.dispatchEvent(inField);
+document.body.dispatchEvent(new win.Event("keydown", { key: "/", ctrlKey: true }));
+const help = document.body.querySelector("dialog.shortcuts-sheet");
+out = { focused, prevented: slash.defaultPrevented, ctrlEsc, inField: inField.defaultPrevented, help: !!help?.open,
+        rows: help?.querySelectorAll("dt").length, button: !!view.form.querySelector(".keys-help[aria-label]"),
+        placeholder: view.input.getAttribute("placeholder") };
+""")
+        self.assertTrue(out["focused"])
+        self.assertTrue(out["prevented"])
+        self.assertTrue(out["ctrlEsc"])
+        self.assertFalse(out["inField"])
+        self.assertTrue(out["help"])
+        self.assertEqual(out["rows"], 11)
+        self.assertTrue(out["button"])
+        self.assertIn("↑ messages précédents", out["placeholder"])

@@ -4,6 +4,28 @@ import { clear, confirmSheet, el, emptyState, errorState, loading, toast } from 
 import { diffBlock, parseUnified, statBadges } from "./chat-diff.js";
 import { openViewer } from "./viewer.js";
 
+// Retour à l'état d'avant un message (identifiant : uuid du message de l'utilisateur) : plan,
+// confirmation, puis application. Partagé par le volet et l'action « Revenir avant » du fil.
+// Rend vrai si des fichiers ont été remis.
+export async function rewindTo(api, chatId, cwd, messageId) {
+  let plan;
+  try { plan = await api.call("rewind.plan", { chat_id: chatId, message_id: messageId }); } catch (e) {
+    toast(e.message, { kind: "error" });
+    return false;
+  }
+  if (!plan.steps?.length) { toast("Tout est déjà comme avant ce message."); return false; }
+  const shown = plan.steps.every((s) => s.sha256 !== undefined);      // champ absent : ancien pont, pas de garde
+  const expected = shown ? { expected: plan.steps.map((s) => ({ path: s.path, sha256: s.sha256 })) } : {};
+  const ok = await confirmSheet({ title: `Revenir avant ce message ? (${plan.steps.length} fichier${plan.steps.length > 1 ? "s" : ""})`,
+    body: rewindBody(plan, cwd), confirm: "Revenir en arrière", danger: true });
+  if (!ok) return false;
+  try {
+    const r = await api.call("rewind.apply", { chat_id: chatId, message_id: messageId, ...expected });
+    toast(`${r.count} fichier(s) remis comme avant ce message.`, { kind: "success" });
+    return true;
+  } catch (e) { toast(e.message, { kind: "error" }); return false; }
+}
+
 const KINDS = { created: "créé", deleted: "supprimé", modified: "modifié" };
 
 // Texte de la confirmation du retour en arrière : fichiers remis (relatifs au projet), puis ceux
@@ -85,22 +107,7 @@ export class ChangesPanel {
   }
 
   async rewind(p) {
-    let plan;
-    try { plan = await this.api.call("rewind.plan", { chat_id: this.chatId, message_id: p.message_id }); } catch (e) {
-      toast(e.message, { kind: "error" });
-      return;
-    }
-    if (!plan.steps.length) { toast("Tout est déjà comme avant ce message."); return; }
-    const shown = plan.steps.every((s) => s.sha256 !== undefined);      // champ absent : ancien pont, pas de garde
-    const expected = shown ? { expected: plan.steps.map((s) => ({ path: s.path, sha256: s.sha256 })) } : {};
-    const ok = await confirmSheet({ title: `Revenir avant ce message ? (${plan.steps.length} fichier${plan.steps.length > 1 ? "s" : ""})`,
-      body: rewindBody(plan, this.cwd), confirm: "Revenir en arrière", danger: true });
-    if (!ok) return;
-    try {
-      const r = await this.api.call("rewind.apply", { chat_id: this.chatId, message_id: p.message_id, ...expected });
-      toast(`${r.count} fichier(s) remis comme avant ce message.`, { kind: "success" });
-      this.actions.changed?.();
-    } catch (e) { toast(e.message, { kind: "error" }); }
+    if (await rewindTo(this.api, this.chatId, this.cwd, p.message_id)) this.actions.changed?.();
     this.load();
   }
 }
