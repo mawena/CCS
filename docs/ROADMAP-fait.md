@@ -1052,3 +1052,4 @@ Réglages ; les réponses de Claude affichent images, sons, vidéos et composant
 - [x] Phase 77 — Coûts par projet et par jour (1.38.0)
 - [x] Phase 78 — Lien de partage en lecture seule (1.38.0)
 - [x] Phase 79 — Relance d'un chat bloqué (1.38.0)
+- [x] Phase 80 — Voix ElevenLabs à la demande (1.39.0)
