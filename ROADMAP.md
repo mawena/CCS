@@ -14,4 +14,5 @@ version : `CHANGELOG.md` ; conceptions et plans : `docs/superpowers/`. Phases te
 - [x] Pont : `voice.status` et `voice.speak` (`eleven_flash_v2_5`, clé sur le serveur, cache des MP3, refus sous 5 000 crédits), tests sans réseau
 - [x] Android : réglage « Voix ElevenLabs », lecture sur « Lire » seulement, repli sur la voix d'Android (hors ligne, sans clé, quota bas), tests
 - [x] README, `docs/interfaces.md`
-- [ ] Release 1.39.0 (deb, APT, APK, IPA, GitHub) et installation partout
+- [x] Release 1.39.0 : deb, APT, GitHub, IPA (installée sur l'iPhone)
+- [ ] APK 1.39.0 (lp-home injoignable, limite Modal atteinte) et installation sur le Pixel, le VPS et lp-work
