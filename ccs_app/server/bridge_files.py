@@ -25,6 +25,7 @@ MAX_TRANSFER = 200 * 1024 * 1024       # taille maximale d'un fichier téléchar
 MAX_COPY = 2 * 1024 * 1024 * 1024      # taille maximale d'une copie (le disque du serveur est compté)
 PART = ".ccs-envoi"
 ARCHIVE_TTL = 3600                     # une archive non téléchargée est effacée au bout d'une heure
+ATTACH_TTL = 30 * 86400                # pièces jointes du chat gardées 30 jours
 
 
 def _archives():
@@ -47,6 +48,25 @@ def _sweep(folder, now=None):
         try:
             if now - old.stat().st_mtime > ARCHIVE_TTL:
                 old.unlink()
+        except OSError:
+            pass
+
+
+def _attachments(home=None):
+    """Dossier des pièces jointes du chat (PDF, Word…), dans le dossier personnel : Claude les lit
+    par leur chemin, et les envois passent par `files.upload` comme ailleurs."""
+    folder = Path(home or _home()) / ".cache" / "ccs" / "pieces-jointes"
+    folder.mkdir(mode=0o700, parents=True, exist_ok=True)
+    return folder
+
+
+def _sweep_attachments(folder, now=None):
+    """Efface les envois de plus de `ATTACH_TTL` secondes."""
+    now = now or time.time()
+    for old in folder.iterdir():
+        try:
+            if old.is_dir() and not old.is_symlink() and now - old.stat().st_mtime > ATTACH_TTL:
+                shutil.rmtree(old)
         except OSError:
             pass
 
@@ -125,8 +145,16 @@ class FileOps:
             "files.mkdir": self.mkdir, "files.create": self.create,
             "files.rename": self.rename, "files.delete": self.delete,
             "files.info": self.info, "files.roots": self.roots, "files.paste": self.paste,
-            "files.archive": self.archive,
+            "files.archive": self.archive, "files.attach_dir": self.attach_dir,
         })
+
+    async def attach_dir(self, _conn, _params):
+        """Un dossier neuf pour les pièces jointes d'un message du chat (pas de conflit de noms)."""
+        def work():
+            base = _attachments()
+            _sweep_attachments(base)
+            return {"dir": tempfile.mkdtemp(prefix=time.strftime("%Y%m%d-%H%M%S-"), dir=base)}
+        return await asyncio.to_thread(work)
 
     async def roots(self, _conn, _params):
         """Dossiers de départ du gestionnaire : le dossier personnel, puis les racines du serveur."""

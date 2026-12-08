@@ -93,6 +93,22 @@ class FileOpsTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual((self.project / "n.bin").read_bytes(), b"abcdef")
         self.assertEqual([p.name for p in self.project.iterdir() if p.name.endswith(bridge_files.PART)], [])
 
+    async def test_attach_dir_fresh_folder_then_upload(self):
+        a = (await self.c.call("files.attach_dir"))["dir"]
+        b = (await self.c.call("files.attach_dir"))["dir"]
+        self.assertNotEqual(a, b)
+        self.assertTrue(a.startswith(str(self.home / ".cache" / "ccs" / "pieces-jointes") + "/"))
+        await self.c.call("files.upload", dir=a, name="cv.pdf", data=b64(b"%PDF"), offset=0, last=True)
+        self.assertEqual((Path(a) / "cv.pdf").read_bytes(), b"%PDF")
+
+    async def test_old_attachments_swept(self):
+        base = bridge_files._attachments()
+        old = base / "vieux"
+        old.mkdir()
+        os.utime(old, (1, 1))
+        await self.c.call("files.attach_dir")
+        self.assertFalse(old.exists())
+
     async def test_upload_refuses_existing_unless_replace(self):
         d = str(self.project)
         self.assertEqual(await self.code("files.upload", dir=d, name="a.txt", data=b64(b"x"), last=True), "existe")

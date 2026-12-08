@@ -16,6 +16,7 @@ import { openTagSheet, TAG_ICON, TagsPanel, tagChips } from "./chat-tags.js";
 import { openSavedSheet } from "./chat-saved.js";
 import { FindBar } from "./chat-search.js";
 import { openGallery } from "./chat-gallery.js";
+import { sendFile } from "./files-manage.js";
 import { FilesPanel } from "./files.js";
 import { shareConversation } from "./sessions-conv.js";
 import { GitPanel } from "./git.js";
@@ -100,6 +101,7 @@ export class ChatView {
     this.shellEarly = new Map(); // fins de commande arrivées avant la réponse du pont
     this.shellNotes = [];        // sorties des commandes `!`, ajoutées en tête du prochain message
     this.images = [];
+    this.docs = [];              // autres fichiers joints (PDF, Word…) : envoyés sur la machine, donnés par leur chemin
     this.offs = [];
     this.history = history ? { path: history, loaded: 0, full: false } : null;
     this.workP = null;           // commandes `/` et réglage du contexte (work.commands)
@@ -148,7 +150,7 @@ export class ChatView {
       autocapitalize: "sentences", autocomplete: "off" });
     this.thumbs = el("div", { class: "thumbs" });
     this.quoteBar = el("div", { class: "quote-bar", hidden: true });
-    this.fileInput = el("input", { type: "file", accept: "image/*", multiple: true, hidden: true });
+    this.fileInput = el("input", { type: "file", multiple: true, hidden: true });
     this.rights = el("select", { "aria-label": "Droits" }, ...RIGHTS.map(([v, t]) => el("option", { value: v }, t)));
     this.effort = el("select", { "aria-label": "Effort" }, ...EFFORTS.map(([v, t]) => el("option", { value: v }, t)));
     this.model = el("select", { "aria-label": "Modèle" }, el("option", { value: "" }, "Modèle par défaut"));
@@ -166,7 +168,7 @@ export class ChatView {
 
     const send = el("button", { class: "primary send", type: "submit", "aria-label": "Envoyer" },
       el("span", { class: "send-icon", "aria-hidden": "true" }, "➤"), el("span", { class: "send-label" }, "Envoyer"));
-    const attach = el("button", { class: "flat icon", type: "button", "aria-label": "Joindre une image", title: "Joindre une image",
+    const attach = el("button", { class: "flat icon", type: "button", "aria-label": "Joindre un fichier", title: "Joindre une image ou un document",
       onclick: () => this.fileInput.click() }, "📎");
     const saved = el("button", { class: "flat icon", type: "button", "aria-label": "Messages enregistrés", title: "Messages enregistrés",
       onclick: () => openSavedSheet({ api: this.api, cwd: this.cwd, currentText: () => this.input.value,
@@ -184,10 +186,10 @@ export class ChatView {
     this.input.addEventListener("keydown", (e) => this.keydown(e));
     this.input.addEventListener("input", () => this.edited());
     this.input.addEventListener("paste", (e) => {
-      const files = [...(e.clipboardData?.files || [])].filter((f) => f.type.startsWith("image/"));
-      if (files.length) { e.preventDefault(); this.addImages(files); }
+      const files = [...(e.clipboardData?.files || [])];
+      if (files.length) { e.preventDefault(); this.addFiles(files); }
     });
-    this.fileInput.addEventListener("change", () => { this.addImages([...this.fileInput.files]); this.fileInput.value = ""; });
+    this.fileInput.addEventListener("change", () => { this.addFiles([...this.fileInput.files]); this.fileInput.value = ""; });
     for (const s of [this.rights, this.effort, this.model]) s.addEventListener("change", () => this.pushOptions());
 
     this.findbar = new FindBar({ blocks: () => [...this.thread.querySelectorAll(".msg, .tool")],
@@ -451,6 +453,36 @@ export class ChatView {
     this.call("chat.options", { options: this.opts });
   }
 
+  // Images (jointes au message, que Claude voit) et documents (PDF, Word, tableur… : envoyés sur la
+  // machine au moment de l'envoi, Claude les lit par leur chemin).
+  async addFiles(files) {
+    const images = files.filter((f) => /^image\/(png|jpeg|gif|webp)$/.test(f.type) && f.size <= 5 * 1024 * 1024);
+    if (images.length) await this.addImages(images);
+    for (const f of files.filter((x) => !images.includes(x)).slice(0, 10)) {
+      if (f.size > 200 * 1024 * 1024) { this.notice(`${f.name} : fichier trop lourd (200 Mo au plus).`, "warning"); continue; }
+      this.docs.push(f);
+      const chip = el("button", { type: "button", class: "doc-chip", title: "Retirer" }, `📄 ${f.name}`);
+      chip.addEventListener("click", () => { this.docs.splice(this.docs.indexOf(f), 1); chip.remove(); });
+      this.thumbs.append(chip);
+    }
+  }
+
+  // Envoie les documents dans un dossier neuf de la machine ; renvoie le texte qui les désigne.
+  async uploadDocs(docs) {
+    if (!docs.length) return "";
+    const note = toast(`Envoi de ${docs.length > 1 ? `${docs.length} fichiers` : `« ${docs[0].name} »`}…`, { timeout: 600000 });
+    try {
+      const { dir } = await this.api.call("files.attach_dir", {});
+      const paths = [];
+      for (const f of docs) {
+        const name = f.name.replace(/[/\0]/g, "_") || "fichier";
+        await sendFile(this.api, dir, name, f);
+        paths.push(`${dir}/${name}`);
+      }
+      return (docs.length > 1 ? "Fichiers joints :\n" : "Fichier joint : ") + paths.map((p) => `\`${p}\``).join("\n");
+    } finally { note(); }
+  }
+
   async addImages(files) {
     for (const f of files.slice(0, 5)) {
       if (f.size > 5 * 1024 * 1024) { this.notice(`${f.name} : image trop lourde (5 Mo au plus).`, "warning"); continue; }
@@ -498,8 +530,8 @@ export class ChatView {
 
   async send() {
     const text = this.input.value.trim();
-    if ((!text && !this.images.length) || this.sending) return;
-    if (text.startsWith("!") && text.length > 1 && !this.images.length) {      // commande du shell, pas pour Claude
+    if ((!text && !this.images.length && !this.docs.length) || this.sending) return;
+    if (text.startsWith("!") && text.length > 1 && !this.images.length && !this.docs.length) {      // commande du shell, pas pour Claude
       this.input.value = "";
       this.edited();
       this.runShell(text.slice(1).trim());
@@ -519,9 +551,17 @@ export class ChatView {
     this.sending = true;
     try {
       const images = [...this.images];
+      const docs = [...this.docs];
       const quote = this.quote;
-      if (await this.deliver(text, images, () => this.send(), quote)) {
+      let joined = "";
+      try { joined = await this.uploadDocs(docs); } catch (e) {
+        this.sendFailed(`envoi du fichier impossible (${e.message})`, () => this.send());
+        return;
+      }
+      const full = joined ? (text ? `${text}\n\n${joined}` : joined) : text;
+      if (await this.deliver(full, images, () => this.send(), quote)) {
         this.images = [];
+        this.docs = [];
         clear(this.thumbs);
         if (this.quote === quote && !(isSlashCommand(text) && !images.length)) this.clearQuote();   // la citation attend
         if (this.input.value.trim() === text) {

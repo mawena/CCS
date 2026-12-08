@@ -50,6 +50,22 @@ object Envoi {
 
     /** Identifiant uuid v4 du message envoyé (étiquettes : le même en direct et dans le journal). */
     fun nouvelUuid(): String = java.util.UUID.randomUUID().toString()
+
+    /** Types d'image joints au message (Claude les voit) ; les autres fichiers partent comme documents. */
+    private val TYPES_IMAGE = setOf("image/png", "image/jpeg", "image/gif", "image/webp")
+
+    fun estImageJointe(typeMedia: String?) = typeMedia?.lowercase() in TYPES_IMAGE
+
+    /** Nom du document sur la machine (`/` et NUL remplacés, comme `uploadDocs` de `web/chat.js`). */
+    fun nomJoint(nom: String): String = nom.replace(Regex("[/\u0000]"), "_").ifEmpty { "fichier" }
+
+    /** Texte qui désigne les documents envoyés, ajouté au message après une ligne vide. */
+    fun avecFichiers(texte: String, chemins: List<String>): String {
+        if (chemins.isEmpty()) return texte
+        val joints = if (chemins.size > 1) "Fichiers joints :\n" + chemins.joinToString("\n") { "`$it`" }
+        else "Fichier joint : `${chemins[0]}`"
+        return if (texte.isEmpty()) joints else "$texte\n\n$joints"
+    }
 }
 
 /** Recherche dans le fil (`web/chat-search.js`) : sans accents ni majuscules, boucle aux extrémités. */
