@@ -1,6 +1,6 @@
 // Service worker : la charpente reste disponible hors ligne (la page affiche alors
 // « reconnexion »). L'API n'est jamais mise en cache.
-const CACHE = "ccs-v57";
+const CACHE = "ccs-v58";
 const SHELL = ["/", "/style.css", "/chat.css", "/sessions.css", "/pages.css", "/viewer.css",
   "/app.js", "/api.js", "/dom.js", "/login.js", "/views.js", "/home.js", "/sessions.js", "/chat.js",
   "/files.js", "/files-manage.js", "/viewer.js", "/chat-gallery.js", "/files-thumbs.js", "/search-all.js", "/project-marks.js", "/quota.js", "/quota-badge.js", "/files-browser.js", "/roadmap.js", "/terminal.js", "/analysis.js", "/analysis-costs.js", "/settings.js", "/git.js",
@@ -8,7 +8,7 @@ const SHELL = ["/", "/style.css", "/chat.css", "/sessions.css", "/pages.css", "/
   "/chat-search.js", "/voice.js",
   "/project.js", "/install.js", "/machines.js", "/sessions-conv.js", "/sessions-new.js", "/sessions-manage.js", "/sessions-order.js", "/progress.js", "/sessions-tree.js",
   "/pages-util.js", "/pages-health.js", "/pages-tasks.js", "/pages-phone.js", "/pages-fallback.js", "/chat-templates.js", "/calcul.js", "/reseau.js", "/reseau-onglets.js", "/son.js",
-  "/entree.js", "/clavier.js", "/souris.js", "/root.js", "/icons.js",
+  "/entree.js", "/clavier.js", "/souris.js", "/root.js", "/icons.js", "/palette.js",
   "/jarvis.js", "/jarvis-ear.js", "/jarvis-worklet.js",
   "/vendor/xterm/xterm.js", "/vendor/xterm/xterm.css", "/vendor/xterm/addon-fit.js",
   "/icons/ccs.svg", "/manifest.webmanifest"];

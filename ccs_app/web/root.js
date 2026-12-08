@@ -336,7 +336,7 @@ export class RootWatch {
         el("button", { type: "button", class: "small flat", onclick: () => this.forget() }, "Oublier"));
       const host = this.host || document.getElementById("shell") || document.body;
       const view = host.querySelector?.("#view");
-      if (view) host.insertBefore(this.bar, view); else host.append(this.bar);
+      if (view) (view.parentNode || host).insertBefore(this.bar, view); else host.append(this.bar);
     }
     this.bar.hidden = false;
     this.bar.querySelector(".root-bar-text").textContent = keptText(kept.machine, kept.until - this.now(), kept.forever);

@@ -1056,3 +1056,4 @@ Réglages ; les réponses de Claude affichent images, sons, vidéos et composant
 - [x] Phase 81 — Pièces jointes : documents dans le chat (1.40.0)
 - [x] Phase 82 — Chat pro et comptes isolés : Haut/Bas, icônes vectorielles, vue partagée, ponts isolés (1.41.0)
 - [x] Phase 83 — Refonte complète du design web : jetons zinc et indigo, boîte de saisie, fil, coque, pages (1.42.0)
+- [x] Phase 84 — Refonte radicale du web « Braise » : barre latérale, barre flottante, palette de commandes (2.0.0)
