@@ -5,6 +5,11 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnage
 
 ## [Non publié]
 
+### Ajouté
+
+- **Voix ElevenLabs** (Android, facultative) : réglage « Voix ElevenLabs » dans Réglages → Vocal ; « Lire » sur une réponse la fait lire par ElevenLabs (`eleven_flash_v2_5`), la lecture automatique garde la voix d'Android. Repli sur la voix d'Android hors ligne, sans clé sur le pont ou quand le quota du mois passe sous 5 000 crédits.
+- Pont : méthodes `voice.status` (crédits restants) et `voice.speak` (MP3 par morceaux, gardé en cache un jour). Clé dans `~/.config/elevenlabs/cle` ou `CCS_ELEVENLABS_KEY`, voix dans `~/.config/elevenlabs/voix` ou `CCS_ELEVENLABS_VOICE` : elle ne quitte jamais le serveur.
+
 ## [1.38.0] — 2026-12-09
 
 ### Ajouté

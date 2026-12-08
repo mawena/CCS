@@ -254,6 +254,8 @@ Transport : un objet JSON par ligne (socket Unix du pont, ou WebSocket `/api/ws`
 | `templates.save` | `template` | crée (sans `id`, ou `id` inconnu) ou met à jour un modèle → `template, templates` ; `name` (80 car.) et `cwd` (absolu ou `~`) obligatoires, 100 modèles au plus ; erreur `invalide` |
 | `templates.delete` | `id` | supprime un modèle → `templates` ; erreur `introuvable` |
 | `templates.start` | `id`, `overrides?` (mêmes champs, pour ce lancement seulement) | bascule de compte si besoin, ouvre le chat sur la machine du modèle puis envoie `message` s'il n'est pas vide → `chat_id, cwd, project, machine` ("" = le serveur), `local, sent` ; erreurs `introuvable` (modèle, machine inconnue ou hors ligne), `invalide` (compte inconnu), `interne` (bascule ratée) |
+| `voice.status` | — | voix ElevenLabs du pont (phase 80) → `available` (clé présente et API jointe), `remaining` (crédits du mois), `enough` (≥ 5 000) |
+| `voice.speak` | `text` (déjà préparé pour la lecture, 5 000 car. au plus), `offset` | synthèse `eleven_flash_v2_5`, gardée en cache, livrée par morceaux → `size, data` (base64), `done, mime` (`audio/mpeg`) ; erreurs `indisponible` (pas de clé), `quota` (reste du mois sous 5 000 crédits), `echec` (ElevenLabs injoignable) : l'appli revient alors à la voix du téléphone |
 
 ### 2.2 Événements
 
