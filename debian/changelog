@@ -1,3 +1,13 @@
+ccs (1.41.0) noble; urgency=medium
+
+  * Chat (bureau et web) : Haut et Bas parcourent les messages déjà envoyés.
+  * Web : icônes vectorielles professionnelles à la place des émojis.
+  * Web : la barre du chat ne se chevauche plus en vue partagée (requêtes @container).
+  * Serveur : les comptes non administrateurs ont un pont isolé (ccs-bridge-isole@) :
+    ni les processus, ni /home, ni /tmp, ni /var/www des autres comptes.
+
+ -- Charles GAMLIGO <gamligocharles3@gmail.com>  Sat, 12 Dec 2026 12:00:00 +0100
+
 ccs (1.40.0) noble; urgency=medium
 
   * Chat (web, Android, iPhone) : joindre des documents (PDF, Word, tableur…).

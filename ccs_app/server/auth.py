@@ -59,9 +59,27 @@ def _ccs_members(group="ccs"):
     return sorted(users)
 
 
+def read_admins(path=None):
+    """Comptes listés dans `/etc/ccs/admins` (un par ligne, `#` pour commenter)."""
+    try:
+        text = (path or paths.etc_dir() / "admins").read_text(encoding="utf-8")
+    except OSError:
+        return set()
+    return {line.split("#", 1)[0].strip() for line in text.splitlines()} - {""}
+
+
+def bridge_unit(user, admins=None):
+    """Service du pont : `ccs-bridge@` pour un administrateur, `ccs-bridge-isole@` sinon (ni
+    processus, ni /tmp, ni dossiers des autres comptes visibles depuis le chat)."""
+    user = paths.check_user(user)
+    admin = user in (read_admins() if admins is None else admins)
+    return f"ccs-bridge@{user}.service" if admin else f"ccs-bridge-isole@{user}.service"
+
+
 def start_bridge(user, timeout=20):
-    """Démarre `ccs-bridge@<user>` par systemd et attend son socket."""
-    subprocess.run(["systemctl", "start", f"ccs-bridge@{paths.check_user(user)}.service"],
+    """Démarre le pont de `user` par systemd (isolé s'il n'est pas administrateur) et attend
+    son socket. Les deux services sont en conflit : démarrer l'un arrête l'autre."""
+    subprocess.run(["systemctl", "start", bridge_unit(user)],
                    check=False, timeout=timeout, capture_output=True)
     sock = paths.bridge_socket(user)
     deadline = time.monotonic() + 10
@@ -309,11 +327,7 @@ class AuthService:
     def _admins(self):
         """Comptes listés dans `/etc/ccs/admins` (un par ligne, `#` pour commenter), lu à chaque
         appel : retirer une ligne retire le droit aussitôt."""
-        try:
-            text = self.admins_file().read_text(encoding="utf-8")
-        except OSError:
-            return set()
-        return {line.split("#", 1)[0].strip() for line in text.splitlines()} - {""}
+        return read_admins(self.admins_file())
 
     def _admin_user(self, params):
         user = self._session_user(params)

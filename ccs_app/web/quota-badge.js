@@ -5,6 +5,7 @@
 // Un toucher ouvre le tableau de bord du quota.
 import { clear, el } from "./dom.js";
 import { level, threshold } from "./quota.js";
+import { svgIcon } from "./icons.js";
 
 export const PERIOD = 60000;
 
@@ -81,6 +82,6 @@ export class QuotaBadge {
       ...p.rings.map((r) => el("span", { class: `qb-item ${r.level}${r.top ? " top" : ""}` },
         el("span", { class: "qb-ring", style: `--p:${Math.max(0, Math.min(100, r.percent))}`, "aria-hidden": "true" }),
         el("span", { class: "qb-label" }, `${r.label} `), `${r.percent} %`)),
-      p.jobs ? el("span", { class: "qb-jobs" }, `⇅ ${p.jobs}`) : "");
+      p.jobs ? el("span", { class: "qb-jobs" }, svgIcon("arrow-up-down", { size: 14 }), ` ${p.jobs}`) : "");
   }
 }

@@ -7,6 +7,7 @@
 // replié en bas, le secours Ricochet. Méthodes `network.*` et `machines.*`, toujours sur ce
 // serveur. Rechargement toutes les 10 s tant que la page est visible (5 s pour le calcul).
 import { clear, confirmSheet, el, errorState, loading, promptSheet, toast } from "./dom.js";
+import { svgIcon } from "./icons.js";
 import { busy, copyText } from "./pages-util.js";
 import { createCompute, matchMachine } from "./calcul.js";
 
@@ -25,50 +26,10 @@ export const PATHS = {
 
 // ---- icônes (SVG en traits, couleur du texte) ------------------------------------------------
 
-const ICONS = {
-  server: "M4 4h16v6H4zM4 14h16v6H4zM7 7h.01M7 17h.01M11 7h6M11 17h6",
-  laptop: "M5 5h14v10H5zM2 19h20M9 19l1-2h4l1 2",
-  desktop: "M3 4h18v12H3zM8 20h8M12 16v4",
-  phone: "M7 2h10a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1zM11 18h2",
-  apple: "M8 2h8a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zM10 4.5h4M11 19h2",
-  mesh: "M12 3a2 2 0 1 0 0 .01M5 19a2 2 0 1 0 0 .01M19 19a2 2 0 1 0 0 .01M12 5l-6 12M12 5l6 12M7 19h10",
-  globe: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c2.5 2.6 3.7 5.6 3.7 9s-1.2 6.4-3.7 9c-2.5-2.6-3.7-5.6-3.7-9S9.5 5.6 12 3z",
-  home: "M3 11l9-7 9 7M5 10v10h14V10M10 20v-6h4v6",
-  bolt: "M13 2L4 14h7l-1 8 9-12h-7z",
-  relay: "M4 12h4M16 12h4M12 4v4M12 16v4M9 9h6v6H9z",
-  pulse: "M3 12h4l2-5 4 10 2-5h6",
-  plus: "M12 5v14M5 12h14",
-  edit: "M4 20h4L19 9l-4-4L4 16zM14 6l4 4",
-  trash: "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13",
-  copy: "M8 8h12v12H8zM4 16V4h12",
-  key: "M15 7a4 4 0 1 1-3.9 5H3v3h3v3h3v-3h2.1A4 4 0 0 1 15 7zM16.5 10.5h.01",
-  arrows: "M7 7h11l-3-3M17 17H6l3 3",
-  shield: "M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z",
-  check: "M5 12l5 5 9-10",
-  cpu: "M7 7h10v10H7zM10 10h4v4h-4zM9 3v4M15 3v4M9 17v4M15 17v4M3 9h4M3 15h4M17 9h4M17 15h4",
-  play: "M7 4l12 8-12 8z",
-  keyboard: "M3 6h18v12H3zM7 10h.01M11 10h.01M15 10h.01M7 14h10",
-  mouse: "M12 3a6 6 0 0 0-6 6v6a6 6 0 0 0 12 0V9a6 6 0 0 0-6-6zM12 7v4",
-  sound: "M4 9h4l5-4v14l-5-4H4zM17 9a4 4 0 0 1 0 6M19.5 6.5a8 8 0 0 1 0 11",
-  life: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM5.6 5.6l3.6 3.6M14.8 14.8l3.6 3.6M18.4 5.6l-3.6 3.6M9.2 14.8l-3.6 3.6",
-};
-
+// Jeu commun d'icons.js (Lucide) ; pas de classe « ico » (sa taille fixe de 20 px écraserait size),
+// les règles de pages.css visent ces SVG par leur conteneur.
 export function icon(name, size = 20, cls = "") {
-  const svg = document.createElementNS(NS, "svg");
-  svg.setAttribute("viewBox", "0 0 24 24");
-  svg.setAttribute("width", String(size));
-  svg.setAttribute("height", String(size));
-  svg.setAttribute("fill", "none");
-  svg.setAttribute("stroke", "currentColor");
-  svg.setAttribute("stroke-width", "1.8");
-  svg.setAttribute("stroke-linecap", "round");
-  svg.setAttribute("stroke-linejoin", "round");
-  svg.setAttribute("aria-hidden", "true");
-  if (cls) svg.setAttribute("class", cls);
-  const path = document.createElementNS(NS, "path");
-  path.setAttribute("d", ICONS[name] || ICONS.mesh);
-  svg.append(path);
-  return svg;
+  return svgIcon(name, { size, cls, base: "", fallback: "mesh" });
 }
 
 // Icône d'un appareil d'après son système et son nom.
@@ -326,7 +287,8 @@ export function mountReseau(root, api) {
         el("span", { class: "net-fqdn mono" }, `${d.name}.${st.domain}`)),
       d.endpoint && !self ? el("div", { class: "net-via" }, icon("arrows", 14), d.endpoint) : null,
       addrs(d),
-      d.rx || d.tx ? el("div", { class: "net-traffic" }, `↓ ${bytes(d.rx)}`, el("span", {}, "·"), `↑ ${bytes(d.tx)}`) : null,
+      d.rx || d.tx ? el("div", { class: "net-traffic" },
+        icon("arrow-down", 14), ` ${bytes(d.rx)}`, el("span", {}, "·"), icon("arrow-up", 14), ` ${bytes(d.tx)}`) : null,
       pingLine,
       d.machine ? compute.block(d.machine) : null,
       actions.childNodes.length ? actions : null);

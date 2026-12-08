@@ -2,6 +2,7 @@
 // Ricochet (son pont CCS, celui de l'application de bureau). Tout le web suit la machine choisie :
 // sessions, chats, fichiers, feuille de route, Git, terminal.
 import { el } from "./dom.js";
+import { svgIcon } from "./icons.js";
 
 const LIST_KEY = "ccs.machines";
 const NAME_KEY = "ccs.machine.name";
@@ -53,7 +54,7 @@ export function machineSheet(api, onPick, admin = null) {
     type: "button", class: `menu-item machine-item${id === api.machine ? " current" : ""}`,
     role: "listitem", disabled: !enabled, "aria-current": id === api.machine ? "true" : null,
     onclick: () => { close(); if (id !== api.machine) onPick(id, name); },
-  }, el("span", { class: "ico", "aria-hidden": "true" }, id ? "🖥" : "☁"),
+  }, el("span", { class: "ico", "aria-hidden": "true" }, svgIcon(id ? "monitor" : "cloud", { size: 20 })),
   el("span", { class: "grow" }, el("strong", {}, name), el("br"), el("span", { class: "subtle" }, detail)));
   list.append(item("", "Ce serveur", "le VPS, toujours là", true));
   if (admin?.users?.length) {
@@ -62,7 +63,7 @@ export function machineSheet(api, onPick, admin = null) {
       type: "button", class: `menu-item as-item${u === current ? " current" : ""}`, role: "listitem",
       "aria-current": u === current ? "true" : null,
       onclick: () => { close(); if (u !== current) admin.onUser(u === admin.me ? "" : u); },
-    }, el("span", { class: "ico", "aria-hidden": "true" }, "👤"),
+    }, el("span", { class: "ico", "aria-hidden": "true" }, svgIcon("user", { size: 20 })),
     el("span", { class: "grow" }, el("strong", {}, u), el("br"),
       el("span", { class: "subtle" }, u === admin.me ? "ton compte" : "voir ses sessions")))));
     dlg.append(el("h2", {}, "Voir en tant que"), users);

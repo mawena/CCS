@@ -1,5 +1,6 @@
 // Recherche dans le fil : sans accents ni majuscules, suivant / précédent, boucle aux extrémités.
 import { el } from "./dom.js";
+import { svgIcon } from "./icons.js";
 
 export function fold(s) {
   return String(s).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
@@ -35,7 +36,7 @@ export class FindBar {
       this.input, this.count,
       el("button", { type: "button", class: "small flat", "aria-label": "Précédent", onclick: () => this.go(-1) }, "▲"),
       el("button", { type: "button", class: "small flat", "aria-label": "Suivant", onclick: () => this.go(1) }, "▼"),
-      el("button", { type: "button", class: "small flat", "aria-label": "Fermer la recherche", onclick: () => this.close() }, "×"));
+      el("button", { type: "button", class: "small flat", "aria-label": "Fermer la recherche", onclick: () => this.close() }, svgIcon("x", { size: 16 })));
     this.input.addEventListener("input", () => { clearTimeout(this.timer); this.timer = setTimeout(() => this.run(), 200); });
     this.input.addEventListener("keydown", (e) => {
       if (e.key === "Enter") { e.preventDefault(); this.go(e.shiftKey ? -1 : 1); }

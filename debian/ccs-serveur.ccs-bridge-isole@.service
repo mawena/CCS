@@ -1,0 +1,26 @@
+[Unit]
+Description=CCS — pont isolé de %i (compte non administrateur)
+Documentation=man:ccs(1)
+After=ccs-auth.service
+# un seul pont par compte : celui des administrateurs (ccs-bridge@) cède la place
+Conflicts=ccs-bridge@%i.service
+
+[Service]
+Type=simple
+User=%i
+ExecStart=/usr/bin/claude-accounts bridge --socket /run/ccs/bridge/%i/bridge.sock
+SyslogIdentifier=ccs-bridge
+Restart=on-failure
+RestartSec=3
+KillMode=mixed
+TimeoutStopSec=30
+# Isolement : depuis le chat, ce compte ne voit rien des autres utilisateurs.
+# Processus des autres invisibles (ps, /proc) :
+ProtectProc=invisible
+# /tmp et /var/tmp propres à ce pont :
+PrivateTmp=yes
+# /home vide sauf son propre dossier ; /root inaccessible :
+ProtectHome=tmpfs
+BindPaths=/home/%i
+# sites web et sauvegardes du serveur hors de portée :
+InaccessiblePaths=-/var/www -/srv -/var/backups -/var/lib/ccs -/etc/ccs

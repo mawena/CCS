@@ -20,6 +20,7 @@ import { HANDOFF } from "./search-all.js";
 import { markItems, markSigns, sortPinned } from "./project-marks.js";
 import { isOpen, loadTree, parseProject, projectSub, roots, saveTree, splitKey, tabKey } from "./sessions-tree.js";
 import { TerminalView } from "./terminal.js";
+import { svgIcon } from "./icons.js";
 
 const STATES = {
   busy: ["Claude travaille", "busy"], permission: ["attend ta réponse", "permission"], idle: ["prêt", "idle"],
@@ -44,24 +45,26 @@ export function mountSessions(root, api, ctx = {}) {
   const search = el("input", { type: "search", placeholder: "Rechercher une conversation", "aria-label": "Rechercher" });
   // recherche dans le texte de toutes les conversations (écran Recherche, search-all.js)
   const deepSearch = el("button", { type: "button", class: "flat small deep-search", title: "Chercher dans le texte de toutes les conversations",
-    onclick: () => { location.hash = `#/recherche/${encodeURIComponent(search.value.trim())}`; } }, "🔎 Dans le texte des conversations");
+    onclick: () => { location.hash = `#/recherche/${encodeURIComponent(search.value.trim())}`; } },
+    svgIcon("search", { size: 16 }), "Dans le texte des conversations");
   const running = el("div", { class: "running", hidden: true });
   const list = el("div", { class: "session-list" });
   const tree_ = () => machines.length > 1;   // arbre seulement s'il y a d'autres machines
   const tabBar = el("div", { class: "tabs", role: "tablist" });
   const stage = el("div", { class: "stage" });
-  // « ← Sessions » : comme le bouton Retour du téléphone quand on vient de la liste
-  const back = el("button", { class: "flat back", onclick: () => (history.state?.fromList ? history.back() : show(null)) }, "← Sessions");
+  // « Sessions » (flèche retour) : comme le bouton Retour du téléphone quand on vient de la liste
+  const back = el("button", { class: "flat back", onclick: () => (history.state?.fromList ? history.back() : show(null)) },
+    svgIcon("arrow-left", { size: 18 }), "Sessions");
   const newBtn = el("button", { class: "primary new-session-btn", onclick: () => askNewSession() }, "Nouvelle session");
   // Le cadre ne défile pas : la poignée de redimensionnement reste visible pendant le défilement.
   const side = el("aside", { class: "side" }, el("div", { class: "side-body" }, newBtn, running, search, deepSearch, list));
   resizable(side, "sessions-side", { min: 220, max: 600 });
   // Grand écran : masquer / réafficher la liste des sessions (choix gardé).
   const sideToggle = el("button", { class: "flat side-toggle", "aria-label": "Masquer ou afficher la liste des sessions",
-    title: "Masquer / afficher la liste", onclick: () => toggleSide() }, "☰");
+    title: "Masquer / afficher la liste", onclick: () => toggleSide() }, svgIcon("panel-left", { size: 20 }));
   // Vue partagée : deux onglets côte à côte (en colonne sur téléphone), séparés par une poignée.
   const splitBtn = el("button", { class: "flat split-toggle", "aria-label": "Vue partagée : deux onglets côte à côte",
-    title: "Vue partagée (deux onglets côte à côte)", onclick: () => toggleSplit() }, "◫");
+    title: "Vue partagée (deux onglets côte à côte)", onclick: () => toggleSplit() }, svgIcon("columns", { size: 20 }));
   const divider = el("div", { class: "split-handle", role: "separator", title: "Glisser pour régler le partage (double-clic : moitié-moitié)" });
   const main = el("div", { class: "main" }, el("div", { class: "tabs-row" }, sideToggle, back, tabBar, splitBtn), stage);
   const projectHost = el("div", { class: "project", hidden: true });
@@ -349,7 +352,8 @@ export function mountSessions(root, api, ctx = {}) {
     const isTerm = Boolean(termOptions);
     const view = isTerm ? new TerminalView(holder, c.api, termOptions) : new ChatView(holder, c.api, { chatId: rid, cwd, title, history, sessionId: meta.session_id || null, options: meta.options || null,
       host: { back: () => back.click(), resume: (v) => resumeStopped(chatId, v), stopped: () => { const t = tabs.get(chatId); if (t) { t.state = "stopped"; renderRunning(); } } } });
-    const closeBtn = el("button", { class: "flat tab-close", "aria-label": `Fermer ${title || base(cwd)}`, onclick: (e) => { e.stopPropagation(); closeTab(chatId); } }, "×");
+    const closeBtn = el("button", { class: "flat tab-close", "aria-label": `Fermer ${title || base(cwd)}`, title: "Fermer l'onglet",
+      onclick: (e) => { e.stopPropagation(); closeTab(chatId); } }, svgIcon("x", { size: 16 }));
     const label = el("span", {}, (isTerm ? "▸ " : "") + (title || base(cwd)));
     // badge de la machine quand ce n'est pas la machine pilotée
     const badge = c.id !== P ? el("span", { class: "tab-machine", title: machineLabel(c.id) }, machineLabel(c.id)) : null;
@@ -479,7 +483,8 @@ export function mountSessions(root, api, ctx = {}) {
             el("span", { class: "subtle" }, t.m !== P ? el("span", { class: "run-machine" }, machineLabel(t.m)) : null,
               `${label} · ${base(t.cwd) || ""}${t.cost ? ` · ${usd(t.cost)}` : ""}`),
             progressView(t.progress))),
-        el("button", { class: "flat run-close", "aria-label": `Fermer ${t.title}`, onclick: () => closeTab(id) }, "×")));
+        el("button", { class: "flat run-close", "aria-label": `Fermer ${t.title}`, title: "Fermer",
+          onclick: () => closeTab(id) }, svgIcon("x", { size: 16 }))));
     }
   }
 
@@ -559,12 +564,12 @@ export function mountSessions(root, api, ctx = {}) {
       const node = el("div", { class: `machine-node${live ? "" : " offline"}` },
         el("div", { class: "machine-head" },
           el("button", { class: "machine-toggle", "aria-expanded": openN ? "true" : "false", onclick: () => toggleNode(m.id) },
-            el("span", { class: "caret", "aria-hidden": "true" }, openN ? "▾" : "▸"),
-            el("span", { "aria-hidden": "true" }, m.server ? "☁ " : "🖥 "),
+            el("span", { class: "caret", "aria-hidden": "true" }, svgIcon(openN ? "chevron-down" : "chevron-right", { size: 16 })),
+            el("span", { class: "machine-ico", "aria-hidden": "true" }, svgIcon(m.server ? "cloud" : "monitor", { size: 18 })),
             el("span", { class: "grow machine-label" }, el("strong", {}, m.name || m.id),
               el("span", { class: "subtle machine-status" }, `${state}${count ? ` · ${count} ouvert${count > 1 ? "s" : ""}` : ""}`))),
           el("button", { class: "small flat machine-add", disabled: !live, "aria-label": `Nouvelle session sur ${m.name || m.id}`,
-            title: `Nouvelle session sur ${m.name || m.id}`, onclick: () => askNewSession(m.id) }, "+")));
+            title: `Nouvelle session sur ${m.name || m.id}`, onclick: () => askNewSession(m.id) }, svgIcon("plus", { size: 18 }))));
       if (openN) node.append(ensureConn(m.id).body);
       list.append(node);
     }
@@ -598,7 +603,8 @@ export function mountSessions(root, api, ctx = {}) {
     return el("button", { class: "fold-toggle", "aria-expanded": isFolded ? "false" : "true",
       onclick: () => { localStorage.setItem(`ccs-fold-${key}`, isFolded ? "" : "1");
         for (const x of conns.values()) if (x.data) renderList(x); } },
-      el("span", { class: "caret", "aria-hidden": "true" }, isFolded ? "▸" : "▾"), el("h3", {}, title));
+      el("span", { class: "caret", "aria-hidden": "true" }, svgIcon(isFolded ? "chevron-right" : "chevron-down", { size: 16 })),
+      el("h3", {}, title));
   }
 
   function renderList(c) {
@@ -635,10 +641,10 @@ export function mountSessions(root, api, ctx = {}) {
       ]) },
         el("button", { class: "project-open-btn grow", "aria-label": `Ouvrir le projet ${p.name}`, onclick: () => showProject(m, p.cwd, { push: true }) },
           el("span", { class: "project-name" }, ...markSigns(marks[p.cwd]), el("strong", {}, p.name)), el("span", { class: "subtle" }, `${p.total} conversation(s)${p.open ? ` · ${p.open} ouverte(s)` : ""}`)),
-        p.exists ? el("button", { class: "small flat icon-btn", title: "Nouveau chat", "aria-label": `Nouveau chat dans ${p.name}`, onclick: () => askNewSession(m, p.cwd) }, "+") : null,
-        p.exists ? el("button", { class: "small flat icon-btn", title: "Terminal dans ce projet", "aria-label": `Terminal dans ${p.name}`, onclick: () => openTerm(c, p.cwd) }, "▸_") : null,
+        p.exists ? el("button", { class: "small flat icon-btn", title: "Nouveau chat", "aria-label": `Nouveau chat dans ${p.name}`, onclick: () => askNewSession(m, p.cwd) }, svgIcon("plus", { size: 18 })) : null,
+        p.exists ? el("button", { class: "small flat icon-btn", title: "Terminal dans ce projet", "aria-label": `Terminal dans ${p.name}`, onclick: () => openTerm(c, p.cwd) }, svgIcon("terminal", { size: 18 })) : null,
         el("button", { class: "small flat icon-btn", title: "Retirer de la liste", "aria-label": `Retirer ${p.name} de la liste`,
-          onclick: () => removeProject(capi, p, { onDone: reload }) }, "✕")));
+          onclick: () => removeProject(capi, p, { onDone: reload }) }, svgIcon("x", { size: 18 }))));
     }
     if (!foldP && projects.length > c.shownProjects) body.append(el("button", { class: "flat more", onclick: () => { c.shownProjects += PROJECTS_STEP; renderList(c); } },
       `Voir plus de projets (${projects.length - c.shownProjects})`));
@@ -648,7 +654,8 @@ export function mountSessions(root, api, ctx = {}) {
     for (const conv of foldC ? [] : convs.slice(0, c.shownConvs)) body.append(convRow(conv, cctx));
     if (!foldC && convs.length > c.shownConvs) body.append(el("button", { class: "flat more", onclick: () => { c.shownConvs += CONVS_STEP; renderList(c); } },
       `Voir plus de conversations (${convs.length - c.shownConvs})`));
-    body.append(el("button", { class: "flat more trash-open", onclick: () => openTrash(capi, { onDone: reload }) }, "🗑 Corbeille"));
+    body.append(el("button", { class: "flat more trash-open", onclick: () => openTrash(capi, { onDone: reload }) },
+      svgIcon("trash", { size: 16 }), "Corbeille"));
   }
 
   function trashOf(c, conv) {

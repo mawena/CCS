@@ -5,6 +5,21 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnage
 
 ## [Non publié]
 
+## [1.41.0] — 2026-12-12
+
+### Ajouté
+- Chat (bureau et web) : Haut et Bas parcourent les messages déjà envoyés.
+- Web : icônes vectorielles (style Lucide) à la place des émojis.
+
+### Sécurité
+- Comptes non administrateurs isolés : leur pont (`ccs-bridge-isole@`) ne voit ni les
+  processus, ni les dossiers personnels, ni `/tmp`, ni `/var/www` des autres comptes.
+  Seuls les comptes de `/etc/ccs/admins` gardent l'accès à tout.
+
+### Corrigé
+- Web : en vue partagée, les boutons de la barre du chat ne se chevauchent plus et le
+  champ de saisie n'est plus écrasé.
+
 ## [1.40.0] — 2026-12-11
 
 ### Ajouté

@@ -23,6 +23,15 @@ case "$1" in
     if [ -n "$2" ] && [ -d /run/systemd/system ] && dpkg --compare-versions "$2" lt 1.18.0; then
       deb-systemd-invoke try-restart 'ccs-bridge@*.service' >/dev/null 2>&1 || true
     fi
+    # 1.41.0 : les comptes non administrateurs passent au pont isolé ; on arrête leur ancien
+    # pont (il enregistre ses chats), le pont isolé démarre à leur prochaine connexion
+    if [ -n "$2" ] && [ -d /run/systemd/system ] && dpkg --compare-versions "$2" lt 1.41.0; then
+      ADMINS=$(sed 's/#.*//' /etc/ccs/admins 2>/dev/null | tr -d ' \t')
+      for U in $(systemctl list-units --plain --no-legend 'ccs-bridge@*.service' 2>/dev/null \
+                 | sed -n 's/^ccs-bridge@\([^.]*\)\.service.*/\1/p'); do
+        echo "$ADMINS" | grep -qx "$U" || deb-systemd-invoke stop "ccs-bridge@$U.service" >/dev/null 2>&1 || true
+      done
+    fi
     if [ -z "$(getent group ccs | cut -d: -f4)" ]; then
       echo "CCS : ajoute les comptes autorisés au groupe « ccs » : sudo adduser <utilisateur> ccs"
     fi

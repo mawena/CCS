@@ -4,6 +4,7 @@
 // Sessions et ramène au message trouvé (passage par sessionStorage « ccs-reprendre »).
 import { ago, clear, el, emptyState, errorState, loading } from "./dom.js";
 import { shortPath } from "./pages-util.js";
+import { svgIcon } from "./icons.js";
 
 export const HANDOFF = "ccs-reprendre";
 const DEBOUNCE_MS = 400;
@@ -52,7 +53,7 @@ export function mountSearchAll(root, api, ctx = {}) {
   const body = el("div", { class: "search-results" });
   root.append(el("div", { class: "view search-all" },
     el("div", { class: "list-head" }, el("h2", {}, "Recherche"),
-      el("a", { class: "flat", href: "#/sessions" }, "← Sessions")),
+      el("a", { class: "flat back-link", href: "#/sessions" }, svgIcon("arrow-left", { size: 18 }), "Sessions")),
     el("form", { class: "search-form", onsubmit: (e) => { e.preventDefault(); run(); } }, input), note, body));
 
   let seq = 0;

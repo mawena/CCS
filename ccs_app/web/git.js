@@ -4,6 +4,7 @@
 // le chat (bouton « Git ») et depuis l'écran Projet ; les méthodes `git.*` sont dans bridge_git.py.
 import { ago, clear, confirmSheet, el, emptyState, loading, toast } from "./dom.js";
 import { openViewer } from "./viewer.js";
+import { svgIcon } from "./icons.js";
 
 const MARKS = { M: "modifié", T: "type changé", A: "ajouté", D: "supprimé", R: "renommé", C: "copié", U: "en conflit", "?": "non suivi" };
 const markClass = (c) => (c === "?" ? "q" : c);
@@ -61,7 +62,8 @@ export class GitPanel {
     if (e && e.code === "conflit") toast(e.message || "Le dépôt a changé : actualisation.", { kind: "error" });
     clear(this.errorBox).append(el("div", { class: "git-error", role: "alert" }, el("span", {}, e.message || String(e)),
       retry ? el("button", { class: "small flat", onclick: retry }, "Réessayer") : null,
-      el("button", { class: "small flat", "aria-label": "Fermer l'erreur", onclick: () => clear(this.errorBox) }, "×")));
+      el("button", { class: "small flat", "aria-label": "Fermer l'erreur", title: "Fermer l'erreur",
+        onclick: () => clear(this.errorBox) }, svgIcon("x", { size: 16 }))));
   }
 
   // Lance une opération d'écriture : boutons gelés, erreur dans le bandeau, puis rechargement.

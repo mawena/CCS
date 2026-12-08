@@ -1,12 +1,13 @@
 // Sous-onglet Son de l'onglet Réseau (`mountSon(conteneur, api)`, monté par reseau-onglets.js ;
 // `createSon` en fournit les blocs) : appareils annoncés (sorties qui jouent, sources qui captent leur son), flux en
 // cours avec Arrêter, « Envoyer le son de … vers … » entre deux appareils quelconques, et les
-// lecteurs (VLC, Firefox… par MPRIS) de chaque PC Linux : ⏮ ⏯ ⏭, −10 s / +10 s, volume.
+// lecteurs (VLC, Firefox… par MPRIS) de chaque PC Linux : précédent, lecture/pause, suivant, −10 s / +10 s, volume.
 // Le web ne joue ni ne capte rien lui-même : télécommande seulement.
 // Méthodes `audio.*` (docs/audio.md), toujours sur ce serveur. Rechargement toutes les 5 s.
 import { clear, el, toast } from "./dom.js";
 import { busy } from "./pages-util.js";
 import { icon as netIcon } from "./reseau.js";
+import { svgIcon } from "./icons.js";
 
 const REFRESH_MS = 5_000;
 const SYSTEMS = { linux: "PC Linux", macos: "Mac", windows: "PC Windows", android: "Android", ios: "iPhone", web: "Web", autre: "Appareil" };
@@ -27,7 +28,7 @@ export function labelOf(devices, name) {
   return (devices.find((d) => d.device === name) || {}).label || name;
 }
 
-const STATUS = { Playing: "▶", Paused: "⏸", Stopped: "■" };
+const STATUS = { Playing: "play", Paused: "pause", Stopped: "stop" };
 
 // Appareils qui rapportent leurs lecteurs (`players` absent : pas d'agent Linux à jour).
 export function withPlayers(devices) {
@@ -83,10 +84,10 @@ export function createSon(api, icon = netIcon, { heading = true } = {}) {
       return b;
     };
     const keys = el("div", { class: "son-keys" },
-      btn("⏮", "Précédent", "prev", null, p.can_prev !== false),
-      btn(p.status === "Playing" ? "⏸" : "▶", p.status === "Playing" ? "Pause" : "Lecture", "toggle", null,
+      btn(svgIcon("skip-back", { size: 18 }), "Précédent", "prev", null, p.can_prev !== false),
+      btn(svgIcon(p.status === "Playing" ? "pause" : "play", { size: 18 }), p.status === "Playing" ? "Pause" : "Lecture", "toggle", null,
         p.can_pause !== false || p.can_play !== false),
-      btn("⏭", "Suivant", "next", null, p.can_next !== false),
+      btn(svgIcon("skip-forward", { size: 18 }), "Suivant", "next", null, p.can_next !== false),
       ...(p.can_seek ? [btn("−10 s", "Reculer de 10 s", "seek", -10), btn("+10 s", "Avancer de 10 s", "seek", 10)] : []));
     if (p.volume != null) {
       const vol = el("input", { type: "range", min: "0", max: "100", step: "5", value: String(p.volume),
@@ -96,7 +97,7 @@ export function createSon(api, icon = netIcon, { heading = true } = {}) {
     }
     return el("li", { class: "son-player" },
       el("div", { class: "son-track" },
-        el("b", {}, `${STATUS[p.status] || "■"} ${p.name}`), " ",
+        el("b", { class: "son-name" }, svgIcon(STATUS[p.status] || "stop", { size: 14 }), ` ${p.name}`), " ",
         el("span", { class: "subtle" }, trackOf(p))),
       keys);
   }

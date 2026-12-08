@@ -7,6 +7,7 @@
 import { clear, confirmSheet, el, toast } from "./dom.js";
 import { Ear, forgetPairing, loadPairing, pair, parsePairingUri, validCode, validFingerprint } from "./jarvis-ear.js";
 import { busy, field } from "./pages-util.js";
+import { svgIcon } from "./icons.js";
 
 const HOLD_MS = 400;                      // appui plus long : on parle tant que le bouton est tenu
 const HISTORY = 20;
@@ -97,7 +98,7 @@ function talkCard(pairing, onForget) {
   const ear = new Ear(pairing);
   const state = el("p", { class: "jarvis-state subtle", role: "status", "aria-live": "polite" }, "Prêt.");
   const button = el("button", { type: "button", class: "jarvis-talk", "aria-label": "Parler à Jarvis" },
-    el("span", { class: "jarvis-mic", "aria-hidden": "true" }, "🎙"), el("span", {}, "Parler à Jarvis"));
+    el("span", { class: "jarvis-mic", "aria-hidden": "true" }, svgIcon("mic", { size: 28 })), el("span", {}, "Parler à Jarvis"));
   const log = el("div", { class: "jarvis-log", "aria-live": "polite" });
   const forget = el("button", { type: "button", class: "small flat" }, "Oublier l'appairage");
   let pressedAt = 0;

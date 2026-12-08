@@ -27,3 +27,4 @@ override_dh_installsystemd:
 	dh_installsystemd -pccs-serveur --name=ccs-auth
 	dh_installsystemd -pccs-serveur --name=ccs-web
 	dh_installsystemd -pccs-serveur --name=ccs-bridge@ --no-enable --no-start
+	dh_installsystemd -pccs-serveur --name=ccs-bridge-isole@ --no-enable --no-start

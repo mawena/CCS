@@ -1,5 +1,7 @@
 // Construction du DOM sans jamais interpréter de texte comme du HTML.
 
+import { svgIcon } from "./icons.js";
+
 export function el(tag, attrs = {}, ...children) {
   const node = document.createElement(tag);
   for (const [key, value] of Object.entries(attrs || {})) {
@@ -100,7 +102,7 @@ export function toast(text, { kind = "info", action = null, timeout = null } = {
     setTimeout(() => node.remove(), 200);
   };
   if (action) node.append(el("button", { class: "small flat", onclick: () => { close(); action.run(); } }, action.label));
-  node.append(el("button", { class: "small flat toast-close", "aria-label": "Fermer", onclick: close }, "×"));
+  node.append(el("button", { class: "small flat toast-close", "aria-label": "Fermer", title: "Fermer", onclick: close }, svgIcon("x", { size: 16 })));
   toastHost().append(node);
   const timer = setTimeout(close, timeout ?? (kind === "error" ? 8000 : 4000));
   return close;
