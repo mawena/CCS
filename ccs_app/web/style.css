@@ -227,12 +227,23 @@ kbd {
 body.side-collapsed .sidebar { padding-inline: var(--sp-2); align-items: center; }
 body.side-collapsed .side-head { flex-direction: column; }
 body.side-collapsed .brand-name, body.side-collapsed .nav-label, body.side-collapsed .palette-btn-label,
-body.side-collapsed .palette-btn kbd, body.side-collapsed .side-foot .quota-badge .qb-label { display: none; }
+body.side-collapsed .palette-btn kbd { display: none; }
 body.side-collapsed .nav a, body.side-collapsed .palette-btn, body.side-collapsed .machine-btn, body.side-collapsed .logout-btn {
   justify-content: center; padding: 0; width: 44px; font-size: 0; }
 body.side-collapsed .nav a.active::before { left: -8px; }
 body.side-collapsed .side-foot { align-items: center; }
-body.side-collapsed .side-foot .quota-badge { flex-direction: column; gap: 4px; font-size: 10px; }
+/* Jauges du quota, barre repliée : anneau plus grand, pourcentage au centre, étiquette dessous. */
+body.side-collapsed .side-foot .quota-badge { flex-direction: column; gap: var(--sp-2); padding: var(--sp-2) 0; width: 52px;
+  border-radius: var(--radius); background: var(--soft); }
+body.side-collapsed .side-foot .quota-badge:hover { background: var(--accent-soft); }
+body.side-collapsed .side-foot .quota-badge .qb-item { position: relative; display: grid; place-items: center; gap: 2px; }
+body.side-collapsed .side-foot .quota-badge .qb-ring { width: 34px; height: 34px; grid-area: 1 / 1;
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 4px), #000 calc(100% - 3.5px));
+          mask: radial-gradient(farthest-side, transparent calc(100% - 4px), #000 calc(100% - 3.5px)); }
+body.side-collapsed .side-foot .quota-badge .qb-val { grid-area: 1 / 1; font-size: 10px; font-weight: 700; letter-spacing: -0.02em; }
+body.side-collapsed .side-foot .quota-badge .qb-label { display: block; grid-area: 2 / 1; font-size: 9px; line-height: 1;
+  color: var(--subtle); text-transform: uppercase; letter-spacing: 0.04em; }
+body.side-collapsed .side-foot .quota-badge .qb-jobs { font-size: 10px; }
 
 /* ---- téléphone ---- */
 @media (max-width: 719px) {
