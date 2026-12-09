@@ -5,6 +5,15 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnage
 
 ## [Non publié]
 
+## [2.2.3] - 2026-12-16
+
+### Corrigé
+- Version web : la vue du chat ne se partage plus en plusieurs volets quand les chats ouverts d'une autre machine (PC du bureau) se chargent.
+- Les boutons d'icône ont tous la même taille : 36 px (44 px au toucher), icônes de 18 px, dans la barre de saisie, l'en-tête du chat et la barre d'onglets.
+
+### Modifié
+- Les listes déroulantes (Modèle, Effort, Permission, tris, réglages…) s'ouvrent dans un menu aux couleurs de la charte Graphite, au lieu de la liste native du navigateur (Firefox compris), avec la navigation au clavier.
+
 ## [2.2.2] — 2026-12-15
 
 ### Corrigé

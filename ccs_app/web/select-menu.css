@@ -1,0 +1,84 @@
+/* Listes déroulantes « Graphite » (select-menu.js) : le <select> natif reste dans la page comme
+   source de vérité mais est caché ; un bouton « .sm-trigger » prend sa place et ouvre une liste
+   « .sm-menu » en position fixe. Les règles de taille propres à chaque écran (barre du chat,
+   fil d'Ariane, réglages…) sont reprises ici pour le déclencheur. */
+
+/* ---- select natif caché (toujours focalisable par le code, rendu au déclencheur) ---- */
+select[data-sm-on] {
+  position: absolute !important; width: 1px !important; height: 1px !important; min-height: 0 !important;
+  margin: 0 !important; padding: 0 !important; border: 0 !important; opacity: 0 !important;
+  overflow: hidden !important; clip-path: inset(50%) !important; pointer-events: none !important;
+  flex: none !important;
+}
+
+/* ---- déclencheur : même allure que les champs (style.css, « input, select ») ---- */
+button.sm-trigger {
+  display: inline-flex; align-items: center; justify-content: flex-start; gap: var(--sp-2);
+  width: 100%; min-width: 0; min-height: 44px; padding: 10px 32px 10px var(--sp-3);
+  font: inherit; font-size: var(--fs-md); font-weight: 400; line-height: 1.3; text-align: left; color: var(--fg);
+  background-color: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-sm); box-shadow: none;
+  cursor: pointer; white-space: nowrap;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2371717a' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right 10px center; background-size: 14px;
+  transition: border-color var(--dur) var(--ease), background-color var(--dur) var(--ease),
+    color var(--dur) var(--ease), box-shadow var(--dur) var(--ease);
+}
+button.sm-trigger[hidden] { display: none; }
+button.sm-trigger .sm-value { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+button.sm-trigger:hover { background-color: var(--surface); border-color: var(--line-strong); color: var(--fg); }
+button.sm-trigger:active { background-color: var(--surface-2); }
+button.sm-trigger:focus-visible, button.sm-trigger[aria-expanded="true"] {
+  outline: none; border-color: var(--accent); box-shadow: var(--focus); }
+button.sm-trigger:disabled { opacity: .6; cursor: default; pointer-events: none; }
+
+/* ---- tailles propres à chaque écran (reprises des règles « … select ») ---- */
+.pause-box .sm-trigger, .view > .row .sm-trigger { width: auto; }
+.chat-bar .sm-trigger { width: auto; min-height: 32px; padding: 4px 28px 4px 10px; font-size: var(--fs-sm); color: var(--fg-muted);
+  background-color: transparent; background-position: right 8px center; background-size: 13px; }
+.chat-bar .sm-trigger:hover { color: var(--fg); background-color: var(--surface-2); }
+.chat .chat-bar .sm-trigger { flex: 1 1 140px; min-height: 36px; font-size: var(--fs-sm); border-radius: var(--radius-pill); }
+.crumb-root .sm-trigger { width: auto; max-width: 14em; min-height: 36px; padding: 0 24px 0 6px; border: 0;
+  background-color: transparent; background-position: right 4px center; font-size: var(--fs-sm); font-weight: 600; box-shadow: none; }
+.crumb-root .sm-trigger:focus-visible { box-shadow: var(--focus); }
+.machine-limit .sm-trigger { width: auto; min-width: 64px; }
+.son-form .sm-trigger { flex: 1 1 140px; min-width: 0; }
+.rich-field .sm-trigger { width: 100%; }
+.settings-group .field .sm-trigger { border-radius: var(--radius); }
+@media (max-width: 719px) {
+  button.sm-trigger { font-size: 16px; }
+  .chat-bar .sm-trigger, .chat .chat-bar .sm-trigger, .crumb-root .sm-trigger { font-size: var(--fs-sm); }
+}
+@media (hover: none) {
+  .chat .chat-bar .sm-trigger { min-height: 44px; }
+}
+
+/* ---- liste ouverte ---- */
+.sm-menu {
+  position: fixed; z-index: 1000; box-sizing: border-box; overflow-y: auto; overscroll-behavior: contain;
+  padding: 4px; border: 1px solid var(--line-strong); border-radius: var(--radius);
+  background: var(--surface); color: var(--fg); box-shadow: var(--shadow-lg);
+  font-family: var(--font); font-size: var(--fs-sm); outline: none;
+}
+.sm-menu[hidden] { display: none; }
+.sm-option {
+  display: flex; align-items: center; gap: var(--sp-2); min-height: 34px; padding: 6px 10px;
+  border-radius: var(--radius-sm); cursor: pointer; white-space: nowrap; user-select: none; -webkit-user-select: none;
+  transition: background-color var(--dur) var(--ease);
+}
+.sm-option .sm-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.sm-option .sm-check { flex: none; color: var(--fg-muted); }
+.sm-option.sm-active { background: var(--surface-2); }
+.sm-option[aria-selected="true"] { font-weight: 600; }
+.sm-option[aria-disabled="true"] { opacity: .45; cursor: default; }
+.sm-option.sm-in-group { padding-left: 18px; }
+.sm-group {
+  padding: 8px 10px 4px; font-size: var(--fs-xs); font-weight: 600; color: var(--subtle);
+  text-transform: uppercase; letter-spacing: .04em; user-select: none; -webkit-user-select: none;
+}
+.sm-group:not(:first-child) { margin-top: 4px; border-top: 1px solid var(--line); padding-top: 10px; }
+@media (hover: none) {
+  .sm-option { min-height: 44px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sm-option, button.sm-trigger { transition: none; }
+}
