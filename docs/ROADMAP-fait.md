@@ -1060,3 +1060,5 @@ Réglages ; les réponses de Claude affichent images, sons, vidéos et composant
 - [x] Phase 85 — Charte bleue « Azur », saisie en deux parties, liste des projets enrichie, pages pleine largeur (2.1.0) ; jauges du quota de la barre repliée (2.1.1) ; retrait des pièces jointes (2.1.2)
 - [x] Phase 86 — Charte sobre « Graphite » sans bleu, icônes du chat, compte rendu des sous-agents dans leur carte (2.2.0)
 - [x] Correctif — Note orpheline après redémarrage, sélecteurs, boutons d'envoi (2.2.1)
+- [x] Correctif — Bouton d'envoi en colonne étroite, fenêtres de confirmation (2.2.2)
+- [x] Correctif — Listes déroulantes Graphite, boutons de même taille, vue non partagée à l'arrivée des chats distants (2.2.3)
