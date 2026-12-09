@@ -1,6 +1,6 @@
 // Service worker : la charpente reste disponible hors ligne (la page affiche alors
 // « reconnexion »). L'API n'est jamais mise en cache.
-const CACHE = "ccs-v64";
+const CACHE = "ccs-v65";
 const SHELL = ["/", "/style.css", "/chat.css", "/sessions.css", "/pages.css", "/viewer.css", "/select-menu.css", "/select-menu.js",
   "/app.js", "/api.js", "/dom.js", "/login.js", "/views.js", "/home.js", "/sessions.js", "/chat.js",
   "/files.js", "/files-manage.js", "/viewer.js", "/chat-gallery.js", "/files-thumbs.js", "/search-all.js", "/project-marks.js", "/quota.js", "/quota-badge.js", "/files-browser.js", "/roadmap.js", "/terminal.js", "/analysis.js", "/analysis-costs.js", "/settings.js", "/git.js",

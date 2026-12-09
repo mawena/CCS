@@ -110,7 +110,7 @@ export function toast(text, { kind = "info", action = null, timeout = null } = {
 
 // Structure commune des feuilles de décision : poignée (mobile), icône, titre, texte, actions.
 // Échap ou un clic hors de la carte annulent ; le focus va à `focusCancel` ? Annuler : l'action.
-function decisionSheet({ title, body, icon, tone, actions, onCancel, focusCancel }) {
+function decisionSheet({ title, body, icon, tone, actions, onCancel, focusCancel, focusEl = null }) {
   const dlg = el("dialog", { class: `sheet decision${tone ? ` ${tone}` : ""}`, "aria-label": title });
   const head = el("div", { class: "decision-head" },
     icon ? el("span", { class: "decision-icon", "aria-hidden": "true" }, svgIcon(icon, { size: 18 })) : null,
@@ -125,7 +125,7 @@ function decisionSheet({ title, body, icon, tone, actions, onCancel, focusCancel
   });
   document.body.append(dlg);
   dlg.showModal();
-  (focusCancel ? actions[0] : actions[actions.length - 1])?.focus();
+  (focusEl || (focusCancel ? actions[0] : actions[actions.length - 1]))?.focus();
   return dlg;
 }
 
@@ -152,12 +152,16 @@ export function choiceSheet({ title, body = "", choices = [], cancel = "Annuler"
   return new Promise((resolve) => {
     let dlg;
     const done = (v) => { if (dlg.open) dlg.close(); dlg.remove(); resolve(v); };
+    const hasPrimary = choices.some((c) => c.primary);
+    const cancelBtn = el("button", { type: "button", onclick: () => done(null) }, cancel);
+    const btn = (c) => el("button", { type: "button", class: c.primary ? "primary" : "", onclick: () => done(c.value) }, c.label);
+    // Deux choix ou plus : boutons empilés en pleine largeur, le principal en haut, Annuler en bas.
+    const stacked = choices.length > 1;
+    const btns = (stacked ? [...choices].sort((x, y) => Number(!!y.primary) - Number(!!x.primary)) : choices).map(btn);
     dlg = decisionSheet({
-      title, body, icon, tone: "", focusCancel: !choices.some((c) => c.primary), onCancel: () => done(null),
-      actions: [
-        el("button", { type: "button", onclick: () => done(null) }, cancel),
-        ...choices.map((c) => el("button", { type: "button", class: c.primary ? "primary" : "", onclick: () => done(c.value) }, c.label)),
-      ],
+      title, body, icon, tone: "", onCancel: () => done(null),
+      actions: stacked ? [...btns, cancelBtn] : [cancelBtn, ...btns],
+      focusEl: hasPrimary ? btns[stacked ? 0 : btns.length - 1] : cancelBtn,
     });
   });
 }
