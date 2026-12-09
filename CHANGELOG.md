@@ -5,6 +5,18 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnage
 
 ## [Non publié]
 
+## [2.2.0] — 2026-12-09
+
+### Modifié
+- Web : nouvelle charte « Graphite », sobre et sans bleu : gris neutres, accent couleur d'encre,
+  plus de dégradé ni de lueur, couleur réservée aux états (succès, alerte, erreur).
+- Chat : icônes au trait (Lucide) redessinées pour les outils, les actions et la barre de saisie.
+
+### Corrigé
+- Chat : le compte rendu d'un sous-agent de fond ne s'affiche plus en gros bloc de Markdown brut
+  dans le fil ; il est rendu dans la carte de l'agent (« Consigne et résultat »).
+- Divers défauts visuels du fil, des pages et du visualiseur.
+
 ## [2.1.2] — 2026-12-15
 
 ### Corrigé
