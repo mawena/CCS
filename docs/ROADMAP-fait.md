@@ -1070,3 +1070,4 @@ Réglages ; les réponses de Claude affichent images, sons, vidéos et composant
 - [x] Jauges du quota lisibles (reprise, accessibilité) et badge court pour la machine des sessions distantes (2.3.1)
 - [x] Icône CCS conforme à la charte Graphite (2.4.0)
 - [x] Phase 87 — Coffre-fort de secrets : coffre chiffré, `ccs coffre`, page « Coffre », réponse à `ccs root`, journal et « Révoquer » (2.5.0)
+- [x] Phase 88 — Coffre-fort : suite : coffre d'une autre machine (`--depuis`, `coffre.distant`), `ccs coffre remplir` par CDP, écran Coffre natif Android et iPhone (2.6.0)

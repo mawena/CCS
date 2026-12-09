@@ -688,6 +688,14 @@ ccs coffre fermer
   téléphone avec un bouton « Révoquer » qui referme le coffre.
 - `ccs root` s'en sert tout seul : si le coffre est ouvert et contient `root@<machine>`, le mot
   de passe root n'est plus demandé.
+- **Coffre d'une autre machine** (réseau maillé) : `ccs coffre lancer --depuis vps …` prend les
+  secrets dans le coffre ouvert du VPS, par SSH. Réglage `coffre.distant` (par exemple `vps` sur
+  lp-work) : `ccs root` y cherche `root@<machine>` quand le coffre local ne l'a pas.
+- **Connexion à un site** dans le navigateur de test : `ccs coffre remplir facebook --cdp 9222`
+  remplit l'identifiant et le mot de passe de l'onglet ouvert (Chrome lancé avec
+  `--remote-debugging-port=9222`) ; la valeur est tapée, jamais injectée dans du script.
+- Les applis Android et iPhone ont leur propre écran « Coffre » (ouvrir, lister, voir 10 s, copier,
+  ajouter, journal, fermer).
 
 ## Tâches récurrentes
 
