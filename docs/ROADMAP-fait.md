@@ -1063,3 +1063,5 @@ Réglages ; les réponses de Claude affichent images, sons, vidéos et composant
 - [x] Correctif — Bouton d'envoi en colonne étroite, fenêtres de confirmation (2.2.2)
 - [x] Correctif — Listes déroulantes Graphite, boutons de même taille, vue non partagée à l'arrivée des chats distants (2.2.3)
 - [x] Correctif — Texte d'attente de la zone de saisie plus coupé avant la saisie (2.2.4)
+- [x] Correctif — Boutons Envoyer et Arrêter carrés aux coins doux, fin des arrondis forcés (2.2.5)
+- [x] Correctif — Fenêtres de choix : boutons empilés en pleine largeur (2.2.6)

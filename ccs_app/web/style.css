@@ -801,6 +801,9 @@ dialog.sheet.decision.danger .decision-icon { background: color-mix(in srgb, var
 .decision-text p { margin: 6px 0 0; color: var(--fg-muted); line-height: 1.5; }
 dialog.sheet.decision .sheet-actions { margin-top: var(--sp-5); }
 dialog.sheet.decision .sheet-actions > button { min-width: 96px; }
+/* Trois boutons ou plus : une colonne, sans ligne bancale. */
+.sheet-actions:has(> button:nth-child(3)) { flex-direction: column; align-items: stretch; }
+.sheet-actions:has(> button:nth-child(3)) > button { width: 100%; }
 @media (max-width: 719px) {
   dialog.sheet { margin: auto auto 0; width: 100%; max-width: 100%; border-radius: var(--radius-lg) var(--radius-lg) 0 0; border-bottom: 0;
     padding-bottom: max(var(--sp-5), env(safe-area-inset-bottom)); }
