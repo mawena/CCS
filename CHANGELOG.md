@@ -5,6 +5,12 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnage
 
 ## [Non publié]
 
+## [2.2.5] - 2026-12-18
+
+### Modifié
+- Chat : boutons Envoyer et Arrêter en petit carré aux coins doux (flèche vers le haut, carré plein pour arrêter), à la manière de Claude.
+- Web : fin des arrondis forcés : les pilules et les boutons ronds (aide, retour en bas, navigation de la visionneuse, badges, puces) deviennent des rectangles aux coins de 8 px ; feuilles mobiles moins arrondies.
+
 ## [2.2.4] - 2026-12-17
 
 ### Corrigé
