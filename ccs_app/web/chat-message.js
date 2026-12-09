@@ -6,10 +6,10 @@ import { openViewer } from "./viewer.js";
 import { CLAUDE, ME, QUOTE_MAX, SELECTION_MAX, SHOWN, excerpt, sourceText, split } from "./chat-quote.js";
 
 const SVG = "http://www.w3.org/2000/svg";
-export function icon(shapes) {                       // petite icône 14 px au trait, construite nœud par nœud
+export function icon(shapes) {                       // petite icône 15 px au trait de 1,75 (comme svgIcon), construite nœud par nœud
   const svg = document.createElementNS(SVG, "svg");
-  for (const [k, v] of Object.entries({ viewBox: "0 0 24 24", width: 14, height: 14, fill: "none", stroke: "currentColor",
-    "stroke-width": 2, "stroke-linecap": "round", "stroke-linejoin": "round", "aria-hidden": "true" })) svg.setAttribute(k, v);
+  for (const [k, v] of Object.entries({ viewBox: "0 0 24 24", width: 15, height: 15, fill: "none", stroke: "currentColor",
+    "stroke-width": 1.75, "stroke-linecap": "round", "stroke-linejoin": "round", "aria-hidden": "true" })) svg.setAttribute(k, v);
   for (const [tag, attrs] of shapes) {
     const n = document.createElementNS(SVG, tag);
     for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v);

@@ -1,7 +1,7 @@
 // Jeu d'icônes unique de l'interface web : icônes au trait recopiées de Lucide (https://lucide.dev,
 // licence ISC, © Lucide Contributors). Les tracés sont écrits ici à la main : ni réseau, ni npm.
 //
-// Style commun : grille 24 × 24, trait de 2 px à la couleur du texte (currentColor), extrémités et
+// Style commun : grille 24 × 24, trait de 1,75 px à la couleur du texte (currentColor), extrémités et
 // jointures arrondies, sans remplissage, 18 px par défaut, aria-hidden="true" (icône décorative :
 // le nom accessible est porté par le bouton, par aria-label et title).
 //
@@ -146,6 +146,25 @@ const ICONS = {
   image: [r(3, 3, 18, 18), c(9, 9, 2), p("m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21")],
   archive: [r(2, 3, 20, 5, 1), p("M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8"), p("M10 12h4")],
   media: [r(3, 3, 18, 18), p("m9 8 6 4-6 4Z")],
+  // Outils du fil (cartes d'outil de Claude) et états des tâches.
+  "file-pen": [p("M12.5 22H18a2 2 0 0 0 2-2V7l-5-5H6a2 2 0 0 0-2 2v9.5"), p("M14 2v4a2 2 0 0 0 2 2h4"),
+    p("M13.378 15.626a1 1 0 1 0-3.004-3.004l-5.01 5.012a2 2 0 0 0-.506.854l-.837 2.87a.5.5 0 0 0 .62.62l2.87-.837a2 2 0 0 0 .854-.506z")],
+  "file-search": [...FILE, c(11.5, 14.5, 2.5), p("M13.3 16.3 15 18")],
+  "folder-search": [p("M10.7 20H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H20a2 2 0 0 1 2 2v4.1"),
+    c(17, 17, 3), p("m21 21-1.9-1.9")],
+  bot: [p("M12 8V4H8"), r(4, 8, 16, 12), p("M2 14h2"), p("M20 14h2"), p("M15 13v2"), p("M9 13v2")],
+  "list-checks": [p("m3 17 2 2 4-4"), p("m3 7 2 2 4-4"), p("M13 6h8"), p("M13 12h8"), p("M13 18h8")],
+  plug: [p("M12 22v-5"), p("M9 8V2"), p("M15 8V2"), p("M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z")],
+  "notebook-pen": [p("M13.4 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7.4"), p("M2 6h4"), p("M2 10h4"),
+    p("M2 14h4"), p("M2 18h4"), p("M21.378 5.626a1 1 0 1 0-3.004-3.004l-5.01 5.012a2 2 0 0 0-.506.854l-.837 2.87a.5.5 0 0 0 .62.62l2.87-.837a2 2 0 0 0 .854-.506z")],
+  sparkles: [p("M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"),
+    p("M20 3v4"), p("M22 5h-4")],
+  "message-question": [p("M7.9 20A9 9 0 1 0 4 16.1L2 22Z"), p("M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"), p("M12 17h.01")],
+  wrench: [p("M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z")],
+  circle: [c(12, 12, 10)],
+  "circle-dot": [c(12, 12, 10), c(12, 12, 1)],
+  "circle-play": [c(12, 12, 10), p("m10 8 6 4-6 4Z")],
+  square: [r(5, 5, 14, 14)],
 };
 
 // Anciens noms (volet Fichiers, page Réseau) et synonymes → nom du jeu.
@@ -157,7 +176,7 @@ const ALIASES = {
   warning: "triangle-alert", error: "circle-x", ok: "circle-check", bolt: "zap", pulse: "activity",
   sound: "volume", life: "life-buoy", arrows: "arrow-right-left", mesh: "network", desktop: "monitor",
   phone: "smartphone", chart: "chart-column", "git": "git-branch", trash2: "trash", sidebar: "panel-left",
-  split: "columns", gear: "settings",
+  split: "columns", gear: "settings", pending: "circle", running: "circle-play", stopped: "square", done: "circle-check",
 };
 
 export const ICON_NAMES = Object.freeze([...Object.keys(ICONS), ...Object.keys(ALIASES)].sort());
@@ -171,7 +190,7 @@ export function hasIcon(name) { return Boolean(shapesOf(name)); }
 
 // SVG d'une icône ; size en px (18 par défaut), cls : classes ajoutées à base (« ico » par défaut ;
 // base: "" pour une icône dont la taille vient seulement de ses attributs ou de sa propre classe).
-export function svgIcon(name, { size = 18, cls = "", base = "ico", fallback = "dot", strokeWidth = 2 } = {}) {
+export function svgIcon(name, { size = 18, cls = "", base = "ico", fallback = "dot", strokeWidth = 1.75 } = {}) {
   const svg = document.createElementNS(NS, "svg");
   const klass = [base, cls].filter(Boolean).join(" ");
   const attrs = { ...(klass ? { class: klass } : {}), viewBox: "0 0 24 24", width: String(size), height: String(size),
@@ -184,4 +203,19 @@ export function svgIcon(name, { size = 18, cls = "", base = "ico", fallback = "d
     svg.append(node);
   }
   return svg;
+}
+
+// Icône d'un outil de Claude dans le fil (carte d'outil, commande « ! », carte de sous-agent).
+// Outils MCP (mcp__serveur__outil) → prise ; outil inconnu → clé à molette.
+const TOOL_ICONS = {
+  Bash: "terminal", BashOutput: "terminal", KillShell: "terminal", Shell: "terminal", Read: "file-text",
+  Edit: "file-pen", MultiEdit: "file-pen", Write: "file-plus", NotebookEdit: "notebook-pen", NotebookRead: "notebook-pen",
+  Grep: "file-search", Glob: "folder-search", LS: "folder", WebFetch: "globe", WebSearch: "search",
+  Task: "bot", Agent: "bot", TodoWrite: "list-checks", Skill: "sparkles", AskUserQuestion: "message-question",
+  ExitPlanMode: "list-checks", ToolSearch: "search",
+};
+export function toolIcon(name, { size = 15, cls = "tool-ico" } = {}) {
+  const key = String(name || "");
+  const icon = TOOL_ICONS[key] || (key.startsWith("mcp__") ? "plug" : "wrench");
+  return svgIcon(icon, { size, cls });
 }

@@ -1,36 +1,58 @@
-/* Pages, design « Azur » : Accueil, Analyse, Réglages, Git, Machines, Réseau, Jarvis, Quota.
+/* Pages, design « Graphite » : Accueil, Analyse, Réglages, Git, Machines, Réseau, Jarvis, Quota.
    Titres sans empattements (Inter), cartes douces sans bordure dure, réglages groupés façon iOS. */
 
 /* ---- thème choisi dans Réglages (gardé dans le navigateur) : prime sur le réglage du système.
-   Mêmes valeurs « Azur » que style.css (clair par défaut, sombre en prefers-color-scheme). ---- */
+   Mêmes valeurs « Graphite » que style.css (clair par défaut, sombre en prefers-color-scheme). ---- */
 :root[data-theme="light"] {
   color-scheme: light;
-  --bg: var(--slate-50); --surface: var(--slate-0); --surface-2: var(--slate-100); --card: var(--surface);
-  --fg: var(--slate-900); --fg-muted: var(--slate-600); --subtle: var(--slate-500);
-  --line: var(--slate-200); --line-strong: var(--slate-300); --soft: rgba(15, 23, 42, 0.05);
-  --accent: var(--blue-600); --accent-hover: var(--blue-700); --accent-soft: rgba(59, 130, 246, 0.12); --accent-fg: #ffffff;
-  --accent-grad: linear-gradient(135deg, var(--blue-500), var(--blue-600) 60%, var(--blue-700));
-  --success: #2f8f4e; --warning: #c27c0e; --error: #c93a32;
-  --focus: 0 0 0 3px rgba(59, 130, 246, 0.32);
-  --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.06);
-  --shadow: 0 1px 2px rgba(15, 23, 42, 0.05), 0 4px 14px -4px rgba(15, 23, 42, 0.10);
-  --shadow-lg: 0 2px 6px rgba(15, 23, 42, 0.06), 0 24px 48px -12px rgba(15, 23, 42, 0.22);
-  --glass: color-mix(in srgb, var(--surface) 74%, transparent);
+  --bg: var(--slate-50);           /* fond de l'application */
+  --surface: var(--slate-0);       /* panneaux, cartes */
+  --surface-2: var(--slate-100);   /* zones en retrait, survol */
+  --card: var(--surface);
+  --fg: #18181b;
+  --fg-muted: var(--slate-600);
+  --subtle: var(--slate-500);
+  --line: var(--slate-200);
+  --line-strong: var(--slate-300);
+  --soft: rgba(0, 0, 0, 0.04);
+  --accent: #18181b;               /* encre : boutons principaux, éléments actifs */
+  --accent-hover: #000000;
+  --accent-soft: rgba(0, 0, 0, 0.05);
+  --accent-fg: #ffffff;
+  --accent-grad: var(--accent);    /* plus de dégradé : aplat */
+  --success: #2f7d4f; --warning: #b26b00; --error: #c0392b;
+  --focus: 0 0 0 2px var(--surface), 0 0 0 4px rgba(24, 24, 27, 0.35);
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.05);
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.04), 0 2px 8px -2px rgba(0, 0, 0, 0.06);
+  --shadow-lg: 0 1px 3px rgba(0, 0, 0, 0.06), 0 16px 32px -12px rgba(0, 0, 0, 0.16);
+  --glass: color-mix(in srgb, var(--surface) 82%, transparent);
+  --blur: saturate(1.2) blur(16px);
 }
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --bg: var(--slate-950); --surface: var(--slate-900); --surface-2: var(--slate-850); --card: var(--surface);
-  --fg: #e8eef8; --fg-muted: #a5b3c8; --subtle: #8494ab;
-  --line: rgba(200, 220, 255, 0.08); --line-strong: rgba(200, 220, 255, 0.15); --soft: rgba(200, 220, 255, 0.06);
-  --accent: var(--blue-400); --accent-hover: var(--blue-300); --accent-soft: rgba(96, 165, 250, 0.15); --accent-fg: #061433;
-  --accent-grad: linear-gradient(135deg, var(--blue-300), var(--blue-400) 55%, var(--blue-500));
-  --success: #4cc27a; --warning: #eaa83a; --error: #f06a5f;
-  --focus: 0 0 0 3px rgba(96, 165, 250, 0.38);
+  --bg: var(--slate-950);
+  --surface: var(--slate-900);
+  --surface-2: var(--slate-850);
+  --card: var(--surface);
+  --fg: #ececee;
+  --fg-muted: #a1a1aa;
+  --subtle: #8a8a93;
+  --line: rgba(255, 255, 255, 0.08);
+  --line-strong: rgba(255, 255, 255, 0.14);
+  --soft: rgba(255, 255, 255, 0.05);
+  --accent: #ececee;
+  --accent-hover: #ffffff;
+  --accent-soft: rgba(255, 255, 255, 0.07);
+  --accent-fg: #111113;
+  --accent-grad: var(--accent);
+  --success: #4caf7a; --warning: #d9a03f; --error: #e5685c;
+  --focus: 0 0 0 2px var(--bg), 0 0 0 4px rgba(255, 255, 255, 0.35);
   --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
-  --shadow: 0 0 0 1px var(--line), 0 6px 18px -6px rgba(0, 0, 0, 0.5);
-  --shadow-lg: 0 0 0 1px var(--line-strong), 0 28px 56px -12px rgba(0, 0, 0, 0.7);
-  --glass: color-mix(in srgb, var(--surface) 68%, transparent);
+  --shadow: 0 0 0 1px var(--line), 0 4px 12px -4px rgba(0, 0, 0, 0.5);
+  --shadow-lg: 0 0 0 1px var(--line-strong), 0 20px 40px -12px rgba(0, 0, 0, 0.7);
+  --glass: color-mix(in srgb, var(--surface) 80%, transparent);
 }
+
 
 /* En-têtes de section : petites capitales grises */
 .section > h2, .settings-group > h2, .net-h2 {
@@ -44,7 +66,7 @@
 .section > h2 { margin: 0; }
 .seg { display: flex; gap: var(--sp-1); overflow-x: auto; padding-bottom: 2px; }
 .seg button { white-space: nowrap; }
-.seg button[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); border-color: color-mix(in srgb, var(--accent) 35%, transparent); }
+.seg button[aria-pressed="true"] { background: var(--surface-2); color: var(--fg); border-color: var(--line-strong); }
 .ok-text { color: var(--success); }
 .warn-text { color: var(--warning); }
 .err-text { color: var(--error); }
@@ -92,7 +114,7 @@ details.details > div { display: grid; gap: 8px; padding-bottom: 6px; }
 .task .grow strong { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pill { padding: 2px 8px; border-radius: 99px; font-size: var(--fs-xs); font-weight: 600; background: var(--surface-2); color: var(--fg-muted);
   border: 1px solid var(--line); white-space: nowrap; font-variant-numeric: tabular-nums; }
-.pill.running { background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent); border-color: color-mix(in srgb, var(--accent) 30%, transparent); }
+.pill.running { background: var(--surface-2); color: var(--fg); border-color: var(--line-strong); }
 .pill.done { background: color-mix(in srgb, var(--success) 14%, transparent); color: var(--success); border-color: color-mix(in srgb, var(--success) 30%, transparent); }
 .pill.failed { background: color-mix(in srgb, var(--error) 14%, transparent); color: var(--error); border-color: color-mix(in srgb, var(--error) 30%, transparent); }
 .pill.waiting { background: color-mix(in srgb, var(--warning) 14%, transparent); color: var(--warning); border-color: color-mix(in srgb, var(--warning) 30%, transparent); }
@@ -133,7 +155,7 @@ details.details > div { display: grid; gap: 8px; padding-bottom: 6px; }
 .git-head .branch { font-weight: 600; font-family: var(--mono); overflow-wrap: anywhere; }
 .git-sync { display: flex; gap: 6px; flex-wrap: wrap; }
 .git-tabs { display: flex; gap: 6px; }
-.git-tabs button[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); border-color: color-mix(in srgb, var(--accent) 35%, transparent); }
+.git-tabs button[aria-pressed="true"] { background: var(--surface-2); color: var(--fg); border-color: var(--line-strong); }
 .git-group > h3 { font-size: var(--fs-xs); font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; color: var(--fg-muted); margin: var(--sp-2) 0 var(--sp-1); }
 .git-file { display: flex; align-items: center; gap: 6px; min-height: 44px; border-top: 1px solid var(--line); }
 .git-file .name { flex: 1; min-width: 0; text-align: left; justify-content: flex-start; background: transparent; font-weight: 400;
@@ -149,7 +171,7 @@ details.details > div { display: grid; gap: 8px; padding-bottom: 6px; }
 .diff-line > span:nth-child(-n+2) { color: var(--fg-muted); font-variant-numeric: tabular-nums; text-align: right; padding-right: 6px; user-select: none; }
 .diff-line.add { background: color-mix(in srgb, var(--success) 14%, transparent); }
 .diff-line.del { background: color-mix(in srgb, var(--error) 14%, transparent); }
-.diff-hunk { display: flex; align-items: center; gap: 8px; padding: 2px 8px; background: var(--accent-soft); color: var(--accent); position: sticky; left: 0; }
+.diff-hunk { display: flex; align-items: center; gap: 8px; padding: 2px 8px; background: var(--surface-2); color: var(--fg-muted); position: sticky; left: 0; }
 .diff-hunk code { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .git-commit textarea { min-height: 88px; resize: vertical; }
 .git-commits .commit { display: grid; gap: 0; padding: 8px 0; border-top: 1px solid var(--line); }
@@ -164,7 +186,7 @@ details.details > div { display: grid; gap: 8px; padding-bottom: 6px; }
 .settings-wrap.net-page, .settings-wrap.jarvis-page { max-width: none; }
 .theme-choice { display: flex; gap: 6px; }
 .theme-choice button { flex: 1; }
-.theme-choice button[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); border-color: color-mix(in srgb, var(--accent) 35%, transparent); }
+.theme-choice button[aria-pressed="true"] { background: var(--surface-2); color: var(--fg); border-color: var(--line-strong); }
 .form-error:empty { display: none; }
 
 /* ---- machines (#/machines) ---- */
@@ -207,7 +229,7 @@ h2.job-cmd { font-size: 1em; white-space: normal; overflow-wrap: anywhere; }
 .net-hero-top { display: flex; align-items: center; gap: var(--sp-4); }
 .net-hero h1 { margin: 0; font-size: var(--fs-xl); font-weight: 600; letter-spacing: -.01em; }
 .net-hero-url { margin: 2px 0 0; color: var(--fg-muted); font-size: var(--fs-sm); font-family: var(--mono); }
-.net-hero-ico { display: grid; place-items: center; width: 48px; height: 48px; border-radius: var(--radius); background: var(--accent-soft); color: var(--accent); flex: none; }
+.net-hero-ico { display: grid; place-items: center; width: 48px; height: 48px; border-radius: var(--radius); background: var(--surface-2); color: var(--fg); flex: none; }
 .net-state { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--line);
   color: var(--fg-muted); font-size: var(--fs-xs); font-weight: 600; white-space: nowrap; }
 .net-state i { width: 8px; height: 8px; border-radius: 50%; background: var(--error); }
@@ -298,7 +320,7 @@ h2.job-cmd { font-size: 1em; white-space: normal; overflow-wrap: anywhere; }
 .net-tab[aria-selected="true"] { background: var(--surface); color: var(--fg); box-shadow: var(--shadow-sm), 0 0 0 1px var(--line); }
 .net-steps { margin: 0 0 12px; padding-left: 0; list-style: none; counter-reset: net; display: grid; gap: 8px; }
 .net-steps li { counter-increment: net; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
-.net-steps li::before { content: counter(net); display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); font-size: var(--fs-xs); font-weight: 600; flex: none; font-variant-numeric: tabular-nums; }
+.net-steps li::before { content: counter(net); display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--surface-2); color: var(--fg); font-size: var(--fs-xs); font-weight: 600; flex: none; font-variant-numeric: tabular-nums; }
 .net-row { display: flex; gap: 8px; flex-wrap: wrap; }
 .net-row input { flex: 1 1 220px; min-width: 0; }
 .net-code { display: flex; align-items: flex-start; gap: 8px; margin-top: 8px; padding: 10px 12px; border-radius: var(--radius); background: var(--surface-2); color: var(--fg); border: 1px solid var(--line); }
@@ -324,7 +346,7 @@ h2.job-cmd { font-size: 1em; white-space: normal; overflow-wrap: anywhere; }
 .jarvis-state { min-height: 1.4em; margin: 0; text-align: center; }
 .jarvis-log { display: grid; gap: 6px; }
 .jarvis-line { padding: 8px 12px; border-radius: var(--radius); background: var(--surface-2); border: 1px solid var(--line); overflow-wrap: anywhere; }
-.jarvis-line.jarvis { background: var(--accent-soft); border-color: color-mix(in srgb, var(--accent) 25%, transparent); }
+.jarvis-line.jarvis { background: var(--surface-2); border-color: var(--line); }
 .jarvis-settings summary { cursor: pointer; font-weight: 600; }
 .jarvis-settings form { margin-top: 10px; }
 
@@ -410,7 +432,7 @@ h2.job-cmd { font-size: 1em; white-space: normal; overflow-wrap: anywhere; }
 .kbd-key { min-height: 44px; padding: 0 8px; border-radius: var(--radius-sm); background: var(--surface); color: var(--fg);
   border: 1px solid var(--line); box-shadow: inset 0 -1px 0 var(--line-strong); font-family: var(--mono); font-size: var(--fs-sm); font-variant-numeric: tabular-nums; touch-action: manipulation; }
 .kbd-key:active { transform: translateY(1px); box-shadow: none; }
-.kbd-mod[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); border-color: color-mix(in srgb, var(--accent) 35%, transparent); box-shadow: none; }
+.kbd-mod[aria-pressed="true"] { background: var(--surface-2); color: var(--fg); border-color: var(--line-strong); box-shadow: none; }
 .kbd-arrows { display: grid; grid-template-columns: repeat(3, 60px); grid-template-areas: ". up ." "left down right";
   gap: 6px; justify-content: center; margin: 4px 0 10px; }
 .kbd-arrows .kbd-up { grid-area: up; }
@@ -443,7 +465,7 @@ h2.job-cmd { font-size: 1em; white-space: normal; overflow-wrap: anywhere; }
 }
 
 /* =========================================================================================
-   Habillage « Azur » des pages (tableau de bord, réglages, comptes, réseau, machines…).
+   Habillage « Graphite » des pages (tableau de bord, réglages, comptes, réseau, machines…).
    Chargé après style.css : ces règles l'affinent sans renommer aucune classe utilisée par les .js.
    ========================================================================================= */
 
@@ -480,7 +502,7 @@ h2.job-cmd { font-size: 1em; white-space: normal; overflow-wrap: anywhere; }
 .account.active { box-shadow: var(--shadow), 0 0 0 2px var(--account, var(--accent)); }
 .account-head strong { font-size: var(--fs-lg); }
 .gauge-track, .bar-track { height: 8px; background: var(--soft); box-shadow: none; }
-.gauge-fill, .bar-fill { background: var(--accent-grad); }
+.gauge-fill, .bar-fill { background: var(--accent); }
 .gauge-fill.warn, .bar-fill.hot { background: var(--warning); }
 .gauge-fill.danger { background: var(--error); }
 
@@ -528,23 +550,23 @@ h2.job-cmd { font-size: 1em; white-space: normal; overflow-wrap: anywhere; }
 /* ---- Réseau, Jarvis, quota : surfaces douces ---- */
 .net-hero {
   border: 0; box-shadow: var(--shadow); padding: var(--sp-6);
-  background: linear-gradient(160deg, var(--accent-soft), var(--surface) 60%);
+  background: var(--surface);
 }
 .net-hero h1 { font-family: var(--font-display); font-size: var(--fs-2xl); letter-spacing: -0.02em; }
 .net-hero-ico { border-radius: var(--radius-lg); }
 .net-stat { border: 0; border-radius: var(--radius-lg); background: var(--surface); box-shadow: var(--shadow-sm); }
-.net-stat-ico { border: 0; background: var(--accent-soft); color: var(--accent); }
+.net-stat-ico { border: 0; background: var(--surface-2); color: var(--fg); }
 .net-stat-value { font-family: var(--font-display); font-size: var(--fs-xl); }
 .net-card { border: 0; border-radius: var(--radius-lg); box-shadow: var(--shadow-sm); transition: box-shadow var(--dur) var(--ease), transform var(--dur) var(--ease); }
-.net-card:hover { box-shadow: var(--shadow); transform: translateY(-1px); }
+.net-card:hover { box-shadow: var(--shadow); }
 .net-avatar { border-radius: var(--radius); }
 .net-ping, .net-addr { border: 0; background: var(--soft); }
 .net-tabs { border: 0; border-radius: var(--radius-pill); background: var(--soft); }
 .net-tab { min-height: 40px; border-radius: var(--radius-pill); }
 .net-tab[aria-selected="true"] { box-shadow: var(--shadow-sm); }
-.jarvis-talk { background: var(--accent-grad); box-shadow: var(--shadow-lg); }
+.jarvis-talk { background: var(--accent); box-shadow: var(--shadow); }
 .jarvis-line { border: 0; border-radius: var(--radius-lg); background: var(--soft); }
-.jarvis-line.jarvis { background: var(--accent-soft); }
+.jarvis-line.jarvis { background: var(--surface-2); }
 .quota-chart .qbar { fill: var(--accent); }
 .quota-alert { border-left-width: 4px; }
 .diff { border: 0; border-radius: var(--radius-lg); box-shadow: var(--shadow-sm); }
