@@ -163,6 +163,36 @@ class FetchUsageTest(HomeTestCase):
         self.assertEqual(r.fetched_at, 123.0)
         self.assertIn("coupé", r.error)
 
+    def test_fetch_usage_429_pause_partagee_et_doublee(self):
+        import time
+        with fake_http({"/api/oauth/usage": core.UsageError("HTTP 429 : trop")}) as calls:
+            r = core.fetch_usage("pro")
+            self.assertTrue(r.error.startswith("HTTP 429"))
+            c = json.loads((self.store / "pro" / "usage.json").read_text())
+            self.assertEqual(c["pauseS"], core.PAUSE_MIN_S)
+            n = len(calls)
+            r2 = core.fetch_usage("pro")          # pendant la pause : aucun appel
+            self.assertEqual(len(calls), n)
+            self.assertTrue(r2.error.startswith("HTTP 429"))
+            c["pauseUntil"] = time.time() - 1      # pause finie, nouveau 429 : doublée
+            write(self.store / "pro" / "usage.json", c)
+            core.fetch_usage("pro")
+        c = json.loads((self.store / "pro" / "usage.json").read_text())
+        self.assertEqual(c["pauseS"], 2 * core.PAUSE_MIN_S)
+        c["pauseUntil"] = 0
+        write(self.store / "pro" / "usage.json", c)
+        with fake_http({"/api/oauth/usage": USAGE}):
+            self.assertIsNone(core.fetch_usage("pro").error)
+        self.assertNotIn("pauseS", json.loads((self.store / "pro" / "usage.json").read_text()))
+
+    def test_fetch_usage_releve_frais_reutilise(self):
+        import time
+        write(self.store / "pro" / "usage.json", {"fetchedAt": time.time(), "data": USAGE})
+        with fake_http({"/api/oauth/usage": USAGE}) as calls:
+            r = core.fetch_usage("pro", max_age=core.FRESH_S)
+        self.assertEqual(calls, [])
+        self.assertEqual(r.usage, USAGE)
+
 
 class FormatTest(HomeTestCase):
     def test_fmt_reset_relative_and_absolute(self):
