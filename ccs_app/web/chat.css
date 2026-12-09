@@ -314,7 +314,7 @@ pre.diff { margin: 0; padding: var(--sp-1) 0; font-family: var(--mono); font-siz
 .tools-right { flex: 0 1 auto; gap: var(--sp-1); }
 .tools-right > :not(.context) { flex: none; }   /* l'aide et l'envoi ne rétrécissent jamais */
 /* Boutons d'outil homogènes : même carré, icône de 16 px centrée. */
-.chat .composer-tools .tool-btn svg { display: block; width: 16px; height: 16px; }
+.chat .composer-tools .tool-btn svg { display: block; width: 18px; height: 18px; }
 .tools-sep { flex: none; width: 1px; height: 20px; margin: 0 var(--sp-1); background: var(--line); }
 .composer-foot .opt-summary { max-width: 26ch; }
 .chat .tool-btn[aria-pressed="true"], .chat .tool-btn.mic.on { color: var(--error); background: color-mix(in srgb, var(--error) 12%, transparent); }
@@ -323,8 +323,7 @@ pre.diff { margin: 0; padding: var(--sp-1) 0; font-family: var(--mono); font-siz
 /* Envoyer : rond plein en aplat d'accent ; devient Arrêter pendant une réponse. Le libellé reste
    pour les lecteurs d'écran. */
 .chat .composer .send, .chat .composer .stop { display: inline-flex; align-items: center; justify-content: center; flex: none;
-  width: 36px; height: 36px; min-width: 36px; min-height: 36px; padding: 4px; border: 0; border-radius: 50%;
-  background-clip: content-box;
+  width: 36px; height: 36px; min-width: 36px; min-height: 36px; padding: 0; border: 0; border-radius: 50%;
   transition: background var(--dur) var(--ease), opacity var(--dur) var(--ease), transform var(--dur) var(--ease); }
 .chat .composer .send { background: var(--accent); color: var(--accent-fg); box-shadow: none; filter: none; }
 .chat .composer .send:hover { background: color-mix(in srgb, var(--accent) 88%, var(--fg)); }
@@ -353,7 +352,7 @@ pre.diff { margin: 0; padding: var(--sp-1) 0; font-family: var(--mono); font-siz
 .composer-foot .context.ctx-ok { color: var(--success); }
 .composer-foot .context.ctx-warn { color: var(--warning); }
 .composer-foot .context.ctx-crit { color: var(--error); font-weight: 600; }
-.chat .composer-foot .keys-help { flex: none; min-width: 28px; min-height: 28px; padding: 0; border: 1px solid var(--line); border-radius: 50%;
+.chat .composer-foot .keys-help { flex: none; width: 36px; height: 36px; min-width: 36px; min-height: 36px; padding: 0; border: 0; border-radius: 50%;
   background: transparent; color: var(--subtle); font-size: var(--fs-xs); font-weight: 600; }
 .chat .composer-foot .keys-help:hover, .chat .composer-foot .keys-help:focus-visible { background: var(--surface-2); color: var(--fg); }
 .chat-bar { display: flex; flex-wrap: wrap; gap: var(--sp-2); padding: var(--sp-2); border: 1px solid var(--line);
@@ -564,3 +563,7 @@ dl.shortcuts kbd { font: inherit; font-family: var(--mono); font-size: 0.82em; p
 .chat .doc-chip svg { vertical-align: -2px; margin-right: 4px; color: var(--subtle); }
 .chat .thumbs .attach-x svg { display: block; width: 12px; height: 12px; }
 .chat .findbar button svg { display: block; }
+
+/* Taille unique des boutons d'icône (2.2.3) : 36 px partout sur ordinateur, icône de 18 px ;
+   44 px au toucher (règle « hover: none » plus haut). */
+.chat .icon-btn svg, .chat .act svg, .chat .tool-btn svg, .chat .back-chat svg, .chat .composer .send svg, .chat .composer .stop svg { width: 18px; height: 18px; }

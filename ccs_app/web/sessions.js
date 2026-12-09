@@ -61,10 +61,10 @@ export function mountSessions(root, api, ctx = {}) {
   resizable(side, "sessions-side", { min: 220, max: 600 });
   // Grand écran : masquer / réafficher la liste des sessions (choix gardé).
   const sideToggle = el("button", { class: "flat side-toggle", "aria-label": "Masquer ou afficher la liste des sessions",
-    title: "Masquer / afficher la liste", onclick: () => toggleSide() }, svgIcon("panel-left", { size: 20 }));
+    title: "Masquer / afficher la liste", onclick: () => toggleSide() }, svgIcon("panel-left", { size: 18 }));
   // Vue partagée : deux onglets côte à côte (en colonne sur téléphone), séparés par une poignée.
   const splitBtn = el("button", { class: "flat split-toggle", "aria-label": "Vue partagée : deux onglets côte à côte",
-    title: "Vue partagée (deux onglets côte à côte)", onclick: () => toggleSplit() }, svgIcon("columns", { size: 20 }));
+    title: "Vue partagée (deux onglets côte à côte)", onclick: () => toggleSplit() }, svgIcon("columns", { size: 18 }));
   const divider = el("div", { class: "split-handle", role: "separator", title: "Glisser pour régler le partage (double-clic : moitié-moitié)" });
   const main = el("div", { class: "main" }, el("div", { class: "tabs-row" }, sideToggle, back, tabBar, splitBtn), stage);
   const projectHost = el("div", { class: "project", hidden: true });
@@ -357,6 +357,9 @@ export function mountSessions(root, api, ctx = {}) {
     if (tabs.has(chatId)) { if (!meta.silent) show(chatId); return tabs.get(chatId); }
     if (!tabs.size) clear(stage);
     const holder = el("div", { class: "holder" });
+    // caché tant que show() ne le montre pas : un onglet rattrapé en silence (chats d'une autre
+    // machine qui arrivent) ne doit pas se ranger à côté du chat affiché
+    holder.hidden = !(chatId === current || (pair && current && pair.includes(chatId)));
     // vue partagée : un clic dans un volet en fait l'onglet courant
     holder.addEventListener("pointerdown", () => { if (pair?.includes(chatId) && current !== chatId) show(chatId); }, true);
     stage.append(holder);

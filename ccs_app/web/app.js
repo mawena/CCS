@@ -9,6 +9,7 @@ import { RootWatch } from "./root.js";
 import { VIEWS } from "./views.js";
 import { svgIcon } from "./icons.js";
 import { installPalette, openPalette } from "./palette.js";
+import { installSelectMenus } from "./select-menu.js";
 
 // Onglets toujours visibles dans la barre flottante du téléphone ; les autres passent sous « Plus ».
 const PRIMARY = new Set(["accueil", "sessions", "fichiers", "reseau"]);
@@ -266,6 +267,7 @@ if (/Mac|iPhone|iPad/.test(navigator.platform)) document.querySelector(".palette
 installPalette(() => state.api);
 
 installContextMenus();
+installSelectMenus();     // listes déroulantes « Graphite » à la place des listes natives
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
 
 session().then((s) => (s ? start(s.user, s) : showLogin(start)))
