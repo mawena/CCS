@@ -5,6 +5,11 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnage
 
 ## [Non publié]
 
+## [2.4.0] - 2026-12-09
+
+### Modifié
+- Nouvelle icône CCS conforme à la charte Graphite : fond uni presque noir, jauge et comptes en gris neutres, sans bleu, orange ni dégradé (web, PWA, bureau, Android, iOS).
+
 ## [2.3.1] - 2026-12-09
 
 ### Modifié
