@@ -151,6 +151,11 @@ extension ModeleAppli {
             ouvrirSessions = true
             return
         }
+        // ccs://coffre : écran Coffre (Plus → Coffre) ; une demande en attente a déjà sa feuille
+        if u.scheme?.lowercased() == "ccs", u.host?.lowercased() == "coffre" {
+            ouvrirCoffre = true
+            return
+        }
         // ccs://jarvis : écran Jarvis en écoute ; jarvis://pair?… : QR code d'appairage scanné
         if u.scheme?.lowercased() == "ccs", u.host?.lowercased() == "jarvis" {
             DemandeJarvis.partage.demanderEcoute()

@@ -66,6 +66,7 @@ enum Destination: Hashable {
     case terminal(String)
     case jarvis
     case recherche
+    case coffre
 }
 
 /// Écran principal : bandeau de connexion, onglets, une pile de navigation par onglet.
@@ -119,6 +120,8 @@ struct EcranPrincipal: View {
             guard modele.client.etat.estConnecte else { return }
             // connexion et reconnexion : demande root en attente, mot de passe gardé
             await modele.root.lireEtat()
+            // demande d'ouverture du coffre en attente
+            await modele.coffre.lireEtat()
             await modele.rafraichirMachines()
         }
         // raccourci « Parler à Jarvis », ccs://jarvis, QR code d'appairage : Plus → Jarvis
@@ -132,6 +135,13 @@ struct EcranPrincipal: View {
             guard ouvrir else { return }
             modele.ouvrirSessions = false
             onglet = .sessions
+        }
+        // ccs://coffre : Plus → Coffre
+        .onChange(of: modele.ouvrirCoffre, initial: true) { _, ouvrir in
+            guard ouvrir else { return }
+            modele.ouvrirCoffre = false
+            onglet = .plus
+            if piles[.plus]?.last != .coffre { piles[.plus] = [.coffre] }
         }
         // notification du son partagé : onglet Réseau, sous-onglet Son, sélecteur de diffusion
         .onChange(of: modele.ouvrirSon, initial: true) { _, ouvrir in
@@ -188,6 +198,7 @@ struct EcranPrincipal: View {
         case .terminal(let id): EcranTerminal(id: id)
         case .jarvis: EcranJarvis()
         case .recherche: EcranRecherche()
+        case .coffre: EcranCoffre()
         }
     }
 }
@@ -278,6 +289,9 @@ struct EcranPlus: View {
                 NavigationLink(value: Destination.terminaux) {
                     Label("Terminaux", systemImage: "terminal")
                 }
+                NavigationLink(value: Destination.coffre) {
+                    Label("Coffre", systemImage: "lock.shield")
+                }
                 NavigationLink(value: Destination.analyse) {
                     Label("Analyse", systemImage: "chart.bar")
                 }
@@ -287,7 +301,7 @@ struct EcranPlus: View {
                     }
                 }
             } footer: {
-                Text("Réglages : notifications, serveur, téléphone (ntfy), appareils. Terminaux : un shell sur la machine pilotée. Analyse : usage par projet, modèle, compte et heure.")
+                Text("Réglages : notifications, serveur, téléphone (ntfy), appareils. Terminaux : un shell sur la machine pilotée. Coffre : mots de passe et jetons gardés chiffrés. Analyse : usage par projet, modèle, compte et heure.")
             }
             Section("Connexion") {
                 LabeledContent("Serveur", value: modele.adresse.replacingOccurrences(of: "https://", with: ""))
