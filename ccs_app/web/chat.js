@@ -2,7 +2,7 @@
 // sous-agents), autorisations et questions de Claude, liste de tâches épinglée, barre modèle /
 // effort / droits, saisie avec images. Les événements arrivent numérotés : après une coupure, le
 // chat redemande ce qu'il a manqué (`chat.attach` depuis son dernier numéro).
-import { svgIcon } from "./icons.js";
+import { svgIcon, toolIcon } from "./icons.js";
 import { choiceSheet, clear, contextMenu, copyText, defaultMenuItems, el, resizable, setHtml, toast } from "./dom.js";
 import { ChangesPanel, rewindTo } from "./chat-changes.js";
 import { InputHistory, onFirstLine, onLastLine, openShortcuts } from "./chat-history.js";
@@ -186,7 +186,7 @@ export class ChatView {
     const send = this.sendBtn = el("button", { class: "primary send", type: "submit", "aria-label": "Envoyer", title: "Envoyer" },
       svgIcon("send", { size: 16 }), el("span", { class: "send-label" }, "Envoyer"));
     const tool = (label, title, name, onclick, extra = "") => el("button", { class: `flat icon tool-btn${extra}`, type: "button",
-      "aria-label": label, title, onclick }, svgIcon(name, { size: 18 }));
+      "aria-label": label, title, onclick }, svgIcon(name, { size: 16 }));
     const attach = tool("Joindre un fichier", "Joindre une image ou un document", "paperclip", () => this.fileInput.click());
     const saved = tool("Messages enregistrés", "Messages enregistrés", "star",
       () => openSavedSheet({ api: this.api, cwd: this.cwd, currentText: () => this.input.value, onInsert: (t) => this.insert(t) }));
@@ -575,13 +575,13 @@ export class ChatView {
     for (const f of files.filter((x) => !images.includes(x)).slice(0, 10)) {
       if (f.size > 200 * 1024 * 1024) { this.notice(`${f.name} : fichier trop lourd (200 Mo au plus).`, "warning"); continue; }
       this.docs.push(f);
-      this.attachItem(el("span", { class: "doc-chip", title: f.name }, `📄 ${f.name}`), f.name, this.docs, f);
+      this.attachItem(el("span", { class: "doc-chip", title: f.name }, svgIcon("file", { size: 14 }), f.name), f.name, this.docs, f);
     }
   }
 
   // Une pièce jointe avant l'envoi : l'aperçu et un bouton × bien visible qui la retire.
   attachItem(preview, name, list, item) {
-    const x = el("button", { type: "button", class: "attach-x", "aria-label": `Retirer ${name}`, title: "Retirer" }, "×");
+    const x = el("button", { type: "button", class: "attach-x", "aria-label": `Retirer ${name}`, title: "Retirer" }, svgIcon("x", { size: 14 }));
     const wrap = el("span", { class: "attach" }, preview, x);
     x.addEventListener("click", () => { const i = list.indexOf(item); if (i >= 0) list.splice(i, 1); wrap.remove(); });
     this.thumbs.append(wrap);
@@ -701,7 +701,7 @@ export class ChatView {
     const status = el("span", { class: "subtle" }, "en cours…");
     const stop = el("button", { type: "button", class: "small danger" }, "Arrêter");
     const card = el("details", { class: "tool shell", open: true },
-      el("summary", {}, el("strong", {}, "Commande"), " ", el("span", { class: "subtle path" }, `$ ${command}`), status), out,
+      el("summary", {}, toolIcon("Bash"), el("strong", {}, "Commande"), " ", el("span", { class: "subtle path" }, `$ ${command}`), status), out,
       el("div", { class: "tool-actions" }, stop));
     Object.assign(card, { out, status, stop });
     this.append(card);
@@ -1212,12 +1212,12 @@ export class ChatView {
     const nested = Boolean(ev.parent_id) && !into;
     const diffs = editDiffs(ev.name, ev.input);
     let card;
-    if (diffs) card = diffCard({ label: name, diffs, nested, onOpen: (p) => this.openFile(p) });
+    if (diffs) card = diffCard({ label: name, icon: toolIcon(ev.name), diffs, nested, onOpen: (p) => this.openFile(p) });
     else {
       const body = el("pre", { class: "tool-body" }, JSON.stringify(ev.input || {}, null, 2));
       const result = el("pre", { class: "tool-result", hidden: true });
       card = el("details", { class: `tool${nested ? " nested" : ""}` },
-        el("summary", {}, el("strong", {}, name), " ", el("span", { class: "subtle" }, target(ev.name, ev.input))),
+        el("summary", {}, toolIcon(ev.name), el("strong", {}, name), " ", el("span", { class: "subtle" }, target(ev.name, ev.input))),
         body, result);
       card.result = result;
     }
@@ -1251,13 +1251,15 @@ export class ChatView {
     const background = Boolean(input.run_in_background);
     const status = el("span", { class: "subtle agent-status" }, background ? "en arrière-plan…" : "au travail…");
     const result = el("pre", { class: "tool-result", hidden: true });
+    // compte rendu donné par l'avis de fin (Markdown), rangé dans la carte et non dans le fil
+    const report = el("div", { class: "md agent-report", hidden: true });
     const card = el("div", { class: "agent-card" },
       el("div", { class: "agent-card-head" },
-        el("span", { class: "agent-card-title" }, el("strong", {}, "Sous-agent"), " ", name), status,
+        el("span", { class: "agent-card-title" }, toolIcon("Agent"), el("strong", {}, "Sous-agent"), " ", name), status,
         el("button", { type: "button", class: "small see-agent", onclick: () => this.showAgent(id) }, "Voir")),
       el("details", { class: "agent-detail" }, el("summary", { class: "subtle" }, "Consigne et résultat"),
-        el("pre", { class: "tool-body" }, String(input.prompt || JSON.stringify(input, null, 2))), result));
-    Object.assign(card, { result, status });
+        el("pre", { class: "tool-body" }, String(input.prompt || JSON.stringify(input, null, 2))), result, report));
+    Object.assign(card, { result, status, report });
     const view = el("div", { class: "thread agent-view", role: "log", hidden: true });
     const mark = el("span", { class: "spinner" });
     const pill = el("button", { type: "button", class: "agent-pill", title: `Sous-agent : ${name}`,
@@ -1342,7 +1344,7 @@ export class ChatView {
       for (const [id, a] of done) {
         this.agentHistory.append(el("button", { type: "button", class: "agent-history-item", role: "listitem",
           onclick: () => { this.toggleAgentHistory(false); this.showAgent(id); } },
-          el("span", { class: "agent-mark" }, a.mark.textContent), el("span", { class: "agent-name" }, a.name),
+          el("span", { class: "agent-mark" }, a.markIcon ? svgIcon(a.markIcon, { size: 14 }) : null), el("span", { class: "agent-name" }, a.name),
           el("span", { class: "subtle" }, a.card.status.textContent)));
       }
     }
@@ -1372,10 +1374,23 @@ export class ChatView {
     if (!a || a.done || (a.background && !notice && !stopped)) return;
     a.done = true;
     a.mark.className = "agent-mark";
-    a.mark.textContent = stopped ? "■" : "✓";
-    a.card.status.textContent = stopped ? "arrêté" : "✓ terminé";
+    // Marque au trait (icons.js) : carré si arrêté, coche si terminé.
+    a.markIcon = stopped ? "square" : "check";   // gardé pour redessiner la marque dans l'historique
+    a.mark.replaceChildren(svgIcon(a.markIcon, { size: 14 }));
+    a.card.status.textContent = stopped ? "arrêté" : "terminé";
     a.card.classList.add("done");
     this.tidyPills();
+  }
+
+  // Compte rendu d'une tâche de fond finie : les CLI récentes y mettent tout le résultat du
+  // sous-agent, en Markdown. Il va dans la carte de l'agent (rendu, replié) ; sans carte (commande
+  // de fond, agent d'avant l'attache), une seule ligne courte dans le fil.
+  taskReport(id, summary) {
+    const text = String(summary).trim();
+    if (!text) return;
+    const report = this.agents.get(id)?.card?.report;
+    if (report) { report.hidden = false; this.render(report, text); return; }
+    this.notice(oneLine(text, 160));
   }
 
   stopAgents() { for (const id of this.agents.keys()) this.agentDone(id, { stopped: true }); }
@@ -1384,8 +1399,10 @@ export class ChatView {
     clear(this.todos);
     this.todos.hidden = !items.length;
     for (const t of items) {
-      const mark = t.status === "completed" ? "✓" : t.status === "in_progress" ? "▸" : "○";
-      this.todos.append(el("div", { class: `todo ${t.status}` }, `${mark} ${t.activeForm && t.status === "in_progress" ? t.activeForm : t.content}`));
+      // Marque au trait : cercle coché (fait), cercle « lecture » (en cours), cercle vide (à faire).
+      const mark = t.status === "completed" ? "circle-check" : t.status === "in_progress" ? "circle-play" : "circle";
+      this.todos.append(el("div", { class: `todo ${t.status}` }, svgIcon(mark, { size: 14, cls: "todo-mark" }),
+        el("span", {}, t.activeForm && t.status === "in_progress" ? t.activeForm : t.content)));
     }
   }
 
@@ -1533,7 +1550,7 @@ export class ChatView {
         const card = this.tools.get(ev.tool_id);
         if (card) card.classList.add("done");
         this.agentDone(ev.tool_id, { notice: true });
-        if (ev.summary) this.notice(ev.summary);
+        this.taskReport(ev.tool_id, ev.summary || "");
         break;
       }
       case "Todos": this.setTodos(ev.items || []); this.requestProgress(); break;
@@ -1581,7 +1598,7 @@ export class ChatView {
     if (m.role === "assistant") { const n = this.paintTags(claudeNode(this.replyActions, m.msg_id || "")); n.raw = m.text; this.render(n.content, m.text); return n; }
     if (m.role === "tool" && m.tool) {
       return el("details", { class: `tool done${m.tool.is_error ? " error" : ""}` },
-        el("summary", {}, el("strong", {}, TOOL_LABELS[m.tool.name] || m.tool.name), " ", el("span", { class: "subtle" }, m.tool.target)),
+        el("summary", {}, toolIcon(m.tool.name), el("strong", {}, TOOL_LABELS[m.tool.name] || m.tool.name), " ", el("span", { class: "subtle" }, m.tool.target)),
         m.tool.result ? el("pre", { class: "tool-result" }, m.tool.result) : null);
     }
     return m.text ? el("div", { class: "notice info" }, el("span", {}, m.text)) : null;

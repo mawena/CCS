@@ -1,7 +1,8 @@
-/* Chat, identité « Azur » : fil centré en colonne de lecture, bulles de l'utilisateur teintées
-   de bleu, réponses de Claude en pleine page (titres serrés), outils en cartes
-   compactes à pastilles, saisie en carte flottante. Jetons de style.css seulement ; les règles
-   sont préfixées par .chat quand elles doivent l'emporter sur style.css. */
+/* Chat, identité « Graphite » : sobre et neutre. Fil centré en colonne de lecture, bulles de
+   l'utilisateur en gris de surface, réponses de Claude en pleine page, outils en cartes compactes
+   avec icône au trait, saisie en carte flottante. Ni dégradé, ni ombre colorée, ni pulsation
+   voyante ; transitions courtes. Jetons de style.css seulement ; les règles sont préfixées par
+   .chat quand elles doivent l'emporter sur style.css. */
 
 /* ---- socle ---- */
 .chat { position: relative; --chat-column: 760px; font-size: var(--fs-md); }
@@ -30,9 +31,9 @@
   background: var(--surface-2); color: var(--fg-muted); }
 .chat-state::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--subtle); flex: none; }
 .chat-state[data-state="busy"] { background: color-mix(in srgb, var(--success) 14%, transparent); color: var(--fg); }
-.chat-state[data-state="busy"]::before { background: var(--success); animation: dot-pulse 1.6s var(--ease) infinite; }
-.chat-state[data-state="permission"] { background: var(--accent-soft); color: var(--accent); }
-.chat-state[data-state="permission"]::before { background: var(--accent); animation: dot-pulse 1.2s var(--ease) infinite; }
+.chat-state[data-state="busy"]::before { background: var(--success); animation: dot-pulse 2.4s var(--ease) infinite; }
+.chat-state[data-state="permission"] { background: color-mix(in srgb, var(--warning) 14%, transparent); color: var(--fg); }
+.chat-state[data-state="permission"]::before { background: var(--warning); }
 .chat-actions { display: flex; align-items: center; gap: 2px; flex: none; min-width: 0; }
 .phone-only { display: none; }
 .chat-menu { position: absolute; top: calc(100% + var(--sp-1)); right: var(--sp-2); z-index: 30; min-width: 232px; display: grid; gap: 2px;
@@ -54,11 +55,13 @@
 .chat .thread { gap: var(--sp-5); padding-top: var(--sp-6); padding-bottom: var(--sp-7);
   padding-inline: max(var(--sp-4), calc((100% - var(--chat-column)) / 2)); background: var(--bg); scroll-padding-bottom: var(--sp-6); }
 .chat .msg { max-width: 100%; font-size: var(--fs-md); line-height: 1.7; color: var(--fg); }
-/* Utilisateur : bulle bleue à droite, coin bas-droit resserré (la « queue »). */
+/* Utilisateur : bulle grise à droite, coin bas-droit resserré (la « queue »). */
 .chat .msg.user { max-width: min(82%, 580px); }
-.chat .msg.user .bubble { padding: var(--sp-3) var(--sp-4); border: 1px solid color-mix(in srgb, var(--accent) 14%, transparent);
-  border-radius: var(--radius-lg) var(--radius-lg) var(--sp-1) var(--radius-lg);
-  background: var(--accent-soft); color: var(--fg); line-height: 1.55; white-space: pre-wrap; }
+.chat .msg.user .bubble { padding: var(--sp-3) var(--sp-4); border: 1px solid var(--line);
+  border-radius: var(--radius-lg) var(--radius-lg) var(--radius-sm) var(--radius-lg);
+  background: var(--surface-2); color: var(--fg); line-height: 1.55; white-space: pre-wrap; }
+/* Aucune longue ligne (chemin, adresse) ne doit déborder du fil. */
+.chat .msg .bubble, .chat .md, .chat .agent-card { min-width: 0; overflow-wrap: anywhere; }
 /* Claude : sans bulle, pleine largeur. */
 .chat .msg.claude { align-self: stretch; width: 100%; }
 .chat .msg.claude .bubble { padding: 0; background: none; border: 0; }
@@ -71,7 +74,7 @@
 @keyframes msg-in { from { opacity: 0; transform: translateY(8px); } }
 @keyframes msg-in-user { from { opacity: 0; transform: translateY(8px) scale(0.98); } }
 @keyframes pop-in { from { opacity: 0; transform: scale(0.96) translateY(-4px); } }
-@keyframes dot-pulse { 50% { opacity: 0.35; } }
+@keyframes dot-pulse { 50% { opacity: 0.55; } }
 
 /* Typographie Markdown */
 .chat .md > :first-child { margin-top: 0; }
@@ -85,15 +88,14 @@
 .chat .md h4 { font-size: var(--fs-md); }
 .chat .md ul, .chat .md ol { padding-left: var(--sp-5); }
 .chat .md li { margin: var(--sp-1) 0; padding-left: var(--sp-1); }
-.chat .md li::marker { color: var(--accent); }
+.chat .md li::marker { color: var(--subtle); }
 .chat .md ol > li::marker { font-weight: 600; font-variant-numeric: tabular-nums; }
-.chat .md a { color: var(--accent); text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--accent) 40%, transparent);
+.chat .md a { color: var(--accent); text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 40%, transparent);
   text-decoration-thickness: 1.5px; text-underline-offset: 3px; }
 .chat .md a:hover { text-decoration-color: currentColor; }
 .chat .md strong { font-weight: 650; }
-.chat .md hr { border: 0; height: 1px; margin: var(--sp-6) 0;
-  background: linear-gradient(90deg, transparent, var(--line-strong), transparent); }
-.chat .md blockquote { padding: var(--sp-2) var(--sp-4); border-left: 3px solid var(--accent);
+.chat .md hr { border: 0; height: 1px; margin: var(--sp-6) 0; background: var(--line); }
+.chat .md blockquote { padding: var(--sp-2) var(--sp-4); border-left: 3px solid var(--line-strong);
   border-radius: 0 var(--radius-sm) var(--radius-sm) 0; background: var(--soft); color: var(--fg-muted); }
 .chat .md :not(pre) > code { padding: 1px 6px; border: 1px solid var(--line); border-radius: calc(var(--radius-sm) / 2);
   background: var(--surface-2); font-family: var(--mono); font-size: 0.86em; }
@@ -118,7 +120,7 @@
 .chat .copy-code:hover { background: var(--surface); color: var(--fg); }
 .chat .copy-code.done { color: var(--success); }
 
-/* ---- outils : cartes compactes, légèrement en retrait, pastille d'état ---- */
+/* ---- outils : cartes compactes, légèrement en retrait, pastille d'état, icône au trait ---- */
 .chat .tool, .chat .tool-group { max-width: calc(100% - var(--sp-3)); margin: 0 0 0 var(--sp-3); padding: 0; border: 1px solid var(--line);
   border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow-sm); font-size: var(--fs-sm); overflow: hidden;
   transition: box-shadow var(--dur) var(--ease), border-color var(--dur) var(--ease); }
@@ -132,6 +134,7 @@
 .chat .tool > summary::-webkit-details-marker, .chat .tool-group > summary::-webkit-details-marker { display: none; }
 .chat .tool > summary:hover, .chat .tool-group > summary:hover { background: var(--soft); color: var(--fg); }
 .chat .tool > summary strong, .chat .tool-group > summary strong { color: var(--fg); font-weight: 600; flex: none; }
+.chat .tool-ico { flex: none; color: var(--subtle); }
 .chat .tool > summary .subtle, .chat .tool-group > summary .subtle { overflow: hidden; text-overflow: ellipsis; min-width: 0;
   font-family: var(--mono); font-size: var(--fs-xs); }
 /* Pastille d'état (avant tout) puis chevron (dessiné en CSS). */
@@ -139,13 +142,14 @@
   border-right: 1.5px solid var(--subtle); border-bottom: 1.5px solid var(--subtle); transform: rotate(-45deg);
   transition: transform var(--dur) var(--ease); }
 .chat .tool[open] > summary::before, .chat .tool-group[open] > summary::before { transform: rotate(45deg); }
-.chat .tool > summary::after { content: ""; order: -1; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--accent);
-  box-shadow: 0 0 0 3px var(--accent-soft); animation: dot-pulse 1.4s var(--ease) infinite; }
-.chat .tool.done > summary::after { background: var(--success); box-shadow: 0 0 0 3px color-mix(in srgb, var(--success) 18%, transparent); animation: none; }
-.chat .tool.error > summary::after { background: var(--error); box-shadow: 0 0 0 3px color-mix(in srgb, var(--error) 18%, transparent); animation: none; }
+/* Point d'état sans halo : gris discret qui respire lentement en cours, vert fini, rouge en erreur. */
+.chat .tool > summary::after { content: ""; order: -1; flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--subtle);
+  animation: dot-pulse 2.4s var(--ease) infinite; }
+.chat .tool.done > summary::after { background: var(--success); animation: none; }
+.chat .tool.error > summary::after { background: var(--error); animation: none; }
 .chat .tool.error { border-color: color-mix(in srgb, var(--error) 35%, var(--line)); }
 .chat .tool[open] > summary { border-bottom: 1px solid var(--line); border-radius: 0; }
-.chat .tool pre { margin: 0; padding: var(--sp-3); max-height: 320px; overflow: auto; white-space: pre-wrap;
+.chat .tool pre { margin: 0; padding: var(--sp-3); max-height: 320px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere;
   font-family: var(--mono); font-size: var(--fs-xs); line-height: 1.55; background: var(--surface-2); border: 0; border-radius: 0; }
 .chat .tool pre + pre { border-top: 1px solid var(--line); }
 .chat .tool.error .tool-result { color: var(--error); }
@@ -155,23 +159,27 @@
 .tool-actions { display: flex; gap: var(--sp-2); flex-wrap: wrap; padding: var(--sp-2) var(--sp-3); }
 .tool.shell .path { font-family: var(--mono); }
 
-/* ---- autorisations et questions : bien visibles, halo bleu ---- */
-.chat .permission.card { position: relative; display: grid; gap: var(--sp-3); max-width: 100%; margin: var(--sp-1) 0;
-  padding: var(--sp-4) var(--sp-4) var(--sp-4) var(--sp-5); border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--line));
-  border-radius: var(--radius-lg); background: linear-gradient(180deg, var(--accent-soft), transparent 70%), var(--surface);
-  box-shadow: 0 0 0 4px var(--accent-soft), var(--shadow-lg); overflow: hidden; }
-.chat .permission.card::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 4px; background: var(--accent-grad); }
-.chat .permission.card > strong { display: flex; align-items: center; gap: var(--sp-2); font-family: var(--font-display);
-  font-size: var(--fs-lg); font-weight: 600; letter-spacing: -0.01em; color: var(--fg); }
-.chat .permission.card > strong::before { content: ""; flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--accent);
-  box-shadow: 0 0 0 4px var(--accent-soft); animation: dot-pulse 1.2s var(--ease) infinite; }
+/* ---- autorisations et questions : carte nette, bordure marquée, point d'attente orange ---- */
+.chat .permission.card { position: relative; display: grid; gap: var(--sp-3); max-width: 100%; min-width: 0; margin: var(--sp-1) 0;
+  padding: var(--sp-4); border: 1px solid var(--line-strong); border-radius: var(--radius-lg); background: var(--surface);
+  box-shadow: var(--shadow-sm); overflow: hidden; overflow-wrap: anywhere; }
+.chat .permission.card > strong { display: flex; align-items: center; gap: var(--sp-2); font-family: var(--font);
+  font-size: 15px; font-weight: 600; color: var(--fg); }
+.chat .permission.card > strong::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--warning); }
 .chat .permission pre { margin: 0; padding: var(--sp-3); border: 1px solid var(--line); border-radius: var(--radius-sm);
-  background: var(--surface-2); font-family: var(--mono); font-size: var(--fs-xs); white-space: pre-wrap; max-height: 260px; overflow: auto; }
+  background: var(--surface-2); font-family: var(--mono); font-size: var(--fs-xs); white-space: pre-wrap; overflow-wrap: anywhere;
+  max-height: 260px; overflow: auto; }
 .chat .permission p.subtle { margin: 0; font-size: var(--fs-sm); }
 .chat .permission .row { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
-.chat .permission button { min-height: 44px; padding: 0 var(--sp-5); border-radius: var(--radius-pill); font-weight: 600; }
-.chat .permission button.primary { border: 0; background: var(--accent-grad); color: var(--accent-fg); box-shadow: var(--shadow); }
-.chat .permission button.primary:hover { filter: brightness(1.06); }
+/* Boutons : le principal en aplat, les autres en contour neutre ; « Refuser » se lit en rouge. */
+.chat .permission button { min-height: 44px; padding: 0 var(--sp-5); border-radius: var(--radius-sm); font-weight: 600;
+  border: 1px solid var(--line-strong); background: transparent; color: var(--fg); box-shadow: none; filter: none;
+  transition: background var(--dur) var(--ease), border-color var(--dur) var(--ease); }
+.chat .permission button:hover { background: var(--surface-2); }
+.chat .permission button.primary { border-color: var(--accent); background: var(--accent); color: var(--accent-fg); }
+.chat .permission button.primary:hover { background: color-mix(in srgb, var(--accent) 88%, var(--fg)); }
+.chat .permission button.danger { color: var(--error); background: transparent; border-color: var(--line-strong); }
+.chat .permission button.danger:hover { background: color-mix(in srgb, var(--error) 8%, transparent); }
 .chat .permission input:not([type="checkbox"]):not([type="radio"]) { min-height: 44px; border-radius: var(--radius-sm); }
 .chat .permission fieldset { margin: 0; padding: var(--sp-3); border: 1px solid var(--line); border-radius: var(--radius); display: grid; gap: var(--sp-2); }
 .chat .permission legend { padding: 0 var(--sp-1); font-weight: 600; }
@@ -203,7 +211,7 @@ pre.diff { margin: 0; padding: var(--sp-1) 0; font-family: var(--mono); font-siz
   transition: background var(--dur) var(--ease), color var(--dur) var(--ease); }
 .msg-act::after { content: attr(data-label); }
 .chat .msg-act:hover, .chat .msg-act:focus-visible { background: var(--line); color: var(--fg); filter: none; }
-.chat .msg-act.on { color: var(--accent); background: var(--accent-soft); }
+.chat .msg-act.on { color: var(--fg); background: var(--line); }
 /* « Revenir avant » : seulement quand le message a son uuid (point de retour du pont). */
 .msg:not([data-msg]) .msg-act[data-act="rewind"] { display: none; }
 @media (hover: hover) {
@@ -218,20 +226,19 @@ pre.diff { margin: 0; padding: var(--sp-1) 0; font-family: var(--mono); font-siz
   .msg-act::after { content: none; }
 }
 .msg.flash { animation: msg-flash 1.6s ease-out; }
-@keyframes msg-flash { 0%, 40% { background: var(--accent-soft); box-shadow: 0 0 0 var(--sp-2) var(--accent-soft); } 100% { background: transparent; box-shadow: none; } }
+@keyframes msg-flash { 0%, 40% { background: var(--soft); } 100% { background: transparent; } }
 
 /* Après `/clear` : anciens messages grisés, séparateur « Nouvelle conversation ». */
 .before-reset { opacity: 0.55; transition: opacity var(--dur) var(--ease); }
 .before-reset:hover { opacity: 0.85; }
 .reset-sep { display: flex; align-items: center; gap: var(--sp-3); margin: var(--sp-4) 0; color: var(--subtle);
   font-family: var(--font-display); font-style: italic; font-size: var(--fs-sm); text-align: center; }
-.reset-sep::before, .reset-sep::after { content: ""; flex: 1; height: 1px; background: linear-gradient(90deg, transparent, var(--line-strong)); }
-.reset-sep::after { background: linear-gradient(90deg, var(--line-strong), transparent); }
+.reset-sep::before, .reset-sep::after { content: ""; flex: 1; height: 1px; background: var(--line); }
 
 /* Citation : dans la bulle d'un message qui répond à un autre, et au-dessus de la saisie. */
-.quoted { margin: 0 0 var(--sp-2); padding: var(--sp-2) var(--sp-3); border-left: 3px solid var(--accent); border-radius: var(--radius-sm);
+.quoted { margin: 0 0 var(--sp-2); padding: var(--sp-2) var(--sp-3); border-left: 3px solid var(--line-strong); border-radius: var(--radius-sm);
   background: var(--soft); font-size: var(--fs-sm); color: var(--fg-muted); cursor: pointer; }
-.quoted::before { content: attr(data-author); display: block; font-size: var(--fs-xs); font-weight: 600; color: var(--accent); }
+.quoted::before { content: attr(data-author); display: block; font-size: var(--fs-xs); font-weight: 600; color: var(--fg-muted); }
 .quoted-text { white-space: pre-wrap; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; line-clamp: 4; overflow: hidden; }
 .quoted.open .quoted-text { display: block; }
 /* Passage rendu (Markdown) : replié par la hauteur, les blocs serrés. */
@@ -248,9 +255,9 @@ pre.diff { margin: 0; padding: var(--sp-1) 0; font-family: var(--mono); font-siz
 .quote-bar { display: flex; align-items: center; gap: var(--sp-2); padding: var(--sp-1) var(--sp-1) var(--sp-1) var(--sp-4);
   border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow-sm);
   font-size: var(--fs-sm); position: relative; overflow: hidden; }
-.quote-bar::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 3px; background: var(--accent-grad); }
+.quote-bar::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 3px; background: var(--line-strong); }
 .quote-bar-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--fg-muted); }
-.quote-bar-text::before { content: attr(data-author); display: block; font-size: var(--fs-xs); font-weight: 600; color: var(--accent); }
+.quote-bar-text::before { content: attr(data-author); display: block; font-size: var(--fs-xs); font-weight: 600; color: var(--fg-muted); }
 .chat .quote-bar button { min-height: 36px; min-width: 36px; padding: 0 var(--sp-2); border-radius: var(--radius-pill); }
 
 /* Sous-agents : pastilles au-dessus du fil, une vue par sous-agent, carte dans le fil. */
@@ -260,9 +267,12 @@ pre.diff { margin: 0; padding: var(--sp-1) 0; font-family: var(--mono); font-siz
   border-radius: var(--radius-pill); border: 1px solid var(--line); background: var(--surface); color: var(--fg-muted); font-size: var(--fs-xs); font-weight: 500;
   transition: background var(--dur) var(--ease), color var(--dur) var(--ease); }
 .chat .agent-pill:hover { color: var(--fg); background: var(--surface-2); }
-.chat .agent-pill.active { background: var(--accent-soft); border-color: color-mix(in srgb, var(--accent) 50%, transparent); color: var(--accent); font-weight: 600; }
+.chat .agent-pill.active { background: var(--surface-2); border-color: var(--line-strong); color: var(--fg); font-weight: 600; }
 .agent-pill .agent-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .agent-pill .spinner { width: 10px; height: 10px; border: 2px solid currentColor; border-right-color: transparent; flex: none; }
+/* Marque d'un sous-agent fini (coche ou carré au trait). */
+.agent-mark { display: inline-flex; align-items: center; flex: none; color: var(--subtle); }
+.agent-mark svg { display: block; }
 .agent-history { display: flex; flex-direction: column; gap: 2px; padding: var(--sp-1) var(--sp-4) var(--sp-2); border-bottom: 1px solid var(--line); max-height: 40vh; overflow-y: auto; flex: none; }
 .chat .agent-history-item { display: flex; align-items: center; gap: var(--sp-2); min-height: 40px; padding: 0 var(--sp-3); text-align: left;
   background: none; border: none; border-radius: var(--radius-sm); font-weight: 400; font-size: var(--fs-sm); }
@@ -272,14 +282,16 @@ pre.diff { margin: 0; padding: var(--sp-1) 0; font-family: var(--mono); font-siz
 .agent-card { margin-left: var(--sp-3); border: 1px solid var(--line); border-radius: var(--radius); padding: var(--sp-3) var(--sp-4);
   display: flex; flex-direction: column; gap: var(--sp-1); background: var(--surface); box-shadow: var(--shadow-sm); font-size: var(--fs-sm); }
 .agent-card-head { display: flex; align-items: center; gap: var(--sp-2); flex-wrap: wrap; }
-.agent-card-head::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); flex: none;
-  box-shadow: 0 0 0 3px var(--accent-soft); animation: dot-pulse 1.4s var(--ease) infinite; }
-.agent-card.done .agent-card-head::before { background: var(--success); box-shadow: 0 0 0 3px color-mix(in srgb, var(--success) 18%, transparent); animation: none; }
-.agent-card.error .agent-card-head::before { background: var(--error); box-shadow: 0 0 0 3px color-mix(in srgb, var(--error) 18%, transparent); animation: none; }
-.agent-card-title { flex: 1; min-width: 0; overflow-wrap: anywhere; font-weight: 600; }
+.agent-card-head::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--subtle); flex: none;
+  animation: dot-pulse 2.4s var(--ease) infinite; }
+.agent-card.done .agent-card-head::before { background: var(--success); animation: none; }
+.agent-card.error .agent-card-head::before { background: var(--error); animation: none; }
+.agent-card-title { flex: 1; min-width: 0; overflow-wrap: anywhere; font-weight: 600; display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .agent-status { font-size: var(--fs-xs); color: var(--fg-muted); }
 .agent-detail summary { cursor: pointer; font-size: var(--fs-xs); color: var(--fg-muted); min-height: 32px; display: flex; align-items: center; }
 .agent-detail pre { max-height: 40vh; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font-size: var(--fs-xs);
+.agent-report { max-height: 40vh; overflow: auto; font-size: var(--fs-xs); margin-top: 6px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface-2); }
+.agent-report[hidden] { display: none; }
   padding: var(--sp-3); border-radius: var(--radius-sm); background: var(--surface-2); }
 
 /* ---- saisie : carte flottante (texte, rangée d'outils), puis le pied ---- */
@@ -289,7 +301,7 @@ pre.diff { margin: 0; padding: var(--sp-1) 0; font-family: var(--mono); font-siz
 .composer-box { display: grid; min-width: 0; border: 1px solid var(--line); border-radius: var(--radius-lg);
   background: var(--surface); box-shadow: var(--shadow-lg);
   transition: border-color var(--dur) var(--ease), box-shadow var(--dur) var(--ease), transform var(--dur) var(--ease); }
-.composer-box:focus-within { border-color: color-mix(in srgb, var(--accent) 55%, var(--line)); box-shadow: var(--focus), var(--shadow-lg); }
+.composer-box:focus-within { border-color: var(--line-strong); box-shadow: var(--shadow-lg); }
 .chat .composer-box textarea { display: block; width: 100%; min-width: 0; min-height: 28px; max-height: 240px; margin: 0;
   padding: var(--sp-4) var(--sp-4) var(--sp-1); border: 0; border-radius: 0; outline: none; box-shadow: none; resize: none;
   background: transparent; color: var(--fg); font: inherit; font-size: var(--fs-md); line-height: 1.55; }
@@ -300,21 +312,22 @@ pre.diff { margin: 0; padding: var(--sp-1) 0; font-family: var(--mono); font-siz
 .tools-left, .tools-right { display: flex; align-items: center; gap: 2px; min-width: 0; }
 .tools-left { flex: 1 1 auto; overflow: hidden; }
 .tools-right { flex: none; gap: var(--sp-1); }
+/* Boutons d'outil homogènes : même carré, icône de 16 px centrée. */
+.chat .composer-tools .tool-btn svg { display: block; width: 16px; height: 16px; }
 .tools-sep { flex: none; width: 1px; height: 20px; margin: 0 var(--sp-1); background: var(--line); }
 .composer-foot .opt-summary { max-width: 26ch; }
 .chat .tool-btn[aria-pressed="true"], .chat .tool-btn.mic.on { color: var(--error); background: color-mix(in srgb, var(--error) 12%, transparent); }
 .chat .tool-btn.mic.on { animation: mic-pulse 1.2s ease-in-out infinite; }
 @keyframes mic-pulse { 50% { opacity: .5; } }
-/* Envoyer : rond plein en dégradé bleu ; devient Arrêter pendant une réponse. Le libellé reste
+/* Envoyer : rond plein en aplat d'accent ; devient Arrêter pendant une réponse. Le libellé reste
    pour les lecteurs d'écran. */
 .chat .composer .send, .chat .composer .stop { display: inline-flex; align-items: center; justify-content: center; flex: none;
   width: 40px; height: 40px; min-width: 40px; min-height: 40px; padding: 0; border: 0; border-radius: 50%;
-  transition: transform var(--dur) var(--ease-spring), box-shadow var(--dur) var(--ease), filter var(--dur) var(--ease), opacity var(--dur) var(--ease); }
-.chat .composer .send { background: var(--accent-grad); color: var(--accent-fg);
-  box-shadow: 0 4px 12px -4px color-mix(in srgb, var(--accent) 60%, transparent); }
-.chat .composer .send:hover { transform: scale(1.06); filter: brightness(1.06); }
+  transition: background var(--dur) var(--ease), opacity var(--dur) var(--ease), transform var(--dur) var(--ease); }
+.chat .composer .send { background: var(--accent); color: var(--accent-fg); box-shadow: none; filter: none; }
+.chat .composer .send:hover { background: color-mix(in srgb, var(--accent) 88%, var(--fg)); }
 .chat .composer .send:active, .chat .composer .stop:active { transform: scale(0.92); }
-.chat .composer .stop { background: var(--fg); color: var(--bg); box-shadow: var(--shadow); }
+.chat .composer .stop { background: var(--fg); color: var(--bg); box-shadow: none; }
 .chat .composer .stop:hover { opacity: 0.88; }
 .chat .composer .send[hidden], .chat .composer .stop[hidden] { display: none; }
 .chat .composer .send-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
@@ -347,10 +360,10 @@ pre.diff { margin: 0; padding: var(--sp-1) 0; font-family: var(--mono); font-siz
 
 /* « Claude travaille… » au-dessus de la saisie, en pilule. */
 .working { display: flex; align-items: center; gap: var(--sp-2); justify-self: start; min-height: 28px; padding: 0 var(--sp-3);
-  border-radius: var(--radius-pill); background: var(--accent-soft); font-size: var(--fs-xs); font-weight: 500; color: var(--fg); }
+  border-radius: var(--radius-pill); background: var(--surface-2); font-size: var(--fs-xs); font-weight: 500; color: var(--fg-muted); }
 .working[hidden] { display: none; }
-.working .spinner { width: 12px; height: 12px; border: 2px solid var(--accent); border-right-color: transparent;
-  border-radius: 50%; animation: working-spin 0.8s linear infinite; }
+.working .spinner { width: 12px; height: 12px; border: 2px solid var(--fg-muted); border-right-color: transparent;
+  border-radius: 50%; animation: working-spin 1s linear infinite; }
 @keyframes working-spin { to { transform: rotate(360deg); } }
 
 /* Complétion (/commandes, @fichiers) au-dessus de la carte. */
@@ -361,7 +374,7 @@ pre.diff { margin: 0; padding: var(--sp-1) 0; font-family: var(--mono); font-siz
 .chat .complete .choice { display: flex; gap: var(--sp-3); align-items: baseline; justify-content: flex-start; text-align: left;
   background: transparent; border: 0; border-radius: var(--radius-sm); min-height: 40px; padding: var(--sp-2) var(--sp-3); font-weight: 500; font-size: var(--fs-sm); }
 .chat .complete .choice:hover { background: var(--surface-2); }
-.chat .complete .choice.current { background: var(--accent-soft); color: var(--fg); }
+.chat .complete .choice.current { background: var(--surface-2); color: var(--fg); }
 .complete .choice .subtle { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; font-weight: 400; }
 
 /* ---- notes, liens, recherche ---- */
@@ -370,7 +383,7 @@ pre.diff { margin: 0; padding: var(--sp-1) 0; font-family: var(--mono); font-siz
 .chat .notice.stopped-card { display: grid; justify-items: center; gap: var(--sp-2); padding: var(--sp-4) var(--sp-5); border-radius: var(--radius-lg);
   border: 1px solid color-mix(in srgb, var(--warning) 40%, transparent); background: color-mix(in srgb, var(--warning) 10%, var(--surface)); color: var(--fg); }
 .chat .notice.stopped-card button { min-height: 44px; border-radius: var(--radius-pill); padding: 0 var(--sp-5); }
-.file-link { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
+.file-link { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
 .file-link code { color: inherit; }
 .findbar { display: flex; align-items: center; gap: var(--sp-1); padding: var(--sp-2) var(--sp-4); border-bottom: 1px solid var(--line);
   background: var(--glass); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); }
@@ -407,9 +420,9 @@ dl.shortcuts kbd { font: inherit; font-family: var(--mono); font-size: 0.82em; p
 /* Étiquettes : pastilles sous un message, feuille « Étiqueter », volet « Étiquettes ». */
 .msg-tags { display: flex; flex-wrap: wrap; gap: var(--sp-1); margin-top: var(--sp-2); }
 .msg.user .msg-tags { justify-content: flex-end; }
-.tag-chip { min-height: 28px; padding: 0 var(--sp-3); border-radius: var(--radius-pill); border: 1px solid transparent; background: var(--accent-soft);
-  color: var(--accent); font-size: 0.85em; font-weight: 600; filter: none; }
-.tag-chip:hover, .tag-chip:focus-visible { border-color: color-mix(in srgb, var(--accent) 55%, transparent); }
+.tag-chip { min-height: 28px; padding: 0 var(--sp-3); border-radius: var(--radius-pill); border: 1px solid var(--line); background: var(--surface-2);
+  color: var(--fg-muted); font-size: 0.85em; font-weight: 600; filter: none; }
+.tag-chip:hover, .tag-chip:focus-visible { border-color: var(--line-strong); color: var(--fg); }
 .tag-suggest { display: flex; flex-wrap: wrap; gap: 6px; margin: var(--sp-2) 0; }
 .tag-excerpt { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tag-sheet .field { display: grid; gap: var(--sp-1); }
@@ -440,9 +453,8 @@ dl.shortcuts kbd { font: inherit; font-family: var(--mono); font-size: 0.82em; p
 .rich-row { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin-top: var(--sp-2); }
 .rich-row a.button { text-decoration: none; }
 .rich-row button, .rich-row a.button { min-height: 40px; border-radius: var(--radius-pill); }
-.rich-row button:not(.primary), .rich-row a.button { background: transparent; color: var(--accent);
-  border: 1px solid color-mix(in srgb, var(--accent) 55%, transparent); }
-.rich-row button:not(.primary):hover { background: var(--accent-soft); }
+.rich-row button:not(.primary), .rich-row a.button { background: transparent; color: var(--fg); border: 1px solid var(--line-strong); }
+.rich-row button:not(.primary):hover { background: var(--surface-2); }
 .rich.sent { opacity: 0.6; }
 .rich-form { display: grid; gap: var(--sp-2); padding: var(--sp-4); max-width: 420px; background: var(--surface);
   border: 1px solid var(--line); border-radius: var(--radius-lg); box-shadow: var(--shadow-sm); }
@@ -458,13 +470,13 @@ dl.shortcuts kbd { font: inherit; font-family: var(--mono); font-size: 0.82em; p
 .rich-card-body { padding: var(--sp-3) var(--sp-3) var(--sp-4); display: grid; gap: var(--sp-1); }
 .rich-card-body p { margin: 2px 0; font-size: 0.92em; }
 .rich-card-title { font-size: 1em; font-family: var(--font-display); }
-.rich-price { color: var(--accent); font-weight: 700; }
+.rich-price { color: var(--fg); font-weight: 700; }
 
 /* Bouton « aller en bas » : rond flottant en verre. */
 .chat .to-bottom { width: 40px; height: 40px; min-width: 40px; min-height: 40px; padding: 0; border-radius: 50%;
   border: 1px solid var(--line); background: var(--glass); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur);
   color: var(--fg-muted); box-shadow: var(--shadow-lg); transition: transform var(--dur) var(--ease-spring), color var(--dur) var(--ease); }
-.chat .to-bottom:hover { color: var(--accent); transform: translateY(-2px); }
+.chat .to-bottom:hover { color: var(--fg); }
 
 /* Volet latéral (fichiers, git, feuille de route). */
 .chat .drawer { background: var(--surface); border-left: 1px solid var(--line); box-shadow: var(--shadow-lg); }
@@ -485,6 +497,9 @@ dl.shortcuts kbd { font: inherit; font-family: var(--mono); font-size: 0.82em; p
   .complete { left: 0; right: 0; }
   .chat .thread, .chat .composer { padding-inline: var(--sp-3); }
   .chat .tool, .chat .tool-group, .chat .agent-card { margin-left: var(--sp-2); }
+  /* Étroit : les lignes longues (code, diff) se coupent au lieu de rogner la carte. */
+  .chat .tool pre, .chat pre.diff, .chat .code-wrap > pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+  .chat .dl { min-width: 0; }
 }
 @container chat (max-width: 460px) {
   .chat-head .chat-state { max-width: 40cqi; overflow: hidden; text-overflow: ellipsis; }
@@ -504,11 +519,13 @@ dl.shortcuts kbd { font: inherit; font-family: var(--mono); font-size: 0.82em; p
     padding: var(--sp-3) var(--sp-3) calc(var(--sp-2) + env(safe-area-inset-bottom));
     background: var(--surface); border-radius: var(--radius-lg) var(--radius-lg) 0 0; box-shadow: var(--shadow-lg); }
   .chat .composer-box { border-radius: var(--radius); background: var(--surface-2); border-color: transparent; box-shadow: none; }
-  .chat .composer-box:focus-within { background: var(--surface); border-color: color-mix(in srgb, var(--accent) 55%, var(--line)); box-shadow: var(--focus); }
+  .chat .composer-box:focus-within { background: var(--surface); border-color: var(--line-strong); box-shadow: none; }
   .chat .composer-box textarea { padding: var(--sp-3) var(--sp-3) var(--sp-1); font-size: 16px; }
   .chat .tool, .chat .tool-group, .chat .agent-card { margin-left: var(--sp-2); }
   .chat .permission.card { padding: var(--sp-4); }
   .chat .permission .row button { flex: 1 1 auto; }
+  .chat .tool pre, .chat pre.diff, .chat .code-wrap > pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+  .chat .dl { min-width: 0; }
 }
 
 /* Toucher : cibles d'au moins 44 px. */
@@ -527,8 +544,16 @@ dl.shortcuts kbd { font: inherit; font-family: var(--mono); font-size: 0.82em; p
 @media (prefers-reduced-motion: reduce) {
   .chat .msg, .chat .tool, .chat .tool-group, .chat .agent-card, .chat .permission, .chat .thread > .notice,
   .chat-menu, .complete, .msg.picked .msg-actions, .msg.flash { animation: none; }
-  .chat .tool > summary::after, .agent-card-head::before, .chat-state::before, .chat .permission.card > strong::before,
-  .chat .tool-btn.mic.on { animation: none; }
+  .chat .tool > summary::after, .agent-card-head::before, .chat-state::before, .chat .tool-btn.mic.on { animation: none; }
   .working .spinner { animation-duration: 2.4s; }
   .chat .composer .send:hover, .chat .to-bottom:hover { transform: none; }
 }
+
+/* ---- liste des tâches (TodoWrite) et pièces jointes : marques au trait (icons.js) ---- */
+.chat .todo { display: flex; align-items: flex-start; gap: 6px; min-width: 0; overflow-wrap: anywhere; }
+.chat .todo .todo-mark { flex: none; margin-top: 0.2em; color: var(--subtle); }
+.chat .todo.completed .todo-mark { color: var(--success); }
+.chat .todo.in_progress .todo-mark { color: var(--fg); }
+.chat .doc-chip svg { vertical-align: -2px; margin-right: 4px; color: var(--subtle); }
+.chat .thumbs .attach-x svg { display: block; width: 12px; height: 12px; }
+.chat .findbar button svg { display: block; }
