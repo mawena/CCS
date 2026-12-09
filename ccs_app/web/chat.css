@@ -1,5 +1,5 @@
-/* Chat, identité « Braise » : fil centré en colonne de lecture, bulles de l'utilisateur teintées
-   de braise, réponses de Claude en pleine page (titres à empattements), outils en cartes
+/* Chat, identité « Azur » : fil centré en colonne de lecture, bulles de l'utilisateur teintées
+   de bleu, réponses de Claude en pleine page (titres serrés), outils en cartes
    compactes à pastilles, saisie en carte flottante. Jetons de style.css seulement ; les règles
    sont préfixées par .chat quand elles doivent l'emporter sur style.css. */
 
@@ -54,7 +54,7 @@
 .chat .thread { gap: var(--sp-5); padding-top: var(--sp-6); padding-bottom: var(--sp-7);
   padding-inline: max(var(--sp-4), calc((100% - var(--chat-column)) / 2)); background: var(--bg); scroll-padding-bottom: var(--sp-6); }
 .chat .msg { max-width: 100%; font-size: var(--fs-md); line-height: 1.7; color: var(--fg); }
-/* Utilisateur : bulle braise à droite, coin bas-droit resserré (la « queue »). */
+/* Utilisateur : bulle bleue à droite, coin bas-droit resserré (la « queue »). */
 .chat .msg.user { max-width: min(82%, 580px); }
 .chat .msg.user .bubble { padding: var(--sp-3) var(--sp-4); border: 1px solid color-mix(in srgb, var(--accent) 14%, transparent);
   border-radius: var(--radius-lg) var(--radius-lg) var(--sp-1) var(--radius-lg);
@@ -155,7 +155,7 @@
 .tool-actions { display: flex; gap: var(--sp-2); flex-wrap: wrap; padding: var(--sp-2) var(--sp-3); }
 .tool.shell .path { font-family: var(--mono); }
 
-/* ---- autorisations et questions : bien visibles, halo braise ---- */
+/* ---- autorisations et questions : bien visibles, halo bleu ---- */
 .chat .permission.card { position: relative; display: grid; gap: var(--sp-3); max-width: 100%; margin: var(--sp-1) 0;
   padding: var(--sp-4) var(--sp-4) var(--sp-4) var(--sp-5); border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--line));
   border-radius: var(--radius-lg); background: linear-gradient(180deg, var(--accent-soft), transparent 70%), var(--surface);
@@ -298,10 +298,14 @@ pre.diff { margin: 0; padding: var(--sp-1) 0; font-family: var(--mono); font-siz
 .composer-box .thumbs { padding: var(--sp-3) var(--sp-4) 0; }
 .composer-tools { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); padding: var(--sp-1) var(--sp-2) var(--sp-2); }
 .tools-left, .tools-right { display: flex; align-items: center; gap: 2px; min-width: 0; }
+.tools-left { flex: 1 1 auto; overflow: hidden; }
+.tools-right { flex: none; gap: var(--sp-1); }
+.tools-sep { flex: none; width: 1px; height: 20px; margin: 0 var(--sp-1); background: var(--line); }
+.composer-foot .opt-summary { max-width: 26ch; }
 .chat .tool-btn[aria-pressed="true"], .chat .tool-btn.mic.on { color: var(--error); background: color-mix(in srgb, var(--error) 12%, transparent); }
 .chat .tool-btn.mic.on { animation: mic-pulse 1.2s ease-in-out infinite; }
 @keyframes mic-pulse { 50% { opacity: .5; } }
-/* Envoyer : rond plein en dégradé braise ; devient Arrêter pendant une réponse. Le libellé reste
+/* Envoyer : rond plein en dégradé bleu ; devient Arrêter pendant une réponse. Le libellé reste
    pour les lecteurs d'écran. */
 .chat .composer .send, .chat .composer .stop { display: inline-flex; align-items: center; justify-content: center; flex: none;
   width: 40px; height: 40px; min-width: 40px; min-height: 40px; padding: 0; border: 0; border-radius: 50%;
@@ -315,9 +319,8 @@ pre.diff { margin: 0; padding: var(--sp-1) 0; font-family: var(--mono); font-siz
 .chat .composer .send[hidden], .chat .composer .stop[hidden] { display: none; }
 .chat .composer .send-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
-/* Pied : options, secours, contexte, aide — petit texte sous la carte. */
-.composer-foot { display: flex; align-items: center; gap: var(--sp-2); min-height: 32px; padding: 0 var(--sp-2);
-  font-size: var(--fs-xs); color: var(--subtle); }
+/* Rangée du bas de la boîte : outils, options, secours | contexte, aide, envoi — petit texte. */
+.composer-foot { font-size: var(--fs-xs); color: var(--subtle); }
 .chat .composer-foot .opt { display: inline-flex; align-items: center; gap: 6px; min-width: 0; max-width: 100%; min-height: 32px;
   padding: 0 var(--sp-3); border: 0; border-radius: var(--radius-pill); background: transparent; color: var(--fg-muted);
   font-size: var(--fs-xs); font-weight: 400; }
@@ -337,7 +340,9 @@ pre.diff { margin: 0; padding: var(--sp-1) 0; font-family: var(--mono); font-siz
 .chat .composer-foot .keys-help { flex: none; min-width: 28px; min-height: 28px; padding: 0; border: 1px solid var(--line); border-radius: 50%;
   background: transparent; color: var(--subtle); font-size: var(--fs-xs); font-weight: 600; }
 .chat .composer-foot .keys-help:hover, .chat .composer-foot .keys-help:focus-visible { background: var(--surface-2); color: var(--fg); }
-.chat-bar { padding: 0 var(--sp-1); }
+.chat-bar { display: flex; flex-wrap: wrap; gap: var(--sp-2); padding: var(--sp-2); border: 1px solid var(--line);
+  border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow); }
+.chat-bar[hidden] { display: none; }
 .chat .chat-bar select { flex: 1 1 140px; min-height: 36px; font-size: var(--fs-sm); border-radius: var(--radius-pill); }
 
 /* « Claude travaille… » au-dessus de la saisie, en pilule. */
@@ -361,7 +366,7 @@ pre.diff { margin: 0; padding: var(--sp-1) 0; font-family: var(--mono); font-siz
 
 /* ---- notes, liens, recherche ---- */
 .notice { display: flex; gap: var(--sp-3); align-items: center; justify-content: center; flex-wrap: wrap; font-size: var(--fs-sm); color: var(--fg-muted); }
-.chat .thread > .notice { align-self: center; max-width: 100%; padding: var(--sp-1) var(--sp-4); border-radius: var(--radius-pill); background: var(--soft); }
+.chat .thread > .notice { align-self: center; max-width: min(100%, 72ch); padding: var(--sp-2) var(--sp-4); border-radius: var(--radius); background: var(--soft); text-align: left; overflow-wrap: anywhere; }
 .chat .notice.stopped-card { display: grid; justify-items: center; gap: var(--sp-2); padding: var(--sp-4) var(--sp-5); border-radius: var(--radius-lg);
   border: 1px solid color-mix(in srgb, var(--warning) 40%, transparent); background: color-mix(in srgb, var(--warning) 10%, var(--surface)); color: var(--fg); }
 .chat .notice.stopped-card button { min-height: 44px; border-radius: var(--radius-pill); padding: 0 var(--sp-5); }
@@ -483,7 +488,7 @@ dl.shortcuts kbd { font: inherit; font-family: var(--mono); font-size: 0.82em; p
 }
 @container chat (max-width: 460px) {
   .chat-head .chat-state { max-width: 40cqi; overflow: hidden; text-overflow: ellipsis; }
-  .composer-foot { flex-wrap: wrap; }
+  .composer-foot .opt-summary, .composer-foot .context { display: none; }
   .chat .msg.user { max-width: 90%; }
 }
 

@@ -5,6 +5,20 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnage
 
 ## [Non publié]
 
+## [2.1.0] — 2026-12-15
+
+### Modifié
+- Web : nouvelle charte « Azur » : ardoise et bleu à la place des tons braise, titres en Inter.
+- Chat : la zone de saisie passe de trois parties à deux : la boîte (texte et tous les boutons,
+  options comprises) et le panneau des options, qui s'ouvre au-dessus.
+- Barre latérale : projets avec pastille d'initiales, nombre de conversations, point « ouverte »,
+  actions au survol, ligne active marquée ; en-têtes avec compteur et pilule « Ajouter ».
+
+### Corrigé
+- Les pages (Réseau, Son, Clavier, Souris, Réglages, écran de projet) prennent toute la largeur.
+- Les longs messages d'information du chat ne s'affichent plus dans des ovales déformés.
+- Noms de projets coupés en haut dans la barre latérale.
+
 ## [2.0.0] — 2026-12-14
 
 ### Modifié

@@ -1,3 +1,10 @@
+ccs (2.1.0) noble; urgency=medium
+
+  * Web : charte bleue « Azur », saisie du chat en deux parties, liste des projets enrichie.
+  * Web : pages en pleine largeur, messages d'information lisibles.
+
+ -- Charles GAMLIGO <gamligocharles3@gmail.com>  Tue, 15 Dec 2026 12:00:00 +0100
+
 ccs (2.0.0) noble; urgency=medium
 
   * Web : refonte radicale « Braise » : barre latérale repliable, barre flottante
