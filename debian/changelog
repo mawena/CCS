@@ -1,3 +1,11 @@
+ccs (2.3.0) noble; urgency=medium
+
+  * Audit complet : corrections serveur, web, chats et démon.
+  * Envoi de fichiers avec avancement et reprise des morceaux.
+  * Feuille de route de nouveau affichée ; sessions d'un compte au pont mort de nouveau visibles.
+
+ -- Charles GAMLIGO <gamligocharles3@gmail.com>  Fri, 18 Dec 2026 22:00:00 +0100
+
 ccs (2.2.7) noble; urgency=medium
 
   * Web : listes déroulantes de nouveau utilisables dans les fenêtres.

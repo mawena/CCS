@@ -48,6 +48,8 @@ class FakeAuth:
             if not getattr(self, "admin", False):
                 raise rpc.RpcError("refuse", "Réservé aux super-administrateurs.")
             return {"user": params["target"], "admin": "alice", "token": "admin:alice:X", "ticket": "TB"}
+        if method == "revoke":
+            return {"revoked": params.get("token_id") == session_hash("APP-1")[:12]}
         if method == "tokens":
             return {"tokens": [{"id": "abc", "kind": "app", "name": "PC", "created": 1, "last_used": 2}]}
         if method in ("share_create", "share_list", "share_revoke") and params.get("session") != "SESSION-1":
@@ -81,6 +83,8 @@ class FakeBridgeClient:
         self.calls.append((method, params))
         if method == "boom":
             raise rpc.RpcError("refuse", "non")
+        if method == "crash":
+            raise ZeroDivisionError("boum")
         if method == "share.check":
             if params.get("conversation") != "c.jsonl":
                 raise rpc.RpcError("introuvable", "Conversation introuvable.")
@@ -337,6 +341,38 @@ class WebTest(AioHTTPTestCase):
         r = await self.client.post("/api/revoke", json={"token_id": "abc"},
                                    headers={"Origin": "https://ailleurs.example"})
         self.assertEqual(r.status, 403)
+
+    async def test_ws_unexpected_error_answers_interne(self):
+        await self.login()
+        ws = await self.client.ws_connect("/api/ws", headers={"Origin": ORIGIN})
+        with self.assertLogs("ccs.web", "ERROR"):
+            await ws.send_json({"id": 3, "method": "crash", "params": {}})
+            msg = await ws.receive_json(timeout=5)
+        self.assertEqual(msg, {"id": 3, "error": {"code": "interne", "message": "Erreur interne."}})
+        await ws.send_json({"id": 4, "method": "accounts.state", "params": {}})
+        self.assertEqual((await ws.receive_json(timeout=5))["id"], 4)      # la connexion tient
+        await ws.close()
+
+    async def test_revoke_closes_websockets_of_that_token(self):
+        await self.login()
+        mine = await self.client.ws_connect("/api/ws", headers={"Origin": ORIGIN})
+        app = await self.client.ws_connect("/api/ws", headers={"Origin": ORIGIN,
+                                                               "Authorization": "Bearer APP-1"})
+        r = await self.client.post("/api/revoke", json={"token_id": session_hash("APP-1")[:12]},
+                                   headers={"Origin": ORIGIN})
+        self.assertEqual(await r.json(), {"revoked": True})
+        msg = await app.receive(timeout=5)
+        self.assertIn(msg.type, (WSMsgType.CLOSE, WSMsgType.CLOSED))
+        await mine.send_json({"id": 1, "method": "accounts.state", "params": {}})
+        self.assertEqual((await mine.receive_json(timeout=5))["id"], 1)    # la session reste ouverte
+        await mine.close()
+
+    async def test_static_revalidated_api_never_stored(self):
+        r = await self.client.get("/app.js")
+        self.assertEqual(r.status, 200)
+        self.assertEqual(r.headers["Cache-Control"], "no-cache")
+        r = await self.client.get("/api/health")
+        self.assertEqual(r.headers["Cache-Control"], "no-store")
 
     async def test_security_headers_everywhere(self):
         for path in ("/api/health", "/n-existe-pas", "/"):

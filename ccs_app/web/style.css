@@ -751,6 +751,8 @@ dialog.sheet input[type="text"] { width: 100%; }
 .roadmap .phase { border-bottom: 1px solid var(--line); padding: var(--sp-2) 0; }
 .roadmap summary { display: flex; gap: var(--sp-2); cursor: pointer; font-weight: 600; min-height: 36px; align-items: center; border-radius: var(--radius-sm); }
 .roadmap .bar-track { margin: var(--sp-1) 0 6px; }
+.roadmap-archive { margin: var(--sp-1) 0 0; padding-left: var(--sp-4); color: var(--subtle); font-size: var(--fs-sm); }
+.roadmap-archive li { padding: 2px 0; }
 .task { font-weight: 400; min-height: 36px; align-items: flex-start; padding-top: 6px; }
 .task.done span { color: var(--subtle); text-decoration: line-through; text-decoration-color: var(--line-strong); }
 .depth-1 { margin-left: 18px; } .depth-2 { margin-left: 36px; } .depth-3 { margin-left: 54px; }
@@ -774,6 +776,8 @@ dialog.sheet input[type="text"] { width: 100%; }
   background: var(--surface); color: var(--fg); font-size: var(--fs-sm); box-shadow: var(--shadow-lg); pointer-events: auto;
   animation: toast-in var(--dur) var(--ease);
 }
+/* popover : annule les styles du navigateur (ancrage plein écran, marge, bordure, fond) */
+.toasts[popover] { top: auto; right: auto; height: auto; margin: 0; padding: 0; border: 0; background: transparent; color: inherit; overflow: visible; }
 .toast.error { border-left-color: var(--error); }
 .toast.success { border-left-color: var(--success); }
 .toast button { color: var(--fg-muted); min-height: 36px; }
@@ -889,6 +893,8 @@ body.resizing { user-select: none; cursor: col-resize; }
 .ctx-menu { position: fixed; z-index: 1000; min-width: 210px; max-width: 320px; display: flex; flex-direction: column;
   background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--radius); box-shadow: var(--shadow-lg); padding: var(--sp-1);
   animation: toast-in var(--dur) var(--ease); }
+/* popover : la position vient de contextMenu() (left/top), pas de l'ancrage centré du navigateur */
+.ctx-menu[popover] { inset: auto; margin: 0; color: inherit; overflow: visible; }
 .ctx-menu .menu-item { background: transparent; border-color: transparent; justify-content: flex-start; text-align: left;
   min-height: 32px; padding: 6px var(--sp-2); font-size: var(--fs-sm); font-weight: 400; border-radius: var(--radius-sm); }
 .ctx-menu .menu-item .ico { color: var(--subtle); }

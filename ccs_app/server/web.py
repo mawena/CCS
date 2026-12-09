@@ -79,7 +79,7 @@ class AuthClient:
         self._client = None
         self._lock = asyncio.Lock()
 
-    async def call(self, method, **params):
+    async def call(self, method, /, **params):
         async with self._lock:
             if self._client is None or not self._client.connected:
                 self._client = rpc.RpcClient()
@@ -118,6 +118,13 @@ def make_app(auth, bridges, config):
         for stop in list(open_ws.pop(token, {}).values()):
             stop.set()
 
+    def forget_ws(token, ws):
+        conns = open_ws.get(token)
+        if conns is not None:
+            conns.pop(ws, None)
+            if not conns:
+                del open_ws[token]
+
     async def add_headers(request, response):
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["Referrer-Policy"] = "no-referrer"
@@ -127,7 +134,11 @@ def make_app(auth, bridges, config):
             response.headers["Cache-Control"] = "no-store"
             return
         response.headers["Content-Security-Policy"] = CSP
-        response.headers.setdefault("Cache-Control", "no-store")
+        if isinstance(response, web.FileResponse):
+            # fichiers de l'interface : revalidés à chaque chargement (ETag, Last-Modified → 304)
+            response.headers.setdefault("Cache-Control", "no-cache")
+        else:
+            response.headers.setdefault("Cache-Control", "no-store")
     app.on_response_prepare.append(add_headers)
 
     def ip(request):
@@ -267,8 +278,13 @@ def make_app(auth, bridges, config):
         if not origin_ok(request):
             raise web.HTTPForbidden()
         d = await body(request)
-        return web.json_response(await safe_call("revoke", token_id=str(d.get("token_id") or ""),
-                                                 **who_params(request)))
+        token_id = str(d.get("token_id") or "")
+        result = await safe_call("revoke", token_id=token_id, **who_params(request))
+        if result.get("revoked") and token_id:
+            # WebSocket de ce jeton fermés tout de suite, sans attendre la revérification
+            for tok in [t for t in open_ws if session_hash(t)[:12] == token_id]:
+                await close_all(tok)
+        return web.json_response(result)
 
     async def identify(request):
         """(utilisateur, ticket, jeton, sorte) d'après le jeton d'application, l'en-tête de Portier
@@ -406,6 +422,10 @@ def make_app(auth, bridges, config):
                     reply = {"id": mid, "result": await bridge.call(method, **params)}
                 except rpc.RpcError as e:
                     reply = {"id": mid, "error": {"code": e.code, "message": e.message}}
+                except Exception:
+                    # le client attend une réponse à chaque requête, même en cas de panne
+                    log.exception("requête %s de %s", name or "?", user)
+                    reply = {"id": mid, "error": {"code": "interne", "message": "Erreur interne."}}
             if not ws.closed:
                 await ws.send_json(reply)
 
@@ -448,7 +468,7 @@ def make_app(auth, bridges, config):
             bridge_down.cancel()
             for t in tasks:
                 t.cancel()
-            open_ws.get(token, {}).pop(ws, None)
+            forget_ws(token, ws)
             await bridge.close()
         return ws
 
@@ -547,7 +567,7 @@ def make_app(auth, bridges, config):
         finally:
             for t in (watcher, stopped, bridge_down):
                 t.cancel()
-            open_ws.get(token, {}).pop(ws, None)
+            forget_ws(token, ws)
             if not sender.done():
                 sender.cancel()
             try:

@@ -6,6 +6,7 @@ import os
 import re
 
 import pyotp
+import pyotp.utils
 
 from . import paths
 
@@ -30,14 +31,39 @@ def qr_svg(text):
     return buf.getvalue().decode("utf-8")
 
 
+def match_step(secret, code, now):
+    """Pas de temps (tranche de 30 s) du code s'il est juste à ±30 s près, sinon None."""
+    if not isinstance(code, str) or not _CODE.match(code) or not secret:
+        return None
+    try:
+        otp = pyotp.TOTP(secret)
+        current = int(now) // otp.interval
+        for step in (current - 1, current, current + 1):
+            if pyotp.utils.strings_equal(code, otp.generate_otp(step)):
+                return step
+    except Exception:
+        return None
+    return None
+
+
 def verify(secret, code, now):
     """Code juste à ±30 s près (un pas de chaque côté)."""
-    if not isinstance(code, str) or not _CODE.match(code) or not secret:
-        return False
-    try:
-        return pyotp.TOTP(secret).verify(code, for_time=int(now), valid_window=1)
-    except Exception:
-        return False
+    return match_step(secret, code, now) is not None
+
+
+class ReplayGuard:
+    """Refuse de rejouer un code : par utilisateur, le dernier pas accepté est retenu (en
+    mémoire) et un pas inférieur ou égal est refusé."""
+
+    def __init__(self):
+        self._last = {}
+
+    def verify(self, user, secret, code, now):
+        step = match_step(secret, code, now)
+        if step is None or step <= self._last.get(user, -1):
+            return False
+        self._last[user] = step
+        return True
 
 
 def load(user):

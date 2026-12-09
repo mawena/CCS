@@ -118,7 +118,7 @@ class ExecuteTest(unittest.TestCase):
         ok = subprocess.CompletedProcess([], 0, "✔ basculé", "")
         with mock.patch.object(autoswitch.core, "run_ccs", return_value=ok) as run:
             self.assertTrue(autoswitch.execute(d, store, NOW))
-        run.assert_called_once_with(["use", "pro"])
+        run.assert_called_once_with(["use", "pro"], timeout=120)
         store.add_event.assert_called_once_with(
             T, "switch", "pro", {"mode": "auto", "from": "perso", "from_reset": 123.0,
                                  "reason": "raison"})

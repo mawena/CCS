@@ -65,7 +65,7 @@ class CliTest(HomeTestCase):
         with mock.patch.object(core, "run_ccs", return_value=ok) as rc:
             code, out = run("best", "--switch")
         self.assertEqual(code, 0)
-        rc.assert_called_once_with(["use", "pro"])
+        rc.assert_called_once_with(["use", "pro"], timeout=120)
 
     def test_best_already_active(self):
         self.write_state(best={"name": "perso", "reason": "r"})
@@ -117,7 +117,7 @@ class BestUnusableAccountsTest(HomeTestCase):
         with mock.patch.object(core, "run_ccs", return_value=ok) as rc:
             code, out = run("best", "--switch")
         self.assertIn("perso ignoré : connexion perdue", out)
-        rc.assert_called_once_with(["use", "pro"])
+        rc.assert_called_once_with(["use", "pro"], timeout=120)
 
     def test_no_usable_account_message_and_no_switch(self):
         self.state(perso=self.LOST, pro={"error": "HTTP 401"})
@@ -759,7 +759,7 @@ class NotifierCliTest(HomeTestCase):
         ok = subprocess.CompletedProcess([], 0, "✔ basculé sur 'pro'", "")
         notes = []
 
-        def use(args):
+        def use(args, timeout=None):
             notes.append(core.load_json(switch_log.origin_path()))
             return ok
         with mock.patch.object(core, "run_ccs", side_effect=use):

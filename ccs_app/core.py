@@ -114,6 +114,8 @@ def atomic_write_json(path, data):
     try:
         with os.fdopen(fd, "w") as f:
             json.dump(data, f, indent=2)
+            f.flush()
+            os.fsync(f.fileno())   # jetons OAuth : jamais de fichier vide après une coupure
         os.chmod(tmp, 0o600)
         os.replace(tmp, path)
     except BaseException:
@@ -190,8 +192,11 @@ def active_profile_name():
 
 
 def claude_running():
-    r = subprocess.run(["pgrep", "-u", str(os.getuid()), "-x", "claude"],
-                       capture_output=True)
+    try:
+        r = subprocess.run(["pgrep", "-u", str(os.getuid()), "-x", "claude"],
+                           capture_output=True, timeout=5)
+    except subprocess.TimeoutExpired:
+        return False
     return r.returncode == 0
 
 
@@ -435,11 +440,16 @@ def ccs_bin():
     return shutil.which("ccs") or "/usr/bin/ccs"
 
 
-def run_ccs(args):
+def run_ccs(args, timeout=None):
     """Lance `ccs`. CCS_VIA vide : `ccs use` ne note pas l'origine de la bascule pour le
     journal (switch_log) ; l'appelant l'a notée (application, icône…) ou le service
     enregistre lui-même sa bascule (automatique, notification, hook)."""
     p = paths()
     env = dict(os.environ, NO_COLOR="1", CCS_VIA="",
                PATH=f"{p.home}/.local/bin:{os.environ.get('PATH', '/usr/bin:/bin')}")
-    return subprocess.run([ccs_bin(), *args], capture_output=True, text=True, env=env)
+    try:
+        return subprocess.run([ccs_bin(), *args], capture_output=True, text=True, env=env,
+                              timeout=timeout)
+    except subprocess.TimeoutExpired:
+        return subprocess.CompletedProcess([ccs_bin(), *args], 124, "",
+                                           f"ccs {' '.join(args)} : délai de {timeout} s dépassé")
