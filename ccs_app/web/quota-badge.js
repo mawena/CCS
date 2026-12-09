@@ -18,9 +18,13 @@ export function badgeParts(brief, limit = 80) {
   if (!known.length && !jobs) return null;
   const top = known.length ? Math.max(...known) : null;
   const full = [s !== null ? `5 h ${s} %` : "", w !== null ? `sem. ${w} %` : ""].filter(Boolean).join(" · ");
-  const tip = [s !== null ? `Session 5 h : ${s} %` : "", w !== null ? `Semaine (${brief.week.label}) : ${w} %` : "",
+  // « réinitialisation dans 2 h 14 » → « dans 2 h 14 » : la reprise, en court, sous chaque jauge.
+  const when = (g) => String(g?.reset || "").replace(/^réinitialisation\s*/, "").replace(/^réinitialisé$/, "maintenant");
+  const tip = [s !== null ? `Session 5 h : ${s} %${brief.session.reset ? ` · ${brief.session.reset}` : ""}` : "",
+    w !== null ? `Semaine (${brief.week.label}) : ${w} %${brief.week.reset ? ` · ${brief.week.reset}` : ""}` : "",
     jobs ? `${jobs} travail(s) distant(s) en cours` : "", brief?.account ? `Compte : ${brief.account}` : ""].filter(Boolean).join("\n");
-  const rings = [s !== null ? { label: "5 h", percent: s } : null, w !== null ? { label: "sem.", percent: w } : null]
+  const rings = [s !== null ? { label: "5 h", name: "Session 5 h", percent: s, reset: when(brief.session) } : null,
+    w !== null ? { label: "Sem.", name: "Semaine", percent: w, reset: when(brief.week) } : null]
     .filter(Boolean).map((r) => ({ ...r, level: level(r.percent, limit), top: r.percent === top }));
   // Sur téléphone, un seul anneau (le plus haut) reste visible.
   const first = rings.find((r) => r.top);
@@ -79,9 +83,16 @@ export class QuotaBadge {
     a.title = p.tip;
     a.setAttribute("aria-label", `Quota : ${p.tip.replaceAll("\n", ", ")}. Ouvrir le tableau de bord.`);
     clear(a).append(
-      ...p.rings.map((r) => el("span", { class: `qb-item ${r.level}${r.top ? " top" : ""}` },
-        el("span", { class: "qb-ring", style: `--p:${Math.max(0, Math.min(100, r.percent))}`, "aria-hidden": "true" }),
-        el("span", { class: "qb-label" }, `${r.label} `), el("span", { class: "qb-val" }, `${r.percent} %`))),
-      p.jobs ? el("span", { class: "qb-jobs" }, svgIcon("arrow-up-down", { size: 14 }), ` ${p.jobs}`) : "");
+      ...p.rings.map((r) => {
+        const v = Math.max(0, Math.min(100, r.percent));
+        return el("span", { class: `qb-item ${r.level}${r.top ? " top" : ""}`, role: "meter", "aria-valuemin": "0",
+          "aria-valuemax": "100", "aria-valuenow": String(v), "aria-label": `${r.name} : ${r.percent} %` },
+          el("span", { class: "qb-ring", style: `--p:${v}`, "aria-hidden": "true" }),
+          el("span", { class: "qb-text" }, el("span", { class: "qb-label" }, `${r.label} `),
+            r.reset ? el("span", { class: "qb-reset" }, r.reset) : ""),
+          el("span", { class: "qb-val" }, `${r.percent} %`));
+      }),
+      p.jobs ? el("span", { class: "qb-jobs", title: `${p.jobs} travail(s) distant(s) en cours` },
+        svgIcon("arrow-up-down", { size: 14 }), ` ${p.jobs}`) : "");
   }
 }

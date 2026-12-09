@@ -395,6 +395,10 @@ h2.job-cmd { font-size: 1em; white-space: normal; overflow-wrap: anywhere; }
   -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2.5px));
           mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2.5px)); }
 .quota-badge .qb-label { color: var(--fg-muted); font-weight: 500; }
+.quota-badge .qb-text { display: inline-flex; align-items: baseline; gap: 6px; }
+.quota-badge .qb-reset { display: none; }
+/* Le chiffre reste neutre tant que tout va bien ; il prend la couleur de l'état dès l'alerte. */
+.quota-badge .qb-item.ok .qb-val { color: var(--fg); }
 .quota-badge .qb-jobs { display: inline-flex; align-items: center; gap: 2px; color: var(--fg); font-weight: 600; }
 @media (max-width: 719px) {
   .quota-badge { padding: 0 6px; gap: 6px; }

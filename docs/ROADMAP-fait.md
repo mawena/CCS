@@ -1067,3 +1067,4 @@ Réglages ; les réponses de Claude affichent images, sons, vidéos et composant
 - [x] Correctif — Fenêtres de choix : boutons empilés en pleine largeur (2.2.6)
 - [x] Correctif — Listes déroulantes inutilisables dans les fenêtres (2.2.7)
 - [x] Audit complet — corrections serveur/web/chats, envoi par morceaux avec reprise, feuille de route et pont mort (2.3.0)
+- [x] Jauges du quota lisibles (reprise, accessibilité) et badge court pour la machine des sessions distantes (2.3.1)
