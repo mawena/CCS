@@ -90,3 +90,11 @@ export function pickMachine(api, id, name) {
   } catch { /* navigation privée */ }
   api.setMachine(id);
 }
+
+// Initiales d'un nom de machine : « lp-work » → « LW », « brunot » → « BR », « PC Bureau 2 » → « PB ».
+export function machineInitials(name) {
+  const parts = String(name || "").trim().split(/[\s._-]+/).filter(Boolean);
+  if (!parts.length) return "?";
+  const s = parts.length > 1 ? parts[0][0] + parts[1][0] : parts[0].slice(0, 2);
+  return s.toUpperCase();
+}

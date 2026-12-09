@@ -42,7 +42,7 @@ def run(body):
 class QuotaBadgeWebTest(unittest.TestCase):
     def test_parts_level_and_narrow_text(self):
         out = run(r"""
-const b = { account: "perso", session: { percent: 72.4, label: "Session" }, week: { percent: 91, label: "Opus" }, jobs: 2 };
+const b = { account: "perso", session: { percent: 72.4, label: "Session" }, week: { percent: 91, label: "Opus", reset: "réinitialisation lun. 14 déc. à 10:00" }, jobs: 2 };
 out = { p: M.badgeParts(b), none: M.badgeParts({ session: null, week: null, jobs: 0 }), err: M.badgeParts(null),
   jobsOnly: M.badgeParts({ jobs: 1 }), low: M.badgeParts({ session: { percent: 10 } }).level };
 """)
@@ -50,11 +50,13 @@ out = { p: M.badgeParts(b), none: M.badgeParts({ session: null, week: null, jobs
         self.assertEqual((p["full"], p["short"], p["jobs"], p["level"]), ("5 h 72 % · sem. 91 %", "91 %", 2, "danger"))
         self.assertIn("Semaine (Opus) : 91 %", p["tip"])
         self.assertIn("2 travail(s) distant(s)", p["tip"])
+        self.assertIn("Semaine (Opus) : 91 % · réinitialisation lun. 14 déc. à 10:00", p["tip"])
+        self.assertEqual([r["reset"] for r in p["rings"]], ["", "lun. 14 déc. à 10:00"])
         self.assertEqual((out["none"], out["err"]), (None, None))
         self.assertEqual((out["jobsOnly"]["short"], out["jobsOnly"]["level"]), ("", "ok"))
         self.assertEqual(out["low"], "ok")
         self.assertEqual([(r["label"], r["percent"], r["level"], r["top"]) for r in p["rings"]],
-                         [("5 h", 72, "warn", False), ("sem.", 91, "danger", True)])
+                         [("5 h", 72, "warn", False), ("Sem.", 91, "danger", True)])
 
     def test_badge_goes_after_logout_refreshes_only_when_visible_and_stops(self):
         out = run(r"""

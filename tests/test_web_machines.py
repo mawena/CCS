@@ -29,7 +29,7 @@ class FakeWS {
 globalThis.WebSocket = FakeWS;
 globalThis.fetch = async () => ({ ok: true, json: async () => ({ user: "alice" }) });
 const { Api } = await import("./api.js");
-const { machineSheet, pickMachine, machineName } = await import("./machines.js");
+const { machineSheet, pickMachine, machineName, machineInitials } = await import("./machines.js");
 let out = null;
 """
 
@@ -80,6 +80,12 @@ out.back = sockets[2].url; out.nameBack = machineName(api);
         self.assertEqual(out["again"], "lp-work")          # gardé après un rechargement
         self.assertEqual(out["back"], "wss://ccs.exemple/api/ws?protocol=1")
         self.assertEqual(out["nameBack"], "Ce serveur")
+
+    def test_machine_initials_make_a_short_badge(self):
+        out = run(r"""
+out = ["lp-work", "brunot", "PC Bureau 2", "", "x"].map(machineInitials);
+""")
+        self.assertEqual(out, ["LW", "BR", "PB", "?", "X"])
 
     def test_machine_down_is_reported_with_its_reason(self):
         out = run(r"""

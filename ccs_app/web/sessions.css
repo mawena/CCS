@@ -269,9 +269,9 @@ button.on, button[aria-pressed="true"] { background: var(--surface-2); color: va
 .machine-label { min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 1px; }
 .machine-label strong, .machine-status { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .machine-status { font-size: var(--fs-xs); color: var(--subtle); }
-.tab-machine, .run-machine { display: inline-block; font-size: var(--fs-xs); font-weight: 500; padding: 0 var(--sp-2); margin-right: 6px;
-  border-radius: var(--radius-pill); border: 0; background: var(--surface-2); color: var(--fg-muted); max-width: 9em;
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: middle; flex: none; }
+.tab-machine, .run-machine { display: inline-grid; place-items: center; flex: none; min-width: 22px; height: 18px; padding: 0 5px;
+  margin-right: 6px; border-radius: 5px; border: 1px solid var(--line); background: var(--surface-2); color: var(--fg-muted);
+  font-size: 10px; font-weight: 650; letter-spacing: 0.04em; line-height: 1; white-space: nowrap; vertical-align: middle; cursor: default; }
 
 /* Recherche dans le texte de toutes les conversations (lien sous le champ, écran #/recherche) */
 .deep-search { display: flex; justify-content: flex-start; align-items: center; gap: 6px; width: 100%; text-align: left; margin: var(--sp-1) 0 2px;

@@ -231,7 +231,17 @@ kbd {
 .nav-more { display: none; }
 .side-foot { display: flex; flex-direction: column; gap: 2px; padding-top: var(--sp-3); border-top: 1px solid var(--line); }
 .side-foot > * { order: 2; }
-.side-foot .quota-badge { order: 1; justify-content: flex-start; margin-bottom: var(--sp-2); flex-wrap: wrap; min-height: 36px; }
+/* Jauges du quota, barre dépliée : une ligne par jauge (anneau, nom et reprise, pourcentage). */
+.side-foot .quota-badge { order: 1; flex-direction: column; align-items: stretch; gap: 6px; padding: var(--sp-2) var(--sp-3);
+  margin-bottom: var(--sp-2); min-height: 36px; white-space: normal; }
+.side-foot .quota-badge .qb-item { display: grid; grid-template-columns: 22px 1fr auto; align-items: center; gap: var(--sp-3); }
+.side-foot .quota-badge .qb-ring { width: 22px; height: 22px; }
+.side-foot .quota-badge .qb-text { flex-direction: column; align-items: flex-start; gap: 1px; min-width: 0; }
+.side-foot .quota-badge .qb-label { color: var(--fg); font-weight: 500; }
+.side-foot .quota-badge .qb-reset { display: block; font-size: 11px; font-weight: 400; color: var(--subtle);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.side-foot .quota-badge .qb-val { font-weight: 600; }
+.side-foot .quota-badge .qb-jobs { color: var(--fg-muted); font-weight: 500; padding-left: 2px; }
 .side-foot .machine-btn { order: 0; }
 .machine-btn, .logout-btn { justify-content: flex-start; width: 100%; min-height: 40px; border-radius: var(--radius-sm); padding: 0 var(--sp-3); gap: var(--sp-3); }
 .machine-btn { font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -250,18 +260,21 @@ body.side-collapsed .nav a, body.side-collapsed .palette-btn, body.side-collapse
   justify-content: center; padding: 0; width: 44px; font-size: 0; }
 body.side-collapsed .nav a.active::before { left: -8px; }
 body.side-collapsed .side-foot { align-items: center; }
-/* Jauges du quota, barre repliée : anneau plus grand, pourcentage au centre, étiquette dessous. */
-body.side-collapsed .side-foot .quota-badge { flex-direction: column; gap: var(--sp-2); padding: var(--sp-2) 0; width: 52px;
-  border-radius: var(--radius); background: var(--soft); }
-body.side-collapsed .side-foot .quota-badge:hover { background: var(--surface-2); }
-body.side-collapsed .side-foot .quota-badge .qb-item { position: relative; display: grid; place-items: center; gap: 2px; }
-body.side-collapsed .side-foot .quota-badge .qb-ring { width: 34px; height: 34px; grid-area: 1 / 1;
-  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 4px), #000 calc(100% - 3.5px));
-          mask: radial-gradient(farthest-side, transparent calc(100% - 4px), #000 calc(100% - 3.5px)); }
-body.side-collapsed .side-foot .quota-badge .qb-val { grid-area: 1 / 1; font-size: 10px; font-weight: 700; letter-spacing: -0.02em; }
-body.side-collapsed .side-foot .quota-badge .qb-label { display: block; grid-area: 2 / 1; font-size: 9px; line-height: 1;
-  color: var(--subtle); text-transform: uppercase; letter-spacing: 0.04em; }
-body.side-collapsed .side-foot .quota-badge .qb-jobs { font-size: 10px; }
+/* Jauges du quota, barre repliée : anneau fin, pourcentage lisible au centre, nom court dessous,
+   sans boîte de fond (comme les icônes de navigation) ; un filet les sépare des boutons du bas. */
+body.side-collapsed .side-foot .quota-badge { flex-direction: column; align-items: center; gap: var(--sp-3); width: 52px;
+  padding: var(--sp-2) 0 var(--sp-3); margin-bottom: var(--sp-2); border-radius: var(--radius-sm);
+  border-bottom: 1px solid var(--line); border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+body.side-collapsed .side-foot .quota-badge .qb-item { display: grid; grid-template-columns: auto; place-items: center; gap: 4px; }
+body.side-collapsed .side-foot .quota-badge .qb-ring { width: 38px; height: 38px; grid-area: 1 / 1;
+  background: conic-gradient(currentColor calc(var(--p) * 1%), color-mix(in srgb, var(--fg) 12%, transparent) 0);
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2.5px));
+          mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2.5px)); }
+body.side-collapsed .side-foot .quota-badge .qb-val { grid-area: 1 / 1; font-size: 11px; font-weight: 650; letter-spacing: -0.03em; }
+body.side-collapsed .side-foot .quota-badge .qb-text { grid-area: 2 / 1; }
+body.side-collapsed .side-foot .quota-badge .qb-label { font-size: 10px; line-height: 1; color: var(--fg-muted); font-weight: 500; }
+body.side-collapsed .side-foot .quota-badge .qb-reset { display: none; }
+body.side-collapsed .side-foot .quota-badge .qb-jobs { font-size: 11px; color: var(--fg-muted); }
 
 /* ---- téléphone ---- */
 @media (max-width: 719px) {
