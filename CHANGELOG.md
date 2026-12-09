@@ -5,6 +5,11 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnage
 
 ## [Non publié]
 
+## [2.2.4] - 2026-12-17
+
+### Corrigé
+- Chat : le texte d'attente de la zone de saisie (« Écris à Claude… ») n'est plus coupé avant le début de la saisie.
+
 ## [2.2.3] - 2026-12-16
 
 ### Corrigé
