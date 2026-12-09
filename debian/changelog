@@ -1,3 +1,9 @@
+ccs (2.4.0) noble; urgency=medium
+
+  * Nouvelle icône conforme à la charte Graphite.
+
+ -- Charles GAMLIGO <gamligocharles3@gmail.com>  Wed, 09 Dec 2026 12:30:00 +0100
+
 ccs (2.3.1) noble; urgency=medium
 
   * Jauges du quota plus lisibles, avec l'heure de reprise.
