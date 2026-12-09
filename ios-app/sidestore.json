@@ -9,10 +9,19 @@
       "bundleIdentifier": "com.mawena.ccs",
       "developerName": "Charles Gamligo",
       "subtitle": "Claude Code partout, depuis l'iPhone",
-      "localizedDescription": "Application native de CCS, Claude Code partout : pilotez depuis l'iPhone les sessions de vos PC et de votre serveur (chat en direct, fichiers, Git, terminal, vocal, notifications, partage vers un chat), le réseau maillé (machines, son partagé), le calcul réparti et les commandes root à valider, et vos comptes Claude Code qui travaillent comme un seul.",
+      "localizedDescription": "Coffre-fort natif, coffre distant, remplissage navigateur.",
       "iconURL": "https://raw.githubusercontent.com/mawena/CCS/main/ios-app/CCS/Assets.xcassets/AppIcon.appiconset/icone-1024.png",
       "category": "developer",
       "versions": [
+        {
+          "version": "2.6.0",
+          "buildVersion": "58",
+          "date": "2026-12-09",
+          "localizedDescription": "Coffre-fort natif, coffre distant, remplissage navigateur.",
+          "downloadURL": "https://github.com/mawena/CCS/releases/download/v2.6.0/CCS-2.6.0.ipa",
+          "size": 2963283,
+          "minOSVersion": "17.0"
+        },
         {
           "version": "1.39.0",
           "buildVersion": "58",
