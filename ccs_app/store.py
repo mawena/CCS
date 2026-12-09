@@ -18,6 +18,7 @@ CREATE TABLE IF NOT EXISTS events (
     ts REAL NOT NULL, type TEXT NOT NULL, profile TEXT, detail TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS events_idx ON events (type, ts);
+CREATE INDEX IF NOT EXISTS events_ts ON events (ts);
 """
 
 RETENTION_S = 60 * 24 * 3600

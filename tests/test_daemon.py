@@ -80,7 +80,7 @@ class DaemonTest(DaemonBase):
         with fake_http(per_account(perso=usage(99), pro=usage(5))), \
                 mock.patch.object(core, "run_ccs", return_value=ok) as run:
             self.d.tick(self.settings, NOW)
-        run.assert_called_once_with(["use", "pro"])
+        run.assert_called_once_with(["use", "pro"], timeout=120)
         ev = self.store_db.last_event("switch")
         self.assertEqual((ev.profile, ev.detail["mode"], ev.detail["from"]), ("pro", "auto", "perso"))
         self.assertEqual((ev.detail["percent"], ev.detail["threshold"]), (99.0, 98))
@@ -223,7 +223,7 @@ class OrchestratorDaemonTest(OrchestratorBase):
         with fake_http(per_account(perso=usage(40, reset_min=200), pro=usage(30, reset_min=40))), \
                 mock.patch.object(core, "run_ccs", return_value=ok) as run:
             self.d.tick(self.settings, NOW)
-        run.assert_called_once_with(["use", "pro"])
+        run.assert_called_once_with(["use", "pro"], timeout=120)
         detail = self.store_db.last_event("switch").detail
         self.assertEqual(detail["mode"], "early")
         self.assertEqual((detail["lost"], detail["expiring"]), (70.0, "pro"))
@@ -343,7 +343,7 @@ class PauseDaemonTest(OrchestratorBase):
                 mock.patch.object(core, "run_ccs", return_value=ok) as run:
             self.d.tick(self.settings, NOW)
             self.d.tick(self.settings, NOW + timedelta(seconds=60))
-        run.assert_called_once_with(["use", "pro"])
+        run.assert_called_once_with(["use", "pro"], timeout=120)
         self.assertIsNone(self.state()["pause"])
         self.assertFalse(self.state()["auto_switch"]["paused"])
         self.assertEqual([a.title for a in self.sent].count("Pause terminée"), 1)
@@ -428,7 +428,7 @@ class ActionsAndSessionsTest(DaemonBase):
         ok = subprocess.CompletedProcess([], 0, "basculé", "")
         with mock.patch.object(core, "run_ccs", return_value=ok) as run:
             self.assertTrue(self.d.handle_action("use:pro", NOW))
-        run.assert_called_once_with(["use", "pro"])
+        run.assert_called_once_with(["use", "pro"], timeout=120)
         ev = self.store_db.last_event("switch")
         self.assertEqual((ev.profile, ev.detail["mode"], ev.detail.get("via")), ("pro", "manual", "notification"))
 

@@ -175,6 +175,11 @@ function stopRoot() {
 
 // `info` : réponse de /api/session (admin, users) ; absente juste après la connexion.
 function start(user, info) {
+  // reconnexion après « logged-out » : la vue affichée est liée à l'ancienne Api, fermée
+  if (state.cleanup) { try { state.cleanup(); } catch (e) { console.error(e); } }
+  state.view = null;
+  state.route = null;
+  state.cleanup = null;
   state.user = user;
   state.admin = info?.admin ? info : null;
   document.getElementById("login").hidden = true;

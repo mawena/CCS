@@ -255,7 +255,11 @@ class Daemon:
         results = {}
 
         def fetch(name):
-            results[name] = core.fetch_usage(name)
+            try:
+                results[name] = core.fetch_usage(name)
+            except Exception as e:  # un compte en panne ne doit pas bloquer les autres
+                log.exception("relevé de %s", name)
+                results[name] = core.UsageResult(None, None, f"erreur interne : {e}")
         threads = [threading.Thread(target=fetch, args=(p.name,)) for p in profiles]
         for t in threads:
             t.start()
@@ -331,7 +335,7 @@ class Daemon:
             self.notifier(alerts.Alert(f"refus:{name}:{now.timestamp():.0f}",
                                        f"{name} n'est plus un bon choix", f"Bascule annulée : {problem}.", 1))
             return False
-        r = core.run_ccs(["use", name])
+        r = core.run_ccs(["use", name], timeout=120)
         if r.returncode != 0:
             self.store.add_event(now.timestamp(), "error", name,
                                  {"op": "notification", "message": (r.stderr or r.stdout).strip(),

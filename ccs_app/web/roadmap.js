@@ -29,6 +29,15 @@ export class RoadmapPanel {
     if (!r.path) { this.node.append(emptyState("Pas de ROADMAP.md dans ce projet.")); return; }
     if (r.title) this.node.append(el("h3", {}, r.title));
     for (const phase of r.phases) this.node.append(this.phaseBox(phase));   // ordre du fichier, comme au bureau
+    if (!r.phases.length) this.node.append(emptyState("Rien en cours : aucune tâche à faire dans ROADMAP.md."));
+    const archive = r.archive || [];
+    if (archive.length) {                     // phases terminées (docs/ROADMAP-fait.md), en lecture seule
+      const list = el("ul", { class: "roadmap-archive" });
+      for (const p of archive) list.append(el("li", {}, p.title));
+      this.node.append(el("details", { class: "phase" },
+        el("summary", {}, el("span", { class: "grow" }, "Phases terminées"), el("span", { class: "subtle" }, String(archive.length))),
+        list));
+    }
     // la phase en cours (première non finie) à l'écran
     this.node.querySelector("details.phase[open]")?.scrollIntoView({ block: "start" });
   }

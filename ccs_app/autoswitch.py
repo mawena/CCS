@@ -137,7 +137,7 @@ def rescue(accounts, active, settings, now, reserve=frozenset()):
 def execute(decision, store, now, mode="auto"):
     if decision.action != "switch":
         return False
-    r = core.run_ccs(["use", decision.target])
+    r = core.run_ccs(["use", decision.target], timeout=120)
     ts = now.timestamp()
     if r.returncode != 0:
         msg = (r.stderr or r.stdout).strip().replace("ccs: ", "")

@@ -592,13 +592,20 @@ export class ChatView {
   // Envoie les documents dans un dossier neuf de la machine ; renvoie le texte qui les désigne.
   async uploadDocs(docs) {
     if (!docs.length) return "";
-    const note = toast(`Envoi de ${docs.length > 1 ? `${docs.length} fichiers` : `« ${docs[0].name} »`}…`, { timeout: 600000 });
+    const what = `Envoi de ${docs.length > 1 ? `${docs.length} fichiers` : `« ${docs[0].name} »`}…`;
+    const label = document.createTextNode(what);       // pourcentage mis à jour à chaque morceau
+    const note = toast(label, { timeout: 600000 });
+    const total = docs.reduce((n, f) => n + f.size, 0);
+    let before = 0;
     try {
       const { dir } = await this.api.call("files.attach_dir", {});
       const paths = [];
       for (const f of docs) {
         const name = f.name.replace(/[/\0]/g, "_") || "fichier";
-        await sendFile(this.api, dir, name, f);
+        await sendFile(this.api, dir, name, f, {
+          progress: (sent) => { if (total) label.data = `${what} ${Math.floor(((before + sent) / total) * 100)} %`; },
+        });
+        before += f.size;
         paths.push(`${dir}/${name}`);
       }
       return (docs.length > 1 ? "Fichiers joints :\n" : "Fichier joint : ") + paths.map((p) => `\`${p}\``).join("\n");

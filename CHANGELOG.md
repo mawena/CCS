@@ -5,6 +5,23 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnage
 
 ## [Non publié]
 
+## [2.3.0] - 2026-12-18
+
+### Ajouté
+- Envoi de fichiers (chat, Fichiers) : pourcentage d'avancement dans la notification, et chaque morceau est renvoyé jusqu'à 3 fois si la connexion coupe.
+- Feuille de route : message clair quand elle est vide, et section repliée « Phases terminées » lue dans docs/ROADMAP-fait.md.
+
+### Corrigé
+- Sessions d'un compte invisibles (pont mort mais socket restée sur le disque) : le serveur vérifie que le pont répond vraiment et le relance sinon.
+- Feuille de route qui ne s'affichait plus quand toutes les phases étaient terminées.
+- Codes TOTP : un même code ne peut plus servir deux fois ; les enrôlements abandonnés sont purgés.
+- Web : reconnexion sans appels perdus, menus contextuels et notifications visibles au-dessus des fenêtres, ancienne vue nettoyée au changement de page, fichiers de l'appli servis sans cache.
+- Serveur : erreurs internes masquées, connexion temps réel fermée à la révocation d'un appareil, appels en attente nettoyés.
+- `ccs use` lancé par le démon ou l'auto-bascule ne peut plus bloquer (délai de 120 s) ; chats : écriture hors verrou, arrêt propre si la lecture échoue.
+
+### Modifié
+- Moins d'écritures disque (dernier usage des jetons, index des événements), délai de connexion SSH de 15 s.
+
 ## [2.2.7] - 2026-12-18
 
 ### Corrigé
