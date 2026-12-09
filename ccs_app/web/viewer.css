@@ -144,7 +144,7 @@ dialog.gallery::backdrop { background: color-mix(in srgb, var(--slate-950) 55%, 
 .gallery-cell .gallery-badge { position: absolute; right: 6px; bottom: 6px; background: color-mix(in srgb, var(--slate-950) 60%, transparent); color: var(--slate-0);
   -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); border-radius: var(--radius-pill); padding: 1px 6px; font-size: var(--fs-xs); font-variant-numeric: tabular-nums; }
 
-.viewer-nav { position: absolute; top: 50%; transform: translateY(-50%); width: 48px; height: 48px; border-radius: 50%;
+.viewer-nav { position: absolute; top: 50%; transform: translateY(-50%); width: 48px; height: 48px; border-radius: var(--radius);
   padding: 0; background: var(--v-glass); border: 1px solid var(--v-line); color: var(--v-fg); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); box-shadow: var(--shadow); z-index: 1;
   transition: background var(--dur) var(--ease); }
 .viewer-nav:hover { background: color-mix(in srgb, var(--slate-800) 90%, transparent); filter: none; }
