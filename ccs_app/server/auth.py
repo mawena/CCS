@@ -76,11 +76,36 @@ def bridge_unit(user, admins=None):
     return f"ccs-bridge@{user}.service" if admin else f"ccs-bridge-isole@{user}.service"
 
 
+def bridge_alive(user):
+    """Vrai si le pont de `user` répond sur son socket. Un fichier socket resté après un arrêt
+    du pont existe encore mais refuse la connexion : il faut alors relancer le service."""
+    import socket
+    sock = paths.bridge_socket(user)
+    if not sock.exists():
+        return False
+    s = socket.socket(socket.AF_UNIX)
+    s.settimeout(2)
+    try:
+        s.connect(str(sock))
+        return True
+    except OSError:
+        return False
+    finally:
+        s.close()
+
+
 def start_bridge(user, timeout=20):
     """Démarre le pont de `user` par systemd (isolé s'il n'est pas administrateur) et attend
     son socket. Les deux services sont en conflit : démarrer l'un arrête l'autre."""
-    subprocess.run(["systemctl", "start", bridge_unit(user)],
-                   check=False, timeout=timeout, capture_output=True)
+    unit = bridge_unit(user)
+    try:
+        done = subprocess.run(["systemctl", "start", unit],
+                              check=False, timeout=timeout, capture_output=True, text=True)
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        log.warning("démarrage du pont %s impossible : %s", unit, exc)
+        return
+    if done.returncode:
+        log.warning("démarrage du pont %s refusé : %s", unit, (done.stderr or "").strip()[:300])
     sock = paths.bridge_socket(user)
     deadline = time.monotonic() + 10
     while not sock.exists() and time.monotonic() < deadline:
@@ -97,6 +122,7 @@ class AuthService:
         self.pam_check = pam_check
         self.allowed = allowed
         self.spawn_bridge = spawn_bridge
+        self.bridge_alive = bridge_alive
         self.clock = clock
         self.host = host
         self.refuse_delay = refuse_delay
@@ -107,6 +133,7 @@ class AuthService:
         self.list_users = list_users or _ccs_members
         self.sleep = asyncio.sleep
         self._pending = {}          # jeton d'inscription → {user, secret, expires, pair}
+        self._replay = totp.ReplayGuard()   # un code TOTP ne sert qu'une fois
 
     def handlers(self):
         def wrap(method):
@@ -202,7 +229,7 @@ class AuthService:
 
     async def _ticket(self, user, token):
         key = self._ensure_key(user)
-        if not paths.bridge_socket(user).exists():
+        if not await asyncio.to_thread(self.bridge_alive, user):
             await asyncio.to_thread(self.spawn_bridge, user)
         return hmac.new(key, session_hash(token).encode(), hashlib.sha256).hexdigest()
 
@@ -241,6 +268,9 @@ class AuthService:
         if secret is None:
             pending = secrets.token_urlsafe(24)
             secret = totp.new_secret()
+            now = self.clock()
+            for k in [k for k, e in self._pending.items() if e["expires"] < now]:
+                del self._pending[k]
             self._pending[pending] = {"user": user, "secret": secret, "pair": pair,
                                       "remember": bool(params.get("remember")),
                                       "expires": self.clock() + PENDING_TTL}
@@ -251,7 +281,7 @@ class AuthService:
             return await self._open(user, ip, remember=False)
         if not code:
             return {"status": "code"}
-        if not totp.verify(secret, code, self.clock()):
+        if not self._replay.verify(user, secret, code, self.clock()):
             return await self._refuse(user, ip, started, "code")
         return await self._open(user, ip, remember=bool(params.get("remember")), pair=pair)
 
@@ -272,7 +302,7 @@ class AuthService:
         blocked = self._blocked(user, ip)
         if blocked:
             return blocked
-        if not totp.verify(entry["secret"], self._str(params, "code"), self.clock()):
+        if not self._replay.verify(user, entry["secret"], self._str(params, "code"), self.clock()):
             return await self._refuse(user, ip, started, "premier code")
         totp.save(user, entry["secret"])
         del self._pending[self._str(params, "pending")]
@@ -405,7 +435,7 @@ class AuthService:
             raise rpc.RpcError("introuvable", "Partage introuvable.")
         user = entry["user"]
         key = self._ensure_key(user)
-        if not paths.bridge_socket(user).exists():
+        if not await asyncio.to_thread(self.bridge_alive, user):
             await asyncio.to_thread(self.spawn_bridge, user)
         msg = ticket_message(entry["hash"], entry["conversation"], entry["expires"])
         return {"user": user, "hash": entry["hash"], "conversation": entry["conversation"],

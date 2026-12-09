@@ -11,6 +11,7 @@ import time
 IDLE = 12 * 3600
 MAX_AGE = 7 * 86400
 DEVICE_AGE = 30 * 86400
+TOUCH_EVERY = 600        # date de dernier usage réécrite au plus toutes les 10 min
 KINDS = ("session", "device", "app")
 
 
@@ -104,7 +105,7 @@ class TokenStore:
             del self._data[h]
             self._save()
             return None
-        if touch:
+        if touch and now - entry.get("last_used", 0) > TOUCH_EVERY:
             entry["last_used"] = now
             self._save()
         return entry.get("user")

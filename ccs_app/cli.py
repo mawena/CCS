@@ -580,7 +580,7 @@ def cmd_best(args):
         return 0
     # Origine pour le journal des bascules : à la main, ou par un raccourci clavier.
     switch_log.note_origin(name, "raccourci" if notifier else "ccs")
-    r = core.run_ccs(["use", name])
+    r = core.run_ccs(["use", name], timeout=120)
     print((r.stdout + r.stderr).strip())
     if r.returncode == 0:
         daemon.request_refresh()

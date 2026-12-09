@@ -37,6 +37,17 @@ class TokensTest(unittest.TestCase):
         self.assertIsNone(self.store.check_session(tok))
         self.assertIsNone(self.store.check_session(tok))
 
+    def test_last_used_rewritten_at_most_every_ten_minutes(self):
+        tok = self.store.new_session("alice")
+        mtime = os.stat(self.path).st_mtime_ns
+        self.clock.t += 60
+        self.assertEqual(self.store.check_session(tok), "alice")
+        self.assertEqual(os.stat(self.path).st_mtime_ns, mtime)         # pas de réécriture
+        self.assertEqual(self.store.list_tokens("alice")[0]["last_used"], 1_700_000_000.0)
+        self.clock.t += tokens.TOUCH_EVERY
+        self.assertEqual(self.store.check_session(tok), "alice")
+        self.assertEqual(self.store.list_tokens("alice")[0]["last_used"], self.clock.t)
+
     def test_session_max_age(self):
         tok = self.store.new_session("alice")
         for _ in range(20):

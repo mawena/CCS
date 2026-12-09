@@ -76,15 +76,36 @@ export async function fetchFile(api, path, progress = null, { archive = null, me
   }
 }
 
+// Attentes avant chaque nouvel essai d'un morceau dont l'envoi a échoué en route.
+const RETRY_WAITS = [500, 1000, 2000];
+
+// Un morceau, renvoyé jusqu'à 3 fois si la connexion a lâché (code « hors_ligne ») ; les refus du
+// pont (trop gros, chemin interdit, existe déjà…) sont définitifs. Ni après la fermeture de l'Api
+// ni après un changement de machine : le morceau n'irait plus au bon endroit.
+async function sendChunk(api, params) {
+  const machine = api.machine;
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await api.call("files.upload", params);
+    } catch (e) {
+      // l'essai précédent a pu arriver avant la coupure : le pont refuse alors le doublon (le
+      // morceau suivant revérifie la taille reçue, une vraie erreur ne passe donc pas inaperçue)
+      if (attempt > 0 && (e?.code === "conflit" || (params.last && e?.code === "existe"))) return null;
+      if (e?.code !== "hors_ligne" || attempt >= RETRY_WAITS.length || api.stopped || api.machine !== machine) throw e;
+      await new Promise((r) => setTimeout(r, RETRY_WAITS[attempt]));
+    }
+  }
+}
+
 // `file` : un File (ou Blob) du navigateur. Le dernier morceau porte `last` : le pont donne alors
-// au fichier son vrai nom.
+// au fichier son vrai nom. `progress(envoyé, total)` après chaque morceau.
 export async function sendFile(api, dir, name, file, { replace = false, progress = null } = {}) {
   if (file.size > MAX_TRANSFER) throw new Error("Fichier trop gros pour être envoyé (200 Mo au plus).");
   let offset = 0;
   do {
     const bytes = new Uint8Array(await file.slice(offset, offset + CHUNK).arrayBuffer());
     const last = offset + bytes.length >= file.size;
-    await api.call("files.upload", { dir, name, offset, data: toBase64(bytes), last, replace });
+    await sendChunk(api, { dir, name, offset, data: toBase64(bytes), last, replace });
     offset += bytes.length;
     progress?.(offset, file.size);
   } while (offset < file.size);

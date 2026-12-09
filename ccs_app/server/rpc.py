@@ -251,7 +251,8 @@ class RpcClient:
         """Attend la fin de la connexion (fermée par l'autre côté, coupée ou illisible)."""
         await self._ended.wait()
 
-    async def call(self, method, **params):
+    async def call(self, method, /, **params):
+        # `/` : un paramètre nommé « method » ou « self » reste un paramètre de la requête
         if not self.connected:
             raise RpcError("interne", "Connexion fermée.")
         mid = next(self._ids)
@@ -260,9 +261,13 @@ class RpcClient:
             raise RpcError("trop_gros", "Requête trop grosse.")
         fut = asyncio.get_running_loop().create_future()
         self._pending[mid] = fut
-        async with self._lock:
-            self._writer.write(data)
-            await self._writer.drain()
+        try:
+            async with self._lock:
+                self._writer.write(data)
+                await self._writer.drain()
+        except BaseException:
+            self._pending.pop(mid, None)
+            raise
         return await fut
 
     async def close(self):

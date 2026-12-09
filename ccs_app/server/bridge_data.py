@@ -472,7 +472,15 @@ class DataApi:
             if path is None:
                 return {"path": None, "phases": [], "title": ""}
             rm = roadmap.parse(path.read_text(encoding="utf-8", errors="replace"), path)
-            return {"path": str(path), "title": rm.title, "phases": _plain(rm.phases)}
+            done = path.parent / "docs" / "ROADMAP-fait.md"     # archive des phases terminées, si elle existe
+            archive = []
+            if done.is_file():
+                try:
+                    old = roadmap.parse(done.read_text(encoding="utf-8", errors="replace"), done)
+                    archive = [{"title": p.title, "total": p.total} for p in old.phases]
+                except OSError:
+                    archive = []
+            return {"path": str(path), "title": rm.title, "phases": _plain(rm.phases), "archive": archive}
         return await asyncio.to_thread(work)
 
     async def roadmap_toggle(self, _conn, params):

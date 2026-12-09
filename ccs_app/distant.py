@@ -343,7 +343,7 @@ def ssh_options(machine, overrides, peers=None):
         "HostKeyAlias": f"ricochet-{key_alias(machine.id)}",
         "StrictHostKeyChecking": "accept-new", "BatchMode": "yes",
         "ControlMaster": "auto", "ControlPath": str(_cache_dir() / "distant-%C"),
-        "ControlPersist": "120", "ServerAliveInterval": "30", "LogLevel": "ERROR",
+        "ControlPersist": "120", "ServerAliveInterval": "30", "ConnectTimeout": "15", "LogLevel": "ERROR",
     }
     ip = mesh_address(machine, overrides, peers)
     if ip:

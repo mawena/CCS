@@ -80,13 +80,34 @@ export function ago(ts) {
 // ---- retours à l'utilisateur : toasts, confirmation, chargement, états vides ----------------
 // (à la place d'alert() et de confirm(), illisibles au téléphone)
 
+// Les toasts sont un popover (couche supérieure), rangé dans la dernière fenêtre modale ouverte :
+// hors d'elle, une <dialog> modale rendrait leurs boutons inertes. À chaque toast, il rejoint la
+// modale la plus récente et repasse au-dessus d'elle.
 function toastHost() {
   let host = document.getElementById("toasts");
   if (!host) {
     host = el("div", { id: "toasts", class: "toasts", role: "status", "aria-live": "polite" });
-    document.body.append(host);
+    if (typeof host.showPopover === "function") host.popover = "manual";
   }
+  let modal = null;
+  try { modal = [...document.querySelectorAll("dialog:modal")].pop() || null; } catch { /* :modal inconnu */ }
+  const parent = modal || document.body;
+  if (host.parentNode !== parent) {
+    parent.append(host);
+    // à la fermeture de cette fenêtre, les toasts encore affichés reviennent dans la page
+    modal?.addEventListener("close", () => { if (host.parentNode === modal) showToasts(document.body); }, { once: true });
+  }
+  showToasts(parent, host);
   return host;
+}
+
+function showToasts(parent, host = document.getElementById("toasts")) {
+  if (!host) return;
+  if (host.parentNode !== parent) parent.append(host);
+  // déplacé, il s'est refermé : le rouvrir le remet au sommet de la couche supérieure (sans
+  // fermer-rouvrir à chaque toast, qui relancerait l'animation de ceux déjà affichés)
+  if (!host.popover || host.matches(":popover-open")) return;
+  try { host.showPopover(); } catch { /* hors du document */ }
 }
 
 // Message bref en bas de l'écran, effacé seul (4 s, 8 s pour une erreur). `action` :
@@ -216,11 +237,17 @@ export function resizable(node, key, { min = 200, max = 900 } = {}) {
 // (séparateur). Se ferme au clic ailleurs, à Échap, au défilement ou au changement de taille.
 let openMenu = null;
 export function contextMenu(event, items) {
+  // champ de saisie : le menu du navigateur (copier-coller, correcteur…), sauf le terminal (xterm)
+  const t = event.target instanceof Element ? event.target : event.target?.parentElement;
+  if (t && !t.closest(".xterm") && (t.closest("input, textarea") || t.isContentEditable)) return () => {};
   event.preventDefault();
   event.stopPropagation();
   openMenu?.();
   const node = el("div", { class: "ctx-menu", role: "menu" });
+  // couche supérieure, et dans la fenêtre modale du clic : sinon elle recouvre le menu, inerte
+  if (typeof node.showPopover === "function") node.popover = "manual";
   const close = () => {
+    if (node.popover) { try { node.hidePopover(); } catch { /* déjà fermé */ } }
     node.remove();
     document.removeEventListener("pointerdown", outside, true);
     document.removeEventListener("keydown", onKey, true);
@@ -245,7 +272,8 @@ export function contextMenu(event, items) {
       onclick: () => { close(); it.run(); } }, it.label));
   }
   if (node.lastChild?.classList.contains("sep")) node.lastChild.remove();
-  document.body.append(node);
+  (t?.closest("dialog[open]") || document.body).append(node);
+  if (node.popover) { try { node.showPopover(); } catch { /* hors du document */ } }
   const { innerWidth: w, innerHeight: h } = window;
   const r = node.getBoundingClientRect();
   node.style.left = `${Math.max(4, Math.min(event.clientX, w - r.width - 4))}px`;

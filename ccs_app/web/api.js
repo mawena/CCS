@@ -106,7 +106,9 @@ export class Api {
     this.delay = Math.min(this.delay * 2, 30000);
     await new Promise((r) => setTimeout(r, wait));
     if (this.stopped || this.ws !== ws) return;     // arrêté, ou machine changée entre-temps
-    if (!(await session().catch(() => ({ offline: true })))) { this.emit("logged-out"); return; }
+    const ok = await session().catch(() => ({ offline: true }));
+    if (this.stopped || this.ws !== ws) return;     // idem pendant l'attente de la session
+    if (!ok) { this.emit("logged-out"); return; }
     this.connect();
   }
 
@@ -162,5 +164,10 @@ export class Api {
   close() {
     this.stopped = true;
     this.ws?.close();
+    // les appels en attente (envoyés ou encore en file) n'auront jamais de réponse
+    const err = () => Object.assign(new Error("Connexion fermée."), { code: "hors_ligne" });
+    for (const p of this.pending.values()) p.reject(err());
+    this.pending.clear();
+    this.queue = [];
   }
 }

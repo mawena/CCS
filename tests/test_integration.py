@@ -141,7 +141,7 @@ class StopFailureHookTest(HookBase):
         with mock.patch.object(core, "run_ccs", return_value=ok) as run:
             integration.stop_failure({"error": "rate_limit", "cwd": "/w/GiGit"},
                                      notifier=self.sent.append)
-        run.assert_called_once_with(["use", "boulot"])
+        run.assert_called_once_with(["use", "boulot"], timeout=120)
         self.assertEqual(Store().last_event("switch").detail["mode"], "blocked")
         self.assertIn("GiGit", self.sent[0].title)
         self.assertIn("continue", self.sent[0].body)
@@ -400,7 +400,7 @@ class PauseHookTest(HookBase):
         with mock.patch.object(core, "run_ccs", return_value=ok) as run:
             self.assertEqual(integration.stop_failure(self.payload(), notifier=self.sent.append),
                              "basculé sur boulot")
-        run.assert_called_once_with(["use", "boulot"])
+        run.assert_called_once_with(["use", "boulot"], timeout=120)
         self.assertEqual(self.event().outcome, "switched")
 
     def test_unreadable_pause_never_breaks_the_hook(self):

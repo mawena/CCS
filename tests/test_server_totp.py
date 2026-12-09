@@ -31,6 +31,16 @@ class TotpTest(unittest.TestCase):
             self.assertTrue(totp.verify(self.secret, self.code(t), NOW), t)
         self.assertFalse(totp.verify(self.secret, self.code(NOW - 90), NOW))
 
+    def test_replay_guard_refuses_same_or_older_step(self):
+        guard = totp.ReplayGuard()
+        self.assertTrue(guard.verify("alice", self.secret, self.code(NOW), NOW))
+        self.assertFalse(guard.verify("alice", self.secret, self.code(NOW), NOW))
+        self.assertFalse(guard.verify("alice", self.secret, self.code(NOW - 30), NOW))
+        self.assertTrue(guard.verify("bob", self.secret, self.code(NOW), NOW))
+        self.assertTrue(guard.verify("alice", self.secret, self.code(NOW + 30), NOW))
+        wrong = f"{(int(self.code(NOW + 60)) + 1) % 1_000_000:06d}"
+        self.assertFalse(guard.verify("alice", self.secret, wrong, NOW + 60))
+
     def test_verify_rejects_wrong_or_malformed(self):
         good = self.code(NOW)
         wrong = f"{(int(good) + 1) % 1_000_000:06d}"

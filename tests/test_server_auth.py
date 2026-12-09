@@ -58,6 +58,7 @@ class AuthTest(unittest.IsolatedAsyncioTestCase):
         code = pyotp.TOTP(r["secret"]).at(self.clock.t)
         r = await self.svc.enroll({"pending": r["pending"], "code": code, "ip": "1.1.1.1"})
         self.assertEqual(r["status"], "ok")
+        self.clock.t += 30          # le code d'inscription ne peut pas resservir
         return r
 
     async def test_first_login_enrolls_and_saves_secret_only_after_code(self):
@@ -90,6 +91,24 @@ class AuthTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(r["user"], "alice")
         self.assertNotIn("device", r)
         self.assertEqual(self.svc.tokens.check_session(r["session"]), "alice")
+
+    async def test_code_cannot_be_replayed(self):
+        await self.enrolled()
+        code = self.code()
+        login = {"user": "alice", "password": PASSWORDS["alice"], "code": code, "ip": "1.1.1.1"}
+        self.assertEqual((await self.svc.login(login))["status"], "ok")
+        self.assertEqual(await self.svc.login(login), REFUSED)            # même code rejoué
+        self.clock.t += 30
+        older = pyotp.TOTP(totp.load("alice")).at(self.clock.t - 60)
+        self.assertEqual(await self.svc.login(dict(login, code=older)), REFUSED)
+        self.assertEqual((await self.svc.login(dict(login, code=self.code())))["status"], "ok")
+
+    async def test_expired_pending_purged_on_write(self):
+        await self.svc.login({"user": "alice", "password": PASSWORDS["alice"], "ip": "1.1.1.1"})
+        self.assertEqual(len(self.svc._pending), 1)
+        self.clock.t += 601
+        await self.svc.login({"user": "alice", "password": PASSWORDS["alice"], "ip": "1.1.1.1"})
+        self.assertEqual(len(self.svc._pending), 1)
 
     async def test_same_answer_for_every_refusal(self):
         await self.enrolled()
@@ -183,9 +202,12 @@ class AuthTest(unittest.IsolatedAsyncioTestCase):
         await self.svc.check({"session": r["session"]})
         self.assertEqual(self.spawned, ["alice"])          # pas de socket : relancé
         paths.bridge_socket("alice").parent.mkdir(parents=True, exist_ok=True)
-        paths.bridge_socket("alice").touch()
+        paths.bridge_socket("alice").touch()                # socket resté d'un pont arrêté
         await self.svc.check({"session": r["session"]})
-        self.assertEqual(self.spawned, ["alice"])
+        self.assertEqual(self.spawned, ["alice", "alice"])  # il ne répond pas : relancé
+        self.svc.bridge_alive = lambda u: True
+        await self.svc.check({"session": r["session"]})
+        self.assertEqual(self.spawned, ["alice", "alice"])  # pont vivant : rien à faire
 
     async def test_logout_ends_session(self):
         r = await self.enrolled()
@@ -314,7 +336,9 @@ class ShareTest(AuthTest):
             chown=lambda path, user: self.chowned.append((str(path), user)), shares=self.shares)
 
     async def session(self):
-        return (await self.enrolled())["session"]
+        r = await self.enrolled()
+        self.clock.t = NOW          # dates des partages comparées à NOW
+        return r["session"]
 
     async def test_create_list_revoke(self):
         s = await self.session()

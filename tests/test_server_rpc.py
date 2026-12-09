@@ -132,6 +132,13 @@ class RpcTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(cm.exception.code, "trop_gros")
         self.assertEqual(await c.call("add", a=2, b=2), {"sum": 4})
 
+    async def test_failed_write_leaves_nothing_pending(self):
+        c = await self.client()
+        with mock.patch.object(c._writer, "drain", side_effect=ConnectionResetError("coupé")):
+            with self.assertRaises(ConnectionResetError):
+                await c.call("add", a=1, b=2)
+        self.assertEqual(c._pending, {})
+
     async def test_wait_closed_returns_when_server_goes_away(self):
         c = await self.client()
         await c.call("add", a=0, b=0)

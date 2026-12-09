@@ -347,13 +347,19 @@ class ChatSession:
                     i = buf.find(b"\n", start)
                     if i < 0:
                         break
-                    self._handle_line(proc, buf[start:i].decode("utf-8", "replace"))
+                    self._safe_line(proc, buf[start:i].decode("utf-8", "replace"))
                     start = i + 1
                 buf = buf[start:]
             if buf.strip():
-                self._handle_line(proc, buf.decode("utf-8", "replace"))
+                self._safe_line(proc, buf.decode("utf-8", "replace"))
         except (OSError, ValueError):
             pass
+        except Exception:  # un événement inattendu ne doit pas tuer le fil (zombie, chat figé)
+            log.exception("chat : lecture de stdout interrompue")
+            try:
+                proc.kill()
+            except OSError:
+                pass
         code = proc.wait()
         err_thread.join(2)
         with self._lock:
@@ -365,6 +371,13 @@ class ChatSession:
         self._emit(ProcessExited(code, "\n".join(tail), requested))
         if current and self.state != "suspended":
             self._set_state("stopped")
+
+    def _safe_line(self, proc, line):
+        """Traite une ligne ; un événement inattendu est journalisé, la lecture continue."""
+        try:
+            self._handle_line(proc, line)
+        except Exception:
+            log.exception("chat : événement ignoré")
 
     def _handle_line(self, proc, line):
         if proc is not self._proc:
@@ -439,8 +452,8 @@ class ChatSession:
                 forward = False
             if sub == "get_context_usage" and ev.ok:
                 d = ev.data or {}
-                self._emit(ContextUsage(int(d.get("percentage", 0)), int(d.get("totalTokens", 0)),
-                                        int(d.get("maxTokens", 0))))
+                self._emit(ContextUsage(int(d.get("percentage") or 0), int(d.get("totalTokens") or 0),
+                                        int(d.get("maxTokens") or 0)))
                 forward = False
         if forward:
             self._emit(ev)
@@ -561,23 +574,28 @@ class ChatSession:
                 # Pendant un tour : écrit tout de suite, la CLI le lit (après le tour ou en cours
                 # de route) ; l'état ne bouge pas, le message sera soldé par un result ou le filet.
                 self._expected += 1
-                ok = self._write(proto.user_message(text, list(images), uuid))
+                lines = [proto.user_message(text, list(images), uuid)]
                 self.last_activity = self._clock()
-                return ok
-            if self._proc is None:
-                if not self._spawn():
-                    return False
-                self._control("initialize")
-            ok = True
-            for cmd in self._pending_cmds:
-                self._silent += 1
+            else:
+                if self._proc is None:
+                    if not self._spawn():
+                        return False
+                    self._control("initialize")
+                lines = []
+                for cmd in self._pending_cmds:
+                    self._silent += 1
+                    self._expected += 1
+                    lines.append(proto.user_message(cmd))
+                self._pending_cmds.clear()
                 self._expected += 1
-                ok = self._write(proto.user_message(cmd)) and ok
-            self._pending_cmds.clear()
-            self._expected += 1
-            self._set_state("busy")  # avant l'écriture : le fil de lecture peut conclure aussitôt
-            ok = self._write(proto.user_message(text, list(images), uuid)) and ok
-            self.last_activity = self._clock()
+                self._set_state("busy")  # avant l'écriture : le fil de lecture peut conclure aussitôt
+                lines.append(proto.user_message(text, list(images), uuid))
+                self.last_activity = self._clock()
+        # Écriture hors de `_lock` : un gros message (image) peut remplir le tube ; le fil de
+        # lecture doit pouvoir prendre `_lock` pour vider stdout pendant ce temps, sinon blocage.
+        ok = True
+        for line in lines:
+            ok = self._write(line) and ok
         return ok  # faux : le processus est mort, le fil de lecture signale la sortie
 
     def send_if_idle(self, text):
