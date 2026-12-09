@@ -1065,3 +1065,4 @@ Réglages ; les réponses de Claude affichent images, sons, vidéos et composant
 - [x] Correctif — Texte d'attente de la zone de saisie plus coupé avant la saisie (2.2.4)
 - [x] Correctif — Boutons Envoyer et Arrêter carrés aux coins doux, fin des arrondis forcés (2.2.5)
 - [x] Correctif — Fenêtres de choix : boutons empilés en pleine largeur (2.2.6)
+- [x] Correctif — Listes déroulantes inutilisables dans les fenêtres (2.2.7)
