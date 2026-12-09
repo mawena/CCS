@@ -5,6 +5,12 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnage
 
 ## [Non publié]
 
+## [2.1.2] — 2026-12-15
+
+### Corrigé
+- Chat : chaque pièce jointe (image ou document) a un bouton × visible pour la retirer avant
+  l'envoi ; le nom du document n'est plus coupé.
+
 ## [2.1.1] — 2026-12-15
 
 ### Modifié
