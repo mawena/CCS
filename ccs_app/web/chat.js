@@ -192,18 +192,19 @@ export class ChatView {
       () => openSavedSheet({ api: this.api, cwd: this.cwd, currentText: () => this.input.value, onInsert: (t) => this.insert(t) }));
     this.micBtn = canDictate() ? tool("Dicter", "Dicter", "mic", () => this.toggleDictation(), " mic") : null;
     this.micBtn?.setAttribute("aria-pressed", "false");
+    // Deux rangées seulement : le texte, puis une rangée unique (outils et options à gauche ;
+    // contexte, aide et envoi à droite). Les options s'ouvrent au-dessus de la boîte.
+    const keysHelp = el("button", { type: "button", class: "flat keys-help", "aria-label": "Raccourcis clavier", title: "Raccourcis clavier",
+      onclick: () => openShortcuts() }, "?");
     this.form = el("form", { class: "composer" },
       this.working, this.todos, this.quoteBar,
+      this.bar,
       el("div", { class: "composer-box" },
         this.thumbs, this.input,
-        el("div", { class: "composer-tools" },
-          el("div", { class: "tools-left" }, attach, saved, this.micBtn),
-          el("div", { class: "tools-right" }, this.stopBtn, send))),
-      this.fileInput,
-      this.bar,
-      el("div", { class: "composer-foot" }, this.optBtn, this.fallbackBadge, this.context,
-        el("button", { type: "button", class: "flat keys-help", "aria-label": "Raccourcis clavier", title: "Raccourcis clavier",
-          onclick: () => openShortcuts() }, "?")));
+        el("div", { class: "composer-tools composer-foot" },
+          el("div", { class: "tools-left" }, attach, saved, this.micBtn, el("span", { class: "tools-sep", "aria-hidden": "true" }), this.optBtn, this.fallbackBadge),
+          el("div", { class: "tools-right" }, this.context, keysHelp, this.stopBtn, send))),
+      this.fileInput);
     this.form.addEventListener("submit", (e) => { e.preventDefault(); this.send(); });
     this.completer = new Completer({ input: this.input, host: this.form, onChange: () => this.edited(),
       sources: { commands: async () => (await this.workInfo()).commands, files: async () => (await this.fileIndex()).list } });

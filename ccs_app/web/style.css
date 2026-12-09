@@ -1,37 +1,37 @@
-/* Version web de CCS, identité « Braise » (2.0) : papier chaud et graphite, un accent braise,
-   titres à empattements, grandes formes arrondies, barres en verre dépoli. Clair et sombre selon
+/* Version web de CCS, identité « Azur » (2.1) : ardoise froide et bleu nuit, un accent bleu,
+   titres sans empattements serrés, grandes formes arrondies, barres en verre dépoli. Clair et sombre selon
    le système ; barre latérale sur ordinateur, barre d'onglets flottante sur téléphone (< 720 px) ;
    cibles tactiles d'au moins 44 px. */
 
 /* ---- système de design : jetons (primitives → sémantique) ---- */
 :root {
-  /* primitives : neutres pierre chaude, accent braise */
-  --stone-0: #fffdfa; --stone-25: #fbf8f3; --stone-50: #f6f2ec; --stone-100: #eee8df; --stone-200: #e3dbcf;
-  --stone-300: #d2c7b8; --stone-400: #a89d8f; --stone-500: #7d7368; --stone-600: #5c534a;
-  --stone-700: #423b35; --stone-800: #2a2622; --stone-850: #211e1b; --stone-900: #1a1816; --stone-950: #12110f;
-  --ember-300: #f6a07c; --ember-400: #f08257; --ember-500: #e2602f; --ember-600: #c4471d; --ember-700: #a03816;
+  /* primitives : neutres ardoise froids, accent bleu */
+  --slate-0: #ffffff; --slate-25: #f9fbfe; --slate-50: #f2f5fa; --slate-100: #e8edf5; --slate-200: #dae2ed;
+  --slate-300: #c3cedd; --slate-400: #95a3b8; --slate-500: #66758c; --slate-600: #48566b;
+  --slate-700: #334155; --slate-800: #1d2738; --slate-850: #161f2e; --slate-900: #111926; --slate-950: #0a101b;
+  --blue-300: #93c5fd; --blue-400: #60a5fa; --blue-500: #3b82f6; --blue-600: #2563eb; --blue-700: #1d4ed8;
 
   /* sémantique (clair) */
-  --bg: var(--stone-50);           /* fond de l'application (papier) */
-  --surface: var(--stone-0);       /* panneaux, cartes */
-  --surface-2: var(--stone-100);   /* zones en retrait, survol */
+  --bg: var(--slate-50);           /* fond de l'application (papier) */
+  --surface: var(--slate-0);       /* panneaux, cartes */
+  --surface-2: var(--slate-100);   /* zones en retrait, survol */
   --card: var(--surface);
-  --fg: var(--stone-900);
-  --fg-muted: var(--stone-600);
-  --subtle: var(--stone-500);
-  --line: var(--stone-200);
-  --line-strong: var(--stone-300);
-  --soft: rgba(42, 30, 20, 0.05);
-  --accent: var(--ember-600);
-  --accent-hover: var(--ember-700);
-  --accent-soft: rgba(226, 96, 47, 0.12);
+  --fg: var(--slate-900);
+  --fg-muted: var(--slate-600);
+  --subtle: var(--slate-500);
+  --line: var(--slate-200);
+  --line-strong: var(--slate-300);
+  --soft: rgba(15, 23, 42, 0.05);
+  --accent: var(--blue-600);
+  --accent-hover: var(--blue-700);
+  --accent-soft: rgba(59, 130, 246, 0.12);
   --accent-fg: #ffffff;
-  --accent-grad: linear-gradient(135deg, var(--ember-500), var(--ember-600) 60%, var(--ember-700));
+  --accent-grad: linear-gradient(135deg, var(--blue-500), var(--blue-600) 60%, var(--blue-700));
   --success: #2f8f4e; --warning: #c27c0e; --error: #c93a32;
-  --focus: 0 0 0 3px rgba(226, 96, 47, 0.32);
-  --shadow-sm: 0 1px 2px rgba(42, 30, 20, 0.06);
-  --shadow: 0 1px 2px rgba(42, 30, 20, 0.05), 0 4px 14px -4px rgba(42, 30, 20, 0.10);
-  --shadow-lg: 0 2px 6px rgba(42, 30, 20, 0.06), 0 24px 48px -12px rgba(42, 30, 20, 0.22);
+  --focus: 0 0 0 3px rgba(59, 130, 246, 0.32);
+  --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.06);
+  --shadow: 0 1px 2px rgba(15, 23, 42, 0.05), 0 4px 14px -4px rgba(15, 23, 42, 0.10);
+  --shadow-lg: 0 2px 6px rgba(15, 23, 42, 0.06), 0 24px 48px -12px rgba(15, 23, 42, 0.22);
   --glass: color-mix(in srgb, var(--surface) 74%, transparent);
   --blur: saturate(1.6) blur(18px);
 
@@ -39,7 +39,7 @@
   --radius-sm: 10px; --radius: 16px; --radius-lg: 22px; --radius-pill: 999px;
   --sp-1: 4px; --sp-2: 8px; --sp-3: 12px; --sp-4: 16px; --sp-5: 24px; --sp-6: 32px; --sp-7: 48px;
   --font: "Inter", "InterVariable", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  --font-display: "Fraunces", "Iowan Old Style", "Charter", "Bitstream Charter", "Georgia", serif;
+  --font-display: "Inter Display", "InterVariable", "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --mono: "JetBrains Mono", "Fira Code", ui-monospace, "DejaVu Sans Mono", monospace;
   --fs-xs: 12px; --fs-sm: 13.5px; --fs-md: 15px; --fs-lg: 17px; --fs-xl: 26px; --fs-2xl: 34px;
   --ease: cubic-bezier(0.2, 0, 0, 1); --ease-spring: cubic-bezier(0.34, 1.4, 0.64, 1); --dur: 160ms;
@@ -55,23 +55,23 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: var(--stone-950);
-    --surface: var(--stone-900);
-    --surface-2: var(--stone-850);
+    --bg: var(--slate-950);
+    --surface: var(--slate-900);
+    --surface-2: var(--slate-850);
     --card: var(--surface);
-    --fg: #f3eee7;
-    --fg-muted: #b3a99d;
-    --subtle: #958b80;
-    --line: rgba(255, 236, 214, 0.08);
-    --line-strong: rgba(255, 236, 214, 0.15);
-    --soft: rgba(255, 236, 214, 0.06);
-    --accent: var(--ember-400);
-    --accent-hover: var(--ember-300);
-    --accent-soft: rgba(240, 130, 87, 0.15);
-    --accent-fg: #1d0e07;
-    --accent-grad: linear-gradient(135deg, var(--ember-300), var(--ember-400) 55%, var(--ember-500));
+    --fg: #e8eef8;
+    --fg-muted: #a5b3c8;
+    --subtle: #8494ab;
+    --line: rgba(200, 220, 255, 0.08);
+    --line-strong: rgba(200, 220, 255, 0.15);
+    --soft: rgba(200, 220, 255, 0.06);
+    --accent: var(--blue-400);
+    --accent-hover: var(--blue-300);
+    --accent-soft: rgba(96, 165, 250, 0.15);
+    --accent-fg: #061433;
+    --accent-grad: linear-gradient(135deg, var(--blue-300), var(--blue-400) 55%, var(--blue-500));
     --success: #4cc27a; --warning: #eaa83a; --error: #f06a5f;
-    --focus: 0 0 0 3px rgba(240, 130, 87, 0.38);
+    --focus: 0 0 0 3px rgba(96, 165, 250, 0.38);
     --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
     --shadow: 0 0 0 1px var(--line), 0 6px 18px -6px rgba(0, 0, 0, 0.5);
     --shadow-lg: 0 0 0 1px var(--line-strong), 0 28px 56px -12px rgba(0, 0, 0, 0.7);
@@ -220,7 +220,7 @@ kbd {
 .machine-btn.elsewhere { background: var(--accent-soft); border-color: transparent; color: var(--accent); }
 .logout-btn:hover { color: var(--error); }
 .main { min-width: 0; display: flex; flex-direction: column; }
-.view { flex: 1; width: 100%; max-width: 1240px; margin: 0 auto; padding: var(--sp-6) var(--sp-7); display: grid; gap: var(--sp-5); align-content: start; }
+.view { flex: 1; width: 100%; margin: 0 auto; padding: var(--sp-6) var(--sp-7); display: grid; gap: var(--sp-5); align-content: start; }
 .view[data-view="sessions"] { max-width: none; padding: 0; }
 
 /* repliée : seulement les icônes */
@@ -371,7 +371,7 @@ dialog.palette::backdrop { background: rgb(12 10 9 / 0.45); -webkit-backdrop-fil
 .view > .row select { width: auto; }
 
 /* ---- réglages ---- */
-.settings { display: grid; gap: var(--sp-3); max-width: 640px; }
+.settings { display: grid; gap: var(--sp-3); }
 /* ---- sessions et chat ---- */
 .sessions { display: grid; grid-template-columns: auto minmax(0, 1fr); height: calc(100dvh - 57px - var(--root-bar-h, 0px)); }
 .sessions > .side { width: 320px; }

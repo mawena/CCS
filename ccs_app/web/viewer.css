@@ -1,15 +1,15 @@
-/* Visionneuse (viewer.js), habillage « Braise » : fenêtre plein écran sombre, commune aux images, vidéos,
+/* Visionneuse (viewer.js), habillage « Azur » : fenêtre plein écran sombre, commune aux images, vidéos,
    sons, PDF, textes et fichiers. Toujours sombre, quel que soit le thème, pour laisser le contenu au premier
-   plan ; barres flottantes en verre dépoli aux coins arrondis, teinte braise. */
+   plan ; barres flottantes en verre dépoli aux coins arrondis, teinte bleue. */
 dialog.viewer {
-  --v-fg: var(--stone-50); --v-subtle: var(--stone-400); --v-glass: color-mix(in srgb, var(--stone-900) 78%, transparent); --v-line: color-mix(in srgb, var(--stone-0) 8%, transparent);
-  --v-hover: color-mix(in srgb, var(--stone-0) 8%, transparent); --v-press: color-mix(in srgb, var(--stone-0) 12%, transparent); --v-tint: var(--ember-300);
+  --v-fg: var(--slate-50); --v-subtle: var(--slate-400); --v-glass: color-mix(in srgb, var(--slate-900) 78%, transparent); --v-line: color-mix(in srgb, var(--slate-0) 8%, transparent);
+  --v-hover: color-mix(in srgb, var(--slate-0) 8%, transparent); --v-press: color-mix(in srgb, var(--slate-0) 12%, transparent); --v-tint: var(--blue-300);
   font-variant-numeric: tabular-nums;
   position: fixed; inset: 0; width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0;
   border: 0; background: transparent; color: var(--v-fg); display: none; flex-direction: column; overflow: hidden;
 }
 dialog.viewer[open] { display: flex; animation: viewer-in var(--dur) var(--ease); }
-dialog.viewer::backdrop { background: color-mix(in srgb, var(--stone-950) 92%, transparent); backdrop-filter: var(--blur); animation: viewer-fade var(--dur) var(--ease); }
+dialog.viewer::backdrop { background: color-mix(in srgb, var(--slate-950) 92%, transparent); backdrop-filter: var(--blur); animation: viewer-fade var(--dur) var(--ease); }
 @keyframes viewer-in { from { opacity: 0; transform: scale(0.985); } to { opacity: 1; transform: none; } }
 @keyframes viewer-fade { from { opacity: 0; } to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) {
@@ -50,8 +50,8 @@ dialog.viewer::backdrop { background: color-mix(in srgb, var(--stone-950) 92%, t
   -webkit-user-drag: none; cursor: zoom-in; transition: transform var(--dur) var(--ease); transform-origin: center; }
 .viewer-img.zoomed { cursor: grab; border-radius: 0; }
 .viewer-body.is-image:active .viewer-img { transition: none; }
-.viewer-video { max-width: 100%; max-height: 100%; border-radius: var(--radius-lg); background: var(--stone-950); }
-.viewer-pdf { flex: 1; width: 100%; height: 100%; border: 0; background: var(--stone-0); }
+.viewer-video { max-width: 100%; max-height: 100%; border-radius: var(--radius-lg); background: var(--slate-950); }
+.viewer-pdf { flex: 1; width: 100%; height: 100%; border: 0; background: var(--slate-0); }
 
 .viewer-panel { display: flex; flex-direction: column; align-items: center; gap: var(--sp-3); text-align: center;
   width: min(100%, 420px); padding: var(--sp-6) var(--sp-5); border-radius: var(--radius-lg); background: var(--v-glass);
@@ -71,7 +71,7 @@ dialog.viewer::backdrop { background: color-mix(in srgb, var(--stone-950) 92%, t
 .viewer-disc .ico { width: 40px; height: 40px; }
 .viewer-file-icon { display: grid; place-items: center; width: 84px; height: 84px; border-radius: var(--radius-lg);
   background: var(--v-hover); border: 1px solid var(--v-line); color: var(--v-tint); }
-.viewer-error .ico { color: color-mix(in srgb, var(--error) 70%, var(--stone-0)); }
+.viewer-error .ico { color: color-mix(in srgb, var(--error) 70%, var(--slate-0)); }
 
 .viewer-loading { display: flex; flex-direction: column; align-items: center; gap: var(--sp-3); color: var(--v-subtle); }
 .viewer-spinner { width: 34px; height: 34px; border-radius: 50%; border: 2px solid var(--v-press);
@@ -116,12 +116,12 @@ dialog.viewer::backdrop { background: color-mix(in srgb, var(--stone-950) 92%, t
 .viewer-find-input:focus { border-color: var(--accent); outline: 2px solid var(--focus); outline-offset: 1px; }
 .viewer-find-count { font-size: var(--fs-xs); font-variant-numeric: tabular-nums; min-width: 4.5em; }
 mark.viewer-mark { background: color-mix(in srgb, var(--warning) 40%, transparent); color: inherit; border-radius: 4px; }
-mark.viewer-mark.on { background: var(--warning); color: var(--stone-900); box-shadow: 0 0 0 2px var(--warning); }
+mark.viewer-mark.on { background: var(--warning); color: var(--slate-900); box-shadow: 0 0 0 2px var(--warning); }
 
 /* Galerie de la conversation (chat-gallery.js). */
 dialog.gallery { width: min(96vw, 980px); max-height: 88dvh; padding: 0; border: 0; border-radius: var(--radius-lg); overflow: hidden;
   background: var(--surface); color: var(--fg); box-shadow: var(--shadow-lg); }
-dialog.gallery::backdrop { background: color-mix(in srgb, var(--stone-950) 55%, transparent); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); }
+dialog.gallery::backdrop { background: color-mix(in srgb, var(--slate-950) 55%, transparent); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); }
 .gallery-bar { display: flex; align-items: center; gap: var(--sp-3); padding: var(--sp-3) var(--sp-4); margin: var(--sp-2) var(--sp-2) 0;
   border-radius: var(--radius); background: var(--glass); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur);
   box-shadow: var(--shadow-sm); position: sticky; top: 0; z-index: 1; }
@@ -142,19 +142,19 @@ dialog.gallery::backdrop { background: color-mix(in srgb, var(--stone-950) 55%, 
 .gallery-cell img, .gallery-cell video { width: 100%; height: 100%; object-fit: cover; display: block; }
 .gallery-cell .gallery-name { font-size: var(--fs-xs); padding: 0 var(--sp-2); max-width: 100%; overflow: hidden; text-overflow: ellipsis;
   white-space: nowrap; }
-.gallery-cell .gallery-badge { position: absolute; right: 6px; bottom: 6px; background: color-mix(in srgb, var(--stone-950) 60%, transparent); color: var(--stone-0);
+.gallery-cell .gallery-badge { position: absolute; right: 6px; bottom: 6px; background: color-mix(in srgb, var(--slate-950) 60%, transparent); color: var(--slate-0);
   -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); border-radius: var(--radius-pill); padding: 1px 6px; font-size: var(--fs-xs); font-variant-numeric: tabular-nums; }
 
 .viewer-nav { position: absolute; top: 50%; transform: translateY(-50%); width: 48px; height: 48px; border-radius: 50%;
   padding: 0; background: var(--v-glass); border: 1px solid var(--v-line); color: var(--v-fg); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); box-shadow: var(--shadow); z-index: 1;
   transition: background var(--dur) var(--ease); }
-.viewer-nav:hover { background: color-mix(in srgb, var(--stone-800) 90%, transparent); filter: none; }
+.viewer-nav:hover { background: color-mix(in srgb, var(--slate-800) 90%, transparent); filter: none; }
 .viewer-nav.prev { left: 14px; }
 .viewer-nav.next { right: 14px; }
 .viewer-dots { display: flex; justify-content: center; gap: 6px; position: absolute; left: 0; right: 0;
   bottom: max(12px, env(safe-area-inset-bottom)); pointer-events: none; }
 .viewer-dots:empty { display: none; }
-.viewer-dots .dot { width: 7px; height: 7px; border-radius: 50%; background: color-mix(in srgb, var(--stone-0) 30%, transparent); transition: background var(--dur) var(--ease), transform var(--dur) var(--ease); }
+.viewer-dots .dot { width: 7px; height: 7px; border-radius: 50%; background: color-mix(in srgb, var(--slate-0) 30%, transparent); transition: background var(--dur) var(--ease), transform var(--dur) var(--ease); }
 .viewer-dots .dot.on { width: 18px; border-radius: var(--radius-pill); background: var(--v-tint); transform: none; }
 
 @media (max-width: 719px) {

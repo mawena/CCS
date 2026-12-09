@@ -17,7 +17,7 @@ import { progressView } from "./progress.js";
 import { newSession } from "./sessions-new.js";
 import { getMode, MODES, move, setMode, sortEntries } from "./sessions-order.js";
 import { HANDOFF } from "./search-all.js";
-import { markItems, markSigns, sortPinned } from "./project-marks.js";
+import { COLORS, markItems, markSigns, sortPinned } from "./project-marks.js";
 import { isOpen, loadTree, parseProject, projectSub, roots, saveTree, splitKey, tabKey } from "./sessions-tree.js";
 import { TerminalView } from "./terminal.js";
 import { svgIcon } from "./icons.js";
@@ -81,6 +81,16 @@ export function mountSessions(root, api, ctx = {}) {
   function hideProject() {
     projectHost.hidden = true;
     layout.classList.remove("project-open");
+    markActiveProject();
+  }
+
+  // ligne de la barre latérale du projet affiché : classe « active »
+  function isActiveProject(m, cwd) {
+    return !!project && !projectHost.hidden && project.m === m && project.cwd === cwd;
+  }
+  function markActiveProject() {
+    for (const c of conns.values()) for (const row of c.body.querySelectorAll(".project-item"))
+      row.classList.toggle("active", isActiveProject(c.id, row.dataset.cwd));
   }
 
   // push : nouvelle entrée d'historique (ouverture depuis la liste), sinon l'adresse est remplacée
@@ -142,6 +152,7 @@ export function mountSessions(root, api, ctx = {}) {
     }
     projectHost.hidden = false;
     layout.classList.add("project-open");
+    markActiveProject();
   }
 
   // ---- vue partagée --------------------------------------------------------------------------
@@ -607,6 +618,29 @@ export function mountSessions(root, api, ctx = {}) {
       el("h3", {}, title));
   }
 
+  // pastille d'un projet : initiales sur une teinte tirée du nom, ou la couleur de marque ; maison pour « ~ »
+  function projectAvatar(p, mark) {
+    const name = String(p.name || base(p.cwd) || "?");
+    const home = name === "~";
+    let h = 0;
+    for (const ch of name) h = (h * 31 + ch.codePointAt(0)) >>> 0;
+    const color = COLORS[mark?.color] || `hsl(${h % 360} 55% 42%)`;
+    const words = name.replace(/[^\p{L}\p{N}]+/gu, " ").trim().split(" ").filter(Boolean);
+    const initials = (words.length > 1 ? words[0][0] + words[1][0]
+      : (words[0] || "?").replace(/^(.)(.*?)(\p{Lu}).*$/u, "$1$3").slice(0, 2)).toUpperCase();
+    return el("span", { class: `project-avatar${home ? " home" : ""}`, style: home ? "" : `background:${color}`, "aria-hidden": "true" },
+      home ? svgIcon("house", { size: 18 }) : initials.slice(0, 2));
+  }
+
+  function projectMeta(p) {
+    const n = p.total || 0;
+    const out = [el("span", { class: "project-count", title: `${n} conversation${n > 1 ? "s" : ""}` },
+      ...(n ? [svgIcon("message", { size: 12 }), String(n)] : ["Aucune conversation"]))];
+    if (p.open) out.push(el("span", { class: "project-live" }, el("span", { class: "project-live-dot", "aria-hidden": "true" }),
+      `${p.open} ouverte${p.open > 1 ? "s" : ""}`));
+    return el("span", { class: "project-meta", "aria-label": `${n ? `${n} conversation${n > 1 ? "s" : ""}` : "Aucune conversation"}${p.open ? `, ${p.open} ouverte${p.open > 1 ? "s" : ""}` : ""}` }, ...out);
+  }
+
   function renderList(c) {
     const body = c.body;
     clear(body);
@@ -623,12 +657,14 @@ export function mountSessions(root, api, ctx = {}) {
       return;
     }
     const foldP = folded("projets"), foldC = folded("conversations");
-    body.append(el("div", { class: "list-head" }, foldHead("projets", "Projets", foldP),
-      el("button", { class: "small flat", "aria-label": "Ajouter un projet", title: "Ajouter un projet",
-        onclick: () => addProject(capi, { folders: projects.map((p) => p.cwd), onDone: reload }) }, "+ Ajouter")));
+    const headP = foldHead("projets", "Projets", foldP);
+    headP.append(el("span", { class: "list-count", "aria-label": `${projects.length} projet${projects.length > 1 ? "s" : ""}` }, String(projects.length)));
+    body.append(el("div", { class: "list-head" }, headP,
+      el("button", { class: "small flat list-add", "aria-label": "Ajouter un projet", title: "Ajouter un projet",
+        onclick: () => addProject(capi, { folders: projects.map((p) => p.cwd), onDone: reload }) }, svgIcon("plus", { size: 14 }), "Ajouter")));
     if (!foldP && !projects.length) body.append(el("p", { class: "subtle" }, "Aucun projet ne correspond."));
     for (const p of foldP ? [] : projects.slice(0, c.shownProjects)) {
-      body.append(el("div", { class: `item project-item${marks[p.cwd]?.pinned ? " pinned" : ""}`, oncontextmenu: (e) => contextMenu(e, [
+      body.append(el("div", { class: `item project-item${marks[p.cwd]?.pinned ? " pinned" : ""}${isActiveProject(m, p.cwd) ? " active" : ""}`, "data-cwd": p.cwd, oncontextmenu: (e) => contextMenu(e, [
         { label: "Ouvrir le projet", run: () => showProject(m, p.cwd, { push: true }) },
         { label: "Nouveau chat", disabled: !p.exists, run: () => askNewSession(m, p.cwd) },
         { label: "Terminal", disabled: !p.exists, run: () => openTerm(c, p.cwd) },
@@ -640,7 +676,8 @@ export function mountSessions(root, api, ctx = {}) {
         { label: "Retirer de la liste…", danger: true, run: () => removeProject(capi, p, { onDone: reload }) },
       ]) },
         el("button", { class: "project-open-btn grow", "aria-label": `Ouvrir le projet ${p.name}`, onclick: () => showProject(m, p.cwd, { push: true }) },
-          el("span", { class: "project-name" }, ...markSigns(marks[p.cwd]), el("strong", {}, p.name)), el("span", { class: "subtle" }, `${p.total} conversation(s)${p.open ? ` · ${p.open} ouverte(s)` : ""}`)),
+          el("span", { class: "project-row" }, projectAvatar(p, marks[p.cwd]),
+            el("span", { class: "project-text" }, el("span", { class: "project-name" }, ...markSigns(marks[p.cwd]), el("strong", {}, p.name)), projectMeta(p)))),
         p.exists ? el("button", { class: "small flat icon-btn", title: "Nouveau chat", "aria-label": `Nouveau chat dans ${p.name}`, onclick: () => askNewSession(m, p.cwd) }, svgIcon("plus", { size: 18 })) : null,
         p.exists ? el("button", { class: "small flat icon-btn", title: "Terminal dans ce projet", "aria-label": `Terminal dans ${p.name}`, onclick: () => openTerm(c, p.cwd) }, svgIcon("terminal", { size: 18 })) : null,
         el("button", { class: "small flat icon-btn", title: "Retirer de la liste", "aria-label": `Retirer ${p.name} de la liste`,
@@ -648,7 +685,9 @@ export function mountSessions(root, api, ctx = {}) {
     }
     if (!foldP && projects.length > c.shownProjects) body.append(el("button", { class: "flat more", onclick: () => { c.shownProjects += PROJECTS_STEP; renderList(c); } },
       `Voir plus de projets (${projects.length - c.shownProjects})`));
-    body.append(el("div", { class: "list-head" }, foldHead("conversations", "Conversations récentes", foldC)));
+    const headC = foldHead("conversations", "Conversations récentes", foldC);
+    if (convs.length) headC.append(el("span", { class: "list-count", "aria-label": `${convs.length} conversation${convs.length > 1 ? "s" : ""}` }, String(convs.length)));
+    body.append(el("div", { class: "list-head" }, headC));
     if (!foldC && !convs.length) body.append(el("p", { class: "subtle" }, query ? "Aucune conversation ne correspond." : "Aucune conversation."));
     const cctx = { api: capi, opened: openedIds(c), resume: (conv) => open(c, conv.cwd, conv), trash: (conv) => trashOf(c, conv) };
     for (const conv of foldC ? [] : convs.slice(0, c.shownConvs)) body.append(convRow(conv, cctx));

@@ -1,31 +1,31 @@
-/* Pages, design « Braise » : Accueil, Analyse, Réglages, Git, Machines, Réseau, Jarvis, Quota.
-   Titres en Fraunces, cartes douces sans bordure dure, réglages groupés façon iOS. */
+/* Pages, design « Azur » : Accueil, Analyse, Réglages, Git, Machines, Réseau, Jarvis, Quota.
+   Titres sans empattements (Inter), cartes douces sans bordure dure, réglages groupés façon iOS. */
 
 /* ---- thème choisi dans Réglages (gardé dans le navigateur) : prime sur le réglage du système.
-   Mêmes valeurs « Braise » que style.css (clair par défaut, sombre en prefers-color-scheme). ---- */
+   Mêmes valeurs « Azur » que style.css (clair par défaut, sombre en prefers-color-scheme). ---- */
 :root[data-theme="light"] {
   color-scheme: light;
-  --bg: var(--stone-50); --surface: var(--stone-0); --surface-2: var(--stone-100); --card: var(--surface);
-  --fg: var(--stone-900); --fg-muted: var(--stone-600); --subtle: var(--stone-500);
-  --line: var(--stone-200); --line-strong: var(--stone-300); --soft: rgba(42, 30, 20, 0.05);
-  --accent: var(--ember-600); --accent-hover: var(--ember-700); --accent-soft: rgba(226, 96, 47, 0.12); --accent-fg: #ffffff;
-  --accent-grad: linear-gradient(135deg, var(--ember-500), var(--ember-600) 60%, var(--ember-700));
+  --bg: var(--slate-50); --surface: var(--slate-0); --surface-2: var(--slate-100); --card: var(--surface);
+  --fg: var(--slate-900); --fg-muted: var(--slate-600); --subtle: var(--slate-500);
+  --line: var(--slate-200); --line-strong: var(--slate-300); --soft: rgba(15, 23, 42, 0.05);
+  --accent: var(--blue-600); --accent-hover: var(--blue-700); --accent-soft: rgba(59, 130, 246, 0.12); --accent-fg: #ffffff;
+  --accent-grad: linear-gradient(135deg, var(--blue-500), var(--blue-600) 60%, var(--blue-700));
   --success: #2f8f4e; --warning: #c27c0e; --error: #c93a32;
-  --focus: 0 0 0 3px rgba(226, 96, 47, 0.32);
-  --shadow-sm: 0 1px 2px rgba(42, 30, 20, 0.06);
-  --shadow: 0 1px 2px rgba(42, 30, 20, 0.05), 0 4px 14px -4px rgba(42, 30, 20, 0.10);
-  --shadow-lg: 0 2px 6px rgba(42, 30, 20, 0.06), 0 24px 48px -12px rgba(42, 30, 20, 0.22);
+  --focus: 0 0 0 3px rgba(59, 130, 246, 0.32);
+  --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.06);
+  --shadow: 0 1px 2px rgba(15, 23, 42, 0.05), 0 4px 14px -4px rgba(15, 23, 42, 0.10);
+  --shadow-lg: 0 2px 6px rgba(15, 23, 42, 0.06), 0 24px 48px -12px rgba(15, 23, 42, 0.22);
   --glass: color-mix(in srgb, var(--surface) 74%, transparent);
 }
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --bg: var(--stone-950); --surface: var(--stone-900); --surface-2: var(--stone-850); --card: var(--surface);
-  --fg: #f3eee7; --fg-muted: #b3a99d; --subtle: #958b80;
-  --line: rgba(255, 236, 214, 0.08); --line-strong: rgba(255, 236, 214, 0.15); --soft: rgba(255, 236, 214, 0.06);
-  --accent: var(--ember-400); --accent-hover: var(--ember-300); --accent-soft: rgba(240, 130, 87, 0.15); --accent-fg: #1d0e07;
-  --accent-grad: linear-gradient(135deg, var(--ember-300), var(--ember-400) 55%, var(--ember-500));
+  --bg: var(--slate-950); --surface: var(--slate-900); --surface-2: var(--slate-850); --card: var(--surface);
+  --fg: #e8eef8; --fg-muted: #a5b3c8; --subtle: #8494ab;
+  --line: rgba(200, 220, 255, 0.08); --line-strong: rgba(200, 220, 255, 0.15); --soft: rgba(200, 220, 255, 0.06);
+  --accent: var(--blue-400); --accent-hover: var(--blue-300); --accent-soft: rgba(96, 165, 250, 0.15); --accent-fg: #061433;
+  --accent-grad: linear-gradient(135deg, var(--blue-300), var(--blue-400) 55%, var(--blue-500));
   --success: #4cc27a; --warning: #eaa83a; --error: #f06a5f;
-  --focus: 0 0 0 3px rgba(240, 130, 87, 0.38);
+  --focus: 0 0 0 3px rgba(96, 165, 250, 0.38);
   --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
   --shadow: 0 0 0 1px var(--line), 0 6px 18px -6px rgba(0, 0, 0, 0.5);
   --shadow-lg: 0 0 0 1px var(--line-strong), 0 28px 56px -12px rgba(0, 0, 0, 0.7);
@@ -159,7 +159,7 @@ details.details > div { display: grid; gap: 8px; padding-bottom: 6px; }
   .git-cols { display: grid; grid-template-columns: minmax(260px, 1fr) minmax(0, 1.4fr); gap: 12px; align-items: start; }
 }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-.settings-wrap { display: grid; gap: var(--sp-5); max-width: 760px; width: 100%; margin: 0; min-width: 0; }
+.settings-wrap { display: grid; gap: var(--sp-5); width: 100%; margin: 0; min-width: 0; }
 /* Réseau, Son et Jarvis : toute la largeur de la vue, comme les autres onglets (pas de colonne centrée). */
 .settings-wrap.net-page, .settings-wrap.jarvis-page { max-width: none; }
 .theme-choice { display: flex; gap: 6px; }
@@ -390,7 +390,7 @@ h2.job-cmd { font-size: 1em; white-space: normal; overflow-wrap: anywhere; }
 }
 
 /* ---- Clavier et Souris à distance (clavier.js, souris.js, entree.js) ---- */
-.entree-page { max-width: 760px; }
+.entree-page { max-width: none; }
 .entree-cible { display: grid; gap: 6px; margin-bottom: 12px; }
 .entree-cible.empty-target .field { display: none; }
 .entree-vide:empty { display: none; }
@@ -443,7 +443,7 @@ h2.job-cmd { font-size: 1em; white-space: normal; overflow-wrap: anywhere; }
 }
 
 /* =========================================================================================
-   Habillage « Braise » des pages (tableau de bord, réglages, comptes, réseau, machines…).
+   Habillage « Azur » des pages (tableau de bord, réglages, comptes, réseau, machines…).
    Chargé après style.css : ces règles l'affinent sans renommer aucune classe utilisée par les .js.
    ========================================================================================= */
 
