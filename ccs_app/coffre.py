@@ -29,6 +29,7 @@ import shlex
 import socket
 import subprocess
 import sys
+import threading
 import time
 
 from . import root_keeper, root_vault
@@ -412,6 +413,33 @@ def request(op, timeout=5, path=None, **fields):
     return res
 
 
+def _lire_valeurs(head, recv_into):
+    """Valeurs annoncées par l'en-tête `get`, lues par `recv_into(view) → nb` (socket ou flux)."""
+    if not isinstance(head, dict) or not head.get("ok"):
+        return None, (head.get("error") if isinstance(head, dict) else None) or "refuse"
+    tailles = head.get("tailles") or []
+    out = {}
+    try:
+        for nom, n in zip(head.get("noms") or [], tailles):
+            if not isinstance(n, int) or not 0 <= n <= MAX_VALEUR:
+                raise ValueError("taille inattendue")
+            buf = bytearray(n)
+            view = memoryview(buf)
+            got = 0
+            while got < n:
+                k = recv_into(view[got:])
+                if not k:
+                    raise ConnectionError("réponse coupée")
+                got += k
+            view.release()
+            out[nom] = buf
+    except BaseException:
+        for b in out.values():
+            wipe(b)
+        raise
+    return out, None
+
+
 def fetch(noms, commande, source="cli", timeout=ASK_TIMEOUT_S + 30, path=None):
     """Valeurs de `noms` : ({nom: bytearray}, None), ou (None, code d'erreur). Les valeurs sont à
     effacer par l'appelant (`wipe`). OSError si le pont est injoignable."""
@@ -419,28 +447,85 @@ def fetch(noms, commande, source="cli", timeout=ASK_TIMEOUT_S + 30, path=None):
         s.settimeout(timeout)
         s.sendall(json.dumps({"op": "get", "noms": list(noms), "commande": commande,
                               "source": source}).encode("utf-8") + b"\n")
-        head = json.loads(_read_line(s))
-        if not isinstance(head, dict) or not head.get("ok"):
-            return None, (head.get("error") if isinstance(head, dict) else None) or "refuse"
-        tailles = head.get("tailles") or []
-        out = {}
+        return _lire_valeurs(json.loads(_read_line(s)), s.recv_into)
+
+
+# --------------------------------------------------------------------------
+# Coffre d'une autre machine (réseau maillé)
+# --------------------------------------------------------------------------
+
+# Lancé par SSH sur la machine qui tient le coffre : relie l'entrée et la sortie standard à son
+# socket (mêmes dossiers que `socket_paths`). Le secret ne passe que par le tuyau SSH chiffré.
+RELAIS = r'''
+import os, socket, sys, threading
+uid = os.getuid()
+dirs = [d for d in (os.environ.get("XDG_RUNTIME_DIR"), "/run/user/%d" % uid, "/tmp/ccs-%d" % uid) if d]
+s = None
+for d in dirs:
+    try:
+        s = socket.socket(socket.AF_UNIX)
+        s.connect(os.path.join(d, "ccs", "coffre.sock"))
+        break
+    except OSError:
+        s = None
+if s is None:
+    sys.stdout.buffer.write(b'{"ok": false, "error": "injoignable"}\n')
+    sys.exit(0)
+def entree():
+    while True:
+        data = os.read(0, 65536)
+        if not data:
+            break
+        s.sendall(data)
+threading.Thread(target=entree, daemon=True).start()
+while True:
+    data = s.recv(65536)
+    if not data:
+        break
+    sys.stdout.buffer.write(data)
+    sys.stdout.buffer.flush()
+'''
+
+
+def ssh_argv(machine_id):
+    """Commande SSH (réseau maillé, Ricochet en secours) qui relie au coffre de `machine_id`."""
+    from . import distant
+    ov = distant.load_overrides()
+    m = next((m for m in distant.list_machines(overrides=ov)
+              if machine_id in (m.id, getattr(m, "host", None))), None)
+    if m is None:
+        raise CoffreError("machine", f"machine inconnue : {machine_id}")
+    return ["ssh", *distant.ssh_options(m, ov), distant.target(m, ov),
+            "python3 -c " + shlex.quote(RELAIS)]
+
+
+def fetch_distant(machine_id, noms, commande, source="distant", timeout=ASK_TIMEOUT_S + 30,
+                  popen=subprocess.Popen, argv=None):
+    """Comme `fetch`, mais au coffre de `machine_id` par SSH : il demande lui-même son ouverture
+    aux appareils s'il est fermé. OSError si la machine est injoignable."""
+    argv = argv or ssh_argv(machine_id)
+    proc = popen(argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+    timer = threading.Timer(timeout, proc.kill)
+    timer.start()
+    try:
+        proc.stdin.write(json.dumps({"op": "get", "noms": list(noms), "commande": commande,
+                                     "source": source}).encode("utf-8") + b"\n")
+        proc.stdin.flush()
+        line = proc.stdout.readline(root_keeper.MAX_REQUEST)
+        if not line:
+            raise ConnectionError(f"{machine_id} injoignable")
+        return _lire_valeurs(json.loads(line), proc.stdout.readinto)
+    finally:
+        timer.cancel()
+        for f in (proc.stdin, proc.stdout):
+            try:
+                f.close()
+            except OSError:
+                pass
         try:
-            for nom, n in zip(head.get("noms") or [], tailles):
-                buf = bytearray(n)
-                view = memoryview(buf)
-                got = 0
-                while got < n:
-                    k = s.recv_into(view[got:])
-                    if not k:
-                        raise ConnectionError("réponse coupée")
-                    got += k
-                view.release()
-                out[nom] = buf
-        except BaseException:
-            for b in out.values():
-                wipe(b)
-            raise
-        return out, None
+            proc.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            proc.kill()
 
 
 def ping(path=None):
@@ -477,7 +562,8 @@ USAGE = """usage : ccs coffre [etat]                 coffre initialisé, ouvert,
        ccs coffre fermer                 ferme le coffre tout de suite
        ccs coffre ajouter NOM [--type T] [--identifiant U] [--note N]   valeur demandée (jamais en argument)
        ccs coffre supprimer NOM
-       ccs coffre lancer [--env VAR=NOM]… [--stdin NOM] -- <commande…>
+       ccs coffre lancer [--depuis MACHINE] [--env VAR=NOM]… [--stdin NOM] -- <commande…>
+                                         --depuis : coffre d'une autre machine (réseau maillé)
 types : """ + ", ".join(TYPES)
 
 NO_BRIDGE = "ccs coffre : le pont local de CCS ne répond pas (coffre injoignable)."
@@ -554,9 +640,15 @@ def _opts(args, spec):
     return opts, rest
 
 
-def run_lancer(args, ensure=ensure_bridge, fetch_fn=fetch, popen=subprocess.Popen):
+def _ici():
+    return root_keeper.machine_name()
+
+
+def run_lancer(args, ensure=ensure_bridge, fetch_fn=fetch, popen=subprocess.Popen,
+               fetch_distant_fn=None):
+    fetch_distant_fn = fetch_distant_fn or fetch_distant
     try:
-        opts, rest = _opts(args, {"env": [], "stdin": None})
+        opts, rest = _opts(args, {"env": [], "stdin": None, "depuis": None})
     except ValueError as e:
         print(f"ccs coffre lancer : {e}\n{USAGE}", file=sys.stderr)
         return 2
@@ -578,14 +670,25 @@ def run_lancer(args, ensure=ensure_bridge, fetch_fn=fetch, popen=subprocess.Pope
     if not noms:
         print("ccs coffre lancer : rien à prendre dans le coffre (--env ou --stdin)", file=sys.stderr)
         return 2
-    if not ensure():
-        print(NO_BRIDGE, file=sys.stderr)
-        return 2
-    try:
-        vals, code = fetch_fn(noms, shlex.join(cmd))
-    except (OSError, ValueError):
-        print(NO_BRIDGE, file=sys.stderr)
-        return 2
+    depuis = opts["depuis"]
+    if depuis:
+        try:
+            vals, code = fetch_distant_fn(depuis, noms, shlex.join(cmd), source=f"cli:{_ici()}")
+        except CoffreError as e:
+            print(f"ccs coffre lancer : {e}", file=sys.stderr)
+            return 2
+        except (OSError, ValueError):
+            print(f"ccs coffre lancer : coffre de {depuis} injoignable.", file=sys.stderr)
+            return 2
+    else:
+        if not ensure():
+            print(NO_BRIDGE, file=sys.stderr)
+            return 2
+        try:
+            vals, code = fetch_fn(noms, shlex.join(cmd))
+        except (OSError, ValueError):
+            print(NO_BRIDGE, file=sys.stderr)
+            return 2
     if vals is None:
         _err(code)
         return 1
@@ -616,7 +719,7 @@ def run_lancer(args, ensure=ensure_bridge, fetch_fn=fetch, popen=subprocess.Pope
 
 
 def command(argv, req=request, ensure=ensure_bridge, fetch_fn=fetch, popen=subprocess.Popen,
-            read_value=_read_value, journal_path_=None):
+            read_value=_read_value, journal_path_=None, fetch_distant_fn=None):
     """`ccs coffre …` (arguments après « coffre »)."""
     argv = list(argv)
     word = argv[0] if argv else "etat"
@@ -645,7 +748,8 @@ def command(argv, req=request, ensure=ensure_bridge, fetch_fn=fetch, popen=subpr
             print(f"{_when(e.get('at'))}  {e.get('action', '?'):9} {e.get('nom') or '-'}  {extra}".rstrip())
         return 0
     if word == "lancer":
-        return run_lancer(args, ensure=ensure, fetch_fn=fetch_fn, popen=popen)
+        return run_lancer(args, ensure=ensure, fetch_fn=fetch_fn, popen=popen,
+                          fetch_distant_fn=fetch_distant_fn)
     try:
         if word == "lister":
             res = req("list")

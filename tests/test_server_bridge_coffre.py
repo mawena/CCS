@@ -37,15 +37,18 @@ class CoffreBridgeTest(unittest.IsolatedAsyncioTestCase):
         return bridge_coffre.Gardien(n=N, path=Path(self.tmp) / "coffre.vault",
                                      journal=Path(self.tmp) / "coffre.journal", **kw)
 
-    async def make_bridge(self, name, show_content=True, with_root=False, **gkw):
+    async def make_bridge(self, name, show_content=True, with_root=False, distant=None,
+                          fetch_distant=None, **gkw):
         b = bridge.Bridge("alice", None, local=True, start_daemon=False, install_claude=False)
-        s = {"phone": dict(SETTINGS["phone"], show_content=show_content)}
+        s = {"phone": dict(SETTINGS["phone"], show_content=show_content),
+             "coffre": {"distant": distant or ""}}
         common = dict(run=lambda work: work(), urlopen=self.urlopen, listener_factory=FakeListener,
                       load_settings=lambda: s)
         root = None
         if with_root:
             root = bridge_root.RootApi(b, keeper=rk.Keeper(machine="vps", verify=verify), **common)
-        api = bridge_coffre.CoffreApi(b, gardien=self.gardien(**gkw), root=root, **common)
+        api = bridge_coffre.CoffreApi(b, gardien=self.gardien(**gkw), root=root,
+                                      fetch_distant=fetch_distant, **common)
         sock = Path(self.tmp) / f"{name}.sock"
         await b.start(sock)
         if root is not None:
@@ -256,6 +259,39 @@ class CoffreBridgeTest(unittest.IsolatedAsyncioTestCase):
         ask = (await self.wait_for(c, "root.ask"))[0]
         await asyncio.sleep(0.05)
         self.assertFalse(api.root.keeper.kept())
+        self.assertEqual(await c.call("root.answer", id=ask["id"], password=GOOD), {"ok": True})
+        (await task).wipe()
+
+    async def test_root_answered_from_remote_coffre(self):
+        calls = []
+
+        def fake(machine, noms, commande, source):
+            calls.append((machine, list(noms), commande, source))
+            if noms == ["root@vps"]:
+                return {"root@vps": bytearray(GOOD.encode())}, None
+            return None, "inconnu"
+
+        with mock.patch.object(rk, "machine_name", return_value="lp-work"):
+            _b, api, c = await self.make_bridge("a", with_root=True, distant="vps-mesh",
+                                                fetch_distant=fake)
+            with self.assertLogs("ccs", level=logging.DEBUG) as logs:
+                secret = await asyncio.to_thread(rk.fetch_password, "apt update", 10)
+                self.assertIsNotNone(secret)
+                secret.wipe()
+            self.assertTrue(api.root.keeper.kept())
+        self.assertEqual(calls[0], ("vps-mesh", ["root@lp-work"], "apt update", "root:lp-work"))
+        self.assertEqual(calls[1][1], ["root@vps"])
+        self.assertNotIn(GOOD, "\n".join(logs.output) + repr(c.got))
+
+    async def test_root_remote_coffre_ignored_when_same_machine(self):
+        called = []
+        _b, api, c = await self.make_bridge(
+            "a", with_root=True, distant="vps",
+            fetch_distant=lambda *a: called.append(a) or (None, "inconnu"))
+        task = asyncio.ensure_future(asyncio.to_thread(rk.fetch_password, "apt update", 10))
+        ask = (await self.wait_for(c, "root.ask"))[0]
+        await asyncio.sleep(0.05)
+        self.assertEqual(called, [])
         self.assertEqual(await c.call("root.answer", id=ask["id"], password=GOOD), {"ok": True})
         (await task).wipe()
 

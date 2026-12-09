@@ -429,7 +429,7 @@ METHODS = ("status", "creer", "ouvrir", "refuser", "fermer", "lister", "ajouter"
 
 class CoffreApi:
     def __init__(self, bridge, gardien=None, path=None, run=None, urlopen=None,
-                 listener_factory=None, load_settings=None, root=None):
+                 listener_factory=None, load_settings=None, root=None, fetch_distant=None):
         self.bridge = bridge
         self.gardien = gardien or Gardien(clock=bridge.clock)
         self.gardien.listeners.append(self._on_event)
@@ -444,6 +444,7 @@ class CoffreApi:
         self._listener_factory = listener_factory or phone_reply.Listener
         self._load_settings = load_settings or settings.load_settings
         self._root_done = set()
+        self._fetch_distant = fetch_distant or coffre.fetch_distant
         self.root = root if root is not None else getattr(bridge, "hubs", {}).get("root")
         if self.root is not None:
             self.root.keeper.listeners.append(self._on_root_event)
@@ -578,13 +579,65 @@ class CoffreApi:
         if event != "root.ask" or "error" in data or not self.owner:
             return None
         rid = data.get("id")
-        if not isinstance(rid, str) or rid in self._root_done or not self.gardien.ouvert():
+        if not isinstance(rid, str) or rid in self._root_done:
             return None
-        nom = next((n for n in self._root_noms() if n in self.gardien.coffre), None)
-        if nom is None:
+        nom = None
+        if self.gardien.ouvert():
+            nom = next((n for n in self._root_noms() if n in self.gardien.coffre), None)
+        if nom is not None:
+            self._root_done.add(rid)
+            return self._answer_root(rid, nom, data.get("command"))
+        machine = self._coffre_distant()
+        if machine is None:
             return None
         self._root_done.add(rid)
-        return self._answer_root(rid, nom, data.get("command"))
+        return self._answer_root_distant(rid, machine, data.get("command"))
+
+    def _coffre_distant(self):
+        """Machine dont le coffre répond pour root ici (réglage `coffre.distant`), ou None."""
+        try:
+            m = ((self._load_settings() or {}).get("coffre") or {}).get("distant")
+        except Exception:  # noqa: BLE001 — réglages illisibles : pas de coffre distant
+            return None
+        if not isinstance(m, str) or not m.strip():
+            return None
+        m = m.strip()
+        return None if m in (root_keeper.machine_name(), self.root.keeper.machine) else m
+
+    async def _answer_root_distant(self, rid, machine, command):
+        """Mot de passe root d'ici pris dans le coffre de `machine` (par SSH, réseau maillé)."""
+        await asyncio.sleep(0)
+        keeper = self.root.keeper
+        noms = list(dict.fromkeys([f"root@{root_keeper.machine_name()}", f"root@{keeper.machine}"]))
+        source = f"root:{root_keeper.machine_name()}"
+        cmd = command or "sudo"
+        vals = None
+        for nom in noms:
+            try:
+                vals, code = await asyncio.to_thread(self._fetch_distant, machine, [nom], cmd,
+                                                     source)
+            except (OSError, ValueError, coffre.CoffreError) as e:
+                log.info("coffre : coffre de %s injoignable (%s)", machine, type(e).__name__)
+                return
+            if vals is not None:
+                break
+            if code != "inconnu":
+                log.info("coffre : coffre de %s : %s", machine, code)
+                return
+        if not vals:
+            return
+        val = vals.get(nom)
+        try:
+            if val is None:
+                return
+            res = await keeper.answer(rid, val)
+            if not res.get("ok"):
+                log.info("coffre : mot de passe root du coffre de %s refusé par sudo", machine)
+        except root_keeper.KeeperError as e:
+            log.info("coffre : réponse root impossible (%s)", e.code)
+        finally:
+            for b in vals.values():
+                coffre.wipe(b)
 
     async def _answer_root(self, rid, nom, command):
         await asyncio.sleep(0)            # laisse `ask` finir d'ouvrir sa demande

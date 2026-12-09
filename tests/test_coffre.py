@@ -6,6 +6,9 @@ import io
 import json
 import os
 import shutil
+import socket
+import sys
+import threading
 import stat
 import tempfile
 import unittest
@@ -224,6 +227,26 @@ class CommandTest(unittest.TestCase):
         self.assertEqual(code, 127)
         self.assertEqual(bytes(vals["api"]), bytes(3))   # effacée
 
+    def test_lancer_depuis(self):
+        got = {}
+
+        def fetch_d(machine, noms, commande, source):
+            got.update(machine=machine, noms=noms, source=source)
+            return {"api": bytearray(b"tok")}, None
+        code, _, _ = self.run_cmd(["lancer", "--depuis", "vps", "--env", "T=api", "--", "env"],
+                                  ensure=lambda: self.fail("pont local"), fetch_distant_fn=fetch_d)
+        self.assertEqual(code, 3)
+        self.assertEqual((got["machine"], got["noms"]), ("vps", ["api"]))
+        self.assertTrue(got["source"].startswith("cli:"))
+        self.assertEqual(self.procs[0].env[b"T"], b"tok")
+
+        def down(*a, **k):
+            raise OSError("ssh")
+        code, _, err = self.run_cmd(["lancer", "--depuis", "vps", "--env", "T=api", "--", "env"],
+                                    fetch_distant_fn=down)
+        self.assertEqual(code, 2)
+        self.assertIn("vps injoignable", err)
+
     def test_journal_cli(self):
         tmp = Path(tempfile.mkdtemp(prefix="ccs-coffre-j-"))
         self.addCleanup(shutil.rmtree, tmp, True)
@@ -237,3 +260,50 @@ class CommandTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class RelaisTest(unittest.TestCase):
+    """`fetch_distant` par le vrai relais (lancé en local à la place de SSH) vers un faux coffre."""
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp(prefix="ccs-relais-")
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+        os.makedirs(os.path.join(self.tmp, "ccs"))
+        self.srv = socket.socket(socket.AF_UNIX)
+        self.srv.bind(os.path.join(self.tmp, "ccs", "coffre.sock"))
+        self.srv.listen(1)
+        self.addCleanup(self.srv.close)
+        self.req = None
+
+        def serve():
+            c, _ = self.srv.accept()
+            with c:
+                buf = b""
+                while b"\n" not in buf:
+                    buf += c.recv(4096)
+                self.req = json.loads(buf.split(b"\n")[0])
+                c.sendall(json.dumps({"ok": True, "noms": ["a", "b"], "tailles": [3, 0]}).encode()
+                          + b"\nxyz")
+        threading.Thread(target=serve, daemon=True).start()
+
+    def popen(self, argv, **kw):
+        import subprocess
+        env = dict(os.environ, XDG_RUNTIME_DIR=self.tmp)
+        return subprocess.Popen(argv, env=env, **kw)
+
+    def test_fetch_distant(self):
+        vals, code = coffre.fetch_distant("vps", ["a", "b"], "apt update", source="root:lp",
+                                          popen=self.popen, timeout=10,
+                                          argv=[sys.executable, "-c", coffre.RELAIS])
+        self.assertIsNone(code)
+        self.assertEqual({k: bytes(v) for k, v in vals.items()}, {"a": b"xyz", "b": b""})
+        self.assertEqual(self.req, {"op": "get", "noms": ["a", "b"], "commande": "apt update",
+                                    "source": "root:lp"})
+
+    def test_relais_sans_coffre(self):
+        os.unlink(os.path.join(self.tmp, "ccs", "coffre.sock"))
+        relais = coffre.RELAIS.replace('"/run/user/%d" % uid, "/tmp/ccs-%d" % uid', "")
+        self.assertNotEqual(relais, coffre.RELAIS)        # pas le vrai coffre de la machine
+        vals, code = coffre.fetch_distant("vps", ["a"], "x", popen=self.popen, timeout=10,
+                                          argv=[sys.executable, "-c", relais])
+        self.assertEqual((vals, code), (None, "injoignable"))
