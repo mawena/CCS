@@ -14,6 +14,8 @@ final class ModeleAppli {
     let veille: Veille
     /// Mot de passe root demandé par la machine pilotée (`root.*`) : feuille, bandeau, avis.
     let root: GardienRoot
+    /// Coffre-fort de secrets (`coffre.*`) : état, entrées, demande d'ouverture au premier plan.
+    let coffre: GardienCoffre
     /// Oreille « bouton » de Jarvis (Plus → Jarvis, raccourci « Parler à Jarvis »).
     let jarvis: OreilleJarvis
     /// Appareil ouvert dans l'onglet Fichiers et sa connexion à part (autre que la machine pilotée).
@@ -24,6 +26,8 @@ final class ModeleAppli {
     var ouvrirSon = false
     /// L'onglet Sessions est à ouvrir (toucher du widget, `ccs://sessions`).
     var ouvrirSessions = false
+    /// L'écran Coffre est à ouvrir (`ccs://coffre`).
+    var ouvrirCoffre = false
     /// Sous-onglet ouvert dans l'onglet Réseau (Réseau, Son, Clavier, Souris).
     var sousOngletReseau: SousOngletReseau = .reseau
     /// Partage reçu (« Ouvrir dans CCS », `ccs://partager`) : la feuille de partage s'ouvre.
@@ -57,6 +61,7 @@ final class ModeleAppli {
         terminaux = Terminaux(client: c, dire: { m in av.dire(m) })
         veille = Veille(client: c)
         root = GardienRoot(client: c, dire: { m in av.dire(m) })
+        coffre = GardienCoffre(client: c, dire: { m in av.dire(m) })
         jarvis = OreilleJarvis()
         fichiers = ConnexionFichiers(principal: c)
         son = SonPartage(client: c, dire: { m in av.dire(m) })
@@ -193,6 +198,7 @@ final class ModeleAppli {
         terminaux.oublier()
         veille.oublierChats()
         root.vider()
+        coffre.vider()
         fichiers.fermer()
         client.changerMachine(id, nom: nom)
     }
@@ -206,6 +212,7 @@ final class ModeleAppli {
         terminaux.oublier()
         veille.arreter()
         root.vider()
+        coffre.vider()
         jarvis.fermer()
         fichiers.oublier()
         son.arreter()

@@ -72,3 +72,19 @@ champs). Fermé : champ mot de passe maître + « Ouvrir ». Ouvert : temps rest
 des entrées (nom, type, identifiant, dernier usage ; boutons « Voir » 10 s / « Copier » / « Supprimer »
 avec confirmation), formulaire « Ajouter », onglet « Journal ». Fenêtre sur `coffre.ask` (comme celle
 de `ccs root`) : « <commande> demande : <noms> », mot de passe maître, « Ouvrir » / « Refuser ».
+
+## Suite (phase 88, 2.6.0)
+
+- **Coffre distant.** `coffre.fetch_distant` lance par SSH (options de `distant`, réseau maillé,
+  Ricochet en secours) un petit relais Python sur la machine qui tient le coffre ; il relie
+  stdin/stdout à son socket `coffre.sock`. Même protocole qu'en local (en-tête JSON, puis octets
+  bruts) ; délai tué par minuterie ; valeurs effacées en cas d'erreur. Le coffre distant journalise
+  et signale l'usage comme un usage local (source `cli:<machine>` ou `root:<machine>`).
+- **`ccs root` depuis un autre coffre.** Si le coffre local n'a pas `root@<machine>` et que le
+  réglage `coffre.distant` désigne une autre machine, le pont essaie `root@<machine_name>` puis
+  `root@<keeper.machine>` dans ce coffre.
+- **`ccs coffre remplir NOM --cdp PORT`.** Onglet de page du Chrome local (filtre `--onglet`),
+  focus du champ par `querySelector` (sélecteur passé en JSON), puis `Input.insertText` : la valeur
+  ne passe jamais dans du code exécuté par la page ni dans la sortie. Identifiant pris dans
+  `list`, mot de passe par `get` ; valeurs effacées ensuite.
+- **Écrans natifs.** Android et iPhone : écran « Coffre » natif sur les mêmes routes que la page web.

@@ -141,6 +141,7 @@ fun EcranPrincipal(modele: ModeleAppli) {
     }
     CompositionLocalProvider(LocalAvis provides avis) {
     FenetreRoot(modele)
+    FenetreCoffre(modele)
     partage?.let { p ->
         FeuillePartage(modele, p, fermer = { modele.partage.value = null }) { dest ->
             modele.partage.value = null
@@ -253,9 +254,11 @@ fun EcranPrincipal(modele: ModeleAppli) {
                         ouvrirReglages = { nav.navigate(Routes.REGLAGES) },
                         ouvrirTerminaux = { nav.navigate(Routes.TERMINAUX) },
                         ouvrirJarvis = { nav.navigate(Routes.JARVIS) },
+                        ouvrirCoffre = { nav.navigate(Routes.COFFRE) },
                     )
                 }
                 composable(Routes.JARVIS) { com.mawena.ccs.ui.jarvis.EcranJarvis(modele, retour = { nav.popBackStack() }) }
+                composable(Routes.COFFRE) { EcranCoffre(modele, retour = { nav.popBackStack() }) }
                 composable(Routes.REGLAGES) { com.mawena.ccs.ui.reglages.EcranReglages(modele, retour = { nav.popBackStack() }) }
                 composable(Routes.TERMINAUX) {
                     com.mawena.ccs.ui.terminal.EcranTerminaux(modele, retour = { nav.popBackStack() }, ouvrir = { nav.navigate(Routes.terminal(it)) })

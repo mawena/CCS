@@ -130,6 +130,9 @@ DEFAULTS = {
     # Ricochet où tourne le cerveau, son port, et l'empreinte de son certificat (base64url,
     # 43 caractères ; vide tant qu'aucun appareil n'a été appairé).
     "jarvis": {"machine": "lp-home", "port": 7341, "fingerprint": ""},
+    # Coffre d'une autre machine (id `ccs remote machines`) qui répond aux demandes root d'ici
+    # quand le coffre local n'a pas le mot de passe (vide : aucun).
+    "coffre": {"distant": ""},
 }
 
 
@@ -249,6 +252,8 @@ def _valid(path, v, default):
         return isinstance(v, str) and (v == "" or phone.valid_topic(v))
     if path == "jarvis.machine":
         return isinstance(v, str) and bool(_MACHINE.match(v))
+    if path == "coffre.distant":
+        return isinstance(v, str) and (v == "" or bool(_MACHINE.match(v)))
     if path == "jarvis.fingerprint":
         return isinstance(v, str) and bool(_FINGERPRINT.match(v))
     if path in CHOICES:
