@@ -785,9 +785,22 @@ dialog.sheet {
 }
 dialog.sheet[open] { animation: sheet-in var(--dur) var(--ease); }
 @keyframes sheet-in { from { opacity: 0; transform: translateY(4px) scale(0.99); } }
-dialog.sheet::backdrop { background: rgb(12 10 9 / 0.45); -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px); }
+dialog.sheet::backdrop { background: rgb(9 9 11 / 0.32); }
 dialog.sheet h2 { margin: 0 0 6px; font-size: var(--fs-lg); font-weight: 600; }
 .sheet-actions { display: flex; justify-content: flex-end; gap: var(--sp-2); margin-top: var(--sp-5); flex-wrap: wrap; }
+/* feuilles de décision (confirmSheet, choiceSheet) : icône à gauche, titre et texte alignés */
+dialog.sheet.decision { width: min(420px, calc(100vw - 24px)); }
+.decision-head { display: flex; gap: var(--sp-3); align-items: flex-start; }
+.decision-icon {
+  flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: var(--radius);
+  background: var(--surface-2); color: var(--fg-muted);
+}
+dialog.sheet.decision.danger .decision-icon { background: color-mix(in srgb, var(--error) 12%, transparent); color: var(--error); }
+.decision-text { min-width: 0; flex: 1; padding-top: 6px; }
+.decision-text h2 { margin: 0; font-size: var(--fs-md); font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; }
+.decision-text p { margin: 6px 0 0; color: var(--fg-muted); line-height: 1.5; }
+dialog.sheet.decision .sheet-actions { margin-top: var(--sp-5); }
+dialog.sheet.decision .sheet-actions > button { min-width: 96px; }
 @media (max-width: 719px) {
   dialog.sheet { margin: auto auto 0; width: 100%; max-width: 100%; border-radius: 28px 28px 0 0; border-bottom: 0;
     padding-bottom: max(var(--sp-5), env(safe-area-inset-bottom)); }

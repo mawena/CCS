@@ -298,7 +298,7 @@ pre.diff { margin: 0; padding: var(--sp-1) 0; font-family: var(--mono); font-siz
 .composer { position: relative; }
 .chat .composer { display: grid; gap: var(--sp-2); border-top: 0; background: var(--bg);
   padding: var(--sp-2) max(var(--sp-4), calc((100% - var(--chat-column)) / 2)) var(--sp-4); }
-.composer-box { display: grid; min-width: 0; border: 1px solid var(--line); border-radius: var(--radius-lg);
+.composer-box { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; border: 1px solid var(--line); border-radius: var(--radius-lg);
   background: var(--surface); box-shadow: var(--shadow-lg);
   transition: border-color var(--dur) var(--ease), box-shadow var(--dur) var(--ease), transform var(--dur) var(--ease); }
 .composer-box:focus-within { border-color: var(--line-strong); box-shadow: var(--shadow-lg); }
@@ -311,7 +311,8 @@ pre.diff { margin: 0; padding: var(--sp-1) 0; font-family: var(--mono); font-siz
 .composer-tools { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); padding: var(--sp-1) var(--sp-2) var(--sp-2); }
 .tools-left, .tools-right { display: flex; align-items: center; gap: 2px; min-width: 0; }
 .tools-left { flex: 1 1 auto; overflow: hidden; }
-.tools-right { flex: none; gap: var(--sp-1); }
+.tools-right { flex: 0 1 auto; gap: var(--sp-1); }
+.tools-right > :not(.context) { flex: none; }   /* l'aide et l'envoi ne rétrécissent jamais */
 /* Boutons d'outil homogènes : même carré, icône de 16 px centrée. */
 .chat .composer-tools .tool-btn svg { display: block; width: 16px; height: 16px; }
 .tools-sep { flex: none; width: 1px; height: 20px; margin: 0 var(--sp-1); background: var(--line); }
@@ -347,7 +348,8 @@ pre.diff { margin: 0; padding: var(--sp-1) 0; font-family: var(--mono); font-siz
 .composer-foot .opt[aria-expanded="true"]::after { margin-top: 3px; transform: rotate(-135deg); }
 .composer-foot .fallback-badge { flex: none; padding: 2px var(--sp-2); border-radius: var(--radius-pill); font-weight: 600; white-space: nowrap;
   border: 1px solid color-mix(in srgb, var(--warning) 45%, transparent); background: color-mix(in srgb, var(--warning) 14%, transparent); color: var(--fg); }
-.composer-foot .context { margin-left: auto; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.composer-foot .context { margin-left: auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-variant-numeric: tabular-nums; }
 .composer-foot .context.ctx-ok { color: var(--success); }
 .composer-foot .context.ctx-warn { color: var(--warning); }
 .composer-foot .context.ctx-crit { color: var(--error); font-weight: 600; }
@@ -501,6 +503,9 @@ dl.shortcuts kbd { font: inherit; font-family: var(--mono); font-size: 0.82em; p
   /* Étroit : les lignes longues (code, diff) se coupent au lieu de rogner la carte. */
   .chat .tool pre, .chat pre.diff, .chat .code-wrap > pre { white-space: pre-wrap; overflow-wrap: anywhere; }
   .chat .dl { min-width: 0; }
+}
+@container chat (max-width: 620px) {
+  .composer-foot .ctx-label, .composer-foot .ctx-tokens { display: none; }
 }
 @container chat (max-width: 460px) {
   .chat-head .chat-state { max-width: 40cqi; overflow: hidden; text-overflow: ellipsis; }
