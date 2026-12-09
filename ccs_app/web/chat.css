@@ -321,14 +321,16 @@ pre.diff { margin: 0; padding: var(--sp-1) 0; font-family: var(--mono); font-siz
 .chat .tool-btn[aria-pressed="true"], .chat .tool-btn.mic.on { color: var(--error); background: color-mix(in srgb, var(--error) 12%, transparent); }
 .chat .tool-btn.mic.on { animation: mic-pulse 1.2s ease-in-out infinite; }
 @keyframes mic-pulse { 50% { opacity: .5; } }
-/* Envoyer : rond plein en aplat d'accent ; devient Arrêter pendant une réponse. Le libellé reste
-   pour les lecteurs d'écran. */
+/* Envoyer : petit carré plein aux coins doux (façon Claude), flèche vers le haut ; devient Arrêter
+   pendant une réponse. Le libellé reste pour les lecteurs d'écran. */
 .chat .composer .send, .chat .composer .stop { display: inline-flex; align-items: center; justify-content: center; flex: none;
-  width: 36px; height: 36px; min-width: 36px; min-height: 36px; padding: 0; border: 0; border-radius: 50%;
+  width: 32px; height: 32px; min-width: 32px; min-height: 32px; padding: 0; border: 0; border-radius: var(--radius-sm);
   transition: background var(--dur) var(--ease), opacity var(--dur) var(--ease), transform var(--dur) var(--ease); }
 .chat .composer .send { background: var(--accent); color: var(--accent-fg); box-shadow: none; filter: none; }
 .chat .composer .send:hover { background: color-mix(in srgb, var(--accent) 88%, var(--fg)); }
-.chat .composer .send:active, .chat .composer .stop:active { transform: scale(0.92); }
+.chat .composer .send:active, .chat .composer .stop:active { transform: scale(0.94); }
+.chat .composer .send:disabled { opacity: 0.4; }
+.chat .composer .send svg { stroke-width: 2.25; }
 .chat .composer .stop { background: var(--fg); color: var(--bg); box-shadow: none; }
 .chat .composer .stop:hover { opacity: 0.88; }
 .chat .composer .send[hidden], .chat .composer .stop[hidden] { display: none; }
@@ -353,7 +355,7 @@ pre.diff { margin: 0; padding: var(--sp-1) 0; font-family: var(--mono); font-siz
 .composer-foot .context.ctx-ok { color: var(--success); }
 .composer-foot .context.ctx-warn { color: var(--warning); }
 .composer-foot .context.ctx-crit { color: var(--error); font-weight: 600; }
-.chat .composer-foot .keys-help { flex: none; width: 36px; height: 36px; min-width: 36px; min-height: 36px; padding: 0; border: 0; border-radius: 50%;
+.chat .composer-foot .keys-help { flex: none; width: 36px; height: 36px; min-width: 36px; min-height: 36px; padding: 0; border: 0; border-radius: var(--radius-sm);
   background: transparent; color: var(--subtle); font-size: var(--fs-xs); font-weight: 600; }
 .chat .composer-foot .keys-help:hover, .chat .composer-foot .keys-help:focus-visible { background: var(--surface-2); color: var(--fg); }
 .chat-bar { display: flex; flex-wrap: wrap; gap: var(--sp-2); padding: var(--sp-2); border: 1px solid var(--line);
@@ -476,7 +478,7 @@ dl.shortcuts kbd { font: inherit; font-family: var(--mono); font-size: 0.82em; p
 .rich-price { color: var(--fg); font-weight: 700; }
 
 /* Bouton « aller en bas » : rond flottant en verre. */
-.chat .to-bottom { width: 40px; height: 40px; min-width: 40px; min-height: 40px; padding: 0; border-radius: 50%;
+.chat .to-bottom { width: 40px; height: 40px; min-width: 40px; min-height: 40px; padding: 0; border-radius: var(--radius-sm);
   border: 1px solid var(--line); background: var(--glass); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur);
   color: var(--fg-muted); box-shadow: var(--shadow-lg); transition: transform var(--dur) var(--ease-spring), color var(--dur) var(--ease); }
 .chat .to-bottom:hover { color: var(--fg); }
@@ -545,7 +547,7 @@ dl.shortcuts kbd { font: inherit; font-family: var(--mono); font-size: 0.82em; p
   .chat .chat-bar select, .chat .findbar input, .agent-detail summary, .tag-chip, .tag-group > summary { min-height: 44px; }
   .chat .composer-foot .keys-help { min-width: 44px; border-radius: var(--radius-pill); }
   .chat .copy-code { padding: 0 var(--sp-4); }
-  .chat .composer .send, .chat .composer .stop { padding: 6px; }   /* disque de 32 px dans 44 px */
+  .chat .composer .send, .chat .composer .stop { padding: 0; border-radius: 10px; }   /* carré doux de 44 px */
 }
 
 /* Mouvement réduit : pas d'apparition ni de pulsation. */
@@ -569,3 +571,4 @@ dl.shortcuts kbd { font: inherit; font-family: var(--mono); font-size: 0.82em; p
 /* Taille unique des boutons d'icône (2.2.3) : 36 px partout sur ordinateur, icône de 18 px ;
    44 px au toucher (règle « hover: none » plus haut). */
 .chat .icon-btn svg, .chat .act svg, .chat .tool-btn svg, .chat .back-chat svg, .chat .composer .send svg, .chat .composer .stop svg { width: 18px; height: 18px; }
+.chat .composer .stop svg { width: 12px; height: 12px; fill: currentColor; }

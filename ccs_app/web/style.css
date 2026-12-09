@@ -38,7 +38,7 @@
   --blur: saturate(1.2) blur(16px);
 
   /* forme, espace, texte */
-  --radius-sm: 8px; --radius: 12px; --radius-lg: 16px; --radius-pill: 999px;
+  --radius-sm: 8px; --radius: 12px; --radius-lg: 16px; --radius-pill: 8px;
   --sp-1: 4px; --sp-2: 8px; --sp-3: 12px; --sp-4: 16px; --sp-5: 24px; --sp-6: 32px; --sp-7: 48px;
   --font: "Inter", "InterVariable", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --font-display: "Inter Display", "InterVariable", "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
@@ -144,7 +144,7 @@ button.flat:hover, .button.flat:hover { background: var(--soft); color: var(--fg
 button.flat.danger { background: transparent; border-color: transparent; color: var(--error); }
 button.flat.danger:hover { background: color-mix(in srgb, var(--error) 10%, transparent); }
 button.small { min-height: 36px; padding: 0 var(--sp-3); font-size: var(--fs-sm); }
-button.icon, button.icon-only { padding: 0; width: 44px; border-radius: 50%; }
+button.icon, button.icon-only { padding: 0; width: 44px; border-radius: var(--radius-sm); }
 button.small.icon, button.small.icon-only { width: 36px; }
 label { display: grid; gap: var(--sp-1); font-weight: 500; font-size: var(--fs-sm); color: var(--fg); }
 label.check { display: flex; align-items: center; gap: var(--sp-3); font-weight: 400; min-height: 44px; font-size: var(--fs-md); }
@@ -279,7 +279,7 @@ body.side-collapsed .side-foot .quota-badge .qb-jobs { font-size: 10px; }
   .side-head { flex: 1; min-width: 0; }
   .brand-name { font-size: 20px; }
   .side-toggle { display: none; }
-  .palette-btn { order: 2; width: 40px; min-width: 40px; padding: 0; justify-content: center; border-radius: 50%; box-shadow: none; }
+  .palette-btn { order: 2; width: 40px; min-width: 40px; padding: 0; justify-content: center; border-radius: var(--radius-sm); box-shadow: none; }
   .palette-btn-label, .palette-btn kbd { display: none; }
   .side-foot { order: 3; display: contents; }
   .side-foot > :not(.machine-btn) { display: none; }
@@ -802,7 +802,7 @@ dialog.sheet.decision.danger .decision-icon { background: color-mix(in srgb, var
 dialog.sheet.decision .sheet-actions { margin-top: var(--sp-5); }
 dialog.sheet.decision .sheet-actions > button { min-width: 96px; }
 @media (max-width: 719px) {
-  dialog.sheet { margin: auto auto 0; width: 100%; max-width: 100%; border-radius: 28px 28px 0 0; border-bottom: 0;
+  dialog.sheet { margin: auto auto 0; width: 100%; max-width: 100%; border-radius: var(--radius-lg) var(--radius-lg) 0 0; border-bottom: 0;
     padding-bottom: max(var(--sp-5), env(safe-area-inset-bottom)); }
   .sheet-actions > button { flex: 1; }
 }
@@ -924,7 +924,7 @@ body.resizing { user-select: none; cursor: col-resize; }
 /* Pièce jointe avant l'envoi : bouton × rond dans le coin, zone de toucher de 44 px. */
 .attach { position: relative; display: inline-flex; align-items: center; }
 .attach .thumb { cursor: default; }
-.thumbs .attach-x { position: absolute; top: -8px; right: -8px; width: 24px; height: 24px; min-width: 0; min-height: 0; max-width: 24px; padding: 0; flex: none; border-radius: 50%;
+.thumbs .attach-x { position: absolute; top: -8px; right: -8px; width: 24px; height: 24px; min-width: 0; min-height: 0; max-width: 24px; padding: 0; flex: none; border-radius: 6px;
   display: grid; place-items: center; font-size: 16px; line-height: 1; font-weight: 600; cursor: pointer;
   background: var(--fg); color: var(--card); border: 2px solid var(--card); box-shadow: 0 1px 3px rgb(0 0 0 / .25); }
 .thumbs .attach-x::before { content: ""; position: absolute; inset: -10px; }
