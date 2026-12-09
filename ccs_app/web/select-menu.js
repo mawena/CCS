@@ -116,6 +116,8 @@ function box() {
   b.setAttribute("role", "listbox");
   b.tabIndex = -1;
   b.hidden = true;
+  // Couche supérieure : sinon une fenêtre modale (<dialog>) la recouvre et la rend inerte.
+  if (typeof b.showPopover === "function") b.popover = "manual";
   b.addEventListener("keydown", onMenuKey);
   b.addEventListener("mousedown", (e) => e.preventDefault());   // le focus reste sur la liste
   b.addEventListener("click", (e) => {
@@ -298,7 +300,11 @@ function open(select) {
   menu.trigger = trigger;
   menu.active = select.selectedIndex;
   menu.typed = "";
+  // Dans la fenêtre modale qui contient la liste, pour ne pas être inerte.
+  const host = trigger.closest("dialog[open]") || document.body;
+  if (b.parentNode !== host) host.append(b);
   b.hidden = false;
+  if (b.popover) { try { b.showPopover(); } catch { /* déjà ouverte */ } }
   renderItems();
   place();
   setActive(menu.active, true);
@@ -313,6 +319,7 @@ function open(select) {
 function close(refocus) {
   if (!menu.select) return;
   const trigger = menu.trigger;
+  if (menu.box.popover) { try { menu.box.hidePopover(); } catch { /* déjà fermée */ } }
   menu.box.hidden = true;
   menu.box.removeAttribute("aria-activedescendant");
   trigger.setAttribute("aria-expanded", "false");
