@@ -1,3 +1,9 @@
+ccs (2.2.4) noble; urgency=medium
+
+  * Web : texte d'attente de la zone de saisie plus coupé avant la saisie.
+
+ -- Charles GAMLIGO <gamligocharles3@gmail.com>  Thu, 17 Dec 2026 18:00:00 +0100
+
 ccs (2.2.3) noble; urgency=medium
 
   * Web : listes déroulantes Graphite à la place de la liste native ; boutons d'icône de même taille ;

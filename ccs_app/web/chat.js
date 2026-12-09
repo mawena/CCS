@@ -502,7 +502,9 @@ export class ChatView {
 
   grow() {
     this.input.style.height = "auto";
-    this.input.style.height = `${Math.min(this.input.scrollHeight, 220)}px`;
+    // Boîte encore cachée (scrollHeight à 0) : garder la hauteur naturelle, sinon le texte d'attente est coupé.
+    const h = this.input.scrollHeight;
+    if (h) this.input.style.height = `${Math.min(h, 220)}px`;
     this.syncSend();
   }
 
