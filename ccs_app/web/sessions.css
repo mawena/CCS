@@ -1,4 +1,4 @@
-/* Sessions, design « Braise » : panneau latéral flottant, rangées aérées, pilules.
+/* Sessions, design « Azur » : panneau latéral flottant, rangées aérées, pilules.
    Liste, écran Projet, fichiers, feuille de route, terminal. Jetons de style.css seulement. */
 
 /* ---- coque : hauteur fixe et panneau latéral flottant ---- */
@@ -60,18 +60,35 @@
 .dot.term { background: var(--fg); opacity: 0.55; }
 @keyframes pulse { 50% { opacity: 0.4; transform: scale(0.85); } }
 @media (prefers-reduced-motion: reduce) { .dot.busy { animation: none; } }
-.project-item { position: relative; padding: 0 var(--sp-1) 0 0; gap: 0; min-height: 52px; border-radius: var(--radius); transition: background var(--dur) var(--ease); }
-.project-item:hover { background: var(--soft); }
-.project-item .icon-btn { flex: none; min-width: 36px; width: 36px; min-height: 36px; padding: 0; border: 0; border-radius: var(--radius-pill);
-  background: transparent; color: var(--subtle); }
-.project-item .icon-btn:hover { color: var(--fg); background: var(--surface-2); }
-@media (hover: none) { .project-item .icon-btn { min-width: 44px; width: 44px; min-height: 44px; } }
-.project-open-btn { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; justify-items: start; background: transparent; font-weight: 400; text-align: left;
-  min-width: 0; padding: var(--sp-2) var(--sp-3) var(--sp-2) var(--sp-4); min-height: 52px; border: 0; font-size: var(--fs-sm); }
+.project-item { position: relative; padding: 0 var(--sp-1) 0 0; gap: 0; min-height: 56px; border-radius: var(--radius); align-items: center;
+  transition: background var(--dur) var(--ease), box-shadow var(--dur) var(--ease); }
+.project-item:hover, .project-item:focus-within { background: var(--soft); }
+.project-item.active { background: var(--accent-soft); }
+.project-item.active .project-name strong { color: var(--fg); }
+.project-item.active .project-avatar { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--accent); }
+/* actions : cachées jusqu'au survol ou au focus de la ligne (ordinateur), toujours là au doigt */
+.project-item .icon-btn { flex: none; min-width: 32px; width: 32px; min-height: 32px; padding: 0; border: 0; border-radius: var(--radius-pill);
+  background: transparent; color: var(--subtle); opacity: 0; transition: opacity var(--dur) var(--ease), background var(--dur) var(--ease), color var(--dur) var(--ease); }
+.project-item:hover .icon-btn, .project-item:focus-within .icon-btn, .project-item.active .icon-btn { opacity: 1; }
+.project-item .icon-btn:hover, .project-item .icon-btn:focus-visible { color: var(--fg); background: var(--surface-2); }
+@media (hover: none) { .project-item .icon-btn { opacity: 1; min-width: 44px; width: 44px; min-height: 44px; } }
+.project-open-btn { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: start; background: transparent; font-weight: 400; text-align: left;
+  min-width: 0; padding: var(--sp-2) var(--sp-2) var(--sp-2) var(--sp-3); min-height: 56px; border: 0; font-size: var(--fs-sm); }
 .project-open-btn:hover { background: transparent; }
-.project-open-btn strong, .project-open-btn .subtle { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.project-open-btn strong { font-weight: 600; font-size: var(--fs-md); }
-.project-open-btn .subtle { font-size: var(--fs-xs); }
+.project-row { justify-self: stretch; display: flex; align-items: center; gap: var(--sp-3); min-width: 0; }
+.project-text { display: grid; grid-template-columns: minmax(0, 1fr); gap: 3px; min-width: 0; flex: 1; justify-items: start; }
+.project-open-btn strong { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; font-size: var(--fs-md); line-height: 1.35; }
+/* pastille d'initiales : seule couleur en dur (teinte tirée du nom, ou couleur de marque) */
+.project-avatar { flex: none; display: inline-grid; place-items: center; width: 34px; height: 34px; border-radius: var(--radius-sm);
+  color: #fff; font-size: var(--fs-xs); font-weight: 700; letter-spacing: 0.02em; line-height: 1; text-shadow: 0 1px 1px rgb(0 0 0 / 0.25);
+  transition: box-shadow var(--dur) var(--ease); }
+.project-avatar.home { background: var(--surface-2); color: var(--accent); text-shadow: none; }
+.project-meta { display: flex; align-items: center; gap: var(--sp-2); max-width: 100%; min-width: 0; font-size: var(--fs-xs); color: var(--fg-muted); white-space: nowrap; }
+.project-count { display: inline-flex; align-items: center; gap: 4px; padding: 1px var(--sp-2); border-radius: var(--radius-pill);
+  background: var(--surface-2); color: var(--fg-muted); font-variant-numeric: tabular-nums; }
+.project-count svg { opacity: 0.75; }
+.project-live { display: inline-flex; align-items: center; gap: 5px; color: var(--accent); font-weight: 500; overflow: hidden; text-overflow: ellipsis; }
+.project-live-dot { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
 /* projets épinglés, couleur et étiquette (project-marks.js) */
 .project-name { display: flex; align-items: center; gap: 6px; max-width: 100%; min-width: 0; }
 .project-name strong { min-width: 0; }
@@ -86,16 +103,16 @@
 .dot-gris { background: var(--subtle); }
 .project-label { flex: none; max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-xs); font-weight: 500;
   padding: 1px var(--sp-2); border-radius: var(--radius-pill); background: var(--surface-2); color: var(--fg-muted); }
-.project-item.pinned::before { content: ""; position: absolute; left: 0; top: 12px; bottom: 12px; width: 3px; border-radius: var(--radius-pill); background: var(--accent); }
+.project-item.pinned::before { content: ""; position: absolute; left: 0; top: 14px; bottom: 14px; width: 3px; border-radius: var(--radius-pill); background: var(--accent); }
 .item.conv { position: relative; flex-direction: row; padding: 0; gap: 0; align-items: stretch; border-radius: var(--radius); transition: background var(--dur) var(--ease); }
-.item.conv:hover { background: var(--soft); }
+.item.conv:hover, .item.conv:focus-within { background: var(--soft); }
 .item.conv.active { background: var(--accent-soft); }
 .conv-main { flex: 1; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 3px; justify-items: start; background: transparent; font-weight: 400;
   text-align: left; padding: var(--sp-2) var(--sp-1) var(--sp-2) var(--sp-4); min-height: 52px; border: 0; font-size: var(--fs-sm); }
 .conv-main:hover { background: transparent; }
 .conv-title { display: flex; gap: 6px; align-items: center; max-width: 100%; }
 .conv-title strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
-.conv-meta { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-xs); color: var(--subtle); }
+.conv-meta { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-xs); color: var(--subtle); line-height: 1.35; }
 .conv-more { min-width: 36px; min-height: 36px; align-self: center; padding: 0; margin-right: var(--sp-1); border: 0; border-radius: var(--radius-pill);
   background: transparent; color: var(--subtle); opacity: 0; transition: opacity var(--dur) var(--ease); }
 .item.conv:hover .conv-more, .item.conv:focus-within .conv-more { opacity: 1; }
@@ -185,11 +202,11 @@ button.on, button[aria-pressed="true"] { background: var(--accent-soft); color: 
 /* mode chat sur téléphone : l'en-tête de la coque est caché, on garde la zone sûre du haut */
 @media (max-width: 719px) { body.chat-mode .project-head { padding-top: calc(var(--sp-4) + env(safe-area-inset-top)); } }
 @media (min-width: 720px) {
-  .project-screen { max-width: 980px; }
+  .project-screen { max-width: none; }
   .back-project { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .new-session-btn, .item.run, .item.conv, .project-item, .tab-btn, .keys-row .key { transition: none; }
+  .new-session-btn, .item.run, .item.conv, .project-item, .project-item .icon-btn, .project-avatar, .list-add, .tab-btn, .keys-row .key { transition: none; }
   .new-session-btn:hover, .new-session-btn:active, .keys-row .key:active { transform: none; }
 }
 
@@ -200,6 +217,13 @@ button.on, button[aria-pressed="true"] { background: var(--accent-soft); color: 
   border: 0; color: inherit; cursor: pointer; text-align: left; border-radius: var(--radius-pill); }
 .fold-toggle:hover { background: var(--soft); }
 .fold-toggle:hover h3 { color: var(--fg); }
+.list-count { min-width: 20px; padding: 0 6px; border-radius: var(--radius-pill); background: var(--surface-2); color: var(--fg-muted);
+  font-size: var(--fs-xs); font-weight: 600; line-height: 18px; text-align: center; font-variant-numeric: tabular-nums; }
+.list-add { display: inline-flex; align-items: center; gap: 4px; min-height: 30px; padding: 0 var(--sp-3); border: 0; border-radius: var(--radius-pill);
+  background: var(--accent-soft); color: var(--accent); font-size: var(--fs-xs); font-weight: 600;
+  transition: background var(--dur) var(--ease), color var(--dur) var(--ease); }
+.list-add:hover, .list-add:focus-visible { background: var(--accent); color: var(--surface); }
+@media (hover: none) { .list-add, .fold-toggle { min-height: 44px; } }
 .add-modes { display: flex; flex-wrap: wrap; gap: var(--sp-2) var(--sp-4); }
 .add-project .stack { display: grid; gap: var(--sp-3); }
 .trash-list { display: grid; gap: var(--sp-2); max-height: 60dvh; overflow-y: auto; }
