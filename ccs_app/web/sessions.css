@@ -213,6 +213,9 @@ button.on, button[aria-pressed="true"] { background: var(--surface-2); color: va
 /* ---- gérer projets et corbeille (sessions-manage.js) ---- */
 .list-head { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); margin-top: var(--sp-4); }
 .list-head h3 { margin: 0; font-size: var(--fs-xs); font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--subtle); }
+.list-head .run-sort { width: auto; min-height: 30px; padding: 2px 26px 2px 10px; border-color: transparent; background-color: transparent;
+  background-position: right 8px center; background-size: 13px; font-size: var(--fs-xs); color: var(--fg-muted); }
+.list-head .run-sort:hover { color: var(--fg); background-color: var(--surface-2); }
 .fold-toggle { display: flex; align-items: center; gap: var(--sp-1); min-height: 36px; padding: 2px var(--sp-2); background: transparent;
   border: 0; color: inherit; cursor: pointer; text-align: left; border-radius: var(--radius-pill); }
 .fold-toggle:hover { background: var(--soft); }

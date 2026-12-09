@@ -158,6 +158,22 @@ input:hover, select:hover, textarea:hover { border-color: var(--line-strong); }
 input[type="checkbox"], input[type="radio"] { width: 22px; height: 22px; min-height: 0; padding: 0; margin: 0; flex: none; accent-color: var(--accent); }
 label.check > span { flex: 1; min-width: 0; text-align: left; }
 input:focus, select:focus, textarea:focus { outline: none; border-color: var(--accent); box-shadow: var(--focus); }
+/* Sélecteurs : chevron au trait (Lucide), sans flèche native. Là où le navigateur le permet
+   (appearance: base-select), la liste ouverte suit aussi la charte : surface, filet, rayon. */
+select { appearance: none; -webkit-appearance: none; cursor: pointer; padding-right: 32px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2371717a' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 10px center; background-size: 14px; }
+select:disabled { cursor: default; opacity: .6; }
+@supports (appearance: base-select) {
+  select { appearance: base-select; }
+  select::picker-icon { display: none; }
+  ::picker(select) { appearance: base-select; margin-top: 4px; padding: 4px; border: 1px solid var(--line-strong);
+    border-radius: var(--radius); background: var(--surface); color: var(--fg); box-shadow: var(--shadow-lg); }
+  select option { display: flex; align-items: center; gap: var(--sp-2); min-height: 34px; padding: 6px 10px;
+    border-radius: var(--radius-sm); font-size: var(--fs-sm); cursor: pointer; }
+  select option:hover, select option:focus-visible { outline: none; background: var(--surface-2); }
+  select option:checked { font-weight: 600; }
+  select option::checkmark { order: 1; margin-left: auto; color: var(--fg-muted); }
+}
 button:focus-visible, .button:focus-visible, a:focus-visible, summary:focus-visible, [tabindex]:focus-visible { outline: none; box-shadow: var(--focus); }
 
 /* ---- bandeau ---- */
@@ -478,7 +494,9 @@ dialog.palette::backdrop { background: rgb(12 10 9 / 0.45); -webkit-backdrop-fil
 .composer-row { display: flex; gap: 6px; align-items: flex-end; }
 .composer textarea { resize: none; max-height: 220px; flex: 1; }
 .chat-bar { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
-.chat-bar select { width: auto; min-height: 36px; padding: 4px 8px; font-size: 0.88em; }
+.chat-bar select { width: auto; min-height: 32px; padding: 4px 28px 4px 10px; font-size: var(--fs-sm); color: var(--fg-muted);
+  background-color: transparent; background-position: right 8px center; background-size: 13px; }
+.chat-bar select:hover { color: var(--fg); background-color: var(--surface-2); }
 .todos { background: var(--soft); border-radius: var(--radius-sm); padding: 6px 10px; font-size: 0.9em; display: grid; gap: 2px; max-height: 120px; overflow-y: auto; }
 .todo.completed { color: var(--subtle); text-decoration: line-through; }
 .todo.in_progress { font-weight: 700; }
@@ -661,7 +679,7 @@ dialog.palette::backdrop { background: rgb(12 10 9 / 0.45); -webkit-backdrop-fil
 .crumb-sep { display: inline-flex; color: var(--subtle); }
 .crumb-sep .ico { width: 14px; height: 14px; }
 .crumb-root { display: inline-flex; align-items: center; gap: 2px; padding-left: var(--sp-2); }
-.crumb-root select { width: auto; max-width: 14em; min-height: 36px; padding: 0 6px; border: 0; background: transparent;
+.crumb-root select { width: auto; max-width: 14em; min-height: 36px; padding: 0 24px 0 6px; border: 0; background-color: transparent; background-position: right 4px center;
   font-size: var(--fs-sm); font-weight: 600; box-shadow: none; }
 
 /* feuilles d'actions */

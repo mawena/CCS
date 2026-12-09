@@ -322,7 +322,8 @@ pre.diff { margin: 0; padding: var(--sp-1) 0; font-family: var(--mono); font-siz
 /* Envoyer : rond plein en aplat d'accent ; devient Arrêter pendant une réponse. Le libellé reste
    pour les lecteurs d'écran. */
 .chat .composer .send, .chat .composer .stop { display: inline-flex; align-items: center; justify-content: center; flex: none;
-  width: 40px; height: 40px; min-width: 40px; min-height: 40px; padding: 0; border: 0; border-radius: 50%;
+  width: 36px; height: 36px; min-width: 36px; min-height: 36px; padding: 4px; border: 0; border-radius: 50%;
+  background-clip: content-box;
   transition: background var(--dur) var(--ease), opacity var(--dur) var(--ease), transform var(--dur) var(--ease); }
 .chat .composer .send { background: var(--accent); color: var(--accent-fg); box-shadow: none; filter: none; }
 .chat .composer .send:hover { background: color-mix(in srgb, var(--accent) 88%, var(--fg)); }
@@ -538,6 +539,7 @@ dl.shortcuts kbd { font: inherit; font-family: var(--mono); font-size: 0.82em; p
   .chat .chat-bar select, .chat .findbar input, .agent-detail summary, .tag-chip, .tag-group > summary { min-height: 44px; }
   .chat .composer-foot .keys-help { min-width: 44px; border-radius: var(--radius-pill); }
   .chat .copy-code { padding: 0 var(--sp-4); }
+  .chat .composer .send, .chat .composer .stop { padding: 6px; }   /* disque de 32 px dans 44 px */
 }
 
 /* Mouvement réduit : pas d'apparition ni de pulsation. */

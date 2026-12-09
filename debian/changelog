@@ -1,3 +1,9 @@
+ccs (2.2.1) noble; urgency=medium
+
+  * Chat : plus de note orpheline après un redémarrage ; sélecteurs et boutons d'envoi revus.
+
+ -- Charles GAMLIGO <gamligocharles3@gmail.com>  Tue, 15 Dec 2026 17:00:00 +0100
+
 ccs (2.2.0) noble; urgency=medium
 
   * Web : charte « Graphite » sobre et sans bleu, icônes du chat redessinées.

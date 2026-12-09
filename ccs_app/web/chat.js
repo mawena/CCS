@@ -137,7 +137,7 @@ export class ChatView {
     this.state = el("span", { class: "chat-state", hidden: true }, "");
     // Arrêter : prend la place du bouton Envoyer pendant une réponse (même endroit, même taille)
     this.stopBtn = el("button", { type: "button", class: "stop", hidden: true, "aria-label": "Arrêter la réponse", title: "Arrêter (Échap)",
-      onclick: () => this.call("chat.interrupt") }, svgIcon("stop", { size: 16 }), el("span", { class: "send-label" }, "Arrêter"));
+      onclick: () => this.call("chat.interrupt") }, svgIcon("stop", { size: 14 }), el("span", { class: "send-label" }, "Arrêter"));
     this.thread = el("div", { class: "thread", role: "log", "aria-live": "polite", tabindex: "-1" });
     // Suivre le bas du fil tant que l'utilisateur n'est pas remonté lire plus haut : le texte
     // rendu après coup (Markdown) agrandit le fil sans passer par append().
@@ -184,7 +184,7 @@ export class ChatView {
 
     // Zone de saisie : une seule boîte (texte en haut, rangée d'outils dessous), puis le pied.
     const send = this.sendBtn = el("button", { class: "primary send", type: "submit", "aria-label": "Envoyer", title: "Envoyer" },
-      svgIcon("send", { size: 16 }), el("span", { class: "send-label" }, "Envoyer"));
+      svgIcon("send", { size: 15 }), el("span", { class: "send-label" }, "Envoyer"));
     const tool = (label, title, name, onclick, extra = "") => el("button", { class: `flat icon tool-btn${extra}`, type: "button",
       "aria-label": label, title, onclick }, svgIcon(name, { size: 16 }));
     const attach = tool("Joindre un fichier", "Joindre une image ou un document", "paperclip", () => this.fileInput.click());
