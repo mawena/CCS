@@ -5,6 +5,16 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnage
 
 ## [Non publié]
 
+## [2.2.2] — 2026-12-15
+
+### Corrigé
+- Chat : dans une colonne étroite, « Contexte 9 % · 95 k » ne pousse plus le bouton d'envoi hors
+  du cadre ; seul « 9 % » reste affiché (texte complet au survol).
+
+### Modifié
+- Fenêtres de confirmation (fermer un chat…) : icône, titre et explication lisibles, bouton
+  rouge seulement pour une action destructrice, Annuler sélectionné par défaut, fond sans flou.
+
 ## [2.2.1] — 2026-12-15
 
 ### Corrigé

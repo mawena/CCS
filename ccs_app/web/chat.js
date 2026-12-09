@@ -1158,8 +1158,12 @@ export class ChatView {
   async showContext(percentage, total) {
     if (percentage !== null && percentage !== undefined) this.contextPct = percentage;
     const tokens = total ? fmtTokens(total) : "";
-    this.context.textContent = this.contextPct !== undefined
-      ? `Contexte ${this.contextPct} %${tokens ? ` · ${tokens}` : ""}` : `Contexte ${tokens}`;
+    // Libellé et jetons s'effacent dans une colonne étroite : seul « 9 % » reste (titre complet).
+    const pct = this.contextPct !== undefined ? `${this.contextPct} %` : "";
+    const full = `Contexte ${[pct, tokens].filter(Boolean).join(" · ")}`;
+    this.context.replaceChildren(el("span", { class: "ctx-label" }, "Contexte "),
+      pct || tokens, pct && tokens ? el("span", { class: "ctx-tokens" }, ` · ${tokens}`) : "");
+    this.context.title = full;
     const cfg = (await this.workInfo().catch(() => ({})))?.context || {};
     this.context.classList.remove("ctx-ok", "ctx-warn", "ctx-crit");
     if (total) this.context.classList.add(`ctx-${contextLevel(total, cfg.threshold_tokens)}`);

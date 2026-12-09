@@ -108,34 +108,57 @@ export function toast(text, { kind = "info", action = null, timeout = null } = {
   return close;
 }
 
-// Carte de confirmation : promesse vraie si l'on confirme, fausse sinon (Échap, Annuler).
-export function confirmSheet({ title, body = "", confirm = "Confirmer", cancel = "Annuler", danger = false }) {
+// Structure commune des feuilles de décision : poignée (mobile), icône, titre, texte, actions.
+// Échap ou un clic hors de la carte annulent ; le focus va à `focusCancel` ? Annuler : l'action.
+function decisionSheet({ title, body, icon, tone, actions, onCancel, focusCancel }) {
+  const dlg = el("dialog", { class: `sheet decision${tone ? ` ${tone}` : ""}`, "aria-label": title });
+  const head = el("div", { class: "decision-head" },
+    icon ? el("span", { class: "decision-icon", "aria-hidden": "true" }, svgIcon(icon, { size: 18 })) : null,
+    el("div", { class: "decision-text" }, el("h2", {}, title), body ? el("p", {}, body) : null));
+  const bar = el("div", { class: "sheet-actions" }, ...actions);
+  dlg.append(el("div", { class: "sheet-grip", "aria-hidden": "true" }), head, bar);
+  dlg.addEventListener("cancel", (e) => { e.preventDefault(); onCancel(); });
+  dlg.addEventListener("click", (e) => {
+    if (e.target !== dlg) return;
+    const r = dlg.getBoundingClientRect();
+    if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) onCancel();
+  });
+  document.body.append(dlg);
+  dlg.showModal();
+  (focusCancel ? actions[0] : actions[actions.length - 1])?.focus();
+  return dlg;
+}
+
+// Carte de confirmation : promesse vraie si l'on confirme, fausse sinon (Échap, Annuler, clic dehors).
+// Pour une action destructive (`danger`), le focus reste sur Annuler : Entrée ne détruit rien.
+export function confirmSheet({ title, body = "", confirm = "Confirmer", cancel = "Annuler", danger = false, icon }) {
   return new Promise((resolve) => {
-    const dlg = el("dialog", { class: "sheet", "aria-label": title });
+    let dlg;
     const done = (ok) => { if (dlg.open) dlg.close(); dlg.remove(); resolve(ok); };
-    dlg.append(el("h2", {}, title), body ? el("p", { class: "subtle" }, body) : null,
-      el("div", { class: "sheet-actions" },
+    dlg = decisionSheet({
+      title, body, icon: icon ?? (danger ? "triangle-alert" : null), tone: danger ? "danger" : "",
+      focusCancel: danger, onCancel: () => done(false),
+      actions: [
         el("button", { type: "button", onclick: () => done(false) }, cancel),
-        el("button", { type: "button", class: danger ? "danger" : "primary", onclick: () => done(true) }, confirm)));
-    dlg.addEventListener("cancel", (e) => { e.preventDefault(); done(false); });
-    document.body.append(dlg);
-    dlg.showModal();
+        el("button", { type: "button", class: danger ? "danger" : "primary", onclick: () => done(true) }, confirm),
+      ],
+    });
   });
 }
 
 // Feuille à plusieurs choix : `choices` = [{ value, label, primary }] ; renvoie la valeur choisie,
-// ou null (Annuler, Échap).
-export function choiceSheet({ title, body = "", choices = [], cancel = "Annuler" }) {
+// ou null (Annuler, Échap, clic dehors).
+export function choiceSheet({ title, body = "", choices = [], cancel = "Annuler", icon = null }) {
   return new Promise((resolve) => {
-    const dlg = el("dialog", { class: "sheet", "aria-label": title });
+    let dlg;
     const done = (v) => { if (dlg.open) dlg.close(); dlg.remove(); resolve(v); };
-    dlg.append(el("h2", {}, title), body ? el("p", { class: "subtle" }, body) : null,
-      el("div", { class: "sheet-actions" },
+    dlg = decisionSheet({
+      title, body, icon, tone: "", focusCancel: !choices.some((c) => c.primary), onCancel: () => done(null),
+      actions: [
         el("button", { type: "button", onclick: () => done(null) }, cancel),
-        ...choices.map((c) => el("button", { type: "button", class: c.primary ? "primary" : "", onclick: () => done(c.value) }, c.label))));
-    dlg.addEventListener("cancel", (e) => { e.preventDefault(); done(null); });
-    document.body.append(dlg);
-    dlg.showModal();
+        ...choices.map((c) => el("button", { type: "button", class: c.primary ? "primary" : "", onclick: () => done(c.value) }, c.label)),
+      ],
+    });
   });
 }
 

@@ -269,7 +269,7 @@ export function mountSessions(root, api, ctx = {}) {
     const name = t.title || base(t.cwd);
     const ok = !ask || (t.term
       ? await confirmSheet({ title: `Fermer le terminal « ${name} » ?`, body: "Ce qui y tourne est arrêté.", confirm: "Fermer", danger: true })
-      : await confirmSheet({ title: `Fermer le chat « ${name} » ?`, body: "Claude s'arrête ; la conversation reste dans l'historique.", confirm: "Fermer", danger: true }));
+      : await confirmSheet({ title: `Fermer le chat « ${name} » ?`, body: "Claude s'arrête. La conversation reste dans l'historique : tu pourras la rouvrir.", confirm: "Fermer le chat", danger: true, icon: "x" }));
     if (!ok || !tabs.has(id)) return;
     if (t.term) t.view.destroy(true);
     else {
