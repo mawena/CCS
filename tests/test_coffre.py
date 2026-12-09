@@ -247,6 +247,53 @@ class CommandTest(unittest.TestCase):
         self.assertEqual(code, 2)
         self.assertIn("vps injoignable", err)
 
+    def test_remplir(self):
+        class FakeCdp:
+            def __init__(s, champs):
+                s.champs, s.focus, s.saisi, s.js, s.ferme = champs, None, {}, [], False
+
+            def evaluate(s, expr):
+                s.js.append(expr)
+                sel = json.loads(expr.split("querySelector(")[1].split("); if")[0])
+                s.focus = sel if sel in s.champs else None
+                return s.focus is not None
+
+            def call(s, method, params):
+                self.assertEqual(method, "Input.insertText")
+                s.saisi[s.focus] = params["text"]
+
+            def close(s):
+                s.ferme = True
+        self.replies = {"list": {"entrees": [{"nom": "site", "type": "motdepasse",
+                                              "identifiant": "moi", "utilise": None}]}}
+        secret = bytearray(b"s3cret")
+        cdp = FakeCdp({"#u", coffre.CHAMP_MOTDEPASSE})
+        got = {}
+
+        def fetch(noms, commande):
+            got["commande"] = commande
+            return {"site": secret}, None
+        code, out, err = self.run_cmd(
+            ["remplir", "site", "--cdp", "9222", "--champ-identifiant", "#u"], fetch_fn=fetch,
+            page_fn=lambda port, onglet: (cdp, "https://ex.org/login?x=1"))
+        self.assertEqual(code, 0, err)
+        self.assertEqual(cdp.saisi, {"#u": "moi", coffre.CHAMP_MOTDEPASSE: "s3cret"})
+        self.assertFalse(any("s3cret" in j for j in cdp.js))
+        self.assertNotIn("s3cret", out + err)
+        self.assertEqual(secret, bytearray(len(secret)))  # effacé
+        self.assertTrue(cdp.ferme)
+        self.assertTrue(got["commande"].startswith("remplir https://ex.org/login"))
+        # Pas de champ de mot de passe : échec
+        cdp2 = FakeCdp(set())
+        code, _, err = self.run_cmd(["remplir", "site", "--cdp", "9222"],
+                                    fetch_fn=lambda n, c: ({"site": bytearray(b"x")}, None),
+                                    page_fn=lambda port, onglet: (cdp2, "u"))
+        self.assertEqual(code, 1)
+        self.assertIn("aucun champ", err)
+        # Arguments manquants
+        code, _, _ = self.run_cmd(["remplir", "site"])
+        self.assertEqual(code, 2)
+
     def test_journal_cli(self):
         tmp = Path(tempfile.mkdtemp(prefix="ccs-coffre-j-"))
         self.addCleanup(shutil.rmtree, tmp, True)

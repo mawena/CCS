@@ -564,6 +564,8 @@ USAGE = """usage : ccs coffre [etat]                 coffre initialisé, ouvert,
        ccs coffre supprimer NOM
        ccs coffre lancer [--depuis MACHINE] [--env VAR=NOM]… [--stdin NOM] -- <commande…>
                                          --depuis : coffre d'une autre machine (réseau maillé)
+       ccs coffre remplir NOM --cdp PORT [--onglet URL] [--champ-identifiant SEL] [--champ-motdepasse SEL]
+                                         remplit la connexion dans le navigateur de test (Chrome CDP)
 types : """ + ", ".join(TYPES)
 
 NO_BRIDGE = "ccs coffre : le pont local de CCS ne répond pas (coffre injoignable)."
@@ -718,8 +720,98 @@ def run_lancer(args, ensure=ensure_bridge, fetch_fn=fetch, popen=subprocess.Pope
             wipe(b)
 
 
+# Remplissage d'un formulaire de connexion dans le navigateur de test (Chrome par CDP).
+CHAMP_IDENTIFIANT = ("input[autocomplete=username], input[type=email], input[name*=user i], "
+                     "input[name*=login i], input[id*=user i], input[id*=login i], input[type=text]")
+CHAMP_MOTDEPASSE = "input[type=password]"
+_FOCUS_JS = ("(() => {{ const e = document.querySelector({sel}); if (!e) return false; e.focus();"
+             " if (e.select) e.select(); return true; }})()")
+
+
+def _cdp_page(port, onglet=None):
+    """Connexion CDP à l'onglet de type page (le premier, ou celui dont l'URL contient `onglet`)
+    du Chrome local qui écoute sur `port` ; (cdp, url)."""
+    from . import market
+    pages = [t for t in market.http_json(port, "/json") if t.get("type") == "page"
+             and t.get("webSocketDebuggerUrl")]
+    if onglet:
+        pages = [t for t in pages if onglet in (t.get("url") or "")]
+    if not pages:
+        raise CoffreError("onglet", "aucun onglet ouvert" + (f" sur « {onglet} »" if onglet else ""))
+    return market.Cdp(market.WebSocket(pages[0]["webSocketDebuggerUrl"])), pages[0].get("url") or ""
+
+
+def _saisir(cdp, selecteur, texte):
+    """Écrit `texte` dans le champ `selecteur` comme une frappe (Input.insertText) : la valeur
+    ne passe jamais dans du code exécuté par la page."""
+    if not cdp.evaluate(_FOCUS_JS.format(sel=json.dumps(selecteur))):
+        return False
+    cdp.call("Input.insertText", {"text": texte})
+    return True
+
+
+def run_remplir(args, req=request, ensure=ensure_bridge, fetch_fn=fetch, page_fn=_cdp_page):
+    try:
+        opts, rest = _opts(args, {"cdp": None, "onglet": None, "champ-identifiant": None,
+                                  "champ-motdepasse": None})
+    except ValueError as e:
+        print(f"ccs coffre remplir : {e}\n{USAGE}", file=sys.stderr)
+        return 2
+    if len(rest) != 1 or not NOM_RE.fullmatch(rest[0]) or not (opts["cdp"] or "").isdigit():
+        print(f"ccs coffre remplir : NOM et --cdp PORT attendus\n{USAGE}", file=sys.stderr)
+        return 2
+    nom, port = rest[0], int(opts["cdp"])
+    if not ensure():
+        print(NO_BRIDGE, file=sys.stderr)
+        return 2
+    try:
+        cdp, url = page_fn(port, opts["onglet"])
+    except CoffreError as e:
+        print(f"ccs coffre remplir : {e}", file=sys.stderr)
+        return 2
+    except (OSError, ValueError, Exception) as e:  # noqa: BLE001 — Chrome absent ou CDP refusé
+        print(f"ccs coffre remplir : navigateur injoignable sur le port {port} "
+              f"({type(e).__name__}).", file=sys.stderr)
+        return 2
+    vals = None
+    try:
+        try:
+            vals, code = fetch_fn([nom], f"remplir {url}"[:200])
+        except (OSError, ValueError):
+            print(NO_BRIDGE, file=sys.stderr)
+            return 2
+        if vals is None:
+            _err(code)
+            return 1
+        ident = next((e.get("identifiant") for e in (req("list").get("entrees") or [])
+                      if e.get("nom") == nom), None)
+        rempli = []
+        if ident:
+            if _saisir(cdp, opts["champ-identifiant"] or CHAMP_IDENTIFIANT, ident):
+                rempli.append("identifiant")
+        if _saisir(cdp, opts["champ-motdepasse"] or CHAMP_MOTDEPASSE,
+                   bytes(vals[nom]).decode("utf-8", "replace")):
+            rempli.append("mot de passe")
+        else:
+            print("ccs coffre remplir : aucun champ de mot de passe dans la page.", file=sys.stderr)
+            return 1
+        print(f"Rempli ({', '.join(rempli)}) sur {url.split('?')[0]}")
+        return 0
+    except Exception as e:  # noqa: BLE001 — erreur CDP : jamais de secret dans le message
+        print(f"ccs coffre remplir : échec dans le navigateur ({type(e).__name__}).", file=sys.stderr)
+        return 1
+    finally:
+        if vals:
+            for b in vals.values():
+                wipe(b)
+        try:
+            cdp.close()
+        except Exception:  # noqa: BLE001
+            pass
+
+
 def command(argv, req=request, ensure=ensure_bridge, fetch_fn=fetch, popen=subprocess.Popen,
-            read_value=_read_value, journal_path_=None, fetch_distant_fn=None):
+            read_value=_read_value, journal_path_=None, fetch_distant_fn=None, page_fn=None):
     """`ccs coffre …` (arguments après « coffre »)."""
     argv = list(argv)
     word = argv[0] if argv else "etat"
@@ -747,6 +839,8 @@ def command(argv, req=request, ensure=ensure_bridge, fetch_fn=fetch, popen=subpr
                                          e.get("commande")) if x)
             print(f"{_when(e.get('at'))}  {e.get('action', '?'):9} {e.get('nom') or '-'}  {extra}".rstrip())
         return 0
+    if word == "remplir":
+        return run_remplir(args, req=req, ensure=ensure, fetch_fn=fetch_fn, page_fn=page_fn or _cdp_page)
     if word == "lancer":
         return run_lancer(args, ensure=ensure, fetch_fn=fetch_fn, popen=popen,
                           fetch_distant_fn=fetch_distant_fn)
