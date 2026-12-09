@@ -5,6 +5,12 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnage
 
 ## [Non publié]
 
+## [2.1.1] — 2026-12-15
+
+### Modifié
+- Barre latérale repliée : jauges du quota plus grandes, pourcentage au centre de l'anneau et
+  étiquette (5 h, sem.) dessous, dans une carte cliquable.
+
 ## [2.1.0] — 2026-12-15
 
 ### Modifié

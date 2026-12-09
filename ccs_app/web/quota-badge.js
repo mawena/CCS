@@ -81,7 +81,7 @@ export class QuotaBadge {
     clear(a).append(
       ...p.rings.map((r) => el("span", { class: `qb-item ${r.level}${r.top ? " top" : ""}` },
         el("span", { class: "qb-ring", style: `--p:${Math.max(0, Math.min(100, r.percent))}`, "aria-hidden": "true" }),
-        el("span", { class: "qb-label" }, `${r.label} `), `${r.percent} %`)),
+        el("span", { class: "qb-label" }, `${r.label} `), el("span", { class: "qb-val" }, `${r.percent} %`))),
       p.jobs ? el("span", { class: "qb-jobs" }, svgIcon("arrow-up-down", { size: 14 }), ` ${p.jobs}`) : "");
   }
 }
