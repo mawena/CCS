@@ -5,6 +5,14 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnage
 
 ## [Non publié]
 
+## [2.5.0] - 2026-12-09
+
+### Ajouté
+- Coffre-fort de secrets (phase 87) : coffre chiffré (Scrypt + AES-256-GCM) ouvert par un mot de passe maître et gardé 1 h en mémoire.
+- `ccs coffre ajouter|lister|supprimer|lancer|journal|fermer` : `lancer --env VAR=NOM` / `--stdin NOM` passe le secret à une commande sans l'afficher.
+- Page « Coffre » dans l'application (entrées, Voir 10 s, Copier, Journal) et fenêtre d'ouverture quand une commande en a besoin.
+- `ccs root` utilise tout seul `root@<machine>` du coffre ouvert ; chaque usage est signalé sur le téléphone avec « Révoquer ».
+
 ## [2.4.0] - 2026-12-09
 
 ### Modifié

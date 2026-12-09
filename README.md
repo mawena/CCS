@@ -666,6 +666,29 @@ ccs root forget    # l'effacer tout de suite
   `SUDO_ASKPASS` : `sudo -A` y marche aussi, mais `ccs root` reste préférable (chaque commande
   y est signalée).
 
+## Coffre-fort de secrets
+
+Un coffre chiffré par compte pour ranger mots de passe root des machines, identifiants de sites,
+jetons… CCS et les sessions Claude s'en servent **sans que le secret passe par le chat**.
+
+```sh
+ccs coffre ajouter root@vps --type root          # la valeur est demandée, jamais en argument
+ccs coffre ajouter facebook --type identifiants --identifiant moi@exemple.org
+ccs coffre lister                                # noms, types, derniers usages (jamais les valeurs)
+ccs coffre lancer --env MDP=facebook -- ./script.sh   # le secret entre dans l'environnement
+ccs coffre lancer --stdin root@lp-work -- ssh lp-work sudo -S true
+ccs coffre journal                               # qui a utilisé quoi, quand
+ccs coffre fermer
+```
+
+- Chiffré par AES-256-GCM avec une clé tirée du **mot de passe maître** (Scrypt) ; fichier
+  `~/.local/state/ccs/coffre.vault` (0600). Le mot de passe maître n'est enregistré nulle part.
+- Ouvert depuis la page « Coffre » de l'application (ou la fenêtre qui s'affiche quand une commande
+  en a besoin), puis gardé en mémoire 1 h. Chaque usage par une commande est signalé sur le
+  téléphone avec un bouton « Révoquer » qui referme le coffre.
+- `ccs root` s'en sert tout seul : si le coffre est ouvert et contient `root@<machine>`, le mot
+  de passe root n'est plus demandé.
+
 ## Tâches récurrentes
 
 Une tâche à heure fixe peut se répéter : `ccs task add "Fais la revue du jour" --when 08:00 --repeat daily`,

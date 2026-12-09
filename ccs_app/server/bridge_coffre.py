@@ -1,0 +1,679 @@
+"""Coffre-fort de secrets (phase 87), côté pont : le gardien du coffre ouvert, son socket
+(`$XDG_RUNTIME_DIR/ccs/coffre.sock`, pair vérifié par SO_PEERCRED), ses méthodes et événements.
+
+Méthodes :
+    coffre.status {}              {initialise, ouvert, expire_a, restant, nb, demande}
+    coffre.creer {maitre}         {ok, error?}
+    coffre.ouvrir {maitre, id?}   {ok, error?} ; error "maitre" si le mot de passe est refusé
+    coffre.refuser {id}           {ok} : refuse la demande d'ouverture en cours
+    coffre.fermer {}              {had}
+    coffre.lister {}              {entrees: [...]} sans aucune valeur ; error "ferme" si fermé
+    coffre.ajouter {nom, type, identifiant?, valeur, note?}   {ok, error?} (remplace si le nom existe)
+    coffre.supprimer {nom}        {ok}
+    coffre.reveler {nom}          {valeur} (journalisé « revele », source web)
+    coffre.journal {limite?}      {journal: [...]}, plus récent d'abord
+    coffre.changer {ancien, nouveau}   {ok, error?} (nouveau sel)
+Événements :
+    coffre.ask {id, noms, commande, expires_at}   une commande attend l'ouverture du coffre
+    coffre.resolved {id, ok}
+    coffre.used {nom, commande, source, at}
+    coffre.unlocked {expires_at}
+    coffre.locked {reason}        expired, fermer, revoke, stop
+    coffre.changed {}
+
+Ops du socket (une ligne JSON) : status, get {noms, commande, source} (réponse : une ligne
+`{"ok": true, "noms": [...], "tailles": [...]}` puis les valeurs brutes à la suite), add, list,
+delete, lock, watch, et `rpc {methode, params}` par lequel un pont relais transmet `coffre.*` au
+pont qui tient le coffre. Jamais un secret dans un journal, une exception, un événement ou un avis.
+
+Intégration `ccs root` : quand le gardien root demande le mot de passe (`root.ask`) alors que le
+coffre est ouvert et contient `root@<machine>` ou `root`, le pont répond seul (vérifié par sudo).
+"""
+
+import asyncio
+import json
+import logging
+import secrets
+import threading
+import time
+
+from .. import coffre, phone, phone_reply, root_keeper, settings
+from . import rpc
+
+log = logging.getLogger("ccs.coffre")
+
+KEEP_S = 3600
+ASK_TIMEOUT_S = coffre.ASK_TIMEOUT_S
+RELAY_RETRY_S = 2
+MAX_NOMS = 16
+
+
+def _maitre_ok(value):
+    return isinstance(value, str) and value != ""
+
+
+class _Demande:
+    def __init__(self, rid, noms, commande, source, expires_at, future):
+        self.id = rid
+        self.noms = noms
+        self.commande = commande
+        self.source = source
+        self.expires_at = expires_at
+        self.future = future
+        self.timer = None
+
+    def data(self):
+        return {"id": self.id, "noms": list(self.noms), "commande": self.commande,
+                "expires_at": self.expires_at}
+
+
+class Gardien:
+    """Le coffre ouvert (ou non) et la demande d'ouverture en cours. Dans la boucle du pont.
+    `listeners` : fonctions `(événement, données)`, qui peuvent rendre une coroutine."""
+
+    def __init__(self, clock=time.time, keep_s=KEEP_S, ask_timeout=ASK_TIMEOUT_S, path=None,
+                 journal=None, n=coffre.SCRYPT_N):
+        self.clock = clock
+        self.keep_s = keep_s
+        self.ask_timeout = ask_timeout
+        self.path = path
+        self.journal_path = journal
+        self.n = n
+        self.listeners = []
+        self.coffre = None
+        self._expires_at = 0.0
+        self._expiry = None
+        self._demande = None
+
+    # ---- événements, journal --------------------------------------------------------
+
+    def _emit(self, event, data):
+        for fn in list(self.listeners):
+            try:
+                res = fn(event, dict(data))
+                if asyncio.iscoroutine(res):
+                    asyncio.ensure_future(res)
+            except Exception as e:  # noqa: BLE001
+                log.warning("coffre : diffusion de %s impossible (%s)", event, type(e).__name__)
+
+    def journaliser(self, nom, action, commande=None, source=None):
+        return coffre.journaliser(nom, action, commande, source, at=self.clock(),
+                                  path=self.journal_path)
+
+    # ---- état -------------------------------------------------------------------------
+
+    def ouvert(self):
+        """Vrai si le coffre est ouvert ; le ferme s'il a expiré."""
+        if self.coffre is not None and self.clock() >= self._expires_at:
+            self.fermer("expired")
+        return self.coffre is not None
+
+    def busy(self):
+        return self._demande is not None
+
+    def initialise(self):
+        return coffre.initialise(self.path)
+
+    def status(self):
+        ouvert = self.ouvert()
+        d = self._demande
+        return {"initialise": self.initialise(), "ouvert": ouvert,
+                "expire_a": self._expires_at if ouvert else None,
+                "restant": max(0, int(self._expires_at - self.clock())) if ouvert else 0,
+                "nb": len(self.coffre) if ouvert else None,
+                "demande": d.data() if d is not None else None}
+
+    def _set_open(self, c):
+        if self.coffre is not None and self.coffre is not c:
+            self.coffre.fermer()
+        if self._expiry is not None:
+            self._expiry.cancel()
+            self._expiry = None
+        self.coffre = c
+        self._expires_at = self.clock() + self.keep_s
+        try:
+            self._expiry = asyncio.get_running_loop().call_later(self.keep_s, self._expire, c)
+        except RuntimeError:
+            self._expiry = None
+        log.info("coffre : ouvert pour %d s", self.keep_s)
+        self._emit("coffre.unlocked", {"expires_at": self._expires_at})
+        d = self._demande
+        if d is not None:
+            self._finish(d, True)
+
+    def _expire(self, c):
+        self._expiry = None
+        if self.coffre is c:
+            self.fermer("expired")
+
+    def fermer(self, reason="fermer"):
+        """Ferme le coffre (clé et valeurs effacées). Vrai s'il était ouvert."""
+        if self._expiry is not None:
+            self._expiry.cancel()
+            self._expiry = None
+        c, self.coffre = self.coffre, None
+        self._expires_at = 0.0
+        if c is None:
+            return False
+        c.fermer()
+        log.info("coffre : fermé (%s)", reason)
+        self.journaliser(None, "ferme", source=reason)
+        self._emit("coffre.locked", {"reason": reason})
+        return True
+
+    def close(self):
+        d = self._demande
+        if d is not None:
+            self._finish(d, False)
+        self.fermer("stop")
+
+    # ---- mot de passe maître --------------------------------------------------------
+
+    async def creer(self, maitre):
+        if not _maitre_ok(maitre):
+            return {"ok": False, "error": "court"}
+        try:
+            c = await asyncio.to_thread(coffre.Coffre.creer, maitre, self.n, self.path, self.clock)
+        except coffre.CoffreError as e:
+            return {"ok": False, "error": e.code}
+        except OSError as e:
+            log.warning("coffre : création impossible (%s)", type(e).__name__)
+            return {"ok": False, "error": "disque"}
+        finally:
+            maitre = None
+        self.journaliser(None, "ouvert", source="creation")
+        self._set_open(c)
+        self._emit("coffre.changed", {})
+        return {"ok": True}
+
+    async def ouvrir(self, maitre, rid=None):
+        if not _maitre_ok(maitre):
+            return {"ok": False, "error": "maitre"}
+        try:
+            c = await asyncio.to_thread(coffre.Coffre.ouvrir, maitre, self.path, self.clock)
+        except coffre.CoffreError as e:
+            if e.code == "maitre":
+                self.journaliser(None, "echec", source="ouverture")
+            return {"ok": False, "error": e.code}
+        except OSError as e:
+            log.warning("coffre : ouverture impossible (%s)", type(e).__name__)
+            return {"ok": False, "error": "disque"}
+        finally:
+            maitre = None
+        self.journaliser(None, "ouvert", source="web")
+        self._set_open(c)
+        return {"ok": True}
+
+    async def changer(self, ancien, nouveau):
+        if not _maitre_ok(ancien) or not _maitre_ok(nouveau):
+            return {"ok": False, "error": "maitre"}
+        if len(nouveau) < coffre.MIN_MAITRE:
+            return {"ok": False, "error": "court"}
+
+        def work(c):
+            if c is not None and c.verifie(ancien):
+                c.changer(nouveau)
+                return c
+            other = coffre.Coffre.ouvrir(ancien, self.path, self.clock)
+            try:
+                other.changer(nouveau)
+            finally:
+                other.fermer()
+            return None
+
+        try:
+            await asyncio.to_thread(work, self.coffre if self.ouvert() else None)
+        except coffre.CoffreError as e:
+            if e.code == "maitre":
+                self.journaliser(None, "echec", source="changement")
+            return {"ok": False, "error": e.code}
+        except OSError as e:
+            log.warning("coffre : changement impossible (%s)", type(e).__name__)
+            return {"ok": False, "error": "disque"}
+        finally:
+            ancien = nouveau = None
+        self._emit("coffre.changed", {})
+        return {"ok": True}
+
+    # ---- entrées ----------------------------------------------------------------------
+
+    def lister(self):
+        if not self.ouvert():
+            return {"error": "ferme", "entrees": []}
+        return {"entrees": self.coffre.lister()}
+
+    def ajouter(self, nom, type_, valeur, identifiant=None, note=None, source="web"):
+        if not self.ouvert():
+            return {"ok": False, "error": "ferme"}
+        try:
+            self.coffre.ajouter(nom, type_ or "motdepasse", valeur, identifiant, note)
+        except coffre.CoffreError as e:
+            return {"ok": False, "error": e.code}
+        except OSError as e:
+            log.warning("coffre : enregistrement impossible (%s)", type(e).__name__)
+            return {"ok": False, "error": "disque"}
+        finally:
+            valeur = None
+        self.journaliser(nom, "ajoute", source=source)
+        self._emit("coffre.changed", {})
+        return {"ok": True}
+
+    def supprimer(self, nom, source="web"):
+        if not self.ouvert():
+            return {"ok": False, "error": "ferme"}
+        try:
+            had = self.coffre.supprimer(nom)
+        except OSError as e:
+            log.warning("coffre : enregistrement impossible (%s)", type(e).__name__)
+            return {"ok": False, "error": "disque"}
+        if not had:
+            return {"ok": False, "error": "inconnu"}
+        self.journaliser(nom, "supprime", source=source)
+        self._emit("coffre.changed", {})
+        return {"ok": True}
+
+    def reveler(self, nom):
+        """Valeur en clair pour la page web (`bytearray`, à effacer) ; CoffreError."""
+        if not self.ouvert():
+            raise coffre.CoffreError("ferme")
+        val = self.coffre.valeur(nom)
+        self.journaliser(nom, "revele", source="web")
+        return val
+
+    def utilise(self, nom, commande, source):
+        """Note un usage : compteur, journal, événement `coffre.used`."""
+        if self.coffre is not None:
+            self.coffre.marquer(nom)
+        cmd = root_keeper.clean_command(commande)
+        self.journaliser(nom, "utilise", cmd, source)
+        self._emit("coffre.used", {"nom": nom, "commande": cmd, "source": source, "at": self.clock()})
+
+    # ---- demandes des commandes -----------------------------------------------------
+
+    def _new_demande(self, noms, commande, source):
+        loop = asyncio.get_running_loop()
+        d = _Demande(secrets.token_urlsafe(9), noms, commande, source,
+                     self.clock() + self.ask_timeout, loop.create_future())
+        d.timer = loop.call_later(self.ask_timeout, self._timeout, d)
+        self._demande = d
+        log.info("coffre : demande %s envoyée aux appareils", d.id)
+        self._emit("coffre.ask", d.data())
+        return d
+
+    def _timeout(self, d):
+        if self._demande is d:
+            log.info("coffre : demande %s sans réponse, abandonnée", d.id)
+            self.journaliser(None, "refuse", d.commande, d.source)
+            self._finish(d, False)
+
+    def _finish(self, d, ok):
+        if self._demande is not d:
+            return
+        self._demande = None
+        if d.timer is not None:
+            d.timer.cancel()
+        if not d.future.done():
+            d.future.set_result(ok)
+        self._emit("coffre.resolved", {"id": d.id, "ok": ok})
+
+    def refuser(self, rid):
+        d = self._demande
+        if d is None or rid != d.id:
+            return {"ok": False, "error": "introuvable"}
+        self.journaliser(None, "refuse", d.commande, d.source)
+        self._finish(d, False)
+        return {"ok": True}
+
+    async def get(self, noms, commande, source="cli"):
+        """({nom: bytearray}, None) ou (None, code). Coffre fermé : demande d'ouverture aux
+        appareils, attendue `ask_timeout` secondes. Les valeurs sont à effacer par l'appelant."""
+        if not isinstance(noms, list) or not noms or len(noms) > MAX_NOMS \
+                or not all(isinstance(n, str) and coffre.NOM_RE.fullmatch(n) for n in noms):
+            return None, "nom"
+        noms = list(dict.fromkeys(noms))
+        commande = root_keeper.clean_command(commande)
+        source = str(source or "cli")[:32]
+        if not self.ouvert():
+            if not self.initialise():
+                return None, "absent"
+            d = self._demande or self._new_demande(noms, commande, source)
+            ok = await asyncio.shield(d.future)
+            if not ok or not self.ouvert():
+                return None, "refuse"
+        missing = [n for n in noms if n not in self.coffre]
+        if missing:
+            for n in missing:
+                self.journaliser(n, "echec", commande, source)
+            return None, "inconnu"
+        vals = {n: self.coffre.valeur(n) for n in noms}
+        for n in noms:
+            self.utilise(n, commande, source)
+        return vals, None
+
+
+# --------------------------------------------------------------------------
+# Socket
+# --------------------------------------------------------------------------
+
+class CoffreServer(root_keeper.KeeperServer):
+    """Socket du coffre : même contrôle du pair que celui du gardien root (`keeper` = Gardien)."""
+
+    def __init__(self, gardien, path=None, peer=root_keeper.peer_uid, dispatch=None):
+        super().__init__(gardien, path or coffre.socket_path(), peer)
+        self.dispatch = dispatch
+
+    async def _handle(self, req, reader, writer):
+        g = self.keeper
+        op = req.get("op")
+        if op == "get":
+            vals, code = await g.get(req.get("noms"), req.get("commande"), req.get("source") or "cli")
+            if vals is None:
+                root_keeper._send_json(writer, {"ok": False, "error": code})
+                await writer.drain()
+                return
+            noms = list(vals)
+            head = json.dumps({"ok": True, "noms": noms,
+                               "tailles": [len(vals[n]) for n in noms]}).encode() + b"\n"
+            msg = bytearray(head)
+            for n in noms:
+                msg += vals[n]
+                coffre.wipe(vals[n])
+            try:
+                writer.write(msg)
+                writer.close()
+                await writer.wait_closed()
+            finally:
+                coffre.wipe(msg)
+        elif op == "status":
+            root_keeper._send_json(writer, g.status())
+            await writer.drain()
+        elif op == "add":
+            valeur = req.pop("valeur", None)
+            res = g.ajouter(req.get("nom"), req.get("type"), valeur, req.get("identifiant"),
+                            req.get("note"), source="cli")
+            valeur = None
+            req.clear()
+            root_keeper._send_json(writer, res)
+            await writer.drain()
+        elif op == "list":
+            root_keeper._send_json(writer, g.lister())
+            await writer.drain()
+        elif op == "delete":
+            root_keeper._send_json(writer, g.supprimer(req.get("nom"), source="cli"))
+            await writer.drain()
+        elif op == "lock":
+            root_keeper._send_json(writer, {"ok": True, "had": g.fermer("fermer")})
+            await writer.drain()
+        elif op == "rpc" and self.dispatch is not None:
+            params = req.pop("params", None)
+            req_m = req.get("methode")
+            req.clear()
+            try:
+                res = await self.dispatch(req_m, params if isinstance(params, dict) else {})
+            except rpc.RpcError as e:
+                res = {"ok": False, "error": e.code}
+            params = None
+            root_keeper._send_json(writer, res)
+            await writer.drain()
+        elif op == "watch":
+            await self._watch(reader, writer)
+
+
+# --------------------------------------------------------------------------
+# API du pont
+# --------------------------------------------------------------------------
+
+METHODS = ("status", "creer", "ouvrir", "refuser", "fermer", "lister", "ajouter", "supprimer",
+           "reveler", "journal", "changer")
+
+
+class CoffreApi:
+    def __init__(self, bridge, gardien=None, path=None, run=None, urlopen=None,
+                 listener_factory=None, load_settings=None, root=None):
+        self.bridge = bridge
+        self.gardien = gardien or Gardien(clock=bridge.clock)
+        self.gardien.listeners.append(self._on_event)
+        self.server = CoffreServer(self.gardien, path, dispatch=self.dispatch)
+        self.owner = False
+        self.revokes = phone_reply.Replies()
+        self.listener = None
+        self._relay = None
+        self._loop = None
+        self._run = run
+        self._urlopen = urlopen
+        self._listener_factory = listener_factory or phone_reply.Listener
+        self._load_settings = load_settings or settings.load_settings
+        self._root_done = set()
+        self.root = root if root is not None else getattr(bridge, "hubs", {}).get("root")
+        if self.root is not None:
+            self.root.keeper.listeners.append(self._on_root_event)
+        bridge.prepare_hooks.append(self.start)
+        bridge.stop_hooks.append(self.stop)
+        bridge.busy_checks.append(self.gardien.busy)
+        bridge.add_handlers({f"coffre.{m}": self._handler(m) for m in METHODS})
+
+    # ---- gardien ou relais ------------------------------------------------------------
+
+    async def start(self):
+        self._loop = asyncio.get_running_loop()
+        if not await self._own():
+            self._relay = asyncio.ensure_future(self._relay_loop())
+
+    async def _own(self):
+        try:
+            await self.server.start()
+        except root_keeper.AlreadyServed:
+            return False
+        except OSError as e:
+            log.warning("coffre : socket impossible à ouvrir (%s)", type(e).__name__)
+            return False
+        self.owner = True
+        return True
+
+    async def _relay_loop(self):
+        while True:
+            try:
+                r, w = await root_keeper.async_open(self.server.path)
+                try:
+                    w.write(b'{"op": "watch"}\n')
+                    await w.drain()
+                    while True:
+                        line = await r.readline()
+                        if not line:
+                            break
+                        msg = json.loads(line)
+                        await self.bridge.broadcast(msg["event"], msg["data"])
+                finally:
+                    w.close()
+            except (OSError, ValueError, KeyError, TypeError, asyncio.TimeoutError):
+                pass
+            await asyncio.sleep(RELAY_RETRY_S)
+            if await self._own():
+                return
+
+    async def stop(self):
+        if self._relay is not None:
+            self._relay.cancel()
+            self._relay = None
+        self.gardien.close()
+        await self.server.close()
+        self.owner = False
+        self._stop_listener()
+
+    # ---- méthodes ---------------------------------------------------------------------
+
+    def _handler(self, methode):
+        async def handle(_conn, params):
+            return await self.call(methode, params)
+        return handle
+
+    async def call(self, methode, params):
+        """Méthode `coffre.<methode>` : sur place si ce pont tient le coffre, sinon transmise."""
+        if methode == "journal":
+            return await self.dispatch(methode, params)
+        if self.owner:
+            return await self.dispatch(methode, params)
+        try:
+            # Le délai couvre Scrypt (ouvrir, changer) chez le pont qui tient le coffre.
+            res = await root_keeper.async_request("rpc", path=self.server.path, timeout=60,
+                                                  methode=methode, params=dict(params))
+        except (OSError, ValueError, asyncio.TimeoutError):
+            if methode == "status":
+                return {"initialise": self.gardien.initialise(), "ouvert": False, "expire_a": None,
+                        "restant": 0, "nb": None, "demande": None}
+            raise rpc.RpcError("injoignable", "Coffre injoignable.") from None
+        finally:
+            params.clear()
+        return res
+
+    async def dispatch(self, methode, params):
+        g = self.gardien
+        try:
+            if methode == "status":
+                return g.status()
+            if methode == "creer":
+                return await g.creer(params.pop("maitre", None))
+            if methode == "ouvrir":
+                return await g.ouvrir(params.pop("maitre", None), params.get("id"))
+            if methode == "refuser":
+                return g.refuser(params.get("id"))
+            if methode == "fermer":
+                return {"had": g.fermer("fermer")}
+            if methode == "lister":
+                return g.lister()
+            if methode == "ajouter":
+                return g.ajouter(params.get("nom"), params.get("type"), params.pop("valeur", None),
+                                 params.get("identifiant"), params.get("note"))
+            if methode == "supprimer":
+                return g.supprimer(params.get("nom"))
+            if methode == "reveler":
+                try:
+                    val = g.reveler(params.get("nom"))
+                except coffre.CoffreError as e:
+                    return {"ok": False, "error": e.code}
+                try:
+                    return {"valeur": val.decode("utf-8", "replace")}
+                finally:
+                    coffre.wipe(val)
+            if methode == "journal":
+                try:
+                    limite = max(1, min(coffre.JOURNAL_MAX, int(params.get("limite") or 100)))
+                except (TypeError, ValueError):
+                    limite = 100
+                return {"journal": coffre.lire_journal(limite, g.journal_path)}
+            if methode == "changer":
+                return await g.changer(params.pop("ancien", None), params.pop("nouveau", None))
+        finally:
+            params.clear()
+        raise rpc.RpcError("inconnu", "Méthode du coffre inconnue.")
+
+    # ---- intégration root -------------------------------------------------------------
+
+    def _root_noms(self):
+        keeper = self.root.keeper
+        return list(dict.fromkeys([f"root@{root_keeper.machine_name()}", f"root@{keeper.machine}",
+                                   "root"]))
+
+    def _on_root_event(self, event, data):
+        if event != "root.ask" or "error" in data or not self.owner:
+            return None
+        rid = data.get("id")
+        if not isinstance(rid, str) or rid in self._root_done or not self.gardien.ouvert():
+            return None
+        nom = next((n for n in self._root_noms() if n in self.gardien.coffre), None)
+        if nom is None:
+            return None
+        self._root_done.add(rid)
+        return self._answer_root(rid, nom, data.get("command"))
+
+    async def _answer_root(self, rid, nom, command):
+        await asyncio.sleep(0)            # laisse `ask` finir d'ouvrir sa demande
+        g = self.gardien
+        if not g.ouvert() or nom not in g.coffre:
+            return
+        val = g.coffre.valeur(nom)
+        try:
+            res = await self.root.keeper.answer(rid, val)
+        except root_keeper.KeeperError as e:
+            log.info("coffre : réponse root impossible (%s)", e.code)
+            return
+        finally:
+            coffre.wipe(val)
+        if res.get("ok"):
+            g.utilise(nom, command, "root")
+        else:
+            log.info("coffre : mot de passe root du coffre refusé par sudo")
+            g.journaliser(nom, "echec", command, "root")
+
+    # ---- événements, avis -------------------------------------------------------------
+
+    def _on_event(self, event, data):
+        try:
+            if event == "coffre.ask":
+                self._phone_ask(data)
+            elif event == "coffre.used":
+                self._phone_used(data)
+            elif event == "coffre.locked":
+                self.revokes.settle_all()
+                self._stop_listener()
+        except Exception as e:  # noqa: BLE001 — un avis manqué n'empêche pas la diffusion
+            log.warning("coffre : avis téléphone impossible (%s)", type(e).__name__)
+        return self.bridge.broadcast(event, data)
+
+    def _phone(self):
+        s = self._load_settings()
+        if not phone.ready(s):
+            return None, None
+        return s, phone.config(s)
+
+    def _send(self, cfg, msg, actions=None, click=None):
+        def work():
+            phone.deliver(cfg, msg, self._urlopen, actions=actions, click=click)
+        if self._run is not None:
+            self._run(work)
+        else:
+            threading.Thread(target=work, name="ccs-telephone-coffre", daemon=True).start()
+
+    def _phone_ask(self, data):
+        _s, cfg = self._phone()
+        if cfg is None:
+            return
+        cmd = str(data.get("commande") or "").strip()
+        noms = ", ".join(data.get("noms") or [])
+        body = f"Ouvrir le coffre pour {cmd} ({noms})" if cfg["show_content"] and cmd \
+            else "Une commande attend l'ouverture du coffre"
+        self._send(cfg, phone.Message("coffre", "Coffre-fort", body[:500], 5, ("lock",)),
+                   click="ccs://coffre")
+
+    def _phone_used(self, data):
+        s, cfg = self._phone()
+        if cfg is None:
+            return
+        topic = phone_reply.reply_topic(s)
+        rid = secrets.token_urlsafe(6)
+        ttl = max(60, self.gardien.status()["restant"])
+        token = self.revokes.issue(rid, ttl=ttl)
+        cmd = str(data.get("commande") or "").strip()
+        body = f"« {data.get('nom')} » utilisé par : {cmd}" if cfg["show_content"] and cmd \
+            else "Une entrée du coffre a servi à une commande"
+        msg = phone.Message("coffre", "Coffre-fort", body[:500], 3, ("key",))
+        self._send(cfg, msg, phone_reply.revoke_header(cfg, topic, rid, token), click="ccs://coffre")
+        if self.listener is None:
+            self.listener = self._listener_factory(cfg, topic, self._on_body)
+            self.listener.start()
+
+    def _on_body(self, body):
+        if self.revokes.verify(body, decisions=("revoke",)) is None:
+            return
+        loop = self._loop
+        if loop is not None and not loop.is_closed():
+            loop.call_soon_threadsafe(self._revoke)
+
+    def _revoke(self):
+        log.info("coffre : fermé depuis le téléphone")
+        self.gardien.fermer("revoke")
+
+    def _stop_listener(self):
+        listener, self.listener = self.listener, None
+        if listener is not None:
+            listener.stop()

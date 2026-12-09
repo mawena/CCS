@@ -1,0 +1,712 @@
+"""Coffre-fort de secrets (phase 87) : mots de passe, identifiants, jetons de Charles, rangés
+chiffrés pour que CCS et les sessions Claude s'en servent sans que le secret passe par le chat.
+
+Stockage : `~/.local/state/ccs/coffre.vault` (0600, écriture atomique), JSON
+`{"v": 1, "sel": b64, "n": n de Scrypt, "nonce": b64, "data": b64}`. Clé = Scrypt(mot de passe
+maître, sel de 16 octets, n, r=8, p=1, 32 octets) ; chiffrement AES-256-GCM, données associées
+`b"ccs-coffre-1"` + uid. En clair (en mémoire seulement) : `{"entrees": {nom: {type, identifiant,
+valeur, note, cree, modifie, utilise, usages}}}`, la valeur en base64.
+
+Les valeurs et la clé sont gardées dans des `bytearray` effacés à la fermeture. Limite assumée :
+le déchiffrement passe par `json.loads`, qui fabrique des chaînes Python (immuables) le temps du
+décodage ; elles ne sont gardées nulle part.
+
+Journal des accès (aucun secret) : `~/.local/state/ccs/coffre.journal`, JSON lignes, 0600, les
+500 dernières : `{at, nom, action, commande, source}`.
+
+Le coffre ouvert vit dans le pont (`server/bridge_coffre.py`), qui répond sur le socket
+`$XDG_RUNTIME_DIR/ccs/coffre.sock`. Ce module en est aussi le client (`ccs coffre …`).
+"""
+
+import base64
+import getpass
+import hmac
+import json
+import logging
+import os
+import re
+import shlex
+import socket
+import subprocess
+import sys
+import time
+
+from . import root_keeper, root_vault
+
+log = logging.getLogger("ccs.coffre")
+
+SCRYPT_N = 2 ** 15
+SCRYPT_R = 8
+SCRYPT_P = 1
+SEL_LEN = 16
+NONCE_LEN = 12
+MIN_MAITRE = 8
+MAX_VALEUR = 64 * 1024
+MAX_TEXTE = 1000
+JOURNAL_MAX = 500
+ASK_TIMEOUT_S = 300
+VERSION = 1
+TYPES = ("motdepasse", "root", "identifiants", "jeton", "note")
+ACTIONS = ("ouvert", "ferme", "ajoute", "supprime", "utilise", "revele", "refuse", "echec")
+NOM_RE = re.compile(r"[A-Za-z0-9@._-]{1,64}")
+ENV_RE = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
+
+
+class CoffreError(Exception):
+    """Refus du coffre : `code` court (maitre, court, nom, type, valeur, inconnu, existe, absent,
+    illisible). Jamais de secret dedans."""
+
+    def __init__(self, code, message=None):
+        self.code = code
+        super().__init__(message or code)
+
+
+# --------------------------------------------------------------------------
+# Fichiers
+# --------------------------------------------------------------------------
+
+def _state_dir():
+    return root_vault._xdg("XDG_STATE_HOME", ".local/state") / "ccs"
+
+
+def vault_path():
+    return _state_dir() / "coffre.vault"
+
+
+def journal_path():
+    return _state_dir() / "coffre.journal"
+
+
+def initialise(path=None):
+    return (path or vault_path()).exists()
+
+
+def _aad():
+    return b"ccs-coffre-1" + str(os.getuid()).encode()
+
+
+def wipe(buf):
+    """Remet à zéro un `bytearray` (ou rien)."""
+    if isinstance(buf, bytearray):
+        for i in range(len(buf)):
+            buf[i] = 0
+
+
+def _to_bytes(value, what="valeur", maxlen=MAX_VALEUR):
+    """`bytearray` d'une chaîne ou d'octets ; CoffreError(what) si vide ou trop long."""
+    if isinstance(value, str):
+        buf = bytearray(value, "utf-8")
+    elif isinstance(value, (bytes, bytearray, memoryview)):
+        buf = bytearray(value)
+    else:
+        raise CoffreError(what)
+    if not buf or len(buf) > maxlen:
+        wipe(buf)
+        raise CoffreError(what)
+    return buf
+
+
+def derive(maitre, sel, n=SCRYPT_N):
+    """Clé de 32 octets (`bytearray`) tirée du mot de passe maître."""
+    from cryptography.hazmat.primitives.kdf.scrypt import Scrypt
+    pw = _to_bytes(maitre, "maitre", 4096)
+    try:
+        return bytearray(Scrypt(salt=bytes(sel), length=32, n=n, r=SCRYPT_R, p=SCRYPT_P).derive(bytes(pw)))
+    finally:
+        wipe(pw)
+
+
+def _check_maitre(maitre):
+    if not isinstance(maitre, (str, bytes, bytearray)) or len(maitre) < MIN_MAITRE:
+        raise CoffreError("court", f"Mot de passe maître trop court ({MIN_MAITRE} caractères au moins).")
+
+
+def _clean_text(value, maxlen=MAX_TEXTE):
+    if value is None:
+        return ""
+    return str(value)[:maxlen]
+
+
+# --------------------------------------------------------------------------
+# Coffre ouvert (en mémoire)
+# --------------------------------------------------------------------------
+
+class Coffre:
+    """Coffre déchiffré : clé et valeurs en `bytearray`, effacées par `fermer()`. Ne s'affiche
+    jamais."""
+
+    def __init__(self, key, sel, n, entrees, path=None, clock=time.time):
+        self._key = key
+        self.sel = bytes(sel)
+        self.n = n
+        self._entrees = entrees           # nom -> dict (valeur : bytearray)
+        self.path = path or vault_path()
+        self.clock = clock
+
+    def __repr__(self):
+        return f"<Coffre ouvert, {len(self._entrees)} entrées>"
+
+    __str__ = __repr__
+
+    def __reduce__(self):
+        raise TypeError("un Coffre ne se sérialise pas")
+
+    # ---- création, ouverture --------------------------------------------------------
+
+    @classmethod
+    def creer(cls, maitre, n=SCRYPT_N, path=None, clock=time.time):
+        path = path or vault_path()
+        if path.exists():
+            raise CoffreError("existe", "Le coffre existe déjà.")
+        _check_maitre(maitre)
+        sel = os.urandom(SEL_LEN)
+        c = cls(derive(maitre, sel, n), sel, n, {}, path, clock)
+        c.save()
+        return c
+
+    @classmethod
+    def ouvrir(cls, maitre, path=None, clock=time.time):
+        """Coffre déchiffré ; CoffreError("absent"), ("maitre") ou ("illisible")."""
+        from cryptography.exceptions import InvalidTag
+        path = path or vault_path()
+        raw = root_vault._read_private(path)
+        if raw is None:
+            raise CoffreError("absent", "Pas de coffre.")
+        try:
+            doc = json.loads(raw)
+            sel = base64.b64decode(doc["sel"])
+            n = int(doc["n"])
+            nonce = base64.b64decode(doc["nonce"])
+            data = base64.b64decode(doc["data"])
+            if doc.get("v") != VERSION:
+                raise ValueError("version")
+        except (ValueError, KeyError, TypeError):
+            raise CoffreError("illisible", "Coffre illisible.") from None
+        key = derive(maitre, sel, n)
+        try:
+            from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+            plain = bytearray(AESGCM(bytes(key)).decrypt(nonce, data, _aad()))
+        except InvalidTag:
+            wipe(key)
+            raise CoffreError("maitre", "Mot de passe maître refusé.") from None
+        try:
+            entrees = _parse(plain)
+        except (ValueError, KeyError, TypeError, AttributeError):
+            wipe(key)
+            raise CoffreError("illisible", "Coffre illisible.") from None
+        finally:
+            wipe(plain)
+        return cls(key, sel, n, entrees, path, clock)
+
+    def verifie(self, maitre):
+        """Vrai si `maitre` est le mot de passe maître de ce coffre."""
+        try:
+            key = derive(maitre, self.sel, self.n)
+        except CoffreError:
+            return False
+        try:
+            return hmac.compare_digest(bytes(key), bytes(self._key))
+        finally:
+            wipe(key)
+
+    # ---- écriture -------------------------------------------------------------------
+
+    def save(self):
+        from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+        plain = _dump(self._entrees)
+        try:
+            nonce = os.urandom(NONCE_LEN)
+            data = AESGCM(bytes(self._key)).encrypt(nonce, bytes(plain), _aad())
+        finally:
+            wipe(plain)
+        doc = {"v": VERSION, "sel": base64.b64encode(self.sel).decode(), "n": self.n,
+               "nonce": base64.b64encode(nonce).decode(), "data": base64.b64encode(data).decode()}
+        root_vault._write_private(self.path, json.dumps(doc).encode())
+
+    def changer(self, nouveau, n=None):
+        """Rechiffre avec un nouveau mot de passe maître et un nouveau sel."""
+        _check_maitre(nouveau)
+        sel = os.urandom(SEL_LEN)
+        n = n or self.n
+        key = derive(nouveau, sel, n)
+        wipe(self._key)
+        self._key, self.sel, self.n = key, sel, n
+        self.save()
+
+    # ---- entrées --------------------------------------------------------------------
+
+    def noms(self):
+        return sorted(self._entrees)
+
+    def __contains__(self, nom):
+        return nom in self._entrees
+
+    def __len__(self):
+        return len(self._entrees)
+
+    def lister(self):
+        """Entrées sans leur valeur."""
+        return [{"nom": nom, **{k: v for k, v in e.items() if k != "valeur"}}
+                for nom, e in sorted(self._entrees.items())]
+
+    def ajouter(self, nom, type_, valeur, identifiant=None, note=None):
+        if not isinstance(nom, str) or not NOM_RE.fullmatch(nom):
+            raise CoffreError("nom", "Nom invalide (lettres, chiffres, @ . _ -, 64 au plus).")
+        if type_ not in TYPES:
+            raise CoffreError("type", "Type inconnu.")
+        buf = _to_bytes(valeur)
+        now = self.clock()
+        old = self._entrees.get(nom)
+        if old is not None:
+            wipe(old["valeur"])
+        self._entrees[nom] = {"type": type_, "identifiant": _clean_text(identifiant),
+                              "valeur": buf, "note": _clean_text(note),
+                              "cree": old["cree"] if old else now, "modifie": now,
+                              "utilise": old["utilise"] if old else None,
+                              "usages": old["usages"] if old else 0}
+        self.save()
+        return old is None
+
+    def supprimer(self, nom):
+        e = self._entrees.pop(nom, None)
+        if e is None:
+            return False
+        wipe(e["valeur"])
+        self.save()
+        return True
+
+    def valeur(self, nom):
+        """Copie de la valeur (`bytearray`, à effacer par l'appelant) ; CoffreError("inconnu")."""
+        e = self._entrees.get(nom)
+        if e is None:
+            raise CoffreError("inconnu", "Entrée inconnue.")
+        return bytearray(e["valeur"])
+
+    def marquer(self, nom, save=True):
+        """Note un usage de `nom`."""
+        e = self._entrees.get(nom)
+        if e is None:
+            return
+        e["utilise"] = self.clock()
+        e["usages"] = int(e.get("usages") or 0) + 1
+        if save:
+            try:
+                self.save()
+            except OSError as err:
+                log.warning("coffre : usage non enregistré (%s)", type(err).__name__)
+
+    def fermer(self):
+        wipe(self._key)
+        self._key = bytearray()
+        for e in self._entrees.values():
+            wipe(e["valeur"])
+        self._entrees.clear()
+
+
+def _parse(plain):
+    doc = json.loads(bytes(plain))
+    out = {}
+    for nom, e in doc["entrees"].items():
+        if not NOM_RE.fullmatch(nom):
+            continue
+        out[nom] = {"type": e.get("type") if e.get("type") in TYPES else "motdepasse",
+                    "identifiant": _clean_text(e.get("identifiant")),
+                    "valeur": bytearray(base64.b64decode(e["valeur"])),
+                    "note": _clean_text(e.get("note")),
+                    "cree": e.get("cree"), "modifie": e.get("modifie"),
+                    "utilise": e.get("utilise"), "usages": int(e.get("usages") or 0)}
+    return out
+
+
+def _dump(entrees):
+    """Clair du coffre (`bytearray`, à effacer)."""
+    doc = {"entrees": {nom: {**{k: v for k, v in e.items() if k != "valeur"},
+                             "valeur": base64.b64encode(e["valeur"]).decode()}
+                       for nom, e in entrees.items()}}
+    return bytearray(json.dumps(doc, ensure_ascii=False).encode("utf-8"))
+
+
+# --------------------------------------------------------------------------
+# Journal
+# --------------------------------------------------------------------------
+
+def journaliser(nom, action, commande=None, source=None, at=None, path=None):
+    """Ajoute une ligne au journal (aucun secret). Ne lève jamais."""
+    path = path or journal_path()
+    entry = {"at": at if at is not None else time.time(), "nom": nom, "action": action,
+             "commande": root_keeper.clean_command(commande) if commande else None,
+             "source": source}
+    try:
+        lines = (root_vault._read_private(path) or b"").splitlines()
+        lines.append(json.dumps(entry, ensure_ascii=False).encode("utf-8"))
+        root_vault._write_private(path, b"\n".join(lines[-JOURNAL_MAX:]) + b"\n")
+    except OSError as e:
+        log.warning("coffre : journal impossible à écrire (%s)", type(e).__name__)
+    return entry
+
+
+def lire_journal(limite=100, path=None):
+    """Entrées du journal, plus récente d'abord."""
+    raw = root_vault._read_private(path or journal_path()) or b""
+    out = []
+    for line in reversed(raw.splitlines()):
+        try:
+            e = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(e, dict):
+            out.append(e)
+        if limite and len(out) >= limite:
+            break
+    return out
+
+
+# --------------------------------------------------------------------------
+# Client du socket
+# --------------------------------------------------------------------------
+
+def socket_path():
+    return os.path.join(root_keeper.runtime_dirs()[0], "ccs", "coffre.sock")
+
+
+def socket_paths():
+    return [os.path.join(d, "ccs", "coffre.sock") for d in root_keeper.runtime_dirs()]
+
+
+def _connect(timeout, path=None):
+    last = FileNotFoundError("coffre injoignable")
+    for p in ([path] if path else socket_paths()):
+        s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        s.settimeout(timeout)
+        try:
+            s.connect(p)
+            if root_keeper.peer_uid(s) != os.getuid():
+                raise ConnectionRefusedError("socket d'un autre utilisateur")
+            return s
+        except OSError as e:
+            s.close()
+            last = e
+    raise last
+
+
+def _read_line(s, limit=root_keeper.MAX_REQUEST):
+    data = bytearray()
+    while not data.endswith(b"\n"):
+        chunk = s.recv(1)
+        if not chunk:
+            break
+        data += chunk
+        if len(data) > limit:
+            raise ValueError("réponse trop longue")
+    return bytes(data)
+
+
+def request(op, timeout=5, path=None, **fields):
+    """Requête JSON au coffre du pont ; réponse (dict). OSError, ValueError."""
+    with _connect(timeout, path) as s:
+        s.sendall(json.dumps({"op": op, **fields}).encode("utf-8") + b"\n")
+        fields.clear()
+        res = json.loads(_read_line(s))
+    if not isinstance(res, dict):
+        raise ValueError("réponse inattendue du coffre")
+    return res
+
+
+def fetch(noms, commande, source="cli", timeout=ASK_TIMEOUT_S + 30, path=None):
+    """Valeurs de `noms` : ({nom: bytearray}, None), ou (None, code d'erreur). Les valeurs sont à
+    effacer par l'appelant (`wipe`). OSError si le pont est injoignable."""
+    with _connect(5, path) as s:
+        s.settimeout(timeout)
+        s.sendall(json.dumps({"op": "get", "noms": list(noms), "commande": commande,
+                              "source": source}).encode("utf-8") + b"\n")
+        head = json.loads(_read_line(s))
+        if not isinstance(head, dict) or not head.get("ok"):
+            return None, (head.get("error") if isinstance(head, dict) else None) or "refuse"
+        tailles = head.get("tailles") or []
+        out = {}
+        try:
+            for nom, n in zip(head.get("noms") or [], tailles):
+                buf = bytearray(n)
+                view = memoryview(buf)
+                got = 0
+                while got < n:
+                    k = s.recv_into(view[got:])
+                    if not k:
+                        raise ConnectionError("réponse coupée")
+                    got += k
+                view.release()
+                out[nom] = buf
+        except BaseException:
+            for b in out.values():
+                wipe(b)
+            raise
+        return out, None
+
+
+def ping(path=None):
+    try:
+        request("status", timeout=3, path=path)
+        return True
+    except (OSError, ValueError):
+        return False
+
+
+def ensure_bridge(spawn=None, wait_s=root_keeper.SPAWN_WAIT_S, sleep=time.sleep):
+    """Vrai si le coffre du pont répond ; sinon lance le pont local et l'attend."""
+    if ping():
+        return True
+    try:
+        (spawn or root_keeper._spawn_bridge)()
+    except OSError:
+        return False
+    deadline = time.monotonic() + wait_s
+    while time.monotonic() < deadline:
+        sleep(0.1)
+        if ping():
+            return True
+    return False
+
+
+# --------------------------------------------------------------------------
+# ccs coffre
+# --------------------------------------------------------------------------
+
+USAGE = """usage : ccs coffre [etat]                 coffre initialisé, ouvert, temps restant
+       ccs coffre lister                 entrées (jamais les valeurs)
+       ccs coffre journal [N]            derniers accès
+       ccs coffre fermer                 ferme le coffre tout de suite
+       ccs coffre ajouter NOM [--type T] [--identifiant U] [--note N]   valeur demandée (jamais en argument)
+       ccs coffre supprimer NOM
+       ccs coffre lancer [--env VAR=NOM]… [--stdin NOM] -- <commande…>
+types : """ + ", ".join(TYPES)
+
+NO_BRIDGE = "ccs coffre : le pont local de CCS ne répond pas (coffre injoignable)."
+ERRORS = {"ferme": "le coffre est fermé : ouvre-le depuis la page Coffre de CCS.",
+          "refuse": "demande refusée, abandonnée ou délai dépassé.",
+          "inconnu": "entrée inconnue dans le coffre.",
+          "absent": "le coffre n'est pas encore créé (page Coffre de CCS).",
+          "nom": "nom invalide (lettres, chiffres, @ . _ -, 64 au plus).",
+          "type": "type inconnu (" + ", ".join(TYPES) + ").",
+          "valeur": "valeur vide ou trop longue."}
+
+
+def _err(code):
+    print(f"ccs coffre : {ERRORS.get(code, code)}", file=sys.stderr)
+
+
+def _when(ts):
+    if not ts:
+        return "jamais"
+    return time.strftime("%d/%m/%Y %H:%M", time.localtime(ts))
+
+
+def status_text(st):
+    if not st.get("initialise"):
+        return "Coffre pas encore créé (page Coffre de CCS)."
+    nb = st.get("nb")
+    if st.get("ouvert"):
+        m = max(1, round((st.get("restant") or 0) / 60))
+        lines = [f"Coffre ouvert : encore {m} min" + (f", {nb} entrées." if nb is not None else ".")]
+    else:
+        lines = ["Coffre fermé."]
+    d = st.get("demande")
+    if isinstance(d, dict):
+        lines.append(f"Demande en attente : {d.get('commande')} ({', '.join(d.get('noms') or [])})")
+    return "\n".join(lines)
+
+
+def _read_value(stdin=None):
+    stdin = stdin or sys.stdin
+    if stdin.isatty():
+        v = getpass.getpass("Valeur (non affichée) : ")
+        if v != getpass.getpass("Encore une fois : "):
+            print("ccs coffre : les deux saisies diffèrent.", file=sys.stderr)
+            return None
+        return v
+    v = stdin.read()
+    return v[:-1] if v.endswith("\n") else v
+
+
+def _opts(args, spec):
+    """Options `--nom valeur` (répétables si `spec[nom]` est une liste) ; (options, reste)."""
+    opts = {k: ([] if isinstance(v, list) else v) for k, v in spec.items()}
+    rest = []
+    i = 0
+    while i < len(args):
+        a = args[i]
+        if a == "--":
+            rest.extend(args[i:])
+            break
+        key = a[2:] if a.startswith("--") else None
+        if key in spec:
+            if i + 1 >= len(args):
+                raise ValueError(f"valeur manquante après {a}")
+            if isinstance(spec[key], list):
+                opts[key].append(args[i + 1])
+            else:
+                opts[key] = args[i + 1]
+            i += 2
+            continue
+        if a.startswith("--"):
+            raise ValueError(f"option inconnue {a}")
+        rest.append(a)
+        i += 1
+    return opts, rest
+
+
+def run_lancer(args, ensure=ensure_bridge, fetch_fn=fetch, popen=subprocess.Popen):
+    try:
+        opts, rest = _opts(args, {"env": [], "stdin": None})
+    except ValueError as e:
+        print(f"ccs coffre lancer : {e}\n{USAGE}", file=sys.stderr)
+        return 2
+    if not rest or rest[0] != "--" or len(rest) < 2:
+        print(f"ccs coffre lancer : la commande se donne après « -- »\n{USAGE}", file=sys.stderr)
+        return 2
+    cmd = rest[1:]
+    env_map = []
+    for item in opts["env"]:
+        var, sep, nom = item.partition("=")
+        if not sep or not ENV_RE.fullmatch(var) or not NOM_RE.fullmatch(nom):
+            print(f"ccs coffre lancer : --env attend VAR=NOM (reçu « {item} »)", file=sys.stderr)
+            return 2
+        env_map.append((var, nom))
+    if opts["stdin"] is not None and not NOM_RE.fullmatch(opts["stdin"]):
+        print("ccs coffre lancer : --stdin attend un nom d'entrée", file=sys.stderr)
+        return 2
+    noms = list(dict.fromkeys([n for _v, n in env_map] + ([opts["stdin"]] if opts["stdin"] else [])))
+    if not noms:
+        print("ccs coffre lancer : rien à prendre dans le coffre (--env ou --stdin)", file=sys.stderr)
+        return 2
+    if not ensure():
+        print(NO_BRIDGE, file=sys.stderr)
+        return 2
+    try:
+        vals, code = fetch_fn(noms, shlex.join(cmd))
+    except (OSError, ValueError):
+        print(NO_BRIDGE, file=sys.stderr)
+        return 2
+    if vals is None:
+        _err(code)
+        return 1
+    try:
+        env = {os.fsencode(k): os.fsencode(v) for k, v in os.environ.items()}
+        for var, nom in env_map:
+            env[var.encode()] = bytes(vals[nom])
+        try:
+            proc = popen(cmd, env=env, stdin=subprocess.PIPE if opts["stdin"] else None)
+        except OSError:
+            print(f"ccs coffre lancer : commande introuvable : {cmd[0]}", file=sys.stderr)
+            return 127
+        env = None
+        if opts["stdin"]:
+            try:
+                proc.stdin.write(vals[opts["stdin"]])
+                proc.stdin.close()
+            except OSError:
+                pass
+        try:
+            return proc.wait()
+        except KeyboardInterrupt:
+            proc.terminate()
+            return 130
+    finally:
+        for b in vals.values():
+            wipe(b)
+
+
+def command(argv, req=request, ensure=ensure_bridge, fetch_fn=fetch, popen=subprocess.Popen,
+            read_value=_read_value, journal_path_=None):
+    """`ccs coffre …` (arguments après « coffre »)."""
+    argv = list(argv)
+    word = argv[0] if argv else "etat"
+    args = argv[1:]
+    if word in ("-h", "--help", "aide"):
+        print(USAGE)
+        return 0
+    if word in ("etat", "état", "status"):
+        try:
+            print(status_text(req("status")))
+        except (OSError, ValueError):
+            print(NO_BRIDGE, file=sys.stderr)
+            return 2
+        return 0
+    if word == "journal":
+        try:
+            limite = int(args[0]) if args else 20
+        except ValueError:
+            limite = 20
+        rows = lire_journal(limite, journal_path_)
+        if not rows:
+            print("Journal du coffre vide.")
+        for e in rows:
+            extra = " ".join(x for x in (e.get("source") and f"[{e['source']}]",
+                                         e.get("commande")) if x)
+            print(f"{_when(e.get('at'))}  {e.get('action', '?'):9} {e.get('nom') or '-'}  {extra}".rstrip())
+        return 0
+    if word == "lancer":
+        return run_lancer(args, ensure=ensure, fetch_fn=fetch_fn, popen=popen)
+    try:
+        if word == "lister":
+            res = req("list")
+            if res.get("error"):
+                _err(res["error"])
+                return 1
+            entrees = res.get("entrees") or []
+            if not entrees:
+                print("Coffre vide.")
+            for e in entrees:
+                ident = f" ({e['identifiant']})" if e.get("identifiant") else ""
+                print(f"{e['nom']:24} {e.get('type', ''):12}{ident}  dernier usage : {_when(e.get('utilise'))}")
+            return 0
+        if word == "fermer":
+            had = req("lock").get("had")
+            print("Coffre fermé." if had else "Le coffre était déjà fermé.")
+            return 0
+        if word == "supprimer":
+            if len(args) != 1:
+                print(USAGE, file=sys.stderr)
+                return 2
+            res = req("delete", nom=args[0])
+            if not res.get("ok"):
+                _err(res.get("error") or "inconnu")
+                return 1
+            print(f"Entrée « {args[0]} » supprimée.")
+            return 0
+        if word == "ajouter":
+            try:
+                opts, rest = _opts(args, {"type": "motdepasse", "identifiant": None, "note": None})
+            except ValueError as e:
+                print(f"ccs coffre ajouter : {e}", file=sys.stderr)
+                return 2
+            if len(rest) != 1:
+                print("ccs coffre ajouter : un NOM, la valeur est demandée ensuite (jamais en argument)",
+                      file=sys.stderr)
+                return 2
+            nom = rest[0]
+            if not NOM_RE.fullmatch(nom):
+                _err("nom")
+                return 2
+            if opts["type"] not in TYPES:
+                _err("type")
+                return 2
+            if not ensure():
+                print(NO_BRIDGE, file=sys.stderr)
+                return 2
+            valeur = read_value()
+            if not valeur:
+                print("ccs coffre ajouter : valeur vide, rien ajouté.", file=sys.stderr)
+                return 1
+            res = req("add", nom=nom, type=opts["type"], identifiant=opts["identifiant"],
+                      note=opts["note"], valeur=valeur)
+            valeur = None
+            if not res.get("ok"):
+                _err(res.get("error") or "ferme")
+                return 1
+            print(f"Entrée « {nom} » rangée dans le coffre.")
+            return 0
+    except (OSError, ValueError):
+        print(NO_BRIDGE, file=sys.stderr)
+        return 2
+    print(f"ccs coffre : action inconnue « {word} »\n{USAGE}", file=sys.stderr)
+    return 2
