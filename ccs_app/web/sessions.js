@@ -11,7 +11,7 @@ import { addProject, openTrash, removeProject, renameProject, trashConversation 
 import { baseName as base, ProjectScreen } from "./project.js";
 import { convRow, copy, renameConversation } from "./sessions-conv.js";
 import { rememberProject } from "./calcul.js";
-import { describe, knownMachines, machineName, otherMachines } from "./machines.js";
+import { describe, knownMachines, machineInitials, machineName, otherMachines } from "./machines.js";
 import { RootWatch } from "./root.js";
 import { progressView } from "./progress.js";
 import { newSession } from "./sessions-new.js";
@@ -260,6 +260,9 @@ export function mountSessions(root, api, ctx = {}) {
 
   const openedIds = (c) => new Set([...tabs.values()].filter((t) => t.conn === c).map((t) => t.sessionId).filter(Boolean));
   const machineLabel = (m) => machines.find((x) => x.id === m)?.name || m || "Ce serveur";
+  // Badge court d'une autre machine (« lp-work » → « LW ») : le nom complet reste au survol.
+  const machineBadge = (m, cls) => el("span", { class: `${cls} machine-chip`, title: machineLabel(m), "aria-label": machineLabel(m) },
+    machineInitials(machineLabel(m)));
 
   // ---- onglets ---------------------------------------------------------------------------------
 
@@ -370,7 +373,7 @@ export function mountSessions(root, api, ctx = {}) {
       onclick: (e) => { e.stopPropagation(); closeTab(chatId); } }, svgIcon("x", { size: 16 }));
     const label = el("span", {}, (isTerm ? "▸ " : "") + (title || base(cwd)));
     // badge de la machine quand ce n'est pas la machine pilotée
-    const badge = c.id !== P ? el("span", { class: "tab-machine", title: machineLabel(c.id) }, machineLabel(c.id)) : null;
+    const badge = c.id !== P ? machineBadge(c.id, "tab-machine") : null;
     const tab = el("div", { class: `tab${isTerm ? " term-tab" : ""}`, role: "tab", tabindex: "0", onclick: () => { show(chatId); if (isTerm) view.resize(); },
       oncontextmenu: (e) => tabMenu(e, chatId), ...dragProps(chatId, "x") }, badge, label, closeBtn);
     tabBar.append(tab);
@@ -494,7 +497,7 @@ export function mountSessions(root, api, ctx = {}) {
         el("button", { class: "run-main", onclick: () => { show(id, { push: true }); if (t.term) t.view.resize(); } },
           el("span", { class: `dot ${tone}`, "aria-hidden": "true" }),
           el("span", { class: "grow run-text" }, el("strong", {}, (t.term ? "▸ " : "") + t.title),
-            el("span", { class: "subtle" }, t.m !== P ? el("span", { class: "run-machine" }, machineLabel(t.m)) : null,
+            el("span", { class: "subtle" }, t.m !== P ? machineBadge(t.m, "run-machine") : null,
               `${label} · ${base(t.cwd) || ""}${t.cost ? ` · ${usd(t.cost)}` : ""}`),
             progressView(t.progress))),
         el("button", { class: "flat run-close", "aria-label": `Fermer ${t.title}`, title: "Fermer",

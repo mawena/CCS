@@ -5,6 +5,13 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnage
 
 ## [Non publié]
 
+## [2.3.1] - 2026-12-09
+
+### Modifié
+- Jauges du quota (barre latérale) : barre dépliée en lignes lisibles (anneau, nom, heure de reprise, pourcentage) ; barre repliée allégée, anneaux plus fins, pourcentage plus lisible, « 5 h » et « Sem. » sans majuscules, plus de boîte de fond.
+- Info-bulle du quota : heure de réinitialisation de chaque jauge ; chaque jauge est annoncée aux lecteurs d'écran (rôle « meter »).
+- Sessions d'une autre machine : nom remplacé par un petit badge à initiales (« LW » pour lp-work), nom complet au survol, dans les onglets comme dans la liste.
+
 ## [2.3.0] - 2026-12-18
 
 ### Ajouté
