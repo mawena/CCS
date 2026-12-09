@@ -274,7 +274,7 @@ def _system(ev):
         # fin d'une tâche de fond (sous-agent, commande) : donnée dans le flux par les CLI
         # récentes, en plus du message « <task-notification> » (le moteur ignore le doublon)
         tool_id = _str(ev.get("tool_use_id"))
-        return [TaskNotice(tool_id, _str(ev.get("status")), _str(ev.get("summary")))] if tool_id else []
+        return [TaskNotice(tool_id, _str(ev.get("status")), _notice_summary(ev.get("summary")))] if tool_id else []
     if sub == "api_retry":
         delay = ev.get("retry_delay_ms")
         delay_s = _number(delay) / 1000 if delay is not None else _number(ev.get("delay_s"))
@@ -339,6 +339,17 @@ def _assistant(ev):
 _NOTICE_RE = re.compile(r"<task-notification>((?:(?!<task-notification>).)*?)</task-notification>", re.S)
 
 
+# Après un redémarrage, la CLI signale chaque tâche de fond restée en cours (« … didn't finish
+# before the previous session ended ») : la tâche est close, mais ce résumé n'apprend rien.
+_ORPHAN_RE = re.compile(r"didn't finish before the previous session ended", re.I)
+
+
+def _notice_summary(summary):
+    """Le résumé d'un avis de tâche, vide pour l'avis orphelin d'après redémarrage."""
+    summary = _str(summary)
+    return "" if _ORPHAN_RE.search(summary) else summary
+
+
 def _notice_field(body, tag):
     m = re.search(rf"<{tag}>(.*?)</{tag}>", body, re.S)
     return m.group(1).strip() if m else ""
@@ -351,7 +362,7 @@ def task_notices(text):
         body = m.group(1)
         tool_id = _notice_field(body, "tool-use-id")
         if tool_id:
-            out.append(TaskNotice(tool_id, _notice_field(body, "status"), _notice_field(body, "summary")))
+            out.append(TaskNotice(tool_id, _notice_field(body, "status"), _notice_summary(_notice_field(body, "summary"))))
     return out
 
 

@@ -165,6 +165,13 @@ class ParseTest(unittest.TestCase):
         self.assertEqual(tn(task_id="b1", tool_use_id="toolu_1", status="completed", summary="Fini"),
                          [cp.TaskNotice("toolu_1", "completed", "Fini")])
         self.assertEqual(tn(task_id="b1", status="completed"), [])        # sans outil : ignoré
+        # avis orphelin d'après redémarrage : la tâche est close, sans note dans le fil
+        orphan = "Background shell command didn't finish before the previous session ended"
+        self.assertEqual(tn(tool_use_id="toolu_2", status="stopped", summary=orphan),
+                         [cp.TaskNotice("toolu_2", "stopped", "")])
+        text = ("<task-notification><tool-use-id>toolu_3</tool-use-id><status>stopped</status>"
+                f"<summary>{orphan}</summary></task-notification>")
+        self.assertEqual(cp.task_notices(text), [cp.TaskNotice("toolu_3", "stopped", "")])
 
     def test_control_reply_ok_and_error(self):
         evs = events("init-effort-controles")

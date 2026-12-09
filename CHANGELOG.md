@@ -5,6 +5,15 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnage
 
 ## [Non publié]
 
+## [2.2.1] — 2026-12-15
+
+### Corrigé
+- Chat : plus de note en anglais « … didn't finish before the previous session ended » après
+  un rechargement ou un redémarrage de CCS ; la tâche orpheline est simplement close.
+- Web : sélecteurs refaits (chevron au trait, sans flèche native ; liste ouverte aux couleurs
+  de la charte là où le navigateur le permet) : tri des sessions, modèle, effort, permission.
+- Chat : boutons Envoyer et Arrêter ramenés à la taille des autres icônes.
+
 ## [2.2.0] — 2026-12-15
 
 ### Modifié
