@@ -60,6 +60,8 @@ button.sm-trigger:disabled { opacity: .6; cursor: default; pointer-events: none;
   font-family: var(--font); font-size: var(--fs-sm); outline: none;
 }
 .sm-menu[hidden] { display: none; }
+/* popover : annule les marges et l'ancrage centré du navigateur, la position vient de place(). */
+.sm-menu[popover] { inset: auto; margin: 0; }
 .sm-option {
   display: flex; align-items: center; gap: var(--sp-2); min-height: 34px; padding: 6px 10px;
   border-radius: var(--radius-sm); cursor: pointer; white-space: nowrap; user-select: none; -webkit-user-select: none;

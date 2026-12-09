@@ -5,6 +5,11 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnage
 
 ## [Non publié]
 
+## [2.2.7] - 2026-12-18
+
+### Corrigé
+- Listes déroulantes dans les fenêtres (Nouvelle session : droits, modèle, effort…) : la liste s'ouvrait sous la fenêtre et aucun choix n'était possible ; elle s'affiche désormais au-dessus.
+
 ## [2.2.6] - 2026-12-18
 
 ### Modifié
