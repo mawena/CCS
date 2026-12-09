@@ -97,12 +97,13 @@ export function statBadges(list) {
   return [el("span", { class: "stat add" }, `+${add}`), el("span", { class: "stat del" }, `−${del}`)];
 }
 
-// Carte d'un outil de modification : résumé (outil, fichier, +n −n), diff, bouton « Ouvrir le fichier ».
-export function diffCard({ label, diffs, nested, onOpen }) {
+// Carte d'un outil de modification : résumé (icône, outil, fichier, +n −n), diff, bouton « Ouvrir le fichier ».
+// `icon` : icône facultative (nœud SVG de toolIcon) placée devant le nom de l'outil.
+export function diffCard({ label, icon = null, diffs, nested, onOpen }) {
   const [d] = diffs;
   const result = el("pre", { class: "tool-result", hidden: true });
   const card = el("details", { class: `tool edit${nested ? " nested" : ""}` },
-    el("summary", {}, el("strong", {}, label), " ", el("span", { class: "subtle path" }, d.path), ...statBadges(d.lines)),
+    el("summary", {}, icon, el("strong", {}, label), " ", el("span", { class: "subtle path" }, d.path), ...statBadges(d.lines)),
     diffBlock(d.lines),
     el("div", { class: "tool-actions" },
       el("button", { type: "button", class: "small", onclick: () => onOpen(d.path) }, "Ouvrir le fichier")),

@@ -599,13 +599,13 @@ out.fromHistory = [view.agentHistory.hidden, agent.view.hidden, pills()];
 """)
         self.assertFalse(out["bar"])                 # la barre reste : accès à l'historique
         self.assertEqual(out["pills"], ["Conversation*", "Terminés (1)"])
-        self.assertEqual(out["status"], "✓ terminé")
+        self.assertEqual(out["status"], "terminé")
         self.assertEqual(out["result"], "3 tests trouvés")
         self.assertTrue(out["done"])
-        self.assertEqual(out["reopened"], [False, ["Conversation", "✓Chercher les tests*", "Terminés (1)"], False])
+        self.assertEqual(out["reopened"], [False, ["Conversation", "Chercher les tests*", "Terminés (1)"], False])
         self.assertEqual(out["closed"], [False, ["Conversation*", "Terminés (1)"]])
-        self.assertEqual(out["history"], [False, ["✓Chercher les tests✓ terminé"]])
-        self.assertEqual(out["fromHistory"], [True, False, ["Conversation", "✓Chercher les tests*", "Terminés (1)"]])
+        self.assertEqual(out["history"], [False, ["Chercher les teststerminé"]])
+        self.assertEqual(out["fromHistory"], [True, False, ["Conversation", "Chercher les tests*", "Terminés (1)"]])
 
     def test_background_agent_ends_with_its_notice(self):
         out = run(AGENT + """
@@ -616,8 +616,27 @@ out.late = [view.agents.get("a1").done, view.agentBar.hidden, view.thread.queryS
 out.latePills = pills();
 """)
         self.assertEqual(out["early"], [False, ["Conversation*", "Chercher les tests"], "en arrière-plan…"])
-        self.assertEqual(out["late"], [True, False, "✓ terminé"])
+        self.assertEqual(out["late"], [True, False, "terminé"])
         self.assertEqual(out["latePills"], ["Conversation*", "Terminés (1)"])
+
+    def test_task_report_goes_into_the_agent_card_not_the_thread(self):
+        out = run(AGENT + """
+const long = "## Bilan\\n\\n- **un** point\\n- deux\\n\\n" + "texte ".repeat(200);
+await live(view, start("a1", { run_in_background: true }), { type: "ToolResult", tool_id: "a1", text: "lancé", is_error: false });
+await live(view, { type: "TaskNotice", tool_id: "a1", summary: long });
+const rep = view.thread.querySelector(".agent-report");
+out = { notices: view.thread.querySelectorAll(".notice").length, hidden: rep.hidden,
+        rendered: calls.some((c) => c[0] === "chat.render" && c[1].markdown === long.trim()),
+        inDetail: !!rep.closest(".agent-detail") };
+await live(view, { type: "TaskNotice", tool_id: "inconnu", summary: long });
+const n = [...view.thread.querySelectorAll(".notice")].map(x => x.textContent);
+out.orphan = [n.length, n[0].length <= 160, n[0].includes("\\n")];
+""")
+        self.assertEqual(out["notices"], 0)
+        self.assertFalse(out["hidden"])
+        self.assertTrue(out["rendered"])            # rendu Markdown, dans la carte
+        self.assertTrue(out["inDetail"])
+        self.assertEqual(out["orphan"], [1, True, False])
 
     def test_interrupt_stops_agents_and_new_thread_forgets_them(self):
         out = run(AGENT + """

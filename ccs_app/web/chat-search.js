@@ -34,8 +34,8 @@ export class FindBar {
     this.count = el("span", { class: "subtle find-count", "aria-live": "polite" }, "");
     this.node = el("div", { class: "findbar", hidden: true },
       this.input, this.count,
-      el("button", { type: "button", class: "small flat", "aria-label": "Précédent", onclick: () => this.go(-1) }, "▲"),
-      el("button", { type: "button", class: "small flat", "aria-label": "Suivant", onclick: () => this.go(1) }, "▼"),
+      el("button", { type: "button", class: "small flat", "aria-label": "Précédent", onclick: () => this.go(-1) }, svgIcon("chevron-up", { size: 16 })),
+      el("button", { type: "button", class: "small flat", "aria-label": "Suivant", onclick: () => this.go(1) }, svgIcon("chevron-down", { size: 16 })),
       el("button", { type: "button", class: "small flat", "aria-label": "Fermer la recherche", onclick: () => this.close() }, svgIcon("x", { size: 16 })));
     this.input.addEventListener("input", () => { clearTimeout(this.timer); this.timer = setTimeout(() => this.run(), 200); });
     this.input.addEventListener("keydown", (e) => {

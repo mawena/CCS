@@ -1,9 +1,9 @@
-/* Visionneuse (viewer.js), habillage « Azur » : fenêtre plein écran sombre, commune aux images, vidéos,
+/* Visionneuse (viewer.js), habillage « Graphite » : fenêtre plein écran sombre, commune aux images, vidéos,
    sons, PDF, textes et fichiers. Toujours sombre, quel que soit le thème, pour laisser le contenu au premier
-   plan ; barres flottantes en verre dépoli aux coins arrondis, teinte bleue. */
+   plan ; barres flottantes en verre dépoli aux coins arrondis, gris neutres. */
 dialog.viewer {
   --v-fg: var(--slate-50); --v-subtle: var(--slate-400); --v-glass: color-mix(in srgb, var(--slate-900) 78%, transparent); --v-line: color-mix(in srgb, var(--slate-0) 8%, transparent);
-  --v-hover: color-mix(in srgb, var(--slate-0) 8%, transparent); --v-press: color-mix(in srgb, var(--slate-0) 12%, transparent); --v-tint: var(--blue-300);
+  --v-hover: color-mix(in srgb, var(--slate-0) 8%, transparent); --v-press: color-mix(in srgb, var(--slate-0) 12%, transparent); --v-tint: var(--slate-200); --v-ink: var(--slate-50); --v-ink-fg: var(--slate-950);
   font-variant-numeric: tabular-nums;
   position: fixed; inset: 0; width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0;
   border: 0; background: transparent; color: var(--v-fg); display: none; flex-direction: column; overflow: hidden;
@@ -24,7 +24,7 @@ dialog.viewer::backdrop { background: color-mix(in srgb, var(--slate-950) 92%, t
   -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); z-index: 2; }
 .viewer-title { display: flex; align-items: center; gap: var(--sp-3); min-width: 0; flex: 1; }
 .viewer-kind { display: grid; place-items: center; width: 36px; height: 36px; flex: none; border-radius: var(--radius);
-  background: color-mix(in srgb, var(--accent) 24%, transparent); border: 0; color: var(--v-tint); }
+  background: var(--v-hover); border: 0; color: var(--v-tint); }
 .viewer-names { display: flex; flex-direction: column; min-width: 0; }
 .viewer-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-md); font-weight: 500; }
 .viewer-meta { color: var(--v-subtle); font-size: var(--fs-xs); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -62,12 +62,11 @@ dialog.viewer::backdrop { background: color-mix(in srgb, var(--slate-950) 92%, t
 .viewer-panel .ico.big { width: 40px; height: 40px; }
 .viewer-row { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--sp-2); margin-top: var(--sp-2); }
 .viewer-row button { min-height: 44px; border-radius: var(--radius-pill); padding-inline: var(--sp-4); }
-.viewer-row button.primary { background: var(--accent-grad); color: var(--accent-fg); border: 0; }
+.viewer-row button.primary { background: var(--v-ink); color: var(--v-ink-fg); border: 0; }
 .viewer-row button:not(.primary) { background: var(--v-hover); color: var(--v-fg); border: 1px solid var(--v-line); }
 .viewer-audio audio { width: 100%; margin-top: 6px; }
 .viewer-disc { display: grid; place-items: center; width: 96px; height: 96px; border-radius: 50%;
-  background: color-mix(in srgb, var(--accent) 24%, transparent); border: 0;
-  box-shadow: 0 0 0 8px color-mix(in srgb, var(--accent) 10%, transparent); color: var(--v-tint); }
+  background: var(--v-hover); border: 1px solid var(--v-line); color: var(--v-tint); }
 .viewer-disc .ico { width: 40px; height: 40px; }
 .viewer-file-icon { display: grid; place-items: center; width: 84px; height: 84px; border-radius: var(--radius-lg);
   background: var(--v-hover); border: 1px solid var(--v-line); color: var(--v-tint); }
@@ -75,10 +74,10 @@ dialog.viewer::backdrop { background: color-mix(in srgb, var(--slate-950) 92%, t
 
 .viewer-loading { display: flex; flex-direction: column; align-items: center; gap: var(--sp-3); color: var(--v-subtle); }
 .viewer-spinner { width: 34px; height: 34px; border-radius: 50%; border: 2px solid var(--v-press);
-  border-top-color: var(--accent); animation: viewer-spin 0.8s linear infinite; }
+  border-top-color: var(--v-ink); animation: viewer-spin 0.8s linear infinite; }
 @keyframes viewer-spin { to { transform: rotate(360deg); } }
 .viewer-progress { width: 200px; height: 6px; border-radius: var(--radius-pill); background: var(--v-press); overflow: hidden; }
-.viewer-progress-bar { display: block; width: 0; height: 100%; border-radius: inherit; background: var(--accent-grad); transition: width var(--dur) var(--ease); }
+.viewer-progress-bar { display: block; width: 0; height: 100%; border-radius: inherit; background: var(--v-ink); transition: width var(--dur) var(--ease); }
 .viewer-progress-text { font-size: var(--fs-xs); font-variant-numeric: tabular-nums; }
 
 /* Texte et code : une feuille claire ou sombre selon le thème, numéros de ligne à gauche. */
@@ -87,8 +86,8 @@ dialog.viewer::backdrop { background: color-mix(in srgb, var(--slate-950) 92%, t
 .viewer-code { font-family: var(--mono); font-size: var(--fs-sm); line-height: 1.6; padding: var(--sp-3) 0; min-width: fit-content; }
 .viewer-code pre { margin: 0; padding: 0 var(--sp-4); }
 .viewer-line { display: flex; }
-.viewer-line.hit { background: var(--accent-soft);
-  box-shadow: inset 3px 0 0 var(--accent); }
+.viewer-line.hit { background: var(--surface-2);
+  box-shadow: inset 3px 0 0 var(--fg); }
 .viewer-no { flex: none; width: 4.5em; padding-right: var(--sp-3); text-align: right; color: var(--fg-muted); opacity: .7; user-select: none; font-variant-numeric: tabular-nums; }
 .viewer-src { white-space: pre; padding-right: 16px; }
 .viewer-body.wrap .viewer-src, .viewer-body.wrap .viewer-code pre { white-space: pre-wrap; word-break: break-word; }
@@ -103,7 +102,7 @@ dialog.viewer::backdrop { background: color-mix(in srgb, var(--slate-950) 92%, t
 .viewer-line.add .viewer-sign { color: var(--success); }
 .viewer-line.del { background: color-mix(in srgb, var(--error) 14%, transparent); }
 .viewer-line.del .viewer-sign { color: var(--error); }
-.viewer-line.hunk { color: var(--accent); background: var(--accent-soft);
+.viewer-line.hunk { color: var(--fg-muted); background: var(--surface-2);
   padding: 2px var(--sp-4); margin: var(--sp-2) var(--sp-2); border-radius: var(--radius-sm); }
 
 /* Recherche dans le texte (Ctrl+F). */
@@ -113,7 +112,7 @@ dialog.viewer::backdrop { background: color-mix(in srgb, var(--slate-950) 92%, t
 .viewer-find[hidden] { display: none; }
 .viewer-find-input { flex: 1; min-width: 0; max-width: 420px; background: var(--v-hover); color: var(--v-fg);
   border: 1px solid var(--v-line); border-radius: var(--radius-pill); padding: 0 var(--sp-4); min-height: 44px; }
-.viewer-find-input:focus { border-color: var(--accent); outline: 2px solid var(--focus); outline-offset: 1px; }
+.viewer-find-input:focus { border-color: var(--line-strong); outline: 2px solid var(--focus); outline-offset: 1px; }
 .viewer-find-count { font-size: var(--fs-xs); font-variant-numeric: tabular-nums; min-width: 4.5em; }
 mark.viewer-mark { background: color-mix(in srgb, var(--warning) 40%, transparent); color: inherit; border-radius: 4px; }
 mark.viewer-mark.on { background: var(--warning); color: var(--slate-900); box-shadow: 0 0 0 2px var(--warning); }
@@ -137,7 +136,7 @@ dialog.gallery::backdrop { background: color-mix(in srgb, var(--slate-950) 55%, 
   border: 0; box-shadow: var(--shadow-sm); color: var(--fg); display: flex; flex-direction: column; align-items: center;
   justify-content: center; gap: var(--sp-2); font-weight: 400;
   transition: box-shadow var(--dur) var(--ease), transform var(--dur) var(--ease); }
-.gallery-cell:hover { box-shadow: var(--shadow); transform: translateY(-1px); }
+.gallery-cell:hover { box-shadow: var(--shadow); }
 .gallery-cell:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .gallery-cell img, .gallery-cell video { width: 100%; height: 100%; object-fit: cover; display: block; }
 .gallery-cell .gallery-name { font-size: var(--fs-xs); padding: 0 var(--sp-2); max-width: 100%; overflow: hidden; text-overflow: ellipsis;
