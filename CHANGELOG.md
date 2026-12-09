@@ -5,6 +5,11 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnage
 
 ## [Non publié]
 
+## [2.2.6] - 2026-12-18
+
+### Modifié
+- Fenêtres de choix à trois boutons ou plus (Cache expiré…) : boutons empilés en pleine largeur, l'action principale en haut, Annuler en bas, au lieu d'une ligne bancale.
+
 ## [2.2.5] - 2026-12-18
 
 ### Modifié
