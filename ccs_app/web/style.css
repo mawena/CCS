@@ -882,9 +882,18 @@ body.resizing { user-select: none; cursor: col-resize; }
   .twisty, .file-device, .toast, dialog.sheet, .ctx-menu, .skeleton, .spinner { transition: none !important; animation-duration: 0s !important; }
   .spinner { animation: spin 1.6s linear infinite !important; }
 }
-.thumbs { flex-wrap: wrap; align-items: center; }
-.doc-chip { max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-xs); padding: var(--sp-1) var(--sp-2);
-  border-radius: var(--radius-sm); }
+.thumbs { flex-wrap: wrap; align-items: center; gap: var(--sp-3); padding-top: 8px; }
+.doc-chip { display: inline-block; max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-xs);
+  padding: var(--sp-1) var(--sp-2); padding-right: 28px; border-radius: var(--radius-sm); background: var(--soft); border: 1px solid var(--line); line-height: 1.6; }
+/* Pièce jointe avant l'envoi : bouton × rond dans le coin, zone de toucher de 44 px. */
+.attach { position: relative; display: inline-flex; align-items: center; }
+.attach .thumb { cursor: default; }
+.thumbs .attach-x { position: absolute; top: -8px; right: -8px; width: 24px; height: 24px; min-width: 0; min-height: 0; max-width: 24px; padding: 0; flex: none; border-radius: 50%;
+  display: grid; place-items: center; font-size: 16px; line-height: 1; font-weight: 600; cursor: pointer;
+  background: var(--fg); color: var(--card); border: 2px solid var(--card); box-shadow: 0 1px 3px rgb(0 0 0 / .25); }
+.thumbs .attach-x::before { content: ""; position: absolute; inset: -10px; }
+.thumbs .attach-x:hover, .thumbs .attach-x:focus-visible { background: var(--error); color: #fff; }
+.thumbs .attach:has(.doc-chip) .attach-x { top: 50%; right: 4px; transform: translateY(-50%); width: 20px; height: 20px; max-width: 20px; font-size: 14px; }
 
 /* ---- icônes (icons.js) et cohérence des contrôles ----
    Un seul jeu d'icônes au trait : alignées au centre du texte, couleur du texte (currentColor). */

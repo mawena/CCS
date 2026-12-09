@@ -575,10 +575,16 @@ export class ChatView {
     for (const f of files.filter((x) => !images.includes(x)).slice(0, 10)) {
       if (f.size > 200 * 1024 * 1024) { this.notice(`${f.name} : fichier trop lourd (200 Mo au plus).`, "warning"); continue; }
       this.docs.push(f);
-      const chip = el("button", { type: "button", class: "doc-chip", title: "Retirer" }, `📄 ${f.name}`);
-      chip.addEventListener("click", () => { this.docs.splice(this.docs.indexOf(f), 1); chip.remove(); });
-      this.thumbs.append(chip);
+      this.attachItem(el("span", { class: "doc-chip", title: f.name }, `📄 ${f.name}`), f.name, this.docs, f);
     }
+  }
+
+  // Une pièce jointe avant l'envoi : l'aperçu et un bouton × bien visible qui la retire.
+  attachItem(preview, name, list, item) {
+    const x = el("button", { type: "button", class: "attach-x", "aria-label": `Retirer ${name}`, title: "Retirer" }, "×");
+    const wrap = el("span", { class: "attach" }, preview, x);
+    x.addEventListener("click", () => { const i = list.indexOf(item); if (i >= 0) list.splice(i, 1); wrap.remove(); });
+    this.thumbs.append(wrap);
   }
 
   // Envoie les documents dans un dossier neuf de la machine ; renvoie le texte qui les désigne.
@@ -603,8 +609,7 @@ export class ChatView {
       const img = await readImage(f);
       this.images.push(img);
       const thumb = el("img", { alt: f.name, class: "thumb", src: `data:${img.media_type};base64,${img.data}` });
-      thumb.addEventListener("click", () => { this.images.splice(this.images.indexOf(img), 1); thumb.remove(); });
-      this.thumbs.append(thumb);
+      this.attachItem(thumb, f.name, this.images, img);
     }
   }
 
