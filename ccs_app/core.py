@@ -303,9 +303,23 @@ def _get_usage(token):
     })
 
 
-def fetch_usage(name):
+FRESH_S = 30            # relevé récent réutilisé tel quel
+PAUSE_MIN_S = 300       # première pause après un 429
+PAUSE_MAX_S = 1800      # pause la plus longue
+
+
+def fetch_usage(name, max_age=0):
     """Usage du profil ; en cas d'erreur, dernier usage connu + message."""
     cache = paths().store / name / "usage.json"
+    c = load_json(cache)
+    now = time.time()
+    # Pause partagée par tous les processus (démon, `ccs usage`…) après un 429.
+    if (c.get("pauseUntil") or 0) > now:
+        return UsageResult(c.get("data"), c.get("fetchedAt"),
+                           c.get("lastError") or "HTTP 429 (pause en cours)")
+    # Relevé tout frais d'un autre processus : inutile de redemander.
+    if max_age and c.get("data") and now - (c.get("fetchedAt") or 0) < max_age:
+        return UsageResult(c["data"], c["fetchedAt"], None)
     try:
         try:
             data = _get_usage(access_token(name))
@@ -318,6 +332,11 @@ def fetch_usage(name):
         return UsageResult(data, now, None)
     except UsageError as e:
         c = load_json(cache)
+        if str(e).startswith("HTTP 429"):
+            # Attente doublée à chaque 429 de suite : 5, 10, 20 puis 30 min au plus.
+            pause = min(PAUSE_MAX_S, max(PAUSE_MIN_S, 2 * (c.get("pauseS") or 0)))
+            c.update(pauseS=pause, pauseUntil=time.time() + pause, lastError=str(e))
+            atomic_write_json(cache, c)
         return UsageResult(c.get("data"), c.get("fetchedAt"), str(e))
 
 

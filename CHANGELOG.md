@@ -5,6 +5,16 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnage
 
 ## [Non publié]
 
+## [2.6.0] - 2026-12-09
+
+### Ajouté
+- Coffre d'une autre machine par le réseau maillé : `ccs coffre lancer --depuis MACHINE` et réglage `coffre.distant`, avec lequel `ccs root` prend `root@<machine>` dans le coffre du VPS.
+- `ccs coffre remplir NOM --cdp PORT` : remplit identifiant et mot de passe d'un site dans le navigateur de test (Chrome CDP), sans faire passer le secret par du script.
+- Écran « Coffre » natif dans les applis Android et iPhone (Plus → Coffre-fort) : créer, ouvrir, fermer, entrées (révéler 30 s, copier effacé après 1 min, supprimer), journal, ajout, changement du mot de passe maître ; une demande d'ouverture d'une machine s'affiche au premier plan.
+
+### Corrigé
+- Quota : après un refus 429, la pause est partagée entre les comptes et doublée à chaque nouveau refus ; `ccs usage` réutilise un relevé récent au lieu de réinterroger.
+
 ## [2.5.0] - 2026-12-09
 
 ### Ajouté

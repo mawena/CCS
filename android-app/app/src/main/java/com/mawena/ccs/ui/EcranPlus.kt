@@ -14,6 +14,7 @@ import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.Dns
 import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Key
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Terminal
@@ -40,6 +41,7 @@ fun EcranPlus(
     ouvrirReglages: () -> Unit = {},
     ouvrirTerminaux: () -> Unit = {},
     ouvrirJarvis: () -> Unit = {},
+    ouvrirCoffre: () -> Unit = {},
 ) {
     val identifiants by modele.identifiants.collectAsStateWithLifecycle()
     val contexte = LocalContext.current
@@ -66,6 +68,12 @@ fun EcranPlus(
             supportingContent = { Text("L'assistant vocal de la maison, par le serveur CCS et le relais Ricochet") },
             leadingContent = { Icon(Icons.Filled.GraphicEq, null) },
             modifier = Modifier.clickable(onClick = ouvrirJarvis),
+        )
+        ListItem(
+            headlineContent = { Text("Coffre-fort") },
+            supportingContent = { Text("Secrets (mots de passe, clés, jetons) partagés entre machines, remplissage navigateur") },
+            leadingContent = { Icon(Icons.Filled.Key, null) },
+            modifier = Modifier.clickable(onClick = { ouvrirCoffre() }),
         )
         ListItem(
             headlineContent = { Text("Réglages") },

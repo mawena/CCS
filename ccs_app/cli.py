@@ -21,7 +21,7 @@ def cmd_print(_args):
         ("\033[1m", "\033[2m", "\033[32m", "\033[33m", "\033[31m", "\033[0m") if tty else ("",) * 6)
     state = _state()
     results = {}
-    threads = [threading.Thread(target=lambda n=p.name: results.__setitem__(n, core.fetch_usage(n)))
+    threads = [threading.Thread(target=lambda n=p.name: results.__setitem__(n, core.fetch_usage(n, max_age=core.FRESH_S)))
                for p in profiles]
     for t in threads:
         t.start()

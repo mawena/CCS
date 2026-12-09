@@ -36,6 +36,8 @@ class Depot(context: Context) {
     val veille = com.mawena.ccs.notif.Veille(context.applicationContext, client, portee)
     /** Mot de passe root demandé par la machine pilotée (phase 34). */
     val root = com.mawena.ccs.notif.SuiviRoot(context.applicationContext, client, portee)
+    /** Coffre-fort de secrets de la machine pilotée (phase 89) : état, entrées, demandes. */
+    val coffreFort = com.mawena.ccs.notif.GardienCoffre(client, portee)
     /** Son partagé sur le réseau maillé (phase 42) : annonce, lecture et envoi. */
     val son = com.mawena.ccs.son.SonPartage(context.applicationContext, client, portee)
 

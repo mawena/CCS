@@ -1,3 +1,9 @@
+ccs (2.6.0) noble; urgency=medium
+
+  * Coffre-fort : écrans natifs iPhone et Android, coffre distant par le réseau maillé, ccs coffre remplir (CDP).
+
+ -- Charles GAMLIGO <gamligocharles3@gmail.com>  Wed, 09 Dec 2026 16:00:00 +0100
+
 ccs (2.5.0) noble; urgency=medium
 
   * Coffre-fort de secrets : ccs coffre, page Coffre, réponse à ccs root.
