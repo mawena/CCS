@@ -98,6 +98,11 @@ def cmd_root(args):
     return root_keeper.command(list(args.args))
 
 
+def cmd_coffre(args):
+    from . import coffre
+    return coffre.command(list(args.args))
+
+
 def cmd_budget(args):
     from . import budget
     from .settings import load_settings
@@ -1475,6 +1480,8 @@ SELF_PARSED = (
      "autres fournisseurs de modèles que Claude (OpenRouter…) : liste, modèles, clé, essai", cmd_provider),
     ("root", (), "commande root, mot de passe demandé aux appareils : root -- <commande>, etat, oublier",
      cmd_root),
+    ("coffre", (), "coffre-fort de secrets : etat, lister, ajouter, supprimer, lancer, fermer, journal",
+     cmd_coffre),
 )
 DELEGATED = {n: func for name, old, _help, func in SELF_PARSED for n in (name, *old)}
 

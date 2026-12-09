@@ -1,6 +1,7 @@
 // Écrans de la version web. Chaque écran : { title, icon, mount(container, api, ctx) → nettoyage }.
 // `hidden` : absent de la barre de navigation ; `parent` : l'onglet allumé quand il est ouvert.
 import { mountAnalysis } from "./analysis.js";
+import { mountCoffre } from "./coffre.js";
 import { el } from "./dom.js";
 import { mountFiles } from "./files-browser.js";
 import { mountHome } from "./home.js";
@@ -24,6 +25,7 @@ export const VIEWS = {
   fichiers: { title: "Fichiers", icon: "folder", mount: mountFiles },
   jarvis: { title: "Jarvis", icon: "mic", mount: mountJarvis },
   analyse: { title: "Analyse", icon: "chart-column", mount: mountAnalysis },
+  coffre: { title: "Coffre", icon: "lock", mount: mountCoffre },
   reglages: { title: "Réglages", icon: "settings", mount: mountSettings },
   quota: { title: "Quota", icon: "gauge", mount: mountQuota, hidden: true, parent: "analyse" },
   recherche: { title: "Recherche", icon: "search", mount: mountSearchAll, hidden: true, parent: "sessions" },

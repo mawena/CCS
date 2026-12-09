@@ -395,7 +395,7 @@ def build(user, key, local=False, chat=None, **kwargs):
     """Pont complet, tel que le lance `ccs bridge` : comptes et réglages, chats, données
     (projets, fichiers, feuille de route, tâches, analyse) et terminaux. `chat` : options du
     moteur de chat (`claude`, `environ`), pour le banc d'essai."""
-    from . import (bridge_admin, bridge_audio, bridge_chat, bridge_data, bridge_export, bridge_fallback, bridge_files,
+    from . import (bridge_admin, bridge_audio, bridge_chat, bridge_coffre, bridge_data, bridge_export, bridge_fallback, bridge_files,
                    bridge_git, bridge_input, bridge_jarvis, bridge_machines, bridge_market, bridge_network, bridge_office, bridge_pilot, bridge_root,
                    bridge_share, bridge_templates, bridge_term, bridge_voice, bridge_work)
     b = Bridge(user, key, local=local, **kwargs)
@@ -406,6 +406,7 @@ def build(user, key, local=False, chat=None, **kwargs):
               "root": bridge_root.RootApi(b),
               "network": bridge_network.NetworkApi(b), "jarvis": bridge_jarvis.JarvisApi(b),
               "audio": bridge_audio.AudioApi(b), "input": bridge_input.InputApi(b)}
+    b.hubs["coffre"] = bridge_coffre.CoffreApi(b)        # coffre-fort de secrets, répond à `ccs root` (phase 87)
     # Jarvis aux commandes du réseau : s'appuie sur les chats et les liens vers les machines
     b.hubs["pilot"] = bridge_pilot.PilotApi(b, b.hubs["machines"], b.hubs["chat"])
     b.hubs["market"] = bridge_market.MarketApi(b)        # dossier du chat Market (phase 45)

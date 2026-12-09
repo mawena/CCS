@@ -6,6 +6,7 @@ import { showLogin } from "./login.js";
 import { machineName, machineSheet, otherMachines, pickMachine } from "./machines.js";
 import { QuotaBadge } from "./quota-badge.js";
 import { RootWatch } from "./root.js";
+import { CoffreWatch } from "./coffre.js";
 import { VIEWS } from "./views.js";
 import { svgIcon } from "./icons.js";
 import { installPalette, openPalette } from "./palette.js";
@@ -169,6 +170,8 @@ function setCollapsed(on) {
 function stopRoot() {
   state.root?.stop();
   state.root = null;
+  state.coffre?.stop();
+  state.coffre = null;
   state.quota?.stop();
   state.quota = null;
 }
@@ -210,6 +213,7 @@ function start(user, info) {
   // mot de passe root demandé par la machine pilotée : fenêtre au premier plan, bandeau « gardé »
   stopRoot();
   state.root = new RootWatch(state.api).start();
+  state.coffre = new CoffreWatch(state.api).start();
   state.quota = new QuotaBadge(state.api).start();
   state.api.connect();
   showMachine();

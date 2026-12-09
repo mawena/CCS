@@ -600,3 +600,44 @@ h2.job-cmd { font-size: 1em; white-space: normal; overflow-wrap: anywhere; }
   .net-card:hover { transform: none; }
   .skeleton { animation: none; }
 }
+
+/* ---- Coffre-fort (coffre.js) ---- */
+.coffre-wrap { display: grid; gap: var(--sp-4); max-width: 760px; margin: 0 auto; padding: var(--sp-4) var(--sp-3); min-width: 0; }
+.coffre-wrap .page-head { flex-wrap: wrap; gap: var(--sp-2); }
+.coffre-left { font-size: var(--fs-sm); color: var(--fg-muted); font-variant-numeric: tabular-nums; }
+.coffre-form { display: grid; gap: var(--sp-3); padding: var(--sp-4); min-width: 0; }
+.coffre-form h3 { margin: 0; font-size: var(--fs-md, 1rem); font-weight: 600; }
+.coffre-form p { margin: 0; }
+.coffre-form input, .coffre-form select, .coffre-form textarea { width: 100%; min-height: 44px; box-sizing: border-box; }
+.coffre-form button[type="submit"] { min-height: 44px; justify-self: stretch; }
+.coffre-form .form-error[hidden] { display: none; }
+.coffre-state { display: flex; align-items: center; gap: var(--sp-2); color: var(--fg-muted); font-size: var(--fs-sm); }
+.coffre-tabs { justify-self: start; }
+.coffre-body { display: grid; gap: var(--sp-4); min-width: 0; }
+.coffre-list, .coffre-journal { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-2); min-width: 0; }
+.coffre-entry { display: grid; gap: var(--sp-2); padding: var(--sp-3); min-width: 0; }
+.coffre-entry-text { display: grid; gap: 2px; min-width: 0; }
+.coffre-name { font-family: var(--mono); overflow-wrap: anywhere; }
+.coffre-meta, .coffre-note { font-size: var(--fs-sm); overflow-wrap: anywhere; }
+.coffre-reveal:empty { display: none; }
+.coffre-value {
+  display: block; padding: var(--sp-2) var(--sp-3); border-radius: var(--radius-sm); background: var(--surface-2);
+  border: 1px solid var(--line-strong); font-family: var(--mono); font-size: var(--fs-sm); overflow-wrap: anywhere; white-space: pre-wrap;
+  user-select: all;
+}
+.coffre-actions { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
+.coffre-actions > button { min-height: 44px; flex: 1 1 auto; }
+.coffre-log { display: flex; align-items: flex-start; gap: var(--sp-2); padding: var(--sp-2) 0; border-bottom: 1px solid var(--line); min-width: 0; }
+.coffre-log-text { display: grid; gap: 2px; min-width: 0; font-size: var(--fs-sm); }
+.coffre-cmd { font-family: var(--mono); font-size: var(--fs-xs); overflow-wrap: anywhere; white-space: pre-wrap; }
+.coffre-ask-head { display: flex; align-items: flex-start; gap: var(--sp-3); min-width: 0; }
+.coffre-ask-icon { flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: var(--radius-pill); background: var(--surface-2); color: var(--fg); }
+.coffre-ask-title { margin: 0; font-size: var(--fs-md, 1rem); font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; }
+.coffre-sheet .root-error[hidden] { display: none; }
+.coffre-sheet input[type="password"] { min-height: 44px; }
+@media (min-width: 720px) {
+  .coffre-entry { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+  .coffre-reveal { grid-column: 1 / -1; grid-row: 2; }
+  .coffre-actions > button { flex: none; }
+  .coffre-form button[type="submit"] { justify-self: end; }
+}
