@@ -21,6 +21,11 @@
 .sessions .tab:hover { color: var(--fg); }
 .sessions .tab.active { background: var(--surface); color: var(--fg); font-weight: 600; box-shadow: var(--shadow-sm); }
 .sessions .tab-close { min-width: 36px; min-height: 36px; border-radius: var(--radius-pill); }
+/* Boutons d'icône de la barre d'onglets : même carré de 36 px que ceux du chat (44 px au toucher). */
+.sessions .tabs-row > .side-toggle, .sessions .tabs-row > .split-toggle, .sessions .tab-close {
+  flex: none; width: 36px; height: 36px; min-width: 36px; min-height: 36px; padding: 0; border-radius: var(--radius-pill); }
+@media (hover: none) { .sessions .tabs-row > .side-toggle, .sessions .tabs-row > .split-toggle, .sessions .tab-close {
+  width: 44px; height: 44px; min-width: 44px; min-height: 44px; } }
 
 /* ---- liste : bouton, « En cours », projets, conversations ---- */
 .new-session-btn { width: 100%; min-height: 44px; border: 0; border-radius: var(--radius-pill); background: var(--accent); color: var(--accent-fg);

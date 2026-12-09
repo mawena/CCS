@@ -184,9 +184,9 @@ export class ChatView {
 
     // Zone de saisie : une seule boîte (texte en haut, rangée d'outils dessous), puis le pied.
     const send = this.sendBtn = el("button", { class: "primary send", type: "submit", "aria-label": "Envoyer", title: "Envoyer" },
-      svgIcon("send", { size: 15 }), el("span", { class: "send-label" }, "Envoyer"));
+      svgIcon("send", { size: 18 }), el("span", { class: "send-label" }, "Envoyer"));
     const tool = (label, title, name, onclick, extra = "") => el("button", { class: `flat icon tool-btn${extra}`, type: "button",
-      "aria-label": label, title, onclick }, svgIcon(name, { size: 16 }));
+      "aria-label": label, title, onclick }, svgIcon(name, { size: 18 }));
     const attach = tool("Joindre un fichier", "Joindre une image ou un document", "paperclip", () => this.fileInput.click());
     const saved = tool("Messages enregistrés", "Messages enregistrés", "star",
       () => openSavedSheet({ api: this.api, cwd: this.cwd, currentText: () => this.input.value, onInsert: (t) => this.insert(t) }));
@@ -237,12 +237,12 @@ export class ChatView {
     for (const it of items) {
       // en-tête : boutons fantômes en icône (libellé en infobulle) ; au téléphone, le menu « Plus » les nomme
       actions.append(el("button", { type: "button", class: `flat icon act${it.phone ? "" : " desk-only"}`, "aria-label": it.label, title: it.label,
-        onclick: it.run }, svgIcon(it.icon, { size: 16 })));
+        onclick: it.run }, svgIcon(it.icon, { size: 18 })));
       if (!it.phone) this.menu.append(el("button", { type: "button", class: "menu-item", onclick: () => { this.menu.hidden = true; it.run(); } },
         svgIcon(it.icon, { size: 16 }), el("span", {}, it.label)));
     }
     actions.append(el("button", { type: "button", class: "flat icon act phone-only", "aria-haspopup": "true", "aria-label": "Plus", title: "Plus",
-      onclick: () => { this.menu.hidden = !this.menu.hidden; } }, svgIcon("ellipsis", { size: 16 })));
+      onclick: () => { this.menu.hidden = !this.menu.hidden; } }, svgIcon("ellipsis", { size: 18 })));
     this.node = el("section", { class: "chat" },
       el("header", { class: "chat-head" },
         el("button", { type: "button", class: "flat back-chat phone-only", "aria-label": "Retour aux sessions",
