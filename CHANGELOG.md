@@ -5,6 +5,8 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnage
 
 ## [Non publié]
 
+## [2.6.1] - 2026-12-10
+
 ### Corrigé
 - Web : dans la barre latérale repliée, les icônes du bas (machine, déconnexion) sont de nouveau centrées comme les autres.
 
