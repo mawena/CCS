@@ -4,7 +4,7 @@
 // composants : choix, formulaire, carte, cartes. Format : docs/chat-riche.md.
 // Tout est construit par el(), jamais en HTML brut ; un bloc ccs invalide reste un bloc de code.
 import { el } from "./dom.js";
-import { fromBase64, icon } from "./files-manage.js";
+import { download, fromBase64, icon } from "./files-manage.js";
 import { openViewer } from "./viewer.js";
 
 const baseOf = (src) => String(src || "").split(/[?#]/)[0].split("/").filter(Boolean).pop() || "";
@@ -218,6 +218,22 @@ export function component(spec, ctx) {
     ...spec.items.filter((c) => c && typeof c === "object" && c.titre).map((c) => card(c, ctx)));
 }
 
+// Lien Markdown vers un fichier de la machine ([x](/home/…/a.zip)) : le navigateur le chercherait
+// sur le site (404) ; il est téléchargé par l'explorateur, comme le bouton « Télécharger ».
+function downloadLink(a, ctx) {
+  const href = a.getAttribute("href") || "";
+  if (!href || href.startsWith("#") || href.startsWith("?") || !ctx.api) return;
+  const where = resolveSrc(href, ctx.cwd);
+  if (!where?.path) return;
+  const name = baseOf(where.path);
+  a.setAttribute("href", "#");
+  a.classList.add("rich-download");
+  a.title = `Télécharger ${name}`;
+  a.dataset.path = where.path;
+  a.addEventListener("click", (e) => { e.preventDefault(); download(ctx.api, where.path); });
+  a.append(" ", icon("download"));
+}
+
 // ---- passage sur une réponse rendue -----------------------------------------------------------
 export function enrich(root, ctx) {
   root.dataset.rich = "";
@@ -239,6 +255,7 @@ export function enrich(root, ctx) {
     const src = a.classList.contains("file-link") ? a.dataset.path || a.textContent : a.getAttribute("href");
     const p = player(src, ctx, a.textContent);
     if (p) a.after(media(p, ctx));
+    else if (!a.classList.contains("file-link")) downloadLink(a, ctx);
   }
   for (const code of root.querySelectorAll("code")) {
     if (code.closest("pre, a, .rich") || code.nextSibling?.classList?.contains("rich-media")) continue;
