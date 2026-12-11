@@ -1,6 +1,6 @@
 // Réglages > Secours quand Claude est plein (phase 73) : chaîne ordonnée des fournisseurs pris
 // d'office quand aucun compte n'est libre (IA gratuites d'abord, API payante en dernier).
-// Pont : fallback.state / fallback.set / fallback.clear / fallback.key, qui renvoient tous l'état
+// Pont : fallback.state / fallback.set / fallback.clear / fallback.key / fallback.reset, qui renvoient tous l'état
 // complet. La clé collée n'est jamais réaffichée ni gardée dans la page.
 import { clear, el, toast } from "./dom.js";
 import { busy } from "./pages-util.js";
@@ -65,6 +65,10 @@ export function fallbackGroup(api) {
           await call("fallback.key", { name: link.name, key }, "Clé enregistrée.");
           input.value = "";
         }) }, "Enregistrer la clé"));
+        if (link.key_url) {
+          extra.push(el("a", { class: "button small", href: link.key_url, target: "_blank", rel: "noopener noreferrer" },
+            "Créer une clé"));
+        }
       }
       return extra.length ? el("div", {}, row, el("div", { class: "row" }, ...extra)) : row;
     });
@@ -75,6 +79,13 @@ export function fallbackGroup(api) {
       () => save([...chain, pick.value], "Maillon ajouté.")) }, "Ajouter");
     clear(list).append(...(rows.length ? rows : [el("p", { class: "subtle" }, "Secours désactivé.")]));
     if (free.length) list.append(el("div", { class: "row" }, pick, add));
+    // ordre recommandé : toutes les IA gratuites, de la plus performante à la moins performante
+    const rec = st.recommended || [];
+    if (rec.length && chain.join() !== rec.join()) {
+      list.append(el("div", { class: "row" }, el("button", { class: "small", onclick: (e) => busy(e.currentTarget,
+        () => call("fallback.reset", {}, "Ordre recommandé rétabli.")) }, "Ordre recommandé"),
+        el("span", { class: "subtle" }, "Toutes les IA gratuites, de la plus performante à la moins performante, puis l'API.")));
+    }
   }
 
   call("fallback.state", {});

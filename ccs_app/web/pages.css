@@ -641,3 +641,4 @@ h2.job-cmd { font-size: 1em; white-space: normal; overflow-wrap: anywhere; }
   .coffre-actions > button { flex: none; }
   .coffre-form button[type="submit"] { justify-self: end; }
 }
+.fallback-chain a.button { text-decoration: none; }

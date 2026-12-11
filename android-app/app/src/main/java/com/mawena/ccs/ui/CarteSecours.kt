@@ -13,6 +13,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -26,6 +27,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -34,6 +36,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
@@ -52,7 +55,8 @@ import kotlinx.serialization.json.add
 /**
  * « Secours quand Claude est plein » : la chaîne des fournisseurs essayés dans l'ordre quand tous
  * les comptes Claude sont pleins. Monter, descendre, retirer, ajouter un maillon ; remettre à prêt
- * un maillon épuisé ; donner la clé d'un maillon gratuit qui n'en a pas. Les clés ne sont jamais relues.
+ * un maillon épuisé ; donner la clé d'un maillon gratuit qui n'en a pas (ou ouvrir la page où la créer) ;
+ * revenir à l'ordre recommandé. Les clés ne sont jamais relues.
  */
 @Composable
 internal fun CarteSecours(modele: ModeleAppli, s: EtatSecours, maj: (EtatSecours) -> Unit) {
@@ -84,6 +88,7 @@ internal fun CarteSecours(modele: ModeleAppli, s: EtatSecours, maj: (EtatSecours
 
     val liens = Secours.liens(s)
     val ajoutables = Secours.ajoutables(s)
+    val horsOrdre = Secours.horsOrdreRecommande(s)
 
     Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -109,8 +114,10 @@ internal fun CarteSecours(modele: ModeleAppli, s: EtatSecours, maj: (EtatSecours
                     cle = { k, apres -> changer("fallback.key", buildJsonObject { put("name", m.name); put("key", k) }, "Clé de ${m.label} enregistrée.", apres) },
                 )
             }
-            if (ajoutables.isNotEmpty()) {
-                Box {
+            if (ajoutables.isNotEmpty() || horsOrdre) Row(
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                if (ajoutables.isNotEmpty()) Box {
                     OutlinedButton(onClick = { menuAjout = true }, enabled = !occupe) {
                         Icon(Icons.Filled.Add, null, Modifier.size(18.dp))
                         Text("Ajouter", Modifier.padding(start = 6.dp))
@@ -126,6 +133,13 @@ internal fun CarteSecours(modele: ModeleAppli, s: EtatSecours, maj: (EtatSecours
                             )
                         }
                     }
+                }
+                if (horsOrdre) {
+                    TextButton(
+                        onClick = { changer("fallback.reset", buildJsonObject { }, "Ordre recommandé rétabli.") },
+                        enabled = !occupe,
+                        colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
+                    ) { Text("Ordre recommandé") }
                 }
             }
         }
@@ -165,6 +179,7 @@ private fun LigneMaillon(
     cle: (String, () -> Unit) -> Unit,
 ) {
     var saisie by remember(m.name) { mutableStateOf("") }
+    val uri = LocalUriHandler.current
     val couleur = when (m.state) {
         "pret" -> Reussite
         "epuise" -> Avertissement
@@ -206,6 +221,13 @@ private fun LigneMaillon(
                     enabled = !occupe && saisie.isNotBlank(),
                 ) { Text("Enregistrer") }
             }
+        }
+        val lienCle = m.keyUrl
+        if (m.state == "sans_cle" && !lienCle.isNullOrBlank()) {
+            TextButton(
+                onClick = { runCatching { uri.openUri(lienCle) } },
+                colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
+            ) { Text("Créer une clé") }
         }
     }
 }

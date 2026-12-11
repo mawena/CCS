@@ -14,6 +14,15 @@
       "category": "developer",
       "versions": [
         {
+          "version": "2.7.0",
+          "buildVersion": "59",
+          "date": "2026-12-11",
+          "localizedDescription": "Toutes les IA gratuites en secours, de la plus performante à la moins performante.",
+          "downloadURL": "https://github.com/mawena/CCS/releases/download/v2.7.0/CCS-2.7.0.ipa",
+          "size": 2968407,
+          "minOSVersion": "17.0"
+        },
+        {
           "version": "2.6.0",
           "buildVersion": "58",
           "date": "2026-12-09",

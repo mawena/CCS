@@ -196,6 +196,22 @@ class ProvidersTest(HomeTestCase):
         providers.command(["show", "groq"], out)
         self.assertIn("offre gratuite", out.getvalue())
 
+    def test_rank_and_key_url(self):
+        """Rang et adresse de création de clé : validés à la lecture, présents sur les gratuits."""
+        self.assertEqual(providers._rank(5), 5)
+        for bad in (True, "5", 1.5, None):
+            self.assertIsNone(providers._rank(bad))
+        self.assertEqual(providers._url("https://x.y/k"), "https://x.y/k")
+        for bad in ("http://x.y", "javascript:x", 3, None):
+            self.assertIsNone(providers._url(bad))
+        for name in ("gemini-hydrogen", "gemini-36", "nim-kimi", "nim-glm", "nim-minimax",
+                     "nim-mistral", "openrouter-nemotron", "zai"):
+            p = providers.get(name)
+            self.assertTrue(p.free, name)
+            self.assertIsInstance(p.rank, int, name)
+            self.assertTrue(p.key_url.startswith("https://"), name)
+        self.assertEqual(providers.get("nim-glm").key_path(), providers.get("nim-kimi").key_path())
+
     def test_command_chain(self):
         from ccs_app import free_quota
         self.with_key()
