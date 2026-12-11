@@ -1071,3 +1071,4 @@ Réglages ; les réponses de Claude affichent images, sons, vidéos et composant
 - [x] Icône CCS conforme à la charte Graphite (2.4.0)
 - [x] Phase 87 — Coffre-fort de secrets : coffre chiffré, `ccs coffre`, page « Coffre », réponse à `ccs root`, journal et « Révoquer » (2.5.0)
 - [x] Phase 88 — Coffre-fort : suite : coffre d'une autre machine (`--depuis`, `coffre.distant`), `ccs coffre remplir` par CDP, écran Coffre natif Android et iPhone (2.6.0)
+- [x] Phase 89 — Toutes les IA gratuites en secours : 11 IA gratuites rangées par performance, « Créer une clé », « Ordre recommandé », glisser-déposer et envoi immédiat des fichiers sur le web (2.7.0)
