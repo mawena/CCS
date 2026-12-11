@@ -45,7 +45,8 @@ OLD_CLEAR_TOKEN_VAR = "CCS_CHAT_JETON"   # lue encore (chats lancés avant la 1.
 RICH_HINT = (
     "Affichage riche : ce chat tourne dans CCS (bureau, web, téléphone). Les images Markdown "
     "(https ou chemin local) s'affichent ; un lien ou un `chemin` vers un son ou une vidéo "
-    "(mp3, ogg, wav, m4a, opus, mp4, webm, mov) gagne un lecteur. Un bloc de code de langue "
+    "(mp3, ogg, wav, m4a, opus, mp4, webm, mov) gagne un lecteur ; un lien Markdown vers un autre fichier local "
+    "([nom](/chemin/absolu.zip)) se télécharge d'un clic. Un bloc de code de langue "
     "`ccs` contenant un JSON devient un composant : "
     '{"type":"choix","titre":"…","options":["A",{"label":"Voir","message":"texte envoyé"}]} '
     "(boutons : un clic t'envoie le message) ; "
