@@ -2,10 +2,13 @@
 
 Chaîne de secours `limit_resume.fallback_chain` (IA gratuites d'abord, API payante en dernier) :
 état de chaque maillon, réordonner, remettre un maillon épuisé à prêt, enregistrer la clé d'une
-IA gratuite. Les quatre méthodes renvoient le même état :
+IA gratuite, revenir à l'ordre recommandé. Toutes les méthodes renvoient le même état :
 
-  {"enabled": bool, "chain": [{"link", "name", "label", "free", "state", "until"}],
-   "choices": [{"name", "label", "free"}]}
+  {"enabled": bool, "chain": [{"link", "name", "label", "free", "state", "until", "key_url"}],
+   "choices": [{"name", "label", "free", "key_url"}], "recommended": [noms]}
+
+`recommended` : chaîne par défaut (toutes les IA gratuites, de la plus performante à la moins
+performante, puis l'API payante) ; `key_url` : page où créer la clé (ou null).
 
 `state` : « pret », « epuise » (quota gratuit, jusqu'à `until`) ou « sans_cle » (sans accent
 dans le JSON). `link` est le maillon tel qu'écrit ; `name` le fournisseur résolu (« api » peut
@@ -29,9 +32,13 @@ def _choices(known):
         api_names = set(api_key.names()) - {limit_resume.AUTO_FALLBACK}
     except Exception:
         api_names = set()
-    out = [{"name": n, "label": p.label, "free": bool(p.free)}
+    out = [{"name": n, "label": p.label, "free": bool(p.free), "key_url": p.key_url,
+            "_rank": p.rank if p.rank is not None else 1000}
            for n, p in known.items() if n not in api_names]
-    out.sort(key=lambda c: (not c["free"], c["name"] == limit_resume.AUTO_FALLBACK, c["label"].casefold()))
+    out.sort(key=lambda c: (not c["free"], c["name"] == limit_resume.AUTO_FALLBACK, c["_rank"],
+                            c["label"].casefold()))
+    for c in out:
+        del c["_rank"]
     return out
 
 
@@ -44,8 +51,10 @@ def state(now=None):
         p = known.get(name) or known.get(link)
         links.append({"link": link, "name": name or link, "label": p.label if p else link,
                       "free": bool(p and p.free), "state": STATES.get(st, "sans_cle"),
-                      "until": float(until) if until else None})
-    return {"enabled": bool(chain), "chain": links, "choices": _choices(known)}
+                      "until": float(until) if until else None,
+                      "key_url": p.key_url if p else None})
+    return {"enabled": bool(chain), "chain": links, "choices": _choices(known),
+            "recommended": list(limit_resume.default_chain())}
 
 
 def save_chain(names):
@@ -65,6 +74,10 @@ def save_chain(names):
     cfg = s.get("limit_resume")
     s["limit_resume"] = {**(cfg if isinstance(cfg, dict) else {}), "fallback_chain": chain}
     settings.save_settings(s)
+
+
+def reset():
+    limit_resume.reset_chain()
 
 
 def clear(name):
@@ -87,7 +100,8 @@ class FallbackApi:
     def __init__(self, bridge):
         self.bridge = bridge
         bridge.add_handlers({"fallback.state": self.get, "fallback.set": self.set,
-                             "fallback.clear": self.clear, "fallback.key": self.key})
+                             "fallback.clear": self.clear, "fallback.key": self.key,
+                             "fallback.reset": self.reset})
 
     @staticmethod
     async def _run(fn=None, *args):
@@ -124,3 +138,6 @@ class FallbackApi:
         if not isinstance(key, str) or not key.strip():
             raise rpc.RpcError("invalide", "Colle la clé.")
         return await self._run(save_key, self._name(params), key)
+
+    async def reset(self, _conn, _params):
+        return await self._run(reset)

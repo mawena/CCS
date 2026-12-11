@@ -9,7 +9,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from ccs_app import free_quota, providers, settings
+from ccs_app import free_quota, limit_resume, providers, settings
 from ccs_app.server import bridge, bridge_fallback, rpc
 from tests.helpers import make_home
 
@@ -37,17 +37,18 @@ class FallbackBridgeTest(unittest.IsolatedAsyncioTestCase):
     async def test_state_default_chain_without_keys(self):
         st = await self.c.call("fallback.state")
         self.assertTrue(st["enabled"])
-        self.assertEqual([x["link"] for x in st["chain"]], ["openrouter-free", "groq", "gemini", "api"])
+        self.assertEqual([x["link"] for x in st["chain"]], list(limit_resume.default_chain()))
+        self.assertEqual(st["recommended"], list(limit_resume.default_chain()))
         self.assertEqual({x["state"] for x in st["chain"]}, {"sans_cle"})
         first = st["chain"][0]
-        self.assertEqual(set(first), {"link", "name", "label", "free", "state", "until"})
+        self.assertEqual(set(first), {"link", "name", "label", "free", "state", "until", "key_url"})
         self.assertTrue(first["free"])
         self.assertFalse(st["chain"][-1]["free"])
         names = [c["name"] for c in st["choices"]]
         self.assertIn("api", names)
         self.assertIn("deepseek", names)
         self.assertTrue(st["choices"][0]["free"])          # gratuits d'abord
-        self.assertEqual(set(st["choices"][0]), {"name", "label", "free"})
+        self.assertEqual(set(st["choices"][0]), {"name", "label", "free", "key_url"})
 
     async def test_set_saves_and_validates(self):
         st = await self.c.call("fallback.set", chain=[" Groq ", "api"])
@@ -61,6 +62,9 @@ class FallbackBridgeTest(unittest.IsolatedAsyncioTestCase):
         st = await self.c.call("fallback.set", chain=[])
         self.assertEqual((st["enabled"], st["chain"]), (False, []))
         self.assertEqual(settings.load_settings()["limit_resume"]["fallback_chain"], [])
+        st = await self.c.call("fallback.reset")
+        self.assertEqual([x["link"] for x in st["chain"]], list(limit_resume.default_chain()))
+        self.assertNotIn("fallback_chain", settings.load_settings()["limit_resume"])
 
     async def test_key_then_exhausted_then_clear(self):
         st = await self.c.call("fallback.key", name="groq", key="gsk-essai")

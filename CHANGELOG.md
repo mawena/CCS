@@ -5,6 +5,14 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnage
 
 ## [Non publié]
 
+## [2.7.0] - 2026-12-11
+
+### Ajouté
+- Secours quand Claude est plein : toutes les IA gratuites utilisables, de la plus performante à la moins performante (Gemini 4 Hydrogen, Kimi K3.1 Pro sur NVIDIA NIM, Gemini, Muse Ember sur OpenRouter, GLM, MiniMax et Mistral sur NIM, Gemini 3.6 Flash, Nemotron 3 Ultra, Z.ai GLM 4.7 Flash, Groq), puis l'API.
+- `ccs provider chain` indique où créer la clé qui manque ; `ccs provider chain reset` rétablit l'ordre recommandé.
+- Réglages web, Android et iPhone : lien « Créer une clé » et bouton « Ordre recommandé ».
+- Web : glisser-déposer des fichiers sur le chat ; l'envoi commence dès le choix du fichier.
+
 ## [2.6.1] - 2026-12-10
 
 ### Corrigé

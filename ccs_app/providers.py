@@ -112,11 +112,15 @@ PRESETS["openrouter-free"] = {
     "key_file": "~/.config/openrouter/cle",
     "models_url": "https://openrouter.ai/api/v1/models",
     "free": True,
-    "default_model": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "rank": 40,
+    "key_url": "https://openrouter.ai/settings/keys",
+    "default_model": "meta/muse-ember-1.1:free",
     # petits appels (titres, résumés) : gratuits aussi, sinon ils seraient facturés
     "small_model": "google/gemma-4-31b-it:free",
     "models": [
-        ["Nemotron 3 Ultra (défaut)", "nvidia/nemotron-3-ultra-550b-a55b:free"],
+        ["Muse Ember 1.1 (défaut)", "meta/muse-ember-1.1:free"],
+        ["Nemotron 3 Ultra", "nvidia/nemotron-3-ultra-550b-a55b:free"],
+        ["Nemotron 3.5 Super VL", "nvidia/nemotron-3.5-super-vl:free"],
         ["Flint 1.1", "recursive/flint-v1.1:free"],
         ["Gemma 4 31B", "google/gemma-4-31b-it:free"],
     ],
@@ -128,6 +132,8 @@ PRESETS["groq"] = {
     "base_url": "https://api.groq.com/openai/v1",
     "key_file": "~/.config/groq/cle",
     "free": True,
+    "rank": 140,   # appels d'outils peu fiables : avant-dernier recours
+    "key_url": "https://console.groq.com/keys",
     "default_model": "openai/gpt-oss-120b",
     "models": [["GPT-OSS 120B (défaut)", "openai/gpt-oss-120b"]],
 }
@@ -139,8 +145,60 @@ PRESETS["gemini"] = {
     "base_url": "https://generativelanguage.googleapis.com/v1beta/openai",
     "key_file": "~/.config/gemini/cle",
     "free": True,
+    "rank": 30,
+    "key_url": "https://aistudio.google.com/apikey",
     "default_model": "gemini-3.8-flash",
     "models": [["Gemini 3.8 Flash (défaut)", "gemini-3.8-flash"]],
+}
+
+
+def _variant(base, label, model, rank, **more):
+    """Préréglage gratuit tiré d'un autre (même adresse, même clé), pour un seul modèle : les
+    quotas gratuits se comptent par modèle, chaque maillon s'épuise donc à part (free_quota)."""
+    return {**PRESETS[base], "label": label, "default_model": model, "rank": rank,
+            "models": [[label, model]], **more}
+
+
+# Classement du 11/12/2026 (bancs publics de code agentique, appels d'outils) : `rank` fixe
+# l'ordre de la chaîne par défaut, du plus performant au moins performant, API payante en dernier.
+PRESETS["gemini-hydrogen"] = _variant(
+    "gemini", "Gemini 4 Hydrogen (gratuit, données utilisées pour l'entraînement)",
+    "gemini-4-hydrogen", 10)
+PRESETS["gemini-36"] = _variant(
+    "gemini", "Gemini 3.6 Flash (gratuit, données utilisées pour l'entraînement)",
+    "gemini-3.6-flash", 100)
+# NVIDIA NIM (build.nvidia.com), API OpenAI : 40 requêtes/min, sans quota journalier annoncé.
+PRESETS["nim-kimi"] = {
+    "label": "NVIDIA Kimi K3.1 Pro (gratuit)",
+    "api": "openai",
+    "base_url": "https://integrate.api.nvidia.com/v1",
+    "key_file": "~/.config/nvidia/cle",
+    "key_url": "https://build.nvidia.com/settings/api-keys",
+    "free": True,
+    "rank": 20,
+    "default_model": "moonshotai/kimi-k3.1-pro",
+    "models": [["Kimi K3.1 Pro (défaut)", "moonshotai/kimi-k3.1-pro"]],
+}
+PRESETS["nim-glm"] = _variant("nim-kimi", "NVIDIA GLM 5.3 Flash (gratuit)", "z-ai/glm-5.3-flash", 50)
+PRESETS["nim-minimax"] = _variant("nim-kimi", "NVIDIA MiniMax M3.1 Flash (gratuit)",
+                                  "minimaxai/minimax-m3.1-flash", 60)
+PRESETS["nim-mistral"] = _variant("nim-kimi", "NVIDIA Mistral Large 4 (gratuit)",
+                                  "mistralai/mistral-large-4-1t-a52b", 70)
+# OpenRouter, second maillon gratuit (même clé, même quota de 50 requêtes/jour que le premier).
+PRESETS["openrouter-nemotron"] = _variant(
+    "openrouter-free", "OpenRouter Nemotron 3 Ultra (gratuit)",
+    "nvidia/nemotron-3-ultra-550b-a55b:free", 110)
+# Z.ai, API Anthropic directe (sans proxy) : GLM 4.7 Flash gratuit.
+PRESETS["zai"] = {
+    "label": "Z.ai GLM 4.7 Flash (gratuit)",
+    "base_url": "https://api.z.ai/api/anthropic",
+    "key_file": "~/.config/zai/cle",
+    "key_url": "https://z.ai/manage-apikey/apikey-list",
+    "free": True,
+    "rank": 130,
+    "default_model": "glm-4.7-flash",
+    "small_model": "glm-4.7-flash",
+    "models": [["GLM 4.7 Flash (défaut)", "glm-4.7-flash"]],
 }
 # API Anthropic payante (clé de la Console, crédits API) : les vrais modèles Claude, facturés au
 # jeton hors abonnement. Sert de secours quand tous les comptes sont pleins (réglage
@@ -149,6 +207,7 @@ PRESETS["api"] = {
     "label": "API Anthropic",
     "base_url": "https://api.anthropic.com",
     "key_file": "~/.config/anthropic/cle",
+    "key_url": "https://console.anthropic.com/settings/keys",
     "native": True,
     "default_model": "claude-opus-5-5",
     "models": [
@@ -178,6 +237,8 @@ class Provider:
     daily_budget: float | None = None  # plafond en $ par jour (proxy OpenAI) ; None : sans plafond
     session_budget: float | None = None  # plafond en $ par session claude (proxy OpenAI)
     free: bool = False                # offre gratuite (quota journalier, rien de facturé)
+    rank: int | None = None           # place dans la chaîne de secours par défaut (petit = essayé tôt)
+    key_url: str | None = None        # page où créer la clé
 
     def claude_url(self):
         """Adresse donnée à claude : le service lui-même, ou le proxy local pour OpenAI."""
@@ -234,7 +295,16 @@ def _build(name, raw):
                     raw.get("key_file"), default, tuple(models), raw.get("models_url"), api, extra,
                     bool(raw.get("native")), _workspace(raw.get("workspace")),
                     raw.get("small_model") or None, _budget(raw.get("daily_budget")),
-                    _budget(raw.get("session_budget")), bool(raw.get("free")))
+                    _budget(raw.get("session_budget")), bool(raw.get("free")),
+                    _rank(raw.get("rank")), _url(raw.get("key_url")))
+
+
+def _rank(value):
+    return value if isinstance(value, int) and not isinstance(value, bool) else None
+
+
+def _url(value):
+    return value if isinstance(value, str) and value.startswith("https://") else None
 
 
 def _budget(value):
@@ -462,7 +532,7 @@ def choices():
 
 USAGE = """usage : ccs provider [list | show <nom> | models <nom> [mots…] | key <nom> | test <nom> [modèle] | proxy [stop]
                       | depenses [jours] | budget <nom> [dollars]
-                      | budget-session <nom> [dollars] | chain]
+                      | budget-session <nom> [dollars] | chain [reset]]
 
   list                 fournisseurs connus, adresse, état de la clé (défaut)
   show <nom>           détail et modèles proposés
@@ -475,7 +545,9 @@ USAGE = """usage : ccs provider [list | show <nom> | models <nom> [mots…] | ke
   budget <nom> [$]     plafond de dépense par jour (0 : sans plafond ; sans montant : l'afficher)
   budget-session <nom> [$]  plafond de dépense par session claude (0 : sans plafond)
   chain                chaîne de secours quand l'abonnement est plein (IA gratuites puis API) :
-                       état de chaque maillon (prêt, épuisé jusqu'à…, sans clé)
+                       de la plus performante à la moins performante : état de chaque
+                       maillon (prêt, épuisé jusqu'à…, sans clé et page où créer la clé)
+  chain reset          revient à l'ordre recommandé (suit les IA gratuites ajoutées ensuite)
 
 Ajouter un fournisseur : {path}
 Utiliser : ccs task add "…" --provider openrouter [--model <modèle>] ; dans l'appli et sur le
@@ -510,8 +582,23 @@ def _chain_cmd(out, now=None):
             state = "épuisé jusqu'à " + time.strftime("%d/%m %H:%M", time.localtime(until))
         elif state == "sans clé":
             state = f"sans clé (« ccs provider key {name} »)"
-        print(f"  {i}. {name:<16} {kind:<8} {state}", file=out)
+            try:
+                if get(name).key_url:
+                    state += f" — clé à créer sur {get(name).key_url}"
+            except (KeyError, ValueError):
+                pass
+        print(f"  {i}. {name:<20} {kind:<8} {state}", file=out)
+    if tuple(chain) != limit_resume.default_chain():
+        print("Ordre personnalisé ; « ccs provider chain reset » revient à l'ordre recommandé.", file=out)
     return 0
+
+
+def _chain_reset(out):
+    """`ccs provider chain reset` : efface la chaîne enregistrée (retour à l'ordre recommandé)."""
+    from . import limit_resume
+    limit_resume.reset_chain()
+    print("Chaîne de secours : ordre recommandé rétabli.", file=out)
+    return _chain_cmd(out)
 
 
 def _show(name, out):
@@ -654,6 +741,8 @@ def command(argv, out=None):
             api_costs.summary(int(argv[0]) if argv and argv[0].isdigit() else 1, out=out)
             return 0
         if action in ("chain", "chaine", "chaîne"):
+            if argv[:1] in (["reset"], ["defaut"], ["défaut"]):
+                return _chain_reset(out)
             return _chain_cmd(out)
         if action in ("help", "aide", "-h", "--help"):
             print(USAGE.format(path=config_path()), file=out)
