@@ -5,6 +5,11 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnage
 
 ## [Non publié]
 
+## [2.7.1] - 2026-12-11
+
+### Corrigé
+- Web : un lien vers un fichier de la machine (zip, docx, pdf…) dans une réponse de Claude se télécharge d'un clic, au lieu d'ouvrir une page « 404 : Not Found ».
+
 ## [2.7.0] - 2026-12-11
 
 ### Ajouté

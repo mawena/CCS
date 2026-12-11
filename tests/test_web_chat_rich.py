@@ -166,6 +166,24 @@ out = { audio: root.querySelectorAll("audio").length, video: root.querySelectorA
         self.assertEqual(out["kinds"], ["video", None, "audio"])
         self.assertEqual(out["refused"], [None, None, None])
 
+    def test_local_file_link_downloads(self):
+        out = self.run_js("""
+const root = el("div", {}, el("a", { href: "/home/c/Passation.zip" }, "zip"),
+  el("a", { href: "docs/a.pdf" }, "pdf"), el("a", { href: "https://x.org/b.zip" }, "web"),
+  el("a", { href: "#ancre" }, "ancre"), el("a", { href: "mailto:a@b.c" }, "mail"));
+enrich(root, ctx);
+const [zip, pdf, web, ancre, mail] = root.querySelectorAll("a");
+zip.click();
+await new Promise((r) => setTimeout(r, 20));
+out = { zip: [zip.getAttribute("href"), zip.dataset.path, zip.classList.contains("rich-download")],
+  pdf: pdf.dataset.path, others: [web, ancre, mail].map((a) => a.classList.contains("rich-download")),
+  calls: calls.map(([m, p]) => [m, p.path]) };
+""")
+        self.assertEqual(out["zip"], ["#", "/home/c/Passation.zip", True])
+        self.assertEqual(out["pdf"], "/ws/projet/docs/a.pdf")
+        self.assertEqual(out["others"], [False, False, False])
+        self.assertIn(["files.download", "/home/c/Passation.zip"], out["calls"])
+
     def test_wiring_and_csp(self):
         chat = (WEB / "chat.js").read_text(encoding="utf-8")
         self.assertIn('from "./chat-rich.js"', chat)

@@ -14,6 +14,9 @@ annonces (`CLAUDE_MD`, dans `ccs_app/market.py`).
 - Un lien ou un `chemin` vers un son ou une vidéo reçoit un lecteur :
   - sons : mp3, ogg, wav, m4a, opus ;
   - vidéos : mp4, webm, mov.
+- Sur le web, un lien Markdown vers un autre fichier local (`[dossier](/home/…/dossier.zip)`)
+  se télécharge d'un clic, par l'explorateur ; sans cela, le navigateur le
+  chercherait sur le site (404).
 - Adresses refusées : `javascript:`, `data:`, http sans s, `//hôte`.
 
 ## Blocs `ccs`
