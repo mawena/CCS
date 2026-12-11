@@ -257,6 +257,7 @@ export class ChatView {
       if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "f") { e.preventDefault(); this.findbar.show(); }
     });
     this.node.addEventListener("focusin", () => { activeChat = this; });
+    this.dropFiles();
     const globalKey = (e) => this.globalKey(e);
     document.addEventListener("keydown", globalKey);
     this.offs.push(() => { document.removeEventListener("keydown", globalKey); if (activeChat === this) activeChat = null; });
@@ -570,46 +571,102 @@ export class ChatView {
   }
 
   // Images (jointes au message, que Claude voit) et documents (PDF, Word, tableur… : envoyés sur la
-  // machine au moment de l'envoi, Claude les lit par leur chemin).
+  // machine dès qu'ils sont choisis ou déposés, Claude les lit par leur chemin).
   async addFiles(files) {
     const images = files.filter((f) => /^image\/(png|jpeg|gif|webp)$/.test(f.type) && f.size <= 5 * 1024 * 1024);
     if (images.length) await this.addImages(images);
     for (const f of files.filter((x) => !images.includes(x)).slice(0, 10)) {
       if (f.size > 200 * 1024 * 1024) { this.notice(`${f.name} : fichier trop lourd (200 Mo au plus).`, "warning"); continue; }
-      this.docs.push(f);
-      this.attachItem(el("span", { class: "doc-chip", title: f.name }, svgIcon("file", { size: 14 }), f.name), f.name, this.docs, f);
+      this.addDoc(f);
     }
   }
 
-  // Une pièce jointe avant l'envoi : l'aperçu et un bouton × bien visible qui la retire.
-  attachItem(preview, name, list, item) {
-    const x = el("button", { type: "button", class: "attach-x", "aria-label": `Retirer ${name}`, title: "Retirer" }, svgIcon("x", { size: 14 }));
-    const wrap = el("span", { class: "attach" }, preview, x);
-    x.addEventListener("click", () => { const i = list.indexOf(item); if (i >= 0) list.splice(i, 1); wrap.remove(); });
-    this.thumbs.append(wrap);
+  // Un document : l'envoi part tout de suite, l'étiquette montre l'avancement ; le retirer arrête
+  // l'envoi au morceau suivant.
+  addDoc(file) {
+    const name = file.name.replace(/[/\0]/g, "_") || "fichier";
+    const state = el("span", { class: "doc-state" }, "0 %");
+    const chip = el("span", { class: "doc-chip uploading", title: file.name }, svgIcon("file", { size: 14 }), file.name, " ", state);
+    const doc = { file, name, path: null, error: null, removed: false };
+    this.docs.push(doc);
+    const wrap = this.attachItem(chip, file.name, this.docs, doc, () => { doc.removed = true; });
+    doc.done = (this.uploadQueue || Promise.resolve()).then(async () => {
+      if (doc.removed) return;
+      try {
+        const dir = await (this.attachDir ||= this.api.call("files.attach_dir", {}).then((r) => r.dir));
+        await sendFile(this.api, dir, name, file, {
+          progress: (sent, total) => {
+            if (doc.removed) throw new Error("retiré");
+            state.textContent = `${total ? Math.floor((sent / total) * 100) : 100} %`;
+          },
+        });
+        doc.path = `${dir}/${name}`;
+        chip.classList.remove("uploading");
+        state.textContent = "";
+        state.append(svgIcon("check", { size: 12 }));
+        state.title = "Envoyé sur la machine";
+      } catch (e) {
+        if (doc.removed) return;
+        this.attachDir = null;                       // dossier peut-être perdu : un neuf au prochain essai
+        doc.error = e.message;
+        chip.classList.replace("uploading", "failed");
+        state.textContent = "échec";
+        state.title = e.message;
+        wrap.title = `Envoi impossible : ${e.message}`;
+      }
+    });
+    this.uploadQueue = doc.done;                     // un fichier après l'autre : la connexion reste fluide
   }
 
-  // Envoie les documents dans un dossier neuf de la machine ; renvoie le texte qui les désigne.
-  async uploadDocs(docs) {
+  // Glisser-déposer des fichiers n'importe où sur le chat : un voile l'indique, le dépôt les
+  // joint (et lance aussitôt l'envoi des documents). Les onglets glissés (sessions.js) ne
+  // portent pas de fichiers : ils passent sans réaction.
+  dropFiles() {
+    const veil = el("div", { class: "chat-drop", hidden: true }, el("span", {}, svgIcon("paperclip", { size: 18 }), "Dépose pour joindre"));
+    this.node.append(veil);
+    let depth = 0;
+    const hasFiles = (e) => [...(e.dataTransfer?.types || [])].includes("Files");
+    const hide = () => { depth = 0; veil.hidden = true; };
+    this.node.addEventListener("dragenter", (e) => {
+      if (!hasFiles(e)) return;
+      e.preventDefault();
+      depth += 1;
+      veil.hidden = false;
+    });
+    this.node.addEventListener("dragover", (e) => {
+      if (!hasFiles(e)) return;
+      e.preventDefault();
+      e.dataTransfer.dropEffect = "copy";
+    });
+    this.node.addEventListener("dragleave", (e) => { if (hasFiles(e) && --depth <= 0) hide(); });
+    this.node.addEventListener("drop", (e) => {
+      if (!hasFiles(e)) return;
+      e.preventDefault();
+      hide();
+      const files = [...(e.dataTransfer.files || [])].filter((f) => f.size || f.type);   // un dossier n'est pas un fichier
+      if (files.length) { this.addFiles(files); this.input.focus(); }
+    });
+  }
+
+  // Une pièce jointe avant l'envoi : l'aperçu et un bouton × bien visible qui la retire.
+  attachItem(preview, name, list, item, onRemove = null) {
+    const x = el("button", { type: "button", class: "attach-x", "aria-label": `Retirer ${name}`, title: "Retirer" }, svgIcon("x", { size: 14 }));
+    const wrap = el("span", { class: "attach" }, preview, x);
+    x.addEventListener("click", () => { const i = list.indexOf(item); if (i >= 0) list.splice(i, 1); onRemove?.(); wrap.remove(); });
+    this.thumbs.append(wrap);
+    return wrap;
+  }
+
+  // Attend les documents déjà en route ; renvoie le texte qui les désigne. Un échec : erreur.
+  async joinedDocs(docs) {
     if (!docs.length) return "";
-    const what = `Envoi de ${docs.length > 1 ? `${docs.length} fichiers` : `« ${docs[0].name} »`}…`;
-    const label = document.createTextNode(what);       // pourcentage mis à jour à chaque morceau
-    const note = toast(label, { timeout: 600000 });
-    const total = docs.reduce((n, f) => n + f.size, 0);
-    let before = 0;
-    try {
-      const { dir } = await this.api.call("files.attach_dir", {});
-      const paths = [];
-      for (const f of docs) {
-        const name = f.name.replace(/[/\0]/g, "_") || "fichier";
-        await sendFile(this.api, dir, name, f, {
-          progress: (sent) => { if (total) label.data = `${what} ${Math.floor(((before + sent) / total) * 100)} %`; },
-        });
-        before += f.size;
-        paths.push(`${dir}/${name}`);
-      }
-      return (docs.length > 1 ? "Fichiers joints :\n" : "Fichier joint : ") + paths.map((p) => `\`${p}\``).join("\n");
-    } finally { note(); }
+    const waiting = docs.filter((d) => !d.path && !d.error);
+    const note = waiting.length ? toast(`Envoi de ${waiting.length > 1 ? `${waiting.length} fichiers` : `« ${waiting[0].name} »`} en cours…`, { timeout: 600000 }) : null;
+    try { await Promise.all(docs.map((d) => d.done)); } finally { note?.(); }
+    const failed = docs.find((d) => d.error);
+    if (failed) throw new Error(`${failed.name} : ${failed.error}`);
+    const paths = docs.map((d) => d.path);
+    return (paths.length > 1 ? "Fichiers joints :\n" : "Fichier joint : ") + paths.map((p) => `\`${p}\``).join("\n");
   }
 
   async addImages(files) {
@@ -683,14 +740,15 @@ export class ChatView {
       const docs = [...this.docs];
       const quote = this.quote;
       let joined = "";
-      try { joined = await this.uploadDocs(docs); } catch (e) {
-        this.sendFailed(`envoi du fichier impossible (${e.message})`, () => this.send());
+      try { joined = await this.joinedDocs(docs); } catch (e) {
+        this.sendFailed(`envoi du fichier impossible (${e.message}) ; retire-le puis joins-le de nouveau`, null);
         return;
       }
       const full = joined ? (text ? `${text}\n\n${joined}` : joined) : text;
       if (await this.deliver(full, images, () => this.send(), quote)) {
         this.images = [];
         this.docs = [];
+        this.attachDir = null;                         // prochains fichiers : un dossier neuf
         clear(this.thumbs);
         if (this.quote === quote && !(isSlashCommand(text) && !images.length)) this.clearQuote();   // la citation attend
         if (this.input.value.trim() === text) {
