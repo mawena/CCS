@@ -1,3 +1,11 @@
+ccs (2.7.0) noble; urgency=medium
+
+  * Secours : toutes les IA gratuites, de la plus performante à la moins performante.
+  * ccs provider chain reset ; lien « Créer une clé » et « Ordre recommandé ».
+  * Web : glisser-déposer des fichiers, envoi dès le choix du fichier.
+
+ -- Charles GAMLIGO <gamligocharles3@gmail.com>  Fri, 11 Dec 2026 10:00:00 +0100
+
 ccs (2.6.1) noble; urgency=medium
 
   * Web : icônes du bas centrées dans la barre latérale repliée.
