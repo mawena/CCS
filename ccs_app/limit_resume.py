@@ -64,14 +64,40 @@ def config(settings):
 
 
 AUTO_FALLBACK = "api"
-DEFAULT_CHAIN = ("openrouter-free", "groq", "gemini", AUTO_FALLBACK)
+
+
+def default_chain():
+    """Chaîne recommandée : toutes les IA gratuites connues, de la plus performante à la moins
+    performante (`rank` des préréglages), puis l'API payante."""
+    from . import providers
+    try:
+        known = providers.load()
+    except Exception:
+        known = {n: providers._build(n, raw) for n, raw in providers.PRESETS.items()}
+    free = sorted((p for p in known.values() if p.free),
+                  key=lambda p: (p.rank if p.rank is not None else 1000, p.name))
+    return tuple(p.name for p in free) + (AUTO_FALLBACK,)
+
+
+DEFAULT_CHAIN = default_chain()
+
+
+def reset_chain():
+    """Revient à l'ordre recommandé : le réglage enregistré est effacé, la chaîne par défaut
+    suit donc les IA gratuites ajoutées plus tard."""
+    from . import settings
+    s = settings.load_settings()
+    cfg = s.get("limit_resume")
+    if isinstance(cfg, dict) and "fallback_chain" in cfg:
+        s["limit_resume"] = {k: v for k, v in cfg.items() if k != "fallback_chain"}
+        settings.save_settings(s)
 
 
 def _chain(value):
     """Réglage `limit_resume.fallback_chain` : liste de noms de fournisseurs (sans doublon).
     Absent ou illisible : DEFAULT_CHAIN. Les noms inconnus sont ignorés à l'usage."""
     if not isinstance(value, (list, tuple)):
-        return list(DEFAULT_CHAIN)
+        return list(default_chain())
     out = []
     for item in value:
         if isinstance(item, str) and item.strip() and item.strip().casefold() not in out:

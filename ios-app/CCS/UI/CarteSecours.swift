@@ -3,8 +3,8 @@ import SwiftUI
 /**
  * « Secours quand Claude est plein » : la chaîne des fournisseurs essayés dans l'ordre quand tous
  * les comptes Claude sont pleins. Monter, descendre, retirer (avec confirmation), ajouter un maillon ;
- * remettre à prêt un maillon épuisé ; donner la clé d'un maillon gratuit qui n'en a pas. Les clés ne
- * sont jamais relues.
+ * remettre à prêt un maillon épuisé ; donner la clé d'un maillon gratuit qui n'en a pas (avec un lien
+ * vers la page où la créer) ; revenir à l'ordre recommandé. Les clés ne sont jamais relues.
  */
 @MainActor
 struct CarteSecours: View {
@@ -34,18 +34,32 @@ struct CarteSecours: View {
                 if i > 0 { Divider() }
                 ligne(i, m)
             }
-            if !etat.ajoutables.isEmpty {
-                Menu {
-                    ForEach(etat.ajoutables) { c in
-                        Button("\(c.label.isEmpty ? c.name : c.label) (\(Secours.cout(c.free)))") {
-                            chaine(etat.liens + [c.name], fait: "\(c.label.isEmpty ? c.name : c.label) ajouté.")
+            if !etat.ajoutables.isEmpty || etat.horsOrdreRecommande {
+                HStack(spacing: 8) {
+                    if !etat.ajoutables.isEmpty {
+                        Menu {
+                            ForEach(etat.ajoutables) { c in
+                                Button("\(c.label.isEmpty ? c.name : c.label) (\(Secours.cout(c.free)))") {
+                                    chaine(etat.liens + [c.name], fait: "\(c.label.isEmpty ? c.name : c.label) ajouté.")
+                                }
+                            }
+                        } label: {
+                            Label("Ajouter", systemImage: "plus")
                         }
+                        .buttonStyle(.bordered)
+                        .disabled(occupe)
                     }
-                } label: {
-                    Label("Ajouter", systemImage: "plus")
+                    if etat.horsOrdreRecommande {
+                        Button {
+                            guard !occupe else { return }
+                            agir("fallback.reset", [:], fait: "Ordre recommandé rétabli.")
+                        } label: {
+                            Label("Ordre recommandé", systemImage: "arrow.counterclockwise")
+                        }
+                        .buttonStyle(.bordered)
+                        .disabled(occupe)
+                    }
                 }
-                .buttonStyle(.bordered)
-                .disabled(occupe)
             }
         }
         .padding(16)
@@ -94,6 +108,13 @@ struct CarteSecours: View {
                 }
                 .buttonStyle(.bordered)
                 .disabled(occupe)
+            }
+            if m.state == "sans_cle", let lien = m.lienCle {
+                Link(destination: lien) {
+                    Label("Créer une clé", systemImage: "key")
+                }
+                .buttonStyle(.bordered)
+                .accessibilityHint("Ouvre la page du fournisseur pour créer une clé")
             }
             if m.state == "sans_cle" && m.free {
                 HStack {

@@ -62,6 +62,22 @@ class LiftAtTest(HomeTestCase):
         self.assertEqual(limit_resume.config({"limit_resume": {"fallback_chain": "groq"}})["chain"], chain)
         self.assertEqual(limit_resume.config({"limit_resume": {"fallback_chain": []}})["chain"], [])
 
+    def test_default_chain_most_capable_first(self):
+        """Toutes les IA gratuites, rangées par rang (la plus performante d'abord), puis l'API."""
+        from ccs_app import providers, settings
+        chain = limit_resume.default_chain()
+        self.assertEqual(chain[-1], limit_resume.AUTO_FALLBACK)
+        free = [n for n, p in providers.load().items() if p.free]
+        self.assertEqual(sorted(chain[:-1]), sorted(free))
+        ranks = [providers.get(n).rank or 1000 for n in chain[:-1]]
+        self.assertEqual(ranks, sorted(ranks))
+        self.assertEqual(chain[0], "gemini-hydrogen")
+        s = settings.load_settings()
+        s.setdefault("limit_resume", {})["fallback_chain"] = ["groq"]
+        settings.save_settings(s)
+        limit_resume.reset_chain()
+        self.assertNotIn("fallback_chain", settings.load_settings().get("limit_resume", {}))
+
 
 class AdvanceTest(HomeTestCase):
     def setUp(self):

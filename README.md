@@ -785,13 +785,32 @@ elle revient dessus. Sans clé, CCS attend la levée de la limite comme avant.
 
 ### Secours gratuit quand l'abonnement est plein
 
-Avant l'API payante, CCS essaie des IA gratuites, dans l'ordre de `limit_resume.fallback_chain`
-(défaut `["openrouter-free", "groq", "gemini", "api"]`) ; seuls les maillons dont la clé est
-enregistrée comptent :
+Avant l'API payante, CCS essaie toutes les IA gratuites connues, de la plus performante à la
+moins performante, dans l'ordre de `limit_resume.fallback_chain`. Sans réglage, la chaîne par
+défaut est :
+
+| Rang | Maillon | Modèle | Clé gratuite |
+|---|---|---|---|
+| 1 | `gemini-hydrogen` | Gemini 4 Hydrogen | aistudio.google.com/apikey |
+| 2 | `nim-kimi` | Kimi K3.1 Pro (NVIDIA NIM) | build.nvidia.com/settings/api-keys |
+| 3 | `gemini` | Gemini (modèle par défaut) | même clé que Gemini |
+| 4 | `openrouter-free` | Muse Ember 1.1 `:free` | openrouter.ai/settings/keys |
+| 5 | `nim-glm` | GLM 5.3 Flash (NIM) | même clé que NIM |
+| 6 | `nim-minimax` | MiniMax M3.1 Flash (NIM) | même clé que NIM |
+| 7 | `nim-mistral` | Mistral Large 4 (NIM) | même clé que NIM |
+| 8 | `gemini-36` | Gemini 3.6 Flash | même clé que Gemini |
+| 9 | `openrouter-nemotron` | Nemotron 3 Ultra `:free` | même clé qu'OpenRouter |
+| 10 | `zai` | GLM 4.7 Flash (Z.ai, API Anthropic) | z.ai/manage-apikey/apikey-list |
+| 11 | `groq` | Groq (8 000 jetons/min) | console.groq.com/keys |
+| — | `api` | API Anthropic, facturée à l'usage | console.anthropic.com/settings/keys |
+
+Seuls les maillons dont la clé est enregistrée comptent ; quatre clés gratuites (Gemini, NVIDIA,
+OpenRouter, Z.ai) suffisent pour la plupart d'entre eux :
 
 ```
-ccs provider key openrouter-free   # ou groq, gemini (clés gratuites, ~/.config/<nom>/cle)
-ccs provider chain                 # état de chaque maillon : prêt, épuisé jusqu'à…, sans clé
+ccs provider key gemini            # puis nim-kimi, openrouter-free, zai, groq (~/.config/<nom>/cle)
+ccs provider chain                 # état de chaque maillon, et l'adresse où créer la clé qui manque
+ccs provider chain reset           # revenir à l'ordre recommandé
 ```
 
 Quand le quota gratuit d'un maillon est épuisé (erreur 429 du service), il est noté jusqu'à son
@@ -800,7 +819,8 @@ suivant ; le message indique « gratuit » ou « facturé à l'usage ». Dès qu
 la conversation revient sur l'abonnement, quel que soit le maillon. Groq gratuit limite une requête
 à 8 000 jetons par minute : une conversation plus longue le fait sauter pour la journée.
 Ancien réglage `"fallback": "api"` toujours accepté. Dans le web, **Réglages > Secours quand Claude
-est plein** règle la même chaîne (ordre, état, « Remettre à prêt », clé d'une IA gratuite).
+est plein** règle la même chaîne (ordre, état, « Remettre à prêt », clé d'une IA gratuite,
+« Créer une clé », « Ordre recommandé ») ; les applis Android et iPhone aussi.
 
 ## Raccourcis clavier
 
