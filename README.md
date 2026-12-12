@@ -798,22 +798,21 @@ défaut est :
 | 5 | `nim-glm` | GLM 5.3 Flash (NIM) | même clé que NIM |
 | 6 | `nim-minimax` | MiniMax M3.1 Flash (NIM) | même clé que NIM |
 | 7 | `nim-mistral` | Mistral Large 4 (NIM) | même clé que NIM |
-| 8 | `mistral` | Mistral Medium (peu filtré) | console.mistral.ai/api-keys |
-| 9 | `gemini-36` | Gemini 3.6 Flash | même clé que Gemini |
-| 10 | `openrouter-nemotron` | Nemotron 3 Ultra `:free` | même clé qu'OpenRouter |
-| 11 | `zai` | GLM 4.7 Flash (Z.ai, API Anthropic) | z.ai/manage-apikey/apikey-list |
-| 12 | `groq` | Groq (8 000 jetons/min) | console.groq.com/keys |
+| 8 | `gemini-36` | Gemini 3.6 Flash | même clé que Gemini |
+| 9 | `openrouter-nemotron` | Nemotron 3 Ultra `:free` | même clé qu'OpenRouter |
+| 10 | `zai` | GLM 4.7 Flash (Z.ai, API Anthropic) | z.ai/manage-apikey/apikey-list |
+| 11 | `groq` | Groq (8 000 jetons/min) | console.groq.com/keys |
 | — | `api` | API Anthropic, facturée à l'usage | console.anthropic.com/settings/keys |
 
-Non censuré : aucune offre gratuite sérieuse ne l'est (12/2026). Le plus permissif des gratuits
-est `mistral` (pas de modération par défaut) ; pour du vraiment non censuré, `venice` avec
+Non censuré : aucune offre gratuite sérieuse ne l'est (12/2026). Peu filtré et presque gratuit :
+`mistral` (sans modération par défaut, payant à l'usage depuis 12/2026) ; vraiment non censuré : `venice` avec
 `--model olafangensan-glm-4.7-flash-heretic` coûte quelques centimes par jour.
 
 Seuls les maillons dont la clé est enregistrée comptent ; quatre clés gratuites (Gemini, NVIDIA,
 OpenRouter, Z.ai) suffisent pour la plupart d'entre eux :
 
 ```
-ccs provider key gemini            # puis nim-kimi, openrouter-free, mistral, zai, groq (~/.config/<nom>/cle)
+ccs provider key gemini            # puis nim-kimi, openrouter-free, zai, groq (~/.config/<nom>/cle)
 ccs provider chain                 # état de chaque maillon, et l'adresse où créer la clé qui manque
 ccs provider chain reset           # revenir à l'ordre recommandé
 ```
