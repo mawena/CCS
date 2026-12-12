@@ -21,6 +21,7 @@ import { COLORS, markItems, markSigns, sortPinned } from "./project-marks.js";
 import { isOpen, loadTree, parseProject, projectSub, roots, saveTree, splitKey, tabKey } from "./sessions-tree.js";
 import { TerminalView } from "./terminal.js";
 import { svgIcon } from "./icons.js";
+import { openOfflineChat, renderOfflineList } from "./offline-view.js";
 
 const STATES = {
   busy: ["Claude travaille", "busy"], permission: ["attend ta réponse", "permission"], idle: ["prêt", "idle"],
@@ -68,6 +69,8 @@ export function mountSessions(root, api, ctx = {}) {
   const divider = el("div", { class: "split-handle", role: "separator", title: "Glisser pour régler le partage (double-clic : moitié-moitié)" });
   const main = el("div", { class: "main" }, el("div", { class: "tabs-row" }, sideToggle, back, tabBar, splitBtn), stage);
   const projectHost = el("div", { class: "project", hidden: true });
+  const offlineHost = el("div", { class: "offline-host", hidden: true });   // lecteur d'une copie hors ligne
+  main.append(offlineHost);
   const layout = el("div", { class: "sessions" }, side, main, projectHost);
   const toggleSide = (hide = !layout.classList.contains("side-hidden")) => {
     layout.classList.toggle("side-hidden", hide);
@@ -893,7 +896,33 @@ export function mountSessions(root, api, ctx = {}) {
       if ([...tabs.values()].some((t) => !t.term && t.conn === c)) refreshTitles(c);
     }
   }, 20000);
-  ensureConn(P);
+  // ---- hors ligne : chats copiés sur l'appareil (offline-view.js) -------------------------------
+
+  function closeOffline() {
+    if (offlineHost.hidden) return;
+    offlineHost.hidden = true;
+    offlineHost.replaceChildren();
+    layout.classList.remove("offline-open");
+    show(current);
+  }
+  function openOffline(key) {
+    hideProject();
+    offlineHost.hidden = false;
+    layout.classList.add("offline-open", "chat-open");
+    document.body.classList.add("chat-mode");
+    openOfflineChat(offlineHost, key, { api, onBack: closeOffline });
+  }
+  // serveur injoignable avant la première liste : les copies prennent sa place (la demande reste
+  // en file et remplace cette liste dès le retour du réseau)
+  function offlineList() {
+    const c = ensureConn(P);
+    if (c.data || api.online) return;
+    renderOfflineList(c.body, openOffline).catch(() => {});
+  }
+
+  const pc = ensureConn(P);
+  pc.offs.push(api.on("offline", offlineList), api.on("online", closeOffline));
+  const offlineTimer = setTimeout(offlineList, 4000);
   const first = ctx.sub ? decodeURIComponent(ctx.sub) : "";
   if (!parseProject(P, first)) show(null);
   renderTree();
@@ -906,6 +935,7 @@ export function mountSessions(root, api, ctx = {}) {
         for (const off of c.offs) off();
         clearTimeout(c.titleTimer);
         clearInterval(progressTimer);
+        clearTimeout(offlineTimer);
         c.root?.stop();
         if (c.own) c.api.close();
       }
