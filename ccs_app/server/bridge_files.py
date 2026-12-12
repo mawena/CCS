@@ -18,7 +18,7 @@ import zipfile
 from pathlib import Path
 
 from . import rpc
-from .bridge_data import EXTRA_ROOTS, _home, _under, safe_path
+from .bridge_data import EXTRA_ROOTS, _home, _under, safe_path, safe_read_path
 
 CHUNK = 1024 * 1024                    # octets par morceau (≈ 1,4 Mo une fois en base64)
 MAX_TRANSFER = 200 * 1024 * 1024       # taille maximale d'un fichier téléchargé ou envoyé
@@ -259,7 +259,7 @@ class FileOps:
 
     async def download(self, _conn, params):
         archive = params.get("archive")
-        path = _archive_path(archive) if archive is not None else safe_path(params.get("path"))
+        path = _archive_path(archive) if archive is not None else safe_read_path(params.get("path"))
         offset = params.get("offset", 0)
         if not isinstance(offset, int) or isinstance(offset, bool) or offset < 0:
             raise rpc.RpcError("invalide", "Position invalide.")

@@ -56,6 +56,20 @@ class DataBridgeTest(unittest.IsolatedAsyncioTestCase):
         await self.refused("files.write", path="/tmp/x.txt", text="x", stamp=None)
         await self.refused("roadmap.read", cwd="/etc")
 
+    async def test_own_tmp_files_readable(self):
+        fd, name = tempfile.mkstemp(prefix="ccs-lecture-", suffix=".png", dir="/tmp")
+        os.write(fd, b"\x89PNG")
+        os.close(fd)
+        self.addCleanup(os.unlink, name)
+        r = await self.c.call("files.image", path=name)
+        self.assertEqual(r["mime"], "image/png")
+        await self.c.call("files.read", path=name)
+        await self.refused("files.write", path=name, text="x", stamp=None)
+        await self.refused("files.list", root="/tmp")
+        await self.refused("files.read", path="/tmp")
+        with mock.patch.object(bridge_data.os, "getuid", return_value=os.getuid() + 1):
+            await self.refused("files.read", path=name)
+
     def test_extra_roots(self):
         self.assertTrue(bridge_data.allowed_path("/var/www/html/site/index.php", home="/home/a"))
         self.assertTrue(bridge_data.allowed_path("/home/a/p", home="/home/a"))
