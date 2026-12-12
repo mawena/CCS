@@ -5,6 +5,13 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnage
 
 ## [Non publié]
 
+### Ajouté
+- IA gratuite `mistral` (La Plateforme, offre gratuite, peu filtrée) dans la chaîne de secours.
+- Venice : GLM 4.7 Flash Heretic, le modèle non censuré le moins cher (0,07/0,40 $).
+
+### Corrigé
+- Venice : identifiant `venice-uncensored-1-2` au lieu de l'ancien alias.
+
 ## [2.7.2] - 2026-12-12
 
 ### Corrigé
