@@ -17,6 +17,8 @@ annonces (`CLAUDE_MD`, dans `ccs_app/market.py`).
 - Sur le web, un lien Markdown vers un autre fichier local (`[dossier](/home/…/dossier.zip)`)
   se télécharge d'un clic, par l'explorateur ; sans cela, le navigateur le
   chercherait sur le site (404).
+- Fichiers locaux lisibles : dossier personnel, `/var/www`, `/srv`, et les fichiers de `/tmp`
+  qui appartiennent à l'utilisateur du serveur (lecture seule).
 - Adresses refusées : `javascript:`, `data:`, http sans s, `//hôte`.
 
 ## Blocs `ccs`

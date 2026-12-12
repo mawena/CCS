@@ -11,6 +11,7 @@ import base64
 import dataclasses
 import os
 import re
+import stat
 import subprocess
 import time
 from datetime import datetime, timezone
@@ -60,6 +61,29 @@ def safe_path(p):
     if not allowed_path(real):
         raise rpc.RpcError("refuse", "Chemin refusé.")
     return Path(real)
+
+
+TMP_ROOT = "/tmp"
+
+
+def safe_read_path(p):
+    """Comme `safe_path`, pour une lecture seule : accepte en plus un fichier de /tmp qui
+    appartient à l'utilisateur du serveur (image ou son produit par une session, par exemple).
+    Jamais un dossier, ni le fichier d'un autre compte ; l'écriture reste limitée à `safe_path`."""
+    try:
+        return safe_path(p)
+    except rpc.RpcError:
+        if not isinstance(p, str) or not p or "\0" in p or not os.path.isabs(p):
+            raise
+        real = os.path.realpath(p)
+        try:
+            st = os.stat(real)
+        except OSError:
+            raise rpc.RpcError("refuse", "Chemin refusé.") from None
+        if (_under(real, os.path.realpath(TMP_ROOT)) and real != os.path.realpath(TMP_ROOT)
+                and stat.S_ISREG(st.st_mode) and st.st_uid == os.getuid()):
+            return Path(real)
+        raise
 
 
 def _plain(obj):
@@ -389,7 +413,7 @@ class DataApi:
         return await asyncio.to_thread(work)
 
     async def files_read(self, _conn, params):
-        path = safe_path(params.get("path"))
+        path = safe_read_path(params.get("path"))
 
         def work():
             k = file_tree.kind(path)
@@ -402,7 +426,7 @@ class DataApi:
         return await asyncio.to_thread(work)
 
     async def files_image(self, _conn, params):
-        path = safe_path(params.get("path"))
+        path = safe_read_path(params.get("path"))
         mime = IMAGE_MIME.get(path.suffix.lower())
 
         def work():
