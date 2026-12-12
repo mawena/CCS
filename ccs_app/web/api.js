@@ -22,6 +22,8 @@ export async function post(path, body = {}) {
 
 export async function session() {
   const r = await fetch("/api/session", { credentials: "same-origin" });
+  // 502, 504… : serveur injoignable derrière le proxy, ce n'est pas une déconnexion
+  if (r.status >= 500) throw new Error(`Serveur injoignable (${r.status}).`);
   return r.ok ? r.json() : null;
 }
 

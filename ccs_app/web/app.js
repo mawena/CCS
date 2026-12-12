@@ -11,6 +11,7 @@ import { VIEWS } from "./views.js";
 import { svgIcon } from "./icons.js";
 import { installPalette, openPalette } from "./palette.js";
 import { installSelectMenus } from "./select-menu.js";
+import { clearAll, lastUser, setUser } from "./offline-store.js";
 
 // Onglets toujours visibles dans la barre flottante du téléphone ; les autres passent sous « Plus ».
 const PRIMARY = new Set(["accueil", "sessions", "fichiers", "reseau"]);
@@ -184,6 +185,7 @@ function start(user, info) {
   state.route = null;
   state.cleanup = null;
   state.user = user;
+  setUser(user).catch(() => {});             // copies hors ligne : liées à ce compte
   state.admin = info?.admin ? info : null;
   document.getElementById("login").hidden = true;
   document.getElementById("shell").hidden = false;
@@ -206,7 +208,7 @@ function start(user, info) {
   });
   state.api.on("machine-down", (d) => banner(`${machineName(state.api)} injoignable : ${d.reason || "sans détail"}. `
     + "Nouvel essai bientôt ; bouton machine en haut pour revenir au serveur.", "error"));
-  state.api.on("logged-out", () => { stopRoot(); state.api.close(); showLogin(start); });
+  state.api.on("logged-out", () => { stopRoot(); state.api.close(); clearAll().catch(() => {}); showLogin(start); });
   state.api.on("notice", (d) => banner(d.text, "info"));
   state.api.on("chat.event", soonRefreshWaiting);
   state.api.on("reconnected", soonRefreshWaiting);
@@ -254,6 +256,7 @@ document.getElementById("logout").addEventListener("click", async () => {
   if (!await confirmSheet({ title: "Se déconnecter ?", body: "Les chats continuent sur le serveur.",
     confirm: "Se déconnecter" })) return;
   const r = await post("/api/logout");
+  await clearAll().catch(() => {});      // plus aucune copie hors ligne sur l'appareil
   stopRoot();
   state.api?.close();
   state.api = null;
@@ -280,4 +283,9 @@ installSelectMenus();     // listes déroulantes « Graphite » à la place des 
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
 
 session().then((s) => (s ? start(s.user, s) : showLogin(start)))
-  .catch(() => { banner("Serveur injoignable.", "error"); showLogin(start); });
+  .catch(() => {
+    // serveur injoignable : le dernier compte relit ses chats copiés ; le reste attend le réseau
+    if (lastUser()) { start(lastUser(), null); banner("Serveur injoignable : lecture des chats copiés sur cet appareil.", "warning"); return; }
+    banner("Serveur injoignable.", "error");
+    showLogin(start);
+  });

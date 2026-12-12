@@ -996,6 +996,11 @@ mêmes fonctions que le bureau :
   commande »), le thème et les appareils connectés.
 - **Installer comme une application** : un bandeau le propose (bouton Installer sur Chrome ;
   sur iPhone, Partager puis « Sur l'écran d'accueil »), rappelé dans Réglages → Application.
+- **Lecture hors ligne** : les 20 derniers chats ouverts (200 messages chacun au plus) sont copiés
+  sur l'appareil (IndexedDB), mis à jour à l'ouverture et à chaque message. Sans réseau ou serveur
+  injoignable, la liste et ces chats s'affichent depuis la copie, sous un bandeau « Hors ligne —
+  copie du … » ; un chat sans copie le dit. Un message écrit hors ligne reste « En attente
+  d'envoi » et part au retour du réseau. La copie est liée au compte et effacée à la déconnexion.
 
 ### Installer sur le serveur
 
