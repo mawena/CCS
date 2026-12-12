@@ -97,7 +97,9 @@ PRESETS = {
             ["DeepSeek V4 Flash 0731 (sortie la moins chère)", "deepseek-v4-flash-0731"],
             ["Qwen 3.6 Plus Uncensored", "qwen-3-6-plus"],
             ["GLM 5.3 Flash Uncensored", "glm-5-3-flash-uncensored"],
-            ["Venice Uncensored 1.2", "venice-uncensored"],
+            ["Venice Uncensored 1.2", "venice-uncensored-1-2"],
+            # le moins cher des non censurés (0,07/0,40 $) : GLM 4.7 Flash « heretic » (abliteré)
+            ["GLM 4.7 Flash Heretic (non censuré, presque gratuit)", "olafangensan-glm-4.7-flash-heretic"],
         ],
     },
 }
@@ -184,6 +186,27 @@ PRESETS["nim-minimax"] = _variant("nim-kimi", "NVIDIA MiniMax M3.1 Flash (gratui
                                   "minimaxai/minimax-m3.1-flash", 60)
 PRESETS["nim-mistral"] = _variant("nim-kimi", "NVIDIA Mistral Large 4 (gratuit)",
                                   "mistralai/mistral-large-4-1t-a52b", 70)
+# Mistral (La Plateforme), offre gratuite « Experiment » : 1 requête/s, ~1 milliard de jetons
+# par mois, vérification par SMS ; données utilisées pour l'entraînement. Peu filtré (pas de
+# modération par défaut) : le plus permissif des fournisseurs gratuits sérieux.
+PRESETS["mistral"] = {
+    "label": "Mistral (gratuit, peu filtré, données utilisées pour l'entraînement)",
+    "api": "openai",
+    "base_url": "https://api.mistral.ai/v1",
+    "key_file": "~/.config/mistral/cle",
+    "key_url": "https://console.mistral.ai/api-keys",
+    "models_url": "https://api.mistral.ai/v1/models",
+    "free": True,
+    "rank": 80,
+    "default_model": "mistral-medium-latest",
+    "small_model": "mistral-small-latest",
+    "models": [
+        ["Mistral Medium (défaut)", "mistral-medium-latest"],
+        ["Mistral Large", "mistral-large-latest"],
+        ["Devstral Medium (code)", "devstral-medium-latest"],
+        ["Mistral Small", "mistral-small-latest"],
+    ],
+}
 # OpenRouter, second maillon gratuit (même clé, même quota de 50 requêtes/jour que le premier).
 PRESETS["openrouter-nemotron"] = _variant(
     "openrouter-free", "OpenRouter Nemotron 3 Ultra (gratuit)",

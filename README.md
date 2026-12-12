@@ -732,7 +732,7 @@ $ par million de jetons entrée/sortie) :
 |---|---|---|
 | `openrouter` (compatible Anthropic) | DeepSeek V4.1 Flash 1017 `:floor` (défaut, le moins cher : hébergeur le moins cher choisi par OpenRouter, ~0,03-0,05/0,10-0,50 avec cache), GLM 5.3 (~1,40/4,40 selon l'hébergeur), Grok 4.7 (2/6), Kimi K3.1 Pro, Qwen3 Coder Next… | `~/.config/openrouter/cle` |
 | `deepseek` (API directe compatible Anthropic) | `deepseek-flash` (0,30/1,20, -50 % en heures creuses), `deepseek-v4-pro` | `~/.config/deepseek/cle` |
-| `venice` (compatible OpenAI, par le proxy intégré) | `deepseek-v4-1-flash-1017-uncensored` (défaut), `qwen-3-6-plus`, `glm-5-3-flash-uncensored`, `venice-uncensored` | `~/.config/venice/cle` |
+| `venice` (compatible OpenAI, par le proxy intégré) | `deepseek-v4-1-flash-1017-uncensored` (défaut), `qwen-3-6-plus`, `glm-5-3-flash-uncensored`, `venice-uncensored-1-2`, `olafangensan-glm-4.7-flash-heretic` (non censuré le moins cher, 0,07/0,40 $) | `~/.config/venice/cle` |
 
 Budget : plafonner la clé chez le fournisseur (sur OpenRouter, « limit » de la clé, par exemple
 50 $). Claude Code réserve 32 000 jetons de sortie par requête : avec très peu de crédit, une
@@ -798,17 +798,22 @@ défaut est :
 | 5 | `nim-glm` | GLM 5.3 Flash (NIM) | même clé que NIM |
 | 6 | `nim-minimax` | MiniMax M3.1 Flash (NIM) | même clé que NIM |
 | 7 | `nim-mistral` | Mistral Large 4 (NIM) | même clé que NIM |
-| 8 | `gemini-36` | Gemini 3.6 Flash | même clé que Gemini |
-| 9 | `openrouter-nemotron` | Nemotron 3 Ultra `:free` | même clé qu'OpenRouter |
-| 10 | `zai` | GLM 4.7 Flash (Z.ai, API Anthropic) | z.ai/manage-apikey/apikey-list |
-| 11 | `groq` | Groq (8 000 jetons/min) | console.groq.com/keys |
+| 8 | `mistral` | Mistral Medium (peu filtré) | console.mistral.ai/api-keys |
+| 9 | `gemini-36` | Gemini 3.6 Flash | même clé que Gemini |
+| 10 | `openrouter-nemotron` | Nemotron 3 Ultra `:free` | même clé qu'OpenRouter |
+| 11 | `zai` | GLM 4.7 Flash (Z.ai, API Anthropic) | z.ai/manage-apikey/apikey-list |
+| 12 | `groq` | Groq (8 000 jetons/min) | console.groq.com/keys |
 | — | `api` | API Anthropic, facturée à l'usage | console.anthropic.com/settings/keys |
+
+Non censuré : aucune offre gratuite sérieuse ne l'est (12/2026). Le plus permissif des gratuits
+est `mistral` (pas de modération par défaut) ; pour du vraiment non censuré, `venice` avec
+`--model olafangensan-glm-4.7-flash-heretic` coûte quelques centimes par jour.
 
 Seuls les maillons dont la clé est enregistrée comptent ; quatre clés gratuites (Gemini, NVIDIA,
 OpenRouter, Z.ai) suffisent pour la plupart d'entre eux :
 
 ```
-ccs provider key gemini            # puis nim-kimi, openrouter-free, zai, groq (~/.config/<nom>/cle)
+ccs provider key gemini            # puis nim-kimi, openrouter-free, mistral, zai, groq (~/.config/<nom>/cle)
 ccs provider chain                 # état de chaque maillon, et l'adresse où créer la clé qui manque
 ccs provider chain reset           # revenir à l'ordre recommandé
 ```

@@ -205,7 +205,7 @@ class ProvidersTest(HomeTestCase):
         for bad in ("http://x.y", "javascript:x", 3, None):
             self.assertIsNone(providers._url(bad))
         for name in ("gemini-hydrogen", "gemini-36", "nim-kimi", "nim-glm", "nim-minimax",
-                     "nim-mistral", "openrouter-nemotron", "zai"):
+                     "nim-mistral", "openrouter-nemotron", "zai", "mistral"):
             p = providers.get(name)
             self.assertTrue(p.free, name)
             self.assertIsInstance(p.rank, int, name)

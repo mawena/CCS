@@ -11,3 +11,4 @@ version : `CHANGELOG.md` ; conceptions et plans : `docs/superpowers/`. Phases te
 - [ ] Mises à jour sans couper les chats : redémarrage du pont différé après dpkg, `ccs maj` pour mettre à jour depuis un chat
 - [ ] Lecture hors ligne sur téléphone : derniers chats lisibles sans réseau
 - [ ] Fichiers hors des dossiers autorisés : /var/tmp et /dev/shm de l'utilisateur lisibles, message d'erreur clair
+- [x] IA peu filtrées : Mistral gratuit dans la chaîne de secours, GLM 4.7 Flash Heretic chez Venice
