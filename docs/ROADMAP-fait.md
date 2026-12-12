@@ -1073,3 +1073,4 @@ Réglages ; les réponses de Claude affichent images, sons, vidéos et composant
 - [x] Phase 88 — Coffre-fort : suite : coffre d'une autre machine (`--depuis`, `coffre.distant`), `ccs coffre remplir` par CDP, écran Coffre natif Android et iPhone (2.6.0)
 - [x] Phase 89 — Toutes les IA gratuites en secours : 11 IA gratuites rangées par performance, « Créer une clé », « Ordre recommandé », glisser-déposer et envoi immédiat des fichiers sur le web (2.7.0)
 - [x] Chat web : un lien vers un fichier local se télécharge au lieu de donner une 404 (2.7.1)
+- [x] Chat : lecture des fichiers de /tmp de l'utilisateur, au lieu de « Chemin refusé » (2.7.2)

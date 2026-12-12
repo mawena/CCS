@@ -5,6 +5,11 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnage
 
 ## [Non publié]
 
+## [2.7.2] - 2026-12-12
+
+### Corrigé
+- Chat : une image, un son ou un fichier qu'une session a mis dans `/tmp` s'affiche ou se télécharge, au lieu de « Chemin refusé ». Seuls les fichiers de `/tmp` qui t'appartiennent sont lisibles, jamais en écriture ni les dossiers.
+
 ## [2.7.1] - 2026-12-11
 
 ### Corrigé
