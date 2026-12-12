@@ -1,3 +1,9 @@
+ccs (2.7.2) noble; urgency=medium
+
+  * Chat : les fichiers de /tmp qui appartiennent à l'utilisateur sont lisibles (images, sons, téléchargements).
+
+ -- Charles GAMLIGO <gamligocharles3@gmail.com>  Sat, 12 Dec 2026 02:00:00 +0100
+
 ccs (2.7.1) noble; urgency=medium
 
   * Web : un lien vers un fichier local se télécharge au lieu de donner une 404.
