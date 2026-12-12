@@ -5,12 +5,21 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnage
 
 ## [Non publié]
 
+## [2.8.0] - 2026-12-12
+
 ### Ajouté
-- IA gratuite `mistral` (La Plateforme, offre gratuite, peu filtrée) dans la chaîne de secours.
+- Lecture hors ligne sur le téléphone : les derniers chats sont gardés sur l'appareil et restent lisibles sans réseau ; un message écrit hors ligne part dès le retour de la connexion.
 - Venice : GLM 4.7 Flash Heretic, le modèle non censuré le moins cher (0,07/0,40 $).
 
+### Modifié
+- `ccs update` demande le mot de passe par `ccs root` (sur tes appareils) et installe dans une unité systemd à part : la mise à jour ne coupe plus les chats en cours.
+- Releases plus rapides : tests lancés en parallèle, et pas de second passage sur un arbre déjà testé.
+- Mistral retiré de la chaîne de secours gratuite : son API est désormais payante.
+
 ### Corrigé
+- Gemini : plus de `prompt_cache_key` (refusé par son point d’accès OpenAI).
 - Venice : identifiant `venice-uncensored-1-2` au lieu de l'ancien alias.
+- Chat : les fichiers de `/var/tmp` et `/dev/shm` qui t'appartiennent sont lisibles ; quand un chemin est refusé, la raison est affichée.
 
 ## [2.7.2] - 2026-12-12
 
