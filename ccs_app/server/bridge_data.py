@@ -63,12 +63,15 @@ def safe_path(p):
     return Path(real)
 
 
-TMP_ROOT = "/tmp"
+TMP_ROOTS = ("/tmp", "/var/tmp", "/dev/shm")
+REFUSED_READ = ("Chemin refusé : CCS ne lit que les dossiers autorisés (dossier personnel et "
+                "dossiers ajoutés) et tes propres fichiers de /tmp, /var/tmp et /dev/shm.")
 
 
 def safe_read_path(p):
-    """Comme `safe_path`, pour une lecture seule : accepte en plus un fichier de /tmp qui
-    appartient à l'utilisateur du serveur (image ou son produit par une session, par exemple).
+    """Comme `safe_path`, pour une lecture seule : accepte en plus un fichier de /tmp,
+    /var/tmp ou /dev/shm qui appartient à l'utilisateur du serveur (image ou son produit par une
+    session, par exemple).
     Jamais un dossier, ni le fichier d'un autre compte ; l'écriture reste limitée à `safe_path`."""
     try:
         return safe_path(p)
@@ -79,11 +82,12 @@ def safe_read_path(p):
         try:
             st = os.stat(real)
         except OSError:
-            raise rpc.RpcError("refuse", "Chemin refusé.") from None
-        if (_under(real, os.path.realpath(TMP_ROOT)) and real != os.path.realpath(TMP_ROOT)
+            raise rpc.RpcError("refuse", REFUSED_READ) from None
+        roots = [os.path.realpath(r) for r in TMP_ROOTS]
+        if (any(_under(real, r) and real != r for r in roots)
                 and stat.S_ISREG(st.st_mode) and st.st_uid == os.getuid()):
             return Path(real)
-        raise
+        raise rpc.RpcError("refuse", REFUSED_READ) from None
 
 
 def _plain(obj):

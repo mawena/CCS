@@ -447,6 +447,7 @@ dl.shortcuts kbd { font: inherit; font-family: var(--mono); font-size: 0.82em; p
 .rich-audio { width: min(100%, 420px); }
 .rich-video { max-width: min(100%, 520px); max-height: 360px; border-radius: var(--radius); background: var(--surface-2); }
 .rich-missing { color: var(--subtle); font-style: italic; }
+.rich-missing-why { font-style: normal; font-size: 0.9em; }
 .rich-download { white-space: nowrap; }
 .rich-download svg { width: 1em; height: 1em; vertical-align: -0.15em; }
 .rich-media { position: relative; width: fit-content; max-width: 100%; }

@@ -90,7 +90,8 @@ async function localUrl(ctx, path) {
 function load(node, where, ctx, fallback) {
   if (where.url) { node.setAttribute("src", where.url); return; }
   localUrl(ctx, where.path).then((url) => node.setAttribute("src", url),
-    (e) => node.replaceWith(el("span", { class: "rich-missing", title: e.message || "" }, fallback || where.path)));
+    (e) => node.replaceWith(el("span", { class: "rich-missing", title: e.message || "" }, fallback || where.path,
+      e.message ? el("span", { class: "rich-missing-why" }, ` — ${e.message}`) : null)));
 }
 
 // Élément de la visionneuse pour un média du chat : l'adresse déjà chargée si possible (pas de
