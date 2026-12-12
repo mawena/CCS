@@ -732,7 +732,7 @@ $ par million de jetons entrée/sortie) :
 |---|---|---|
 | `openrouter` (compatible Anthropic) | DeepSeek V4.1 Flash 1017 `:floor` (défaut, le moins cher : hébergeur le moins cher choisi par OpenRouter, ~0,03-0,05/0,10-0,50 avec cache), GLM 5.3 (~1,40/4,40 selon l'hébergeur), Grok 4.7 (2/6), Kimi K3.1 Pro, Qwen3 Coder Next… | `~/.config/openrouter/cle` |
 | `deepseek` (API directe compatible Anthropic) | `deepseek-flash` (0,30/1,20, -50 % en heures creuses), `deepseek-v4-pro` | `~/.config/deepseek/cle` |
-| `venice` (compatible OpenAI, par le proxy intégré) | `deepseek-v4-1-flash-1017-uncensored` (défaut), `qwen-3-6-plus`, `glm-5-3-flash-uncensored`, `venice-uncensored` | `~/.config/venice/cle` |
+| `venice` (compatible OpenAI, par le proxy intégré) | `deepseek-v4-1-flash-1017-uncensored` (défaut), `qwen-3-6-plus`, `glm-5-3-flash-uncensored`, `venice-uncensored-1-2`, `olafangensan-glm-4.7-flash-heretic` (non censuré le moins cher, 0,07/0,40 $) | `~/.config/venice/cle` |
 
 Budget : plafonner la clé chez le fournisseur (sur OpenRouter, « limit » de la clé, par exemple
 50 $). Claude Code réserve 32 000 jetons de sortie par requête : avec très peu de crédit, une
@@ -803,6 +803,10 @@ défaut est :
 | 10 | `zai` | GLM 4.7 Flash (Z.ai, API Anthropic) | z.ai/manage-apikey/apikey-list |
 | 11 | `groq` | Groq (8 000 jetons/min) | console.groq.com/keys |
 | — | `api` | API Anthropic, facturée à l'usage | console.anthropic.com/settings/keys |
+
+Non censuré : aucune offre gratuite sérieuse ne l'est (12/2026). Peu filtré et presque gratuit :
+`mistral` (sans modération par défaut, payant à l'usage depuis 12/2026) ; vraiment non censuré : `venice` avec
+`--model olafangensan-glm-4.7-flash-heretic` coûte quelques centimes par jour.
 
 Seuls les maillons dont la clé est enregistrée comptent ; quatre clés gratuites (Gemini, NVIDIA,
 OpenRouter, Z.ai) suffisent pour la plupart d'entre eux :
@@ -991,6 +995,11 @@ mêmes fonctions que le bureau :
   commande »), le thème et les appareils connectés.
 - **Installer comme une application** : un bandeau le propose (bouton Installer sur Chrome ;
   sur iPhone, Partager puis « Sur l'écran d'accueil »), rappelé dans Réglages → Application.
+- **Lecture hors ligne** : les 20 derniers chats ouverts (200 messages chacun au plus) sont copiés
+  sur l'appareil (IndexedDB), mis à jour à l'ouverture et à chaque message. Sans réseau ou serveur
+  injoignable, la liste et ces chats s'affichent depuis la copie, sous un bandeau « Hors ligne —
+  copie du … » ; un chat sans copie le dit. Un message écrit hors ligne reste « En attente
+  d'envoi » et part au retour du réseau. La copie est liée au compte et effacée à la déconnexion.
 
 ### Installer sur le serveur
 
@@ -1580,7 +1589,10 @@ Réglages).
 - **En un clic** : CCS te prévient quand une nouvelle version est publiée
   (notification, icône, bandeau de la fenêtre, Réglages ; vérification sur
   GitHub au plus une fois par jour). Le bouton **Installer** du bandeau, ou
-  `ccs update`, télécharge, vérifie et installe le paquet.
+  `ccs update`, télécharge, vérifie et installe le paquet. `ccs update` demande le
+  mot de passe par `ccs root` (sur tes appareils, même sans écran) et lance apt dans
+  une unité systemd à part : lancé depuis un chat, il ne coupe pas les chats quand
+  les ponts redémarrent sur la nouvelle version (journal : `journalctl -u 'ccs-maj-*'`).
 - **À la main** : installe le nouveau `.deb` avec `sudo apt install ./ccs_*_all.deb`.
 
 Le service se relance seul avec la nouvelle version (dans les 5 min), l'icône

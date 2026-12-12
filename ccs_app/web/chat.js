@@ -12,12 +12,13 @@ import { contextAlert, contextLevel, fmtTokens, usageSummary } from "./chat-cont
 import { diffCard, editDiffs } from "./chat-diff.js";
 import { linkify } from "./chat-links.js";
 import { enrich, resolveSrc } from "./chat-rich.js";
-import { claudeNode, icon, quoteOf, REPLY_ICON, selectionIn, userNode } from "./chat-message.js";
+import { claudeNode, icon, quoteOf, REPLY_ICON, selectionIn, setMsgId, userNode } from "./chat-message.js";
 import { CLAUDE, ME, compose, oneLine, sourceText } from "./chat-quote.js";
 import { openTagSheet, TAG_ICON, TagsPanel, tagChips } from "./chat-tags.js";
 import { openSavedSheet } from "./chat-saved.js";
 import { FindBar } from "./chat-search.js";
 import { openGallery } from "./chat-gallery.js";
+import { chatKey, lastUser, removeChat, saveChat, snapshotMessages } from "./offline-store.js";
 import { sendFile } from "./files-manage.js";
 import { FilesPanel } from "./files.js";
 import { shareConversation } from "./sessions-conv.js";
@@ -49,6 +50,7 @@ const EFFORTS = [["", "Effort par défaut"], ["low", "Faible"], ["medium", "Moye
   ["xhigh", "Très élevé"], ["max", "Max"]];
 const DRAWER_TITLES = { files: "Fichiers", roadmap: "Feuille de route", git: "Git", changes: "Changements de la session", tags: "Étiquettes" };
 const HISTORY_LIMIT = 200;
+const COPY_DELAY = 2000;        // copie hors ligne : 2 s après le dernier message affiché
 const fr = (n) => Number(n).toLocaleString("fr-FR");
 const TOOL_LABELS = { Read: "Lecture", Edit: "Modification", MultiEdit: "Modification", Write: "Écriture",
   Bash: "Commande", Grep: "Recherche", Glob: "Fichiers", WebFetch: "Page web", WebSearch: "Recherche web",
@@ -284,7 +286,28 @@ export class ChatView {
 
   setTitle(title) { const n = this.node.querySelector(".chat-title .title"); if (n) n.textContent = title; }
 
-  destroy() { this.dead = true; this.dropDictation?.(); if (this.speaking()) stopSpeaking(); clearTimeout(this.ctxTimer); clearTimeout(this.progressTimer); for (const off of this.offs) off(); for (const { panel } of this.panels.values()) panel.destroy?.(); this.node.remove(); }
+  // Copie hors ligne de ce chat (offline-store.js), quelques secondes après le dernier message.
+  scheduleCopy() {
+    if (this.dead) return;
+    clearTimeout(this.copyTimer);
+    this.copyTimer = setTimeout(() => this.saveCopy(), COPY_DELAY);
+  }
+
+  saveCopy() {
+    clearTimeout(this.copyTimer);
+    this.copyTimer = null;
+    const session = this.sessionId || this.seenSession || "";
+    const id = session || (this.chatId ? `chat:${this.chatId}` : "");
+    if (!id) return;
+    const machine = this.api.machine || "";
+    // la conversation a reçu son identifiant : l'ancienne copie (clé provisoire) disparaît
+    if (this.copyId && this.copyId !== id) removeChat(chatKey(lastUser(), machine, this.copyId)).catch(() => {});
+    this.copyId = id;
+    saveChat({ machine, id, title: this.node?.querySelector(".chat-title .title")?.textContent || "", cwd: this.cwd || "",
+      sessionId: session, chatId: this.chatId || "", messages: snapshotMessages(this.thread) }).catch(() => {});
+  }
+
+  destroy() { if (this.copyTimer) this.saveCopy(); this.dead = true; this.dropDictation?.(); if (this.speaking()) stopSpeaking(); clearTimeout(this.ctxTimer); clearTimeout(this.progressTimer); for (const off of this.offs) off(); for (const { panel } of this.panels.values()) panel.destroy?.(); this.node.remove(); }
 
   // ---- saisie -----------------------------------------------------------------------------
 
@@ -688,6 +711,7 @@ export class ChatView {
   // `quote` ({ author, text }) : message cité, placé en tête du texte envoyé (chat-quote.js).
   async deliver(text, images = [], retry = null, quote = null) {
     let r = null;
+    const asked = { text, images, quote };
     const nonce = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
     const uuid = newUuid();                          // identifiant du message dans le journal (étiquettes)
     (this.ownSent ||= new Set()).add(nonce);        // l'écho du pont n'est pas affiché deux fois
@@ -698,6 +722,21 @@ export class ChatView {
     const notes = command ? "" : this.shellNotes.join("");
     const shown = quote ? compose(quote.author, quote.text, text) : text;
     const sent = quote ? compose(quote.author, quote.text, notes + text) : notes + text;
+    if (!command && this.api.online === false) {
+      // hors ligne : la bulle s'affiche tout de suite « en attente d'envoi » ; l'appel attend dans
+      // la file de l'Api et part au retour du réseau
+      this.shellNotes = [];
+      const node = this.userBubble(shown, images, uuid);
+      const again = () => { node.remove(); this.deliver(asked.text, asked.images, null, asked.quote); };
+      markSend(node, "wait");
+      this.api.call("chat.send", { chat_id: this.chatId, text: sent, images, shown, nonce, uuid }).then((res) => {
+        if (!res?.ok) { this.ownSent.delete(nonce); markSend(node, "fail", again); return; }
+        markSend(node, null);
+        if (res.uuid && res.uuid !== uuid) setMsgId(node, res.uuid);
+        this.scheduleCopy();
+      }, () => { this.ownSent.delete(nonce); markSend(node, "fail", again); });
+      return true;
+    }
     try { r = await this.api.call("chat.send", { chat_id: this.chatId, text: sent, images, shown, nonce, uuid }); } catch (e) {
       this.ownSent.delete(nonce);
       this.sendFailed(e.message, retry);
@@ -1158,6 +1197,7 @@ export class ChatView {
     if (isToolNode(node) && last?.classList.contains("tool-group")) { last.body.append(node); refreshGroup(last); }
     else if (isToolNode(node) && isToolNode(last)) { const g = toolGroup(); last.replaceWith(g); g.body.append(last, node); refreshGroup(g); }
     else box.append(node);
+    if (!into) this.scheduleCopy();
     if (!stick) return node;
     if (into) box.scrollTop = box.scrollHeight; else this.toBottom();
     return node;
@@ -1241,6 +1281,7 @@ export class ChatView {
       const r = await this.api.call("chat.render", { markdown });
       const follow = this.follow;
       setHtml(node, r.html);
+      this.scheduleCopy();
       addCopyButtons(node);
       linkify(node, this.cwd, (await this.fileIndex()).set, (p, o) => this.viewFile(p, o, node));
       // images, lecteurs et blocs ```ccs ; le cache des fichiers locaux sert à tous les rendus
@@ -1722,6 +1763,20 @@ function newUuid() {
   b[8] = (b[8] & 0x3f) | 0x80;
   const h = [...b].map((x) => x.toString(16).padStart(2, "0")).join("");
   return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
+}
+
+// État d'envoi d'un message écrit hors ligne : « wait » (en attente), « fail » (non envoyé), null (parti).
+export function markSend(node, state, retry = null) {
+  node.classList.toggle("pending", state === "wait");
+  node.classList.toggle("send-failed", state === "fail");
+  node.querySelector(":scope > .send-state")?.remove();
+  if (!state) return;
+  const row = el("div", { class: "send-state", role: "status" },
+    svgIcon(state === "wait" ? "upload" : "triangle-alert", { size: 14 }),
+    el("span", {}, state === "wait" ? "En attente d'envoi" : "Non envoyé"));
+  if (state === "fail" && retry) row.append(el("button", { type: "button", class: "flat small send-retry", onclick: retry },
+    svgIcon("refresh", { size: 14 }), "Réessayer"));
+  node.append(row);
 }
 
 const AGENT_TOOLS = ["Task", "Agent"];   // outils qui lancent un sous-agent

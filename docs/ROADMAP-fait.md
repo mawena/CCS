@@ -1074,3 +1074,4 @@ Réglages ; les réponses de Claude affichent images, sons, vidéos et composant
 - [x] Phase 89 — Toutes les IA gratuites en secours : 11 IA gratuites rangées par performance, « Créer une clé », « Ordre recommandé », glisser-déposer et envoi immédiat des fichiers sur le web (2.7.0)
 - [x] Chat web : un lien vers un fichier local se télécharge au lieu de donner une 404 (2.7.1)
 - [x] Chat : lecture des fichiers de /tmp de l'utilisateur, au lieu de « Chemin refusé » (2.7.2)
+- [x] Phase 90 — Mises à jour sans coupure (`ccs update` par `ccs root`), lecture hors ligne sur téléphone, /var/tmp et /dev/shm lisibles, Mistral payant retiré, Venice GLM 4.7 Flash Heretic (2.8.0)

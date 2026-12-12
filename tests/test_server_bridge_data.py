@@ -70,6 +70,24 @@ class DataBridgeTest(unittest.IsolatedAsyncioTestCase):
         with mock.patch.object(bridge_data.os, "getuid", return_value=os.getuid() + 1):
             await self.refused("files.read", path=name)
 
+    async def test_own_var_tmp_and_shm_files_readable(self):
+        for root in ("/var/tmp", "/dev/shm"):
+            if not os.access(root, os.W_OK):
+                continue
+            fd, name = tempfile.mkstemp(prefix="ccs-lecture-", suffix=".txt", dir=root)
+            os.write(fd, b"bonjour\n")
+            os.close(fd)
+            self.addCleanup(os.unlink, name)
+            r = await self.c.call("files.read", path=name)
+            self.assertEqual(r["text"], "bonjour\n")
+            await self.refused("files.write", path=name, text="x", stamp=None)
+            await self.refused("files.read", path=root)
+
+    def test_refused_read_message_is_clear(self):
+        with self.assertRaises(bridge_data.rpc.RpcError) as cm:
+            bridge_data.safe_read_path("/etc/passwd")
+        self.assertIn("/var/tmp", str(cm.exception))
+
     def test_extra_roots(self):
         self.assertTrue(bridge_data.allowed_path("/var/www/html/site/index.php", home="/home/a"))
         self.assertTrue(bridge_data.allowed_path("/home/a/p", home="/home/a"))

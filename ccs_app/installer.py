@@ -20,6 +20,7 @@ import shlex
 import shutil
 import subprocess
 import tempfile
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -44,6 +45,7 @@ CHUNK = 1 << 16
 PHASES = ("download", "verify", "install")
 # Même version, mis à jour ensemble : ccs-bureau et ccs-serveur exigent ccs de même version.
 PACKAGES = ("ccs", "ccs-bureau", "ccs-serveur", "ccs-all")
+UNIT_PREFIX = "ccs-maj-"
 
 
 class InstallError(Exception):
@@ -302,27 +304,66 @@ def installed_packages(run=None):
     return ["ccs"] + [p for p in PACKAGES[1:] if p in found]
 
 
-def install_command(deb_paths):
-    """Commande d'installation avec mot de passe (fenêtre polkit). --no-remove : apt-get -y
-    échoue plutôt que de retirer un paquet (ccs-bureau…) pour résoudre les dépendances."""
-    return ["pkexec", "apt-get", "install", "-y", "--no-remove", *(str(Path(d).resolve()) for d in deb_paths)]
+def install_command(deb_paths, via="pkexec", detach=False):
+    """Commande d'installation. --no-remove : apt-get -y échoue plutôt que de retirer un paquet
+    (ccs-bureau…) pour résoudre les dépendances. via="pkexec" : fenêtre polkit ; via="ccs-root" :
+    commande sans préfixe, lancée par sudo avec le mot de passe de `ccs root`. detach : apt-get
+    tourne dans une unité systemd à part (`systemd-run --wait`), hors de l'arbre du processus
+    appelant : le redémarrage du pont d'où vient la commande (un chat) ne coupe pas apt."""
+    cmd = ["apt-get", "install", "-y", "--no-remove", *(str(Path(d).resolve()) for d in deb_paths)]
+    if detach:
+        cmd = ["systemd-run", f"--unit={UNIT_PREFIX}{int(time.time())}", "--collect", "--wait",
+               "--quiet", "--", *cmd]
+    return ["pkexec", *cmd] if via == "pkexec" else cmd
 
 
 def manual_command(deb_paths):
     return "sudo apt install " + " ".join(shlex.quote(str(Path(d).resolve())) for d in deb_paths)
 
 
-def _install(deb_paths, run):
+def root_route(askpass=None):
+    """« ccs-root » si `ccs-askpass` est là (mot de passe demandé sur les appareils de
+    l'utilisateur, même sans écran), sinon « pkexec »."""
+    if askpass is None:
+        from . import root_keeper
+        askpass = root_keeper.askpass_path()
+    return "ccs-root" if askpass else "pkexec"
+
+
+def can_detach(which=shutil.which):
+    return which("systemd-run") is not None
+
+
+def _run_root(cmd):
+    """Comme `ccs root -- <cmd>`, sortie capturée : (code, sortie), (None, "") si impossible."""
+    from . import root_keeper
+    askpass = root_keeper.askpass_path()
+    if askpass is None or not root_keeper.ensure_keeper():
+        return None, ""
+    env = dict(os.environ, SUDO_ASKPASS=askpass, CCS_ROOT_COMMAND=shlex.join(cmd))
+    try:
+        r = subprocess.run(["sudo", "-k", "-A", "--", *cmd], env=env, capture_output=True,
+                           text=True, timeout=1200)
+    except (OSError, subprocess.SubprocessError):
+        return None, ""
+    return r.returncode, (r.stdout or "") + (r.stderr or "")
+
+
+def _install(deb_paths, run, via="pkexec", detach=False, root_run=None):
     manual = manual_command(deb_paths)
-    rc, out = run(install_command(deb_paths))
+    cmd = install_command(deb_paths, via, detach)
+    rc, out = run(cmd) if via == "pkexec" else (root_run or _run_root)(cmd)
+    tool = "pkexec" if via == "pkexec" else "ccs root"
     if rc is None:
-        raise InstallError("pkexec est introuvable : installe le paquet avec la commande "
+        raise InstallError(f"{tool} est indisponible : installe le paquet avec la commande "
                            "ci-dessous.", fallback=manual)
-    if rc in (126, 127):
-        raise InstallError("Mot de passe refusé ou fenêtre fermée : rien n'a été installé. "
+    if rc in (126, 127) or (via != "pkexec" and rc == 1 and "sudo:" in out):
+        raise InstallError("Mot de passe refusé ou demande fermée : rien n'a été installé. "
                            "Tu peux installer avec la commande ci-dessous.", fallback=manual)
     if rc != 0:
         tail = " ".join(out.strip().splitlines()[-2:])[:300]
+        if detach and not tail:
+            tail = f"Journal : journalctl -u '{UNIT_PREFIX}*'"
         raise InstallError(f"L'installation a échoué (code {rc}). {tail}".strip())
 
 
@@ -330,7 +371,8 @@ def _install(deb_paths, run):
 # Enchaînement
 # --------------------------------------------------------------------------
 
-def install(plan=None, current=None, opener=None, run=None, progress=None, tmp_root=None):
+def install(plan=None, current=None, opener=None, run=None, progress=None, tmp_root=None,
+            via="pkexec", detach=False, root_run=None):
     """Télécharge, vérifie et installe. Renvoie un Result ; lève InstallError.
     progress(phase, fraction|None) avec phase dans PHASES."""
     current = current or __version__
@@ -370,7 +412,7 @@ def install(plan=None, current=None, opener=None, run=None, progress=None, tmp_r
             check_package(path, plan.version, current, run, pkg)
         note("install", None)
         try:
-            _install([path for _pkg, _name, path in debs], run)
+            _install([path for _pkg, _name, path in debs], run, via, detach, root_run)
         except InstallError as e:
             keep = e.fallback is not None  # le paquet vérifié reste pour la commande manuelle
             raise
@@ -391,7 +433,8 @@ SHA-256 et du paquet, puis installation après mot de passe).
   --verifier   indique seulement s'il y a une nouvelle version, sans rien installer"""
 
 
-def command(args, opener=None, run=None, out=print, current=None):
+def command(args, opener=None, run=None, out=print, current=None, via=None, detach=None,
+            root_run=None):
     """(code, texte) de `ccs update [--check]`. Code 0 : à jour / installé /
     nouvelle version signalée ; 1 : échec ; 2 : usage. `out(ligne)` reçoit la progression."""
     args = list(args)
@@ -408,15 +451,20 @@ def command(args, opener=None, run=None, out=print, current=None):
             return 0, f"CCS {current} est à jour."
         if args:
             return 0, f"CCS {plan.version} est disponible (installée : {current})."
+        via = via or root_route()
+        detach = can_detach() if detach is None else detach
         labels = {"download": "Téléchargement…", "verify": "Vérification…",
-                  "install": "Installation (mot de passe demandé)…"}
+                  "install": "Installation (mot de passe demandé"
+                             + (" sur tes appareils" if via == "ccs-root" else "")
+                             + ")…"}
         seen = []
 
         def progress(phase, _fraction):
             if phase not in seen:
                 seen.append(phase)
                 out(labels[phase])
-        result = install(plan, current, opener, run, progress)
+        result = install(plan, current, opener, run, progress, via=via, detach=detach,
+                         root_run=root_run)
     except InstallError as e:
         return 1, str(e) + (f"\n  {e.fallback}" if e.fallback else "")
     return 0, result.message

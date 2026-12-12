@@ -185,6 +185,11 @@ def to_openai(body, model=None, extra=None):
     return out
 
 
+def accepts_cache_key(base_url):
+    """Gemini (point d'accès compatible OpenAI) refuse les champs inconnus, dont prompt_cache_key."""
+    return "generativelanguage.googleapis.com" not in (base_url or "")
+
+
 def cache_key(body):
     """Clé de cache stable par session (Venice, OpenAI : même serveur, donc préfixe en cache).
     Tirée de l'identifiant de session que claude met dans `metadata.user_id`, sinon de
@@ -496,6 +501,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self._quota_exhausted(provider, until, "")
         request = to_openai(body, model, provider.extra_body)
         session = claude_session(body) or request.get("prompt_cache_key")
+        if not accepts_cache_key(provider.base_url):
+            request.pop("prompt_cache_key", None)
         per = getattr(provider, "session_budget", None)
         if per:
             spent = api_costs.spent_session(provider.name, session)

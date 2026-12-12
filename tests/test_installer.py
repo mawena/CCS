@@ -207,6 +207,9 @@ class VerificationTests(unittest.TestCase):
         self.assertEqual(cmd[:5], ["pkexec", "apt-get", "install", "-y", "--no-remove"])
         self.assertEqual(len(cmd), 7)
         self.assertTrue(all(os.path.isabs(c) for c in cmd[5:]))
+        detached = installer.install_command(["rel/ccs.deb"], via="ccs-root", detach=True)
+        self.assertEqual(detached[0], "systemd-run")
+        self.assertEqual(detached[-5:-1], ["apt-get", "install", "-y", "--no-remove"])
         self.assertEqual(installer.manual_command(["/tmp/a b/ccs.deb", "/tmp/c.deb"]),
                          "sudo apt install '/tmp/a b/ccs.deb' /tmp/c.deb")
 
@@ -378,6 +381,51 @@ class MultiPackageTests(unittest.TestCase):
 
 
 class CommandTests(unittest.TestCase):
+    def setUp(self):
+        # jamais de vrai sudo ni de systemd-run dans les tests
+        for name, value in (("root_route", "pkexec"), ("can_detach", False)):
+            p = mock.patch.object(installer, name, return_value=value)
+            p.start()
+            self.addCleanup(p.stop)
+
+    def test_par_ccs_root_et_systemd_run(self):
+        """Sans écran : mot de passe par ccs root, apt dans une unité systemd à part."""
+        installer.root_route.return_value = "ccs-root"
+        installer.can_detach.return_value = True
+        lines, run, roots = [], Runner(), []
+
+        def root_run(cmd):
+            roots.append(cmd)
+            return 0, ""
+        code, text = installer.command([], good_net(), run, lines.append, current="0.6.1",
+                                       root_run=root_run)
+        self.assertEqual(code, 0, text)
+        self.assertFalse([c for c in run.cmds if c[0] == "pkexec"])
+        self.assertEqual(len(roots), 1)
+        cmd = roots[0]
+        self.assertEqual(cmd[0], "systemd-run")
+        self.assertTrue(cmd[1].startswith("--unit=ccs-maj-"))
+        self.assertIn("--wait", cmd)
+        self.assertEqual(cmd[cmd.index("--") + 1:][:5], ["apt-get", "install", "-y", "--no-remove"]
+                         + [cmd[cmd.index("--") + 5]])
+        self.assertIn("sur tes appareils", lines[-1])
+
+    def test_ccs_root_refuse(self):
+        installer.root_route.return_value = "ccs-root"
+        code, text = installer.command([], good_net(), Runner(), lambda *_: None, current="0.6.1",
+                                       root_run=lambda c: (1, "sudo: aucun mot de passe\n"))
+        self.assertEqual(code, 1)
+        self.assertIn("rien n'a été installé", text)
+        installer.shutil.rmtree(os.path.dirname(text.split("sudo apt install ")[1].strip().strip("'")))
+
+    def test_root_route(self):
+        self.addCleanup(mock.patch.stopall)
+        mock.patch.stopall()
+        self.assertEqual(installer.root_route("/usr/bin/ccs-askpass"), "ccs-root")
+        self.assertEqual(installer.root_route(""), "pkexec")
+        self.assertTrue(installer.can_detach(lambda _: "/usr/bin/systemd-run"))
+        self.assertFalse(installer.can_detach(lambda _: None))
+
     def test_a_jour(self):
         code, text = installer.command([], good_net(), Runner(), lambda *_: None, current=V)
         self.assertEqual((code, "à jour" in text), (0, True))
