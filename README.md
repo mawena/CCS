@@ -1585,7 +1585,10 @@ Réglages).
 - **En un clic** : CCS te prévient quand une nouvelle version est publiée
   (notification, icône, bandeau de la fenêtre, Réglages ; vérification sur
   GitHub au plus une fois par jour). Le bouton **Installer** du bandeau, ou
-  `ccs update`, télécharge, vérifie et installe le paquet.
+  `ccs update`, télécharge, vérifie et installe le paquet. `ccs update` demande le
+  mot de passe par `ccs root` (sur tes appareils, même sans écran) et lance apt dans
+  une unité systemd à part : lancé depuis un chat, il ne coupe pas les chats quand
+  les ponts redémarrent sur la nouvelle version (journal : `journalctl -u 'ccs-maj-*'`).
 - **À la main** : installe le nouveau `.deb` avec `sudo apt install ./ccs_*_all.deb`.
 
 Le service se relance seul avec la nouvelle version (dans les 5 min), l'icône
