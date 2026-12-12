@@ -2,7 +2,6 @@ ccs (2.8.0) noble; urgency=medium
 
   * Lecture hors ligne sur le téléphone, envoi en attente.
   * ccs update par ccs root et une unité systemd à part : les chats ne sont plus coupés.
-  * Releases plus rapides (tests en parallèle, pas de second passage).
   * Mistral retiré de la chaîne gratuite ; Gemini sans prompt_cache_key ; Venice corrigé.
   * Chat : /var/tmp et /dev/shm lisibles, raison du refus affichée.
 

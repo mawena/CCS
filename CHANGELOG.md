@@ -13,7 +13,6 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnage
 
 ### Modifié
 - `ccs update` demande le mot de passe par `ccs root` (sur tes appareils) et installe dans une unité systemd à part : la mise à jour ne coupe plus les chats en cours.
-- Releases plus rapides : tests lancés en parallèle, et pas de second passage sur un arbre déjà testé.
 - Mistral retiré de la chaîne de secours gratuite : son API est désormais payante.
 
 ### Corrigé
