@@ -414,7 +414,7 @@ class VeniceProviderTest(HomeTestCase):
         self.assertEqual([m for _, m in p.models], ["deepseek-v4-1-flash-1017-uncensored",
                                                      "deepseek-v4-flash-0731",
                                                      "qwen-3-6-plus", "glm-5-3-flash-uncensored",
-                                                     "venice-uncensored"])
+                                                     "venice-uncensored-1-2", "olafangensan-glm-4.7-flash-heretic"])
         self.assertEqual(p.claude_url(), "http://127.0.0.1:47447/venice")
 
     def test_claude_args_start_proxy_and_point_to_it(self):
@@ -457,3 +457,8 @@ class ClaudeSessionTest(unittest.TestCase):
         self.assertEqual(op.claude_session(body), "abc")
         self.assertIsNone(op.claude_session({"metadata": {"user_id": "pas du json"}}))
         self.assertIsNone(op.claude_session({}))
+
+
+def test_gemini_sans_prompt_cache_key():
+    assert not op.accepts_cache_key("https://generativelanguage.googleapis.com/v1beta/openai")
+    assert op.accepts_cache_key("https://api.venice.ai/api/v1")
