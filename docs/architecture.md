@@ -688,8 +688,12 @@ jamais exigé) :
   `dpkg-deb -f`, le paquet `ccs` à la version annoncée et plus récente que
   `ccs_app.__version__`. Phases de progression : `download`, `verify`,
   `install`.
-- `install_command` : `pkexec apt-get install -y <chemin>` ; sans `pkexec` ou
-  s'il est refusé, `manual_command` donne `sudo apt install '<chemin>'` à
+- `install_command` : `pkexec apt-get install -y <chemin>` (bouton du bureau) ;
+  pour `ccs update`, `root_route` choisit `ccs root` (sudo + `ccs-askpass`, mot de
+  passe sur les appareils) dès que `ccs-askpass` est là, et `can_detach` enveloppe
+  apt dans `systemd-run --unit=ccs-maj-<horodatage> --collect --wait` : apt tourne
+  hors de l'arbre du pont, que son redémarrage ne coupe donc pas. Sans voie root ou
+  si elle est refusée, `manual_command` donne `sudo apt install '<chemin>'` à
   copier. `is_package_install` distingue un paquet dpkg d'une copie de
   développement (« mise à jour par git », code 1 pour `ccs update`).
 - `command(args)` : `ccs update [--check]` (alias `maj`) ; codes 0, 1, 2.
