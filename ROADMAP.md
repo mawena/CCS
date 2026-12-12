@@ -5,6 +5,9 @@ Claude Code partout : tous les appareils (bureau, web, Android, iPhone), toutes 
 version : `CHANGELOG.md` ; conceptions et plans : `docs/superpowers/`. Phases terminées
 (1 à 89, correctifs) : `docs/ROADMAP-fait.md`.
 
-## Phase 90 — à définir
+## Phase 90 — Releases rapides, mises à jour sans coupure, lecture hors ligne (en cours)
 
-- [ ] Prochain chantier à choisir avec Charles
+- [ ] Releases plus rapides : tests en parallèle et pas de deuxième passage de la suite sur un commit déjà testé
+- [ ] Mises à jour sans couper les chats : redémarrage du pont différé après dpkg, `ccs maj` pour mettre à jour depuis un chat
+- [ ] Lecture hors ligne sur téléphone : derniers chats lisibles sans réseau
+- [ ] Fichiers hors des dossiers autorisés : /var/tmp et /dev/shm de l'utilisateur lisibles, message d'erreur clair
