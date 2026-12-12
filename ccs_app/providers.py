@@ -190,14 +190,13 @@ PRESETS["nim-mistral"] = _variant("nim-kimi", "NVIDIA Mistral Large 4 (gratuit)"
 # par mois, vérification par SMS ; données utilisées pour l'entraînement. Peu filtré (pas de
 # modération par défaut) : le plus permissif des fournisseurs gratuits sérieux.
 PRESETS["mistral"] = {
-    "label": "Mistral (gratuit, peu filtré, données utilisées pour l'entraînement)",
+    "label": "Mistral (payant à l'usage, peu filtré)",
     "api": "openai",
     "base_url": "https://api.mistral.ai/v1",
     "key_file": "~/.config/mistral/cle",
     "key_url": "https://console.mistral.ai/api-keys",
     "models_url": "https://api.mistral.ai/v1/models",
-    "free": True,
-    "rank": 80,
+    "free": False,
     "default_model": "mistral-medium-latest",
     "small_model": "mistral-small-latest",
     "models": [
