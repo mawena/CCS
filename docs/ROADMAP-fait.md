@@ -1075,3 +1075,7 @@ Réglages ; les réponses de Claude affichent images, sons, vidéos et composant
 - [x] Chat web : un lien vers un fichier local se télécharge au lieu de donner une 404 (2.7.1)
 - [x] Chat : lecture des fichiers de /tmp de l'utilisateur, au lieu de « Chemin refusé » (2.7.2)
 - [x] Phase 90 — Mises à jour sans coupure (`ccs update` par `ccs root`), lecture hors ligne sur téléphone, /var/tmp et /dev/shm lisibles, Mistral payant retiré, Venice GLM 4.7 Flash Heretic (2.8.0)
+- [x] Consigne d'avancement allégée (2.8.1)
+- [x] `ccs-entree` ne boucle plus sans serveur appairé (2.8.2)
+- [x] Phase 91 — Releases plus rapides : `make test` en parallèle avec tampon des arbres testés, tests GTK stables (course dans `ChatEngine.answer`), bouton Plein écran web avec Ctrl+Page suiv./préc. dans Firefox (2.9.0)
+- [x] Phases 92 à 94 — `ccs quota` (tableau de bord des comptes, alertes, dépenses par projet), `ccs sante` (santé du parc) et audit (imports inutilisés) (2.10.0)

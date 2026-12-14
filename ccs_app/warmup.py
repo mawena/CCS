@@ -4,7 +4,6 @@ La requête passe par `claude -p` avec un CLAUDE_CONFIG_DIR temporaire qui ne
 contient que le compte visé : le compte actif et ~/.claude ne sont pas touchés.
 """
 
-import json
 import os
 import shutil
 import subprocess

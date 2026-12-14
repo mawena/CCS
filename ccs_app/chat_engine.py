@@ -9,7 +9,6 @@ l'onglet (`TabState.queue`) attend que l'état redevienne `idle`.
 import collections
 import dataclasses
 import logging
-import os
 import secrets
 import subprocess
 import threading

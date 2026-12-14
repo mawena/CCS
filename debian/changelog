@@ -1,3 +1,11 @@
+ccs (2.10.0) noble; urgency=medium
+
+  * Nouvelle commande ccs quota : comptes, alertes avant la limite, dépenses par projet.
+  * Nouvelle commande ccs sante : disque, RAM, réseau maillé, machines, Modal, gh.
+  * Imports inutilisés retirés (audit).
+
+ -- Charles GAMLIGO <gamligocharles3@gmail.com>  Mon, 14 Dec 2026 18:00:00 +0000
+
 ccs (2.9.0) noble; urgency=medium
 
   * Version web : bouton Plein écran, Ctrl+Page suiv./préc. aussi dans Firefox.

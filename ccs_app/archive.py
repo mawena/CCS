@@ -19,7 +19,6 @@ modifiés. `restore` remet une conversation à sa place avec une date de modific
 """
 
 import gzip
-import json
 import os
 import shutil
 import tarfile

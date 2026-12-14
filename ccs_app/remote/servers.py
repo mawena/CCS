@@ -9,7 +9,6 @@ import urllib.request
 from dataclasses import asdict, dataclass
 from urllib.parse import urlparse
 
-from .. import core
 
 LOCAL_HOSTS = ("127.0.0.1", "localhost", "::1")
 

@@ -109,6 +109,16 @@ def cmd_budget(args):
     return budget.command(list(args.args), settings=load_settings())
 
 
+def cmd_quota(args):
+    from . import quota_view
+    return quota_view.command(list(args.args))
+
+
+def cmd_sante(args):
+    from . import sante
+    return sante.command(list(args.args))
+
+
 def cmd_fiche(args):
     from . import fiche
     return fiche.command(list(args.args))
@@ -1472,6 +1482,8 @@ SELF_PARSED = (
     ("task", ("tache", "taches", "tasks"), "file de tâches lancées par le service : ajouter, voir, annuler",
      cmd_tache),
     ("budget", (), "budget hebdomadaire par projet", cmd_budget),
+    ("quota", (), "tableau de bord : comptes, alertes avant la limite, dépenses par projet", cmd_quota),
+    ("sante", ("santé", "parc"), "santé du parc : disque, RAM, réseau maillé, machines, Modal, gh", cmd_sante),
     ("recap", ("fiche",), "fiche « où j'en étais » d'une conversation", cmd_fiche),
     ("backup", ("sauvegarde",), "sauvegarde chiffrée des profils et réglages", cmd_sauvegarde),
     ("restore", ("restaurer",), "restaure une sauvegarde chiffrée", cmd_restaurer),
