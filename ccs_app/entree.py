@@ -527,7 +527,8 @@ def _identity():
 
 def run_agent():
     """`ccs input agent` : tourne jusqu'à SIGTERM/SIGINT. Sans droit sur /dev/uinput, ne
-    s'annonce pas, le dit au journal et s'arrête sans erreur (pas de relance en boucle)."""
+    s'annonce pas, le dit au journal et s'arrête sans erreur (pas de relance en boucle) ; de même
+    sans serveur CCS appairé."""
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
     ok, why = uinput_access()
     if not ok:
@@ -546,8 +547,11 @@ def run_agent():
         agent = Agent(audio.server_transport(), name, platform.node() or name,
                       Injector(Translator(keymap), device.write))
     except audio.AudioError as e:
+        # Pas de serveur appairé : rien à faire tant que l'utilisateur n'appaire pas. Sortie sans
+        # erreur, sinon systemd (Restart=on-failure) relance l'agent toutes les 15 s, sans fin.
         device.close()
-        raise EntreeError(str(e)) from None
+        log.error("clavier et souris à distance en attente : %s", e)
+        return False
 
     async def main():
         loop = asyncio.get_running_loop()
