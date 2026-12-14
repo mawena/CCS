@@ -1660,6 +1660,8 @@ make deb                  # construit dist/ccs_<version>_all.deb
 | `ccs task` | File de tâches pour Claude : liste ; `add "<message>" [-C dossier] [--model m] [--rights read\|edit\|all] [--when quota\|night\|HH:MM] [--provider nom]`, `show <id>`, `cancel <id>`, `remove <id>` |
 | `ccs provider [list\|show\|models\|key\|test] [nom]` | Autres fournisseurs de modèles (OpenRouter, DeepSeek…) : liste, détail, catalogue, clé (600), essai |
 | `ccs budget [<dossier> <montant>\|aucun]` | Budgets hebdomadaires par projet : état, définition (en dollars, équivalent API) ou retrait |
+| `ccs quota [jours]` | Tableau de bord : comptes, alertes avant la limite, dépenses par projet sur la période (7 jours par défaut) |
+| `ccs sante` | Santé du parc : disque, RAM, réseau maillé, machines, Modal, gh ; code de sortie 1 au moindre problème |
 | `ccs recap <id>` | Fiche « où j'en étais » d'une conversation, sans appeler Claude |
 | `ccs backup [fichier]` / `ccs restore <fichier> [--yes]` | Sauvegarde chiffrée (gpg) des comptes et réglages / restauration |
 | `ccs phone [test]` | Notifications sur le téléphone (ntfy) : état et lien d'abonnement, ou message d'essai (`test`) |

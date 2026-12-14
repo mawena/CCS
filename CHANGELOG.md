@@ -5,6 +5,15 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnage
 
 ## [Non publié]
 
+## [2.10.0] - 2026-12-14
+
+### Ajouté
+- `ccs quota [jours]` : tableau de bord du quota. Comptes (session, semaine, remise à zéro), alertes à 80 % (à surveiller) et 95 % (critique) ou compte inutilisable, dépenses des derniers jours par projet (équivalent API et dépenses réelles du proxy). Aucune requête réseau.
+- `ccs sante` : santé du parc en une commande. Disque, RAM, réseau maillé, machines de calcul (hors ligne, très chargées), profil Modal, `gh` connecté ; la commande qui corrige est affichée, code de sortie 1 au moindre problème.
+
+### Modifié
+- Audit : imports inutilisés retirés (9 fichiers), fichier `/proc/meminfo` fermé proprement.
+
 ## [2.9.0] - 2026-12-14
 
 ### Ajouté

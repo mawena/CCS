@@ -1,7 +1,7 @@
 """Prévisions et recommandations (fonctions pures : `now` est toujours passé)."""
 
 from dataclasses import dataclass
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta
 
 from . import core
 

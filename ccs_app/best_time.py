@@ -26,7 +26,6 @@ dépend du modèle et des requêtes.
 """
 
 import re
-import time
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 

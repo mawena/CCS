@@ -20,7 +20,7 @@ import tempfile
 import threading
 import time
 
-from . import core, migrate
+from . import migrate
 
 MAX_TAGS = 10            # par message
 MAX_TAG_CHARS = 40
