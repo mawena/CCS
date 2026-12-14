@@ -1,5 +1,7 @@
 import io
 import json
+import os
+import time
 import unittest
 from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
@@ -11,6 +13,22 @@ from tests.helpers import HomeTestCase
 
 TZ = ZoneInfo("Europe/Paris")
 NOW = datetime(2026, 11, 12, 14, 0, tzinfo=timezone.utc)    # 15:00 à Paris
+_TZ_AVANT = os.environ.get("TZ")
+
+
+def setUpModule():
+    # Les messages affichent l'heure locale : on la fixe à Paris, quel que soit
+    # le fuseau de la machine qui lance les tests.
+    os.environ["TZ"] = "Europe/Paris"
+    time.tzset()
+
+
+def tearDownModule():
+    if _TZ_AVANT is None:
+        os.environ.pop("TZ", None)
+    else:
+        os.environ["TZ"] = _TZ_AVANT
+    time.tzset()
 
 
 def state(session=10, weekly=10, now=NOW, error=None):

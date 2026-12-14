@@ -5,7 +5,7 @@ Claude Code partout : tous les appareils (bureau, web, Android, iPhone), toutes 
 version : `CHANGELOG.md` ; conceptions et plans : `docs/superpowers/`. Phases terminées
 (1 à 90, correctifs) : `docs/ROADMAP-fait.md`.
 
-## Phase 91 — Releases plus rapides
+## Phase 91 — Releases plus rapides (en cours)
 
-- [ ] Tests en parallèle (`scripts/run-tests.py`, `CCS_TEST_JOBS`) et pas de deuxième passage de la suite sur un arbre déjà testé (tampon `.tests-ok`, `CCS_FORCE_TESTS`)
-- [ ] Tests GTK instables (`tests/test_chat_tab_gui.py` : `test_state_busy_then_waiting`, `test_no_banner_when_claude_checked`) : échec environ 1 fois sur 3 en lançant tout le module
+- [x] Tests en parallèle (`scripts/run-tests.py`, `CCS_TEST_JOBS`) et pas de deuxième passage de la suite sur un arbre déjà testé (tampon `.git/tests-ok`, `CCS_FORCE_TESTS`)
+- [x] Tests GTK instables : c'était une course dans `ChatEngine.answer` (état « busy » posé après la fin du tour), corrigée

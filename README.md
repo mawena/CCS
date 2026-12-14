@@ -957,7 +957,9 @@ mêmes fonctions que le bureau :
   un lien ou une image : l'ouvrir ou copier son adresse. **Maj+clic droit** garde le menu du
   navigateur. **Ctrl+PageUp / Ctrl+PageDown** passent d'un onglet de session à l'autre ; le navigateur
   garde souvent ces touches pour ses propres onglets (Firefox, Chrome) : **Alt+PageUp /
-  Alt+PageDown** font la même chose partout.
+  Alt+PageDown** font la même chose partout. Le bouton **Plein écran** de la barre d'onglets (à
+  droite, pas F11) donne la priorité à CCS : Ctrl+PageUp / Ctrl+PageDown y marchent aussi dans
+  Firefox (vérifié sur Firefox 162) et Chrome.
   **Arbre des machines** : quand d'autres machines sont connues, la liste devient un arbre, les
   machines à la racine (la machine pilotée d'abord, dépliée ; puis « Ce serveur » et les autres).
   Déplier une machine montre ses projets et conversations ; « + » y ouvre une nouvelle session.
@@ -1820,9 +1822,18 @@ bash ; hors bibliothèques GTK, seul `python3-markdown-it` (rendu Markdown) est 
 | `tests/` | tests unitaires et scénario de bout en bout |
 
 ```sh
-make test     # tests unitaires + scénario de bout en bout de ccs
+make test     # tests unitaires + scénario de bout en bout de ccs, en parallèle
+make unit     # les mêmes tests unitaires, en série et en détail
 make deb      # tests, paquet, SHA256SUMS et lintian dans dist/
 ```
+
+`make test` lance `scripts/run-tests.py` : un processus par module de tests (`xvfb-run`
+pour les tests graphiques), les plus longs d'abord, et n'affiche que les modules en échec
+puis un bilan. `CCS_TEST_JOBS` fixe le nombre de modules lancés à la fois (par défaut, la
+moitié des cœurs). Un arbre de travail déjà testé avec succès n'est pas retesté (empreinte
+gardée dans `.git/tests-ok`, partagée par les worktrees) : `make deb` juste après
+`make test` ne relance donc pas la suite. `CCS_FORCE_TESTS=1` force un nouveau passage ;
+`scripts/run-tests.py test_tasks test_roadmap` ne lance que ces modules.
 
 Essayer une copie de développement sans réveiller l'application installée :
 `CCS_APP_ID=io.ccs.ClaudeAccounts.Dev bin/claude-accounts app` ;

@@ -66,8 +66,32 @@ export function mountSessions(root, api, ctx = {}) {
   // Vue partagée : deux onglets côte à côte (en colonne sur téléphone), séparés par une poignée.
   const splitBtn = el("button", { class: "flat split-toggle", "aria-label": "Vue partagée : deux onglets côte à côte",
     title: "Vue partagée (deux onglets côte à côte)", onclick: () => toggleSplit() }, svgIcon("columns", { size: 18 }));
+  // Plein écran demandé par la page (pas F11) : Firefox envoie alors Ctrl+Page suiv. / préc. à la
+  // page avant de changer ses propres onglets (`keyboardLock: "browser"`, vérifié sur Firefox 162),
+  // et Chrome les laisse passer grâce au verrouillage du clavier (navigator.keyboard.lock).
+  const fsBtn = el("button", { class: "flat split-toggle fs-toggle", type: "button", onclick: () => toggleFullscreen() });
+  const fsSync = () => {
+    const on = !!document.fullscreenElement;
+    fsBtn.replaceChildren(svgIcon(on ? "minimize" : "maximize", { size: 18 }));
+    fsBtn.classList.toggle("active", on);
+    fsBtn.setAttribute("aria-pressed", String(on));
+    const label = on ? "Quitter le plein écran (Échap)" : "Plein écran : Ctrl+Page suiv. / préc. changent d'onglet CCS, même dans Firefox";
+    fsBtn.title = label;
+    fsBtn.setAttribute("aria-label", label);
+    if (!on) navigator.keyboard?.unlock?.();
+  };
+  const toggleFullscreen = async () => {
+    if (document.fullscreenElement) return document.exitFullscreen().catch(() => {});
+    try {
+      await document.documentElement.requestFullscreen({ navigationUI: "hide", keyboardLock: "browser" });
+      await navigator.keyboard?.lock?.().catch(() => {});
+    } catch { toast("Le navigateur a refusé le plein écran.", { kind: "error" }); }
+  };
+  fsBtn.hidden = !document.fullscreenEnabled;   // Safari sur iPhone : pas de plein écran pour une page
+  fsSync();
+  document.addEventListener("fullscreenchange", fsSync);
   const divider = el("div", { class: "split-handle", role: "separator", title: "Glisser pour régler le partage (double-clic : moitié-moitié)" });
-  const main = el("div", { class: "main" }, el("div", { class: "tabs-row" }, sideToggle, back, tabBar, splitBtn), stage);
+  const main = el("div", { class: "main" }, el("div", { class: "tabs-row" }, sideToggle, back, tabBar, splitBtn, fsBtn), stage);
   const projectHost = el("div", { class: "project", hidden: true });
   const offlineHost = el("div", { class: "offline-host", hidden: true });   // lecteur d'une copie hors ligne
   main.append(offlineHost);
@@ -854,8 +878,9 @@ export function mountSessions(root, api, ctx = {}) {
   document.addEventListener("ccs:conv-renamed", onRenamed);
   // Ctrl+Page préc. / Ctrl+Page suiv. (ou Alt+, de secours) : onglet précédent / suivant, dans
   // l'ordre de la barre, en boucle.
-  // Capturé avant le chat et le terminal, et toujours retenu ici : Firefox (comme CCS installé en
-  // application) laisse alors ses propres onglets tranquilles. Chrome garde ces touches pour lui.
+  // Capturé avant le chat et le terminal, et toujours retenu ici. Hors plein écran, Firefox et
+  // Chrome gardent Ctrl+Page pour leurs onglets (la page ne le reçoit pas) : d'où Alt+Page, et le
+  // bouton Plein écran (fsBtn), où la page passe avant le navigateur.
   const onTabKey = (e) => {
     if (e.ctrlKey === e.altKey || e.metaKey || e.shiftKey || (e.key !== "PageUp" && e.key !== "PageDown")) return;
     e.preventDefault();
@@ -942,6 +967,7 @@ export function mountSessions(root, api, ctx = {}) {
       document.removeEventListener("ccs:new-chat", onNewChat);
       document.removeEventListener("ccs:conv-renamed", onRenamed);
       window.removeEventListener("keydown", onTabKey, true);
+      document.removeEventListener("fullscreenchange", fsSync);
       document.body.classList.remove("chat-mode");
       project?.screen.destroy();
       for (const t of tabs.values()) t.view.destroy();
