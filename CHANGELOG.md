@@ -5,6 +5,8 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnage
 
 ## [Non publié]
 
+## [2.9.0] - 2026-12-14
+
 ### Ajouté
 - Version web : bouton **Plein écran** dans la barre d'onglets des sessions. En plein écran demandé par la page (pas F11), CCS passe avant le navigateur : Ctrl+Page suiv. / Ctrl+Page préc. changent d'onglet CCS aussi dans Firefox (`keyboardLock: "browser"`, vérifié sur Firefox 162 sous Xvfb) et Chrome (`navigator.keyboard.lock`).
 - `make test` lance la suite en parallèle (`scripts/run-tests.py`, un processus par module, `CCS_TEST_JOBS`) et n'affiche que les échecs et un bilan ; un arbre déjà testé avec succès n'est pas retesté (`make deb` juste après `make test`), sauf avec `CCS_FORCE_TESTS=1`.
