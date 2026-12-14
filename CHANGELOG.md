@@ -5,6 +5,11 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnage
 
 ## [Non publié]
 
+## [2.8.1] - 2026-12-14
+
+### Modifié
+- Consigne d'avancement allégée : trois annonces au plus par tâche (début, milieu, fin), seulement pour les tâches longues, groupées avec un autre appel. Moins d'appels au modèle, moins de quota consommé.
+
 ## [2.8.0] - 2026-12-12
 
 ### Ajouté

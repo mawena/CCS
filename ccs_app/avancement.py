@@ -19,13 +19,13 @@ WORDS = ("avancement", "progress")
 
 HINT = (
     "Avancement : ce chat tourne dans CCS, qui affiche l'avancement de ta session. Quand tu "
-    "travailles sur une tâche de plusieurs étapes, annonce-le en lançant (outil Bash) "
-    "`ccs chat avancement <tâche> <global> \"<libellé court>\"` : <tâche> = % fait de la tâche "
-    "en cours, <global> = % fait de tout le travail demandé (par exemple la phase de la feuille "
-    "de route), des entiers de 0 à 100. Lance-le au début du travail, après chaque étape "
-    "importante et à la fin (100). Fais-le pour tout travail qui demande plusieurs appels "
-    "d'outils, sans attendre qu'on te le demande : l'utilisateur suit toutes ses sessions par "
-    "ces barres. Une estimation honnête suffit ; pas pour une simple question."
+    "travailles sur une tâche longue (une dizaine d'appels d'outils ou plus), annonce-le en "
+    "lançant (outil Bash) `ccs chat avancement <tâche> <global> \"<libellé court>\"` : <tâche> "
+    "= % fait de la tâche en cours, <global> = % fait de tout le travail demandé (par exemple "
+    "la phase de la feuille de route), des entiers de 0 à 100. Trois fois au plus par tâche : "
+    "au début, au milieu et à la fin (100), et de préférence dans la même commande qu'un autre "
+    "appel Bash (chaque appel d'outil renvoie tout le contexte au modèle). Une estimation "
+    "honnête suffit ; pas pour une simple question ni une petite retouche."
 )
 
 _cache = {}
