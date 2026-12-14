@@ -1,3 +1,11 @@
+ccs (2.9.0) noble; urgency=medium
+
+  * Version web : bouton Plein écran, Ctrl+Page suiv./préc. aussi dans Firefox.
+  * make test en parallèle, sans repasser sur un arbre déjà testé.
+  * Onglet de chat bloqué « en cours » après une autorisation : corrigé.
+
+ -- Charles GAMLIGO <gamligocharles3@gmail.com>  Mon, 14 Dec 2026 14:00:00 +0000
+
 ccs (2.8.2) noble; urgency=medium
 
   * ccs-entree : arrêt propre sans serveur appairé, plus de relance en boucle.
