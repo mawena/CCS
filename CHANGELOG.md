@@ -5,6 +5,9 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnage
 
 ## [Non publié]
 
+### Ajouté
+- Version web : bouton **Plein écran** dans la barre d'onglets des sessions. En plein écran demandé par la page (pas F11), CCS passe avant le navigateur : Ctrl+Page suiv. / Ctrl+Page préc. changent d'onglet CCS aussi dans Firefox (`keyboardLock: "browser"`, vérifié sur Firefox 162 sous Xvfb) et Chrome (`navigator.keyboard.lock`).
+
 ## [2.8.2] - 2026-12-14
 
 ### Corrigé
