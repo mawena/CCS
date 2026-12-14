@@ -7,6 +7,11 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnage
 
 ### Ajouté
 - Version web : bouton **Plein écran** dans la barre d'onglets des sessions. En plein écran demandé par la page (pas F11), CCS passe avant le navigateur : Ctrl+Page suiv. / Ctrl+Page préc. changent d'onglet CCS aussi dans Firefox (`keyboardLock: "browser"`, vérifié sur Firefox 162 sous Xvfb) et Chrome (`navigator.keyboard.lock`).
+- `make test` lance la suite en parallèle (`scripts/run-tests.py`, un processus par module, `CCS_TEST_JOBS`) et n'affiche que les échecs et un bilan ; un arbre déjà testé avec succès n'est pas retesté (`make deb` juste après `make test`), sauf avec `CCS_FORCE_TESTS=1`.
+
+### Corrigé
+- Onglet de chat bloqué sur « en cours » : quand Claude finissait son tour très vite après une autorisation accordée ou refusée (machine chargée), l'état « occupé » arrivait après la fin du tour et l'écrasait. L'état change maintenant avant l'envoi de la réponse.
+- Tests indépendants du fuseau horaire de la machine (tâches répétées) et de sa charge (chat rejoint à distance).
 
 ## [2.8.2] - 2026-12-14
 

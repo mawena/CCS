@@ -634,10 +634,9 @@ class ChatSession:
             if req is None:
                 return False
             rest = bool(self._perms)
-        ok = self._write(proto.answer_questions(request_id, req.input, answers))
         if not rest:
-            self._set_state("busy")
-        return ok
+            self._set_state("busy")  # avant l'écriture : le fil de lecture peut conclure aussitôt
+        return self._write(proto.answer_questions(request_id, req.input, answers))
 
     def answer(self, request_id, decision, message=""):
         with self._lock:
@@ -651,10 +650,9 @@ class ChatSession:
             line = proto.allow_always(request_id, req.input, req.suggestions)
         else:
             line = proto.deny(request_id, message or "Refusé.")
-        ok = self._write(line)
         if not rest:
-            self._set_state("busy")
-        return ok
+            self._set_state("busy")  # avant l'écriture : le fil de lecture peut conclure aussitôt
+        return self._write(line)
 
     def set_options(self, options):
         with self._lock:

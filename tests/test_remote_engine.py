@@ -100,12 +100,13 @@ class RemoteEngineTest(unittest.TestCase):
     def test_join_running_chat_replays_and_follows(self):
         """Bureau : rejoindre un chat qui tourne déjà sur le serveur (lancé du téléphone) : le fil
         est rejoué, puis suivi en direct ; on peut y répondre."""
-        tel = engine.RemoteChatEngine(self.conn, str(self.project), None, ChatOptions(), on_event=lambda e: None)
+        tel_col = Collector()
+        tel = engine.RemoteChatEngine(self.conn, str(self.project), None, ChatOptions(), on_event=tel_col)
         tel.send("du téléphone")
         col = Collector()
-        deadline = time.time() + 20
-        while tel.chat_id is None and time.time() < deadline:
-            time.sleep(0.05)
+        # Attendre que le message soit vraiment traité là-bas (sinon, sur une machine chargée,
+        # on rejoint le chat entre sa création et l'arrivée du message, qui n'est pas rejoué).
+        self.assertTrue(tel_col.wait(proto.PermissionRequest))
         joined = engine.RemoteChatEngine(self.conn, str(self.project), None, ChatOptions(), on_event=col,
                                          chat_id=tel.chat_id)
         self.assertTrue(col.wait(proto.PermissionRequest))
