@@ -9,7 +9,7 @@ from .advisor_cards import AdvisorCard, MonthlyReportCard, WeeklyReportCard
 from .budget_view import BudgetGroup
 from .charts import HourBars
 from .costs_card import CostsCard
-from .common import (account_rgb, big_number, caption, card_box, clear, empty_state, in_thread,
+from .common import (big_number, caption, card_box, clear, empty_state, in_thread,
                      sync_accounts, tag_account)
 
 
