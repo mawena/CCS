@@ -1822,9 +1822,18 @@ bash ; hors bibliothèques GTK, seul `python3-markdown-it` (rendu Markdown) est 
 | `tests/` | tests unitaires et scénario de bout en bout |
 
 ```sh
-make test     # tests unitaires + scénario de bout en bout de ccs
+make test     # tests unitaires + scénario de bout en bout de ccs, en parallèle
+make unit     # les mêmes tests unitaires, en série et en détail
 make deb      # tests, paquet, SHA256SUMS et lintian dans dist/
 ```
+
+`make test` lance `scripts/run-tests.py` : un processus par module de tests (`xvfb-run`
+pour les tests graphiques), les plus longs d'abord, et n'affiche que les modules en échec
+puis un bilan. `CCS_TEST_JOBS` fixe le nombre de modules lancés à la fois (par défaut, la
+moitié des cœurs). Un arbre de travail déjà testé avec succès n'est pas retesté (empreinte
+gardée dans `.git/tests-ok`, partagée par les worktrees) : `make deb` juste après
+`make test` ne relance donc pas la suite. `CCS_FORCE_TESTS=1` force un nouveau passage ;
+`scripts/run-tests.py test_tasks test_roadmap` ne lance que ces modules.
 
 Essayer une copie de développement sans réveiller l'application installée :
 `CCS_APP_ID=io.ccs.ClaudeAccounts.Dev bin/claude-accounts app` ;

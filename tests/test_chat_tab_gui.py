@@ -195,7 +195,9 @@ class ChatTabTest(HomeTestCase):
         self.assertTrue(any("touch essai1.txt" in (w.get_label() or "")
                             for w in descendants(card) if isinstance(w, Gtk.Label)))
         card.allow.emit("clicked")
-        self.assertTrue(pump_until(lambda: tab.engine.state == "idle"))
+        t0 = time.monotonic()
+        self.assertTrue(pump_until(lambda: tab.engine.state == "idle"),
+                        f"état={tab.engine.state} après {time.monotonic() - t0:.1f} s")
         self.assertTrue(card.answered)
 
     def test_message_while_busy_is_sent_now(self):
@@ -618,7 +620,8 @@ class ChatTabTest(HomeTestCase):
         """Le scénario demande une autorisation : on l'accorde, le tour se termine."""
         self.assertTrue(pump_until(lambda: tab.messages._perms))
         next(iter(tab.messages._perms.values())).allow.emit("clicked")
-        self.assertTrue(pump_until(lambda: tab._turn_done and tab.engine.state == "idle"))
+        self.assertTrue(pump_until(lambda: tab._turn_done and tab.engine.state == "idle"),
+                        f"_turn_done={tab._turn_done} état={tab.engine.state} perms={len(tab.messages._perms)}")
 
     def test_do_task_banner_when_unchecked(self):
         tab, _owner = self.make("permissions-allow-toujours.jsonl")

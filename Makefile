@@ -2,9 +2,12 @@ PYTHON ?= python3
 
 .PHONY: test unit e2e deb clean
 
-test: unit e2e
+# Suite complète en parallèle, sautée si l'arbre a déjà été testé (scripts/run-tests.py :
+# CCS_TEST_JOBS, CCS_FORCE_TESTS).
+test:
+	$(PYTHON) scripts/run-tests.py
 
-# Les tests graphiques tournent sous Xvfb, jamais sur le bureau réel ; sans xvfb-run,
+# Passage en série, verbeux. Les tests graphiques tournent sous Xvfb, jamais sur le bureau réel ; sans xvfb-run,
 # ils sont sautés (tests/__init__.py retire alors l'affichage).
 unit:
 	if command -v xvfb-run >/dev/null 2>&1; then \
