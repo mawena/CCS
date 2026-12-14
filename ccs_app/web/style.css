@@ -464,6 +464,7 @@ dialog.palette::backdrop { background: rgb(12 10 9 / 0.45); -webkit-backdrop-fil
 .drop-zone.col.paired .drop-hint.on-b { top: var(--split, 50%); }
 .split-toggle { flex: none; margin-left: auto; min-width: 44px; min-height: 44px; padding: 0; }
 .split-toggle.active { color: var(--fg); background: var(--surface-2); }
+.split-toggle.fs-toggle { margin-left: 0; }
 .tab.split-tab { box-shadow: inset 0 -2px 0 var(--line-strong); }
 @media (max-width: 719px) {
   .stage.split { flex-direction: column; }
