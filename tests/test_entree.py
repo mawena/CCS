@@ -144,6 +144,19 @@ class SystemeTest(unittest.TestCase):
         self.assertEqual(e.uinput_access("/dev/x", access=lambda p, m: True, exists=lambda p: True),
                          (True, "accessible"))
 
+    def test_agent_sans_serveur_sort_sans_erreur(self):
+        """Sans serveur appairé : False (code 0), pas d'exception, sinon systemd boucle."""
+        from unittest import mock
+        from ccs_app import audio
+        closed = []
+        dev = types.SimpleNamespace(close=lambda: closed.append(1), write=lambda *a: None)
+        with mock.patch.object(e, "uinput_access", return_value=(True, "ok")), \
+                mock.patch.object(e, "Uinput", return_value=dev), \
+                mock.patch.object(e, "_identity", return_value="pc"), \
+                mock.patch.object(audio, "server_transport", side_effect=audio.AudioError("Aucun serveur")):
+            self.assertFalse(e.run_agent())
+        self.assertEqual(closed, [1])
+
     def test_service(self):
         calls = []
         run = lambda argv, **k: calls.append(argv) or types.SimpleNamespace(returncode=0, stderr="")  # noqa: E731

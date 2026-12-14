@@ -5,6 +5,11 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnage
 
 ## [Non publié]
 
+## [2.8.2] - 2026-12-14
+
+### Corrigé
+- Clavier et souris à distance (`ccs-entree`) : sans serveur CCS appairé, le service s'arrête proprement au lieu d'être relancé toutes les 15 s, sans fin (plus de 380 relances en une matinée sur un PC).
+
 ## [2.8.1] - 2026-12-14
 
 ### Modifié
