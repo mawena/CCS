@@ -5,6 +5,11 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnage
 
 ## [Non publié]
 
+## [2.14.0] - 2026-12-15
+
+### Ajouté
+- Application Windows native (WPF, .NET 8) : connexion, accueil des comptes, sessions avec chat, réseau, fichiers (lecture). Pas de notifications ni de markdown dans le chat pour l'instant.
+
 ## [2.13.1] - 2026-12-15
 
 ### Corrigé
