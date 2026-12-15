@@ -1,3 +1,9 @@
+ccs (2.13.0) noble; urgency=medium
+
+  * Application de bureau pour Windows (windows-app, Electron), construite par GitHub Actions.
+
+ -- Charles GAMLIGO <gamligocharles3@gmail.com>  Tue, 15 Dec 2026 16:00:00 +0000
+
 ccs (2.12.0) noble; urgency=medium
 
   * FreeModel (1 M de jetons gratuits par mois) ajouté aux IA gratuites de secours.
