@@ -5,6 +5,11 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnage
 
 ## [Non publié]
 
+## [2.11.0] - 2026-12-15
+
+### Ajouté
+- Version web : sous-onglet **Santé** dans Réseau (`#/reseau/sante`), la même vérification que `ccs sante` : disque, RAM, réseau maillé, machines de calcul, Modal, `gh`. Bilan en une phrase, état par ligne (icône et libellé, pas seulement la couleur), commande qui corrige à copier, bouton Actualiser. Méthode du pont : `sante.run`.
+
 ## [2.10.0] - 2026-12-14
 
 ### Ajouté

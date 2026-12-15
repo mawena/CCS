@@ -180,14 +180,14 @@ out = { nomme: O.sousOnglet("clavier", "son"), retenu: O.sousOnglet("", "souris"
   inconnu: O.sousOnglet("bidon", "son"), profond: O.sousOnglet("son/x"), mauvaisRetenu: O.sousOnglet("", "zzz"),
   adresses: O.SOUS_ONGLETS.map((o) => O.adresseSousOnglet(o.key)), cles: O.SOUS_ONGLETS.map((o) => o.key) };
 """)
-        self.assertEqual(out["cles"], ["reseau", "son", "clavier", "souris"])
+        self.assertEqual(out["cles"], ["reseau", "sante", "son", "clavier", "souris"])
         self.assertEqual(out["nomme"], "clavier")
         self.assertEqual(out["retenu"], "souris")
         self.assertEqual(out["rien"], "reseau")
         self.assertEqual(out["inconnu"], "reseau")
         self.assertEqual(out["profond"], "son")
         self.assertEqual(out["mauvaisRetenu"], "reseau")
-        self.assertEqual(out["adresses"], ["#/reseau", "#/reseau/son", "#/reseau/clavier", "#/reseau/souris"])
+        self.assertEqual(out["adresses"], ["#/reseau", "#/reseau/sante", "#/reseau/son", "#/reseau/clavier", "#/reseau/souris"])
 
     def test_montage(self):
         # Montage, changement de sous-onglet (un seul monté à la fois), mémoire et nettoyage.
@@ -203,14 +203,14 @@ v.route("clavier");
 await settle();
 const etape2 = { son: Boolean(root.querySelector(".son-page")), clavier: Boolean(root.querySelector(".kbd-live")),
   memoire: localStorage.getItem(O.ONGLET_CLE) };
-root.querySelectorAll(".net-subtabs .net-tab")[3].click();
+root.querySelectorAll(".net-subtabs .net-tab")[4].click();
 await settle();
 const etape3 = { souris: Boolean(root.querySelector(".mouse-pad")), clavier: Boolean(root.querySelector(".kbd-live")),
   memoire: localStorage.getItem(O.ONGLET_CLE) };
 v.cleanup();
 out = { etape1, etape2, etape3 };
 """)
-        self.assertEqual(out["etape1"], {"son": True, "selected": 1, "tabs": 4})
+        self.assertEqual(out["etape1"], {"son": True, "selected": 1, "tabs": 5})
         self.assertEqual(out["etape2"], {"son": False, "clavier": True, "memoire": "clavier"})
         self.assertEqual(out["etape3"], {"souris": True, "clavier": False, "memoire": "souris"})
 

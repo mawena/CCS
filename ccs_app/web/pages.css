@@ -642,3 +642,19 @@ h2.job-cmd { font-size: 1em; white-space: normal; overflow-wrap: anywhere; }
   .coffre-form button[type="submit"] { justify-self: end; }
 }
 .fallback-chain a.button { text-decoration: none; }
+
+/* ---- santé du parc ---- */
+.sante { display: grid; gap: var(--sp-3); }
+.sante-bilan { margin: 0; font-weight: 600; }
+.sante-bilan.good { color: var(--success); }
+.sante-bilan.bad { color: var(--warning); }
+.sante-list { list-style: none; margin: 0; padding: 0; display: grid; }
+.sante-row { display: flex; gap: var(--sp-3); align-items: flex-start; padding: var(--sp-3) var(--sp-4); border-top: 1px solid var(--line); }
+.sante-row:first-child { border-top: 0; }
+.sante-ico { flex: none; padding-top: 1px; }
+.sante-ok .sante-ico { color: var(--success); }
+.sante-avertissement .sante-ico { color: var(--warning); }
+.sante-erreur .sante-ico { color: var(--error); }
+.sante-body { min-width: 0; display: grid; gap: 2px; }
+.sante-nom { font-weight: 500; }
+.sante-cmd { justify-self: start; max-width: 100%; overflow-wrap: anywhere; user-select: all; padding: 2px var(--sp-2); border-radius: var(--radius-sm); background: var(--surface-2); font-size: var(--fs-xs); }

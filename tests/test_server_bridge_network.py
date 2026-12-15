@@ -1,6 +1,7 @@
 import json
 import subprocess
 import unittest
+from unittest import mock
 
 from ccs_app import network
 from ccs_app.server import bridge_network, rpc
@@ -51,6 +52,13 @@ class NetworkApiTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(st["self"]["name"], "srv-mawena-cloud")
         self.assertEqual(st["nodes"][0]["id"], 7)
         self.assertEqual(st["url"], network.SERVER_URL)
+
+    async def test_sante(self):
+        from ccs_app import sante
+        from ccs_app.doctor import Check
+        with mock.patch.object(sante, "run_all", return_value=[Check("Disque", "erreur", "96 % plein", "fix")]):
+            r = await self.call("sante.run")
+        self.assertEqual(r["checks"], [{"nom": "Disque", "statut": "erreur", "detail": "96 % plein", "commande": "fix"}])
 
     async def test_ping_garde_le_dernier_chemin(self):
         r = await self.call("network.ping", name="laptop")
