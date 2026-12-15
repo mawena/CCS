@@ -5,6 +5,15 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnage
 
 ## [Non publié]
 
+## [2.13.1] - 2026-12-15
+
+### Corrigé
+- Terminal : le lien de connexion Claude (ajout d'un compte) s'ouvre directement dans le navigateur, y compris dans l'appli Windows, où la boîte « Do you want to navigate… » ne menait nulle part.
+- Terminal : Ctrl+C copie le texte sélectionné (interruption s'il n'y a pas de sélection) ; Ctrl+Maj+C copie toujours.
+
+### Ajouté
+- Manuel d'installation et d'utilisation (`docs/manuel/`) : Web, Ubuntu, Windows, Android, iPhone, en deux versions : `MANUEL-SIMPLE` (2 pages) et `MANUEL-COMPLET` (avec captures d'écran de la version web, prises par `scripts/manuel_captures.py` sur un serveur de démonstration ; assemblage par `scripts/manuel_build.py`).
+
 ## [2.13.0] - 2026-12-15
 
 ### Ajouté
