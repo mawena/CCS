@@ -19,8 +19,8 @@ La connexion et le mot de passe sont ceux de la version web ; la session est gar
 
 ## Installer
 Récupérez dans la [dernière release](https://github.com/mawena/CCS/releases/latest) :
-- `CCS-<version>-windows-x64.exe` : installateur (ou version portable, sans installation, si le
-  fichier s'appelle `…portable…`).
+- `CCS-<version>-windows-x64.exe` : installateur ;
+- `CCS-<version>-windows-x64-portable.exe` : version portable, sans installation.
 
 Windows SmartScreen peut avertir (application non signée) : « Informations complémentaires », puis
 « Exécuter quand même ».
