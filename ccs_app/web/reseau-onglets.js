@@ -1,4 +1,4 @@
-// Onglet Réseau de la version web, en quatre sous-onglets : Réseau (machines et liens, reseau.js),
+// Onglet Réseau de la version web, en cinq sous-onglets : Réseau (machines et liens, reseau.js), Santé (sante.js, `ccs sante`),
 // Son (son.js, ancien onglet principal), Clavier (clavier.js) et Souris (souris.js).
 // Adresses : #/reseau, #/reseau/son, #/reseau/clavier, #/reseau/souris ; #/son y mène aussi
 // (app.js). Le dernier sous-onglet choisi est retenu et rouvert par #/reseau seul.
@@ -6,12 +6,14 @@
 import { clear, el } from "./dom.js";
 import { mountClavier } from "./clavier.js";
 import { icon, mountReseau } from "./reseau.js";
+import { mountSante } from "./sante.js";
 import { mountSon } from "./son.js";
 import { mountSouris } from "./souris.js";
 
 export const ONGLET_CLE = "ccs.reseau.onglet";
 export const SOUS_ONGLETS = [
   { key: "reseau", title: "Réseau", icon: "globe", mount: mountReseau },
+  { key: "sante", title: "Santé", icon: "pulse", mount: mountSante },
   { key: "son", title: "Son", icon: "sound", mount: mountSon },
   { key: "clavier", title: "Clavier", icon: "keyboard", mount: mountClavier },
   { key: "souris", title: "Souris", icon: "mouse", mount: mountSouris },

@@ -470,7 +470,7 @@ réseau).
 
 Six onglets en haut, comme la version web : **Accueil** (comptes, derniers événements,
 planning et file de tâches), **Sessions**, **Réseau** (sous-onglets Réseau : appareils du réseau
-maillé, machines, travaux distants, secours Ricochet ; Son ; Clavier et Souris pour piloter un PC
+maillé, machines, travaux distants, secours Ricochet ; Santé, les mêmes vérifications que `ccs sante` ; Son ; Clavier et Souris pour piloter un PC
 Linux qui fait tourner `ccs-entree`), **Fichiers** (arbre d'un dossier et éditeur), **Jarvis**
 (ouvre la page Jarvis du serveur CCS dans le navigateur) et **Analyse** (analyse et historique) ;
 **Réglages** est dans le menu ☰. Raccourcis : Ctrl+1 à Ctrl+6 pour les onglets,

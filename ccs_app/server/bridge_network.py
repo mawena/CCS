@@ -26,7 +26,7 @@ class NetworkApi:
         bridge.add_handlers({
             "network.status": self.status, "network.ping": self.ping, "network.key": self.key,
             "network.rename": self.rename, "network.remove": self.remove,
-            "network.register": self.register})
+            "network.register": self.register, "sante.run": self.sante})
 
     def _server(self):
         return network.is_server(self._run)
@@ -36,6 +36,13 @@ class NetworkApi:
 
     async def status(self, _conn, _params):
         return await asyncio.to_thread(self._status)
+
+    async def sante(self, _conn, _params):
+        """Santé du parc (`ccs sante`) : [{nom, statut, detail, commande}] de CE serveur."""
+        from .. import sante
+        checks = await asyncio.to_thread(sante.run_all)
+        return {"checks": [{"nom": c.nom, "statut": c.statut, "detail": c.detail, "commande": c.commande}
+                           for c in checks]}
 
     @staticmethod
     def _name(params, key="name"):
