@@ -5,6 +5,9 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnage
 
 ## [Non publié]
 
+### Ajouté
+- Manuel d'installation et d'utilisation (`docs/manuel/`, `MANUEL.md` et `MANUEL.pdf`) : Web, Ubuntu, Windows, Android, iPhone.
+
 ## [2.13.0] - 2026-12-15
 
 ### Ajouté
