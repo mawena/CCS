@@ -16,3 +16,6 @@ debian/*.debhelper.log
 /*.deb
 ios-app/CCS.xcodeproj/
 ios-app/build/
+windows-app/node_modules/
+windows-app/dist/
+windows-app/package-lock.json
