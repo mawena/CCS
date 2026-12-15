@@ -6,7 +6,7 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnage
 ## [Non publié]
 
 ### Ajouté
-- Manuel d'installation et d'utilisation (`docs/manuel/`, `MANUEL.md` et `MANUEL.pdf`) : Web, Ubuntu, Windows, Android, iPhone.
+- Manuel d'installation et d'utilisation (`docs/manuel/`) : Web, Ubuntu, Windows, Android, iPhone, en deux versions : `MANUEL-SIMPLE` (2 pages) et `MANUEL-COMPLET` (avec captures d'écran de la version web, prises par `scripts/manuel_captures.py` sur un serveur de démonstration ; assemblage par `scripts/manuel_build.py`).
 
 ## [2.13.0] - 2026-12-15
 

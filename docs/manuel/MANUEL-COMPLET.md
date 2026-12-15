@@ -1,12 +1,3 @@
-# Manuel de CCS
-
-*Installation et utilisation sur Ubuntu, Windows, iPhone, Android et Web. Version 2.13.0, 15 décembre 2026.*
-
-**Sommaire** : 1. Présentation · 2. Web · 3. Ubuntu · 4. Windows · 5. Android · 6. iPhone
-
-
----
-
 # C'est quoi CCS ?
 
 **CCS** (« Claude Code partout ») sert à piloter **Claude Code** depuis n'importe quel appareil :
@@ -68,7 +59,6 @@ et envoyer des ordres : c'est pour ça qu'on retrouve la même chose partout.
 | Utiliser CCS sans rien installer, sur n'importe quel appareil | Web |
 | Terminal par SSH sur le serveur | `ccs tui` |
 
----
 
 # Version web (PWA)
 
@@ -255,7 +245,48 @@ autre PC, ce n'est pas un raccourci de l'appli.
 | Pas de notification | Réglages → Téléphone : activée ? essai ? canal bien saisi dans ntfy ? |
 | Ctrl+PageUp ne change pas d'onglet | Le navigateur le garde : Alt+PageUp, ou le bouton Plein écran. |
 
----
+
+
+## Les écrans en images
+
+Captures de la **version web** (les clients Windows, Android et iPhone affichent les mêmes écrans ; les captures ci-dessous ont été prises sur un serveur de démonstration, avec de faux comptes).
+
+<figure class=""><img src="img/pc-01-connexion.png"><figcaption>Connexion : identifiant et mot de passe.</figcaption></figure>
+
+<figure class=""><img src="img/pc-02-double-authentification.png"><figcaption>Première connexion : QR code et code à 6 chiffres.</figcaption></figure>
+
+<figure class=""><img src="img/pc-03-accueil.png"><figcaption>Accueil : comptes Claude, bilan de santé, tâches de nuit.</figcaption></figure>
+
+<figure class=""><img src="img/pc-04-sessions.png"><figcaption>Sessions : liste des projets et chat.</figcaption></figure>
+
+<figure class=""><img src="img/pc-05-reseau.png"><figcaption>Réseau : les machines pilotables.</figcaption></figure>
+
+<figure class=""><img src="img/pc-06-fichiers.png"><figcaption>Fichiers : parcourir, créer, envoyer.</figcaption></figure>
+
+<figure class=""><img src="img/pc-07-jarvis.png"><figcaption>Jarvis : pilotage à la voix.</figcaption></figure>
+
+<figure class=""><img src="img/pc-08-analyse.png"><figcaption>Analyse : consommation.</figcaption></figure>
+
+<figure class=""><img src="img/pc-09-coffre.png"><figcaption>Coffre : secrets.</figcaption></figure>
+
+<figure class=""><img src="img/pc-10-reglages.png"><figcaption>Réglages.</figcaption></figure>
+
+### Sur téléphone
+
+La navigation passe en barre flottante en bas ; le bouton **Plus** ouvre Jarvis, Analyse, Coffre, Réglages.
+
+<figure class="tel"><img src="img/tel-01-connexion.png"><figcaption>Connexion.</figcaption></figure>
+
+<figure class="tel"><img src="img/tel-03-accueil.png"><figcaption>Accueil.</figcaption></figure>
+
+<figure class="tel"><img src="img/tel-04-sessions.png"><figcaption>Sessions.</figcaption></figure>
+
+<figure class="tel"><img src="img/tel-05-reseau.png"><figcaption>Réseau.</figcaption></figure>
+
+<figure class="tel"><img src="img/tel-06-fichiers.png"><figcaption>Fichiers.</figcaption></figure>
+
+<figure class="tel"><img src="img/tel-07-plus.png"><figcaption>Menu « Plus ».</figcaption></figure>
+
 
 # CCS sur Ubuntu
 
@@ -519,7 +550,7 @@ problème, mais ne l'exécute jamais à ta place. Les journaux du service :
 | Pas de ligne d'état dans Claude Code | `ccs integration status`, puis relance la session. |
 | « CCS » introuvable dans le menu | Alt+F2 puis `r` (sous X11), ou reconnecte-toi. |
 
----
+
 
 # CCS pour Windows
 
@@ -714,7 +745,6 @@ Normalement la fenêtre est ramenée sur un écran visible. Si ce n'est pas le c
 4. En dernier recours, supprimez `%APPDATA%\CCS` et relancez. Si le problème reste, journaux et
    démarche : à vérifier.
 
----
 
 # CCS sur Android
 
@@ -891,7 +921,6 @@ Plus > Réglages :
    téléphone : le bouton est caché si le téléphone n'en a pas. Pour Jarvis, accepte la permission
    du micro.
 
----
 
 # CCS sur iPhone
 
