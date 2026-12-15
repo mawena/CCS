@@ -35,6 +35,9 @@ export class TerminalView {
     this.term = new window.Terminal({
       fontFamily: '"JetBrains Mono", "DejaVu Sans Mono", monospace', fontSize: Math.min(FONT.max, Math.max(FONT.min, saved)),
       cursorBlink: true,
+      // liens (OSC 8, comme celui de la connexion Claude) : ouverture directe, sans la boîte
+      // « Do you want to navigate… » de xterm, qui ne marche pas dans l'appli Windows
+      linkHandler: { activate: (_e, uri) => { if (/^https?:\/\//i.test(uri)) window.open(uri, "_blank", "noopener"); } },
       theme: dark ? { background: "#1e1e22", foreground: "#f2f2f5" } : { background: "#ffffff", foreground: "#1e1e22", cursor: "#1e1e22" },
     });
     this.fit = new window.FitAddon.FitAddon();
@@ -47,6 +50,14 @@ export class TerminalView {
       api.on("reconnected", () => this.attach(true)),
     ];
     this.term.onData((data) => this.type(data));
+    // Ctrl+C copie quand du texte est sélectionné (sinon interruption) ; Ctrl+Maj+C copie toujours
+    this.term.attachCustomKeyEventHandler((e) => {
+      if (e.type === "keydown" && e.ctrlKey && !e.altKey && e.code === "KeyC" && (e.shiftKey || this.term.hasSelection())) {
+        if (this.term.hasSelection()) this.copy();
+        return false;
+      }
+      return true;
+    });
     // clic droit : le menu du terminal (pas celui du navigateur ni celui des champs de saisie)
     this.box.addEventListener("contextmenu", (e) => {
       if (e.shiftKey) return;
