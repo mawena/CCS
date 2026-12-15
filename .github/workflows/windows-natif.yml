@@ -3,6 +3,7 @@ name: CCS natif pour Windows
 on:
   push:
     tags: ["v*"]
+    branches: ["feature/windows-natif"]
   workflow_dispatch:
 
 permissions:
