@@ -1081,3 +1081,4 @@ Réglages ; les réponses de Claude affichent images, sons, vidéos et composant
 - [x] Phases 92 à 94 — `ccs quota` (tableau de bord des comptes, alertes, dépenses par projet), `ccs sante` (santé du parc) et audit (imports inutilisés) (2.10.0)
 - [x] Phase 95 — Santé du parc dans la version web (sous-onglet Réseau › Santé, `sante.run`) (2.11.0)
 - [x] FreeModel parmi les IA gratuites de secours (2.12.0)
+- [x] Phase 96 — CCS pour Windows (`windows-app/`, Electron, construction GitHub Actions) (2.13.0)

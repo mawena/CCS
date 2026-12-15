@@ -5,6 +5,11 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnage
 
 ## [Non publié]
 
+## [2.13.0] - 2026-12-15
+
+### Ajouté
+- **CCS pour Windows** (`windows-app/`) : application de bureau Windows 10 et 11 (Electron) qui affiche la version web du serveur CCS, avec zone de notification, notifications Windows, instance unique, position de fenêtre mémorisée, choix du serveur (page de première ouverture et de serveur injoignable) et liens externes ouverts dans le navigateur. Installateur et version portable construits par GitHub Actions (`.github/workflows/windows.yml`) et joints à chaque release.
+
 ## [2.12.0] - 2026-12-15
 
 ### Ajouté

@@ -39,6 +39,15 @@ Claude s'y travaillent dans un **chat graphique** (modèle, effort, ultracode et
 en un clic), à côté des **fichiers** du projet et de sa **feuille de route**, avec une
 couleur par compte. Voir [Chat graphique](#chat-graphique).
 
+
+## Windows
+
+`windows-app/` : application de bureau pour Windows 10 et 11 (Electron). Elle affiche la version
+web de votre serveur CCS dans une vraie fenêtre, avec zone de notification, notifications Windows,
+instance unique, position mémorisée et choix du serveur. Installateur et version portable dans les
+[releases](https://github.com/mawena/CCS/releases/latest) (`CCS-<version>-windows-x64.exe`),
+construits par GitHub Actions. Détails : `windows-app/README.md`.
+
 ## Plusieurs comptes : le palier qui manque
 
 **Pro (20 $) ne te suffit plus, mais Max (100 $) c'est trop ?** CCS fait
