@@ -795,13 +795,14 @@ défaut est :
 | 2 | `nim-kimi` | Kimi K3.1 Pro (NVIDIA NIM) | build.nvidia.com/settings/api-keys |
 | 3 | `gemini` | Gemini (modèle par défaut) | même clé que Gemini |
 | 4 | `openrouter-free` | Muse Ember 1.1 `:free` | openrouter.ai/settings/keys |
-| 5 | `nim-glm` | GLM 5.3 Flash (NIM) | même clé que NIM |
-| 6 | `nim-minimax` | MiniMax M3.1 Flash (NIM) | même clé que NIM |
-| 7 | `nim-mistral` | Mistral Large 4 (NIM) | même clé que NIM |
-| 8 | `gemini-36` | Gemini 3.6 Flash | même clé que Gemini |
-| 9 | `openrouter-nemotron` | Nemotron 3 Ultra `:free` | même clé qu'OpenRouter |
-| 10 | `zai` | GLM 4.7 Flash (Z.ai, API Anthropic) | z.ai/manage-apikey/apikey-list |
-| 11 | `groq` | Groq (8 000 jetons/min) | console.groq.com/keys |
+| 5 | `freemodel` | Claude Haiku 5.5 (FreeModel, 1 M de jetons/mois) | freemodel.in/dashboard |
+| 6 | `nim-glm` | GLM 5.3 Flash (NIM) | même clé que NIM |
+| 7 | `nim-minimax` | MiniMax M3.1 Flash (NIM) | même clé que NIM |
+| 8 | `nim-mistral` | Mistral Large 4 (NIM) | même clé que NIM |
+| 9 | `gemini-36` | Gemini 3.6 Flash | même clé que Gemini |
+| 10 | `openrouter-nemotron` | Nemotron 3 Ultra `:free` | même clé qu'OpenRouter |
+| 11 | `zai` | GLM 4.7 Flash (Z.ai, API Anthropic) | z.ai/manage-apikey/apikey-list |
+| 12 | `groq` | Groq (8 000 jetons/min) | console.groq.com/keys |
 | — | `api` | API Anthropic, facturée à l'usage | console.anthropic.com/settings/keys |
 
 Non censuré : aucune offre gratuite sérieuse ne l'est (12/2026). Peu filtré et presque gratuit :

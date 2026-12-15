@@ -5,6 +5,11 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnage
 
 ## [Non publié]
 
+## [2.12.0] - 2026-12-15
+
+### Ajouté
+- IA gratuite de secours **FreeModel** (`freemodel`, freemodel.in) : API OpenAI, 1 M de jetons gratuits par mois, 30 requêtes/min, Claude Haiku 5.5 par défaut. Rang 5 de la chaîne par défaut (les maillons suivants sont décalés d'un rang). Clé : `ccs provider key freemodel` (fichier `~/.config/freemodel/cle`) ; autres modèles : `ccs provider models freemodel`.
+
 ## [2.11.0] - 2026-12-15
 
 ### Ajouté

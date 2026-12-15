@@ -1080,3 +1080,4 @@ Réglages ; les réponses de Claude affichent images, sons, vidéos et composant
 - [x] Phase 91 — Releases plus rapides : `make test` en parallèle avec tampon des arbres testés, tests GTK stables (course dans `ChatEngine.answer`), bouton Plein écran web avec Ctrl+Page suiv./préc. dans Firefox (2.9.0)
 - [x] Phases 92 à 94 — `ccs quota` (tableau de bord des comptes, alertes, dépenses par projet), `ccs sante` (santé du parc) et audit (imports inutilisés) (2.10.0)
 - [x] Phase 95 — Santé du parc dans la version web (sous-onglet Réseau › Santé, `sante.run`) (2.11.0)
+- [x] FreeModel parmi les IA gratuites de secours (2.12.0)

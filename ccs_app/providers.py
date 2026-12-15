@@ -181,6 +181,21 @@ PRESETS["nim-kimi"] = {
     "default_model": "moonshotai/kimi-k3.1-pro",
     "models": [["Kimi K3.1 Pro (défaut)", "moonshotai/kimi-k3.1-pro"]],
 }
+# FreeModel (freemodel.in), API OpenAI : 1 M de jetons gratuits par mois, 30 requêtes/min. Un message de
+# Claude Code envoie 30 à 60 k jetons de contexte : le million s'épuise vite, d'où un rang moyen.
+# Modèles à choisir parmi « ccs provider models freemodel » (Claude Haiku 5.5 et GPT-6.2 Astra gratuits).
+PRESETS["freemodel"] = {
+    "label": "FreeModel (gratuit, 1 M de jetons par mois)",
+    "api": "openai",
+    "base_url": "https://freemodel.in/v1",
+    "key_file": "~/.config/freemodel/cle",
+    "models_url": "https://freemodel.in/v1/models",
+    "key_url": "https://freemodel.in/dashboard",
+    "free": True,
+    "rank": 45,
+    "default_model": "claude-haiku-5-5",
+    "models": [["Claude Haiku 5.5 (défaut)", "claude-haiku-5-5"]],
+}
 PRESETS["nim-glm"] = _variant("nim-kimi", "NVIDIA GLM 5.3 Flash (gratuit)", "z-ai/glm-5.3-flash", 50)
 PRESETS["nim-minimax"] = _variant("nim-kimi", "NVIDIA MiniMax M3.1 Flash (gratuit)",
                                   "minimaxai/minimax-m3.1-flash", 60)
