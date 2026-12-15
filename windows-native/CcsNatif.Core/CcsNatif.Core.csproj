@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Cœur sans interface : adresses, codec JSON, appairage HTTP, client WebSocket. Testable partout. -->
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>CcsNatif.Core</RootNamespace>
+  </PropertyGroup>
+</Project>

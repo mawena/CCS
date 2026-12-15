@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>CcsNatif</RootNamespace>
+    <AssemblyName>CCS-Natif</AssemblyName>
+    <ApplicationTitle>CCS</ApplicationTitle>
+    <!-- La version réelle vient du tag : dotnet publish -p:Version=2.13.1 -->
+    <Version>0.1.0</Version>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- Chiffrement du jeton par DPAPI (ProtectedData) -->
+    <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="8.0.0" />
+    <ProjectReference Include="..\CcsNatif.Core\CcsNatif.Core.csproj" />
+  </ItemGroup>
+</Project>

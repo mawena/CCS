@@ -1,0 +1,76 @@
+<Window x:Class="CcsNatif.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="CCS" Width="1200" Height="780" MinWidth="760" MinHeight="520"
+        Background="{DynamicResource Fond}" Foreground="{DynamicResource Texte}"
+        FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="14"
+        WindowStartupLocation="CenterScreen">
+    <Grid>
+
+        <!-- Connexion : carte isolée (seule exception à la règle « pleine largeur ») -->
+        <Grid x:Name="PageConnexion" Visibility="Collapsed">
+            <Border Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Ligne}" BorderThickness="1"
+                    CornerRadius="12" Padding="28" Width="420" VerticalAlignment="Center" HorizontalAlignment="Center">
+                <StackPanel>
+                    <TextBlock Text="CCS" FontSize="26" FontWeight="SemiBold"/>
+                    <TextBlock Text="Connexion à votre serveur" Foreground="{DynamicResource TexteDoux}" Margin="0,2,0,18"/>
+
+                    <StackPanel x:Name="FormulaireConnexion">
+                        <TextBlock Text="Serveur" Foreground="{DynamicResource Discret}" FontSize="12" Margin="0,0,0,4"/>
+                        <TextBox x:Name="ChampServeur" Margin="0,0,0,12"/>
+                        <TextBlock Text="Identifiant" Foreground="{DynamicResource Discret}" FontSize="12" Margin="0,0,0,4"/>
+                        <TextBox x:Name="ChampUtilisateur" Margin="0,0,0,12"/>
+                        <TextBlock Text="Mot de passe" Foreground="{DynamicResource Discret}" FontSize="12" Margin="0,0,0,4"/>
+                        <PasswordBox x:Name="ChampMotDePasse" Margin="0,0,0,12"/>
+                        <TextBlock Text="Code à 6 chiffres (application d'authentification)" Foreground="{DynamicResource Discret}" FontSize="12" Margin="0,0,0,4"/>
+                        <TextBox x:Name="ChampCode" MaxLength="6" Margin="0,0,0,16"/>
+                        <Button x:Name="BoutonConnexion" Style="{StaticResource Principal}" Content="Se connecter" IsDefault="True" Click="SeConnecter_Click"/>
+                    </StackPanel>
+
+                    <!-- Première connexion : clé à ajouter dans l'application d'authentification -->
+                    <StackPanel x:Name="FormulaireEnrolement" Visibility="Collapsed">
+                        <TextBlock TextWrapping="Wrap" Margin="0,0,0,8"
+                                   Text="Première connexion : ajoutez cette clé dans votre application d'authentification (saisie manuelle de la clé), puis saisissez le premier code affiché."/>
+                        <TextBox x:Name="ChampSecret" IsReadOnly="True" FontFamily="Consolas" Margin="0,0,0,12"/>
+                        <TextBlock Text="Premier code à 6 chiffres" Foreground="{DynamicResource Discret}" FontSize="12" Margin="0,0,0,4"/>
+                        <TextBox x:Name="ChampCodeEnrolement" MaxLength="6" Margin="0,0,0,16"/>
+                        <Button x:Name="BoutonEnrolement" Style="{StaticResource Principal}" Content="Valider" Click="Enroler_Click"/>
+                    </StackPanel>
+
+                    <TextBlock x:Name="MessageConnexion" TextWrapping="Wrap" Margin="0,14,0,0" Foreground="{DynamicResource Erreur}"/>
+                </StackPanel>
+            </Border>
+        </Grid>
+
+        <!-- Application : menu latéral à gauche, contenu pleine largeur -->
+        <Grid x:Name="Coque" Visibility="Collapsed">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="220"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+
+            <Border Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Ligne}" BorderThickness="0,0,1,0" Padding="12">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+                    <TextBlock Text="CCS" FontSize="20" FontWeight="SemiBold" Margin="8,4,0,16"/>
+                    <StackPanel Grid.Row="1">
+                        <Button x:Name="NavAccueil" Style="{StaticResource Ligne}" Content="Accueil" Click="Nav_Click" Tag="accueil" HorizontalContentAlignment="Left"/>
+                        <Button x:Name="NavSessions" Style="{StaticResource Ligne}" Content="Sessions" Click="Nav_Click" Tag="sessions" HorizontalContentAlignment="Left"/>
+                        <Button x:Name="NavReseau" Style="{StaticResource Ligne}" Content="Réseau" Click="Nav_Click" Tag="reseau" HorizontalContentAlignment="Left"/>
+                        <Button x:Name="NavFichiers" Style="{StaticResource Ligne}" Content="Fichiers" Click="Nav_Click" Tag="fichiers" HorizontalContentAlignment="Left"/>
+                    </StackPanel>
+                    <StackPanel Grid.Row="2">
+                        <TextBlock x:Name="EtatServeur" Foreground="{DynamicResource Discret}" FontSize="12" TextWrapping="Wrap" Margin="8,0,0,8"/>
+                        <Button Content="Se déconnecter" Click="Deconnecter_Click"/>
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <ContentControl x:Name="Contenu" Grid.Column="1" Focusable="False"/>
+        </Grid>
+    </Grid>
+</Window>

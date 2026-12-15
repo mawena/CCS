@@ -1,0 +1,50 @@
+name: CCS natif pour Windows
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  windows-natif:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - name: Tests (codec JSON et adresses)
+        run: dotnet test windows-native/CcsNatif.Tests
+      - name: Version
+        id: version
+        shell: bash
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            echo "numero=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+          else
+            echo "numero=0.0.0-dev" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Publier (exe autonome)
+        shell: bash
+        run: >
+          dotnet publish windows-native/CcsNatif/CcsNatif.csproj
+          -c Release -r win-x64 --self-contained
+          -p:PublishSingleFile=true
+          -p:Version=${{ steps.version.outputs.numero }}
+          -o publish
+      - name: Nommer l'exécutable
+        shell: bash
+        run: mv publish/CCS-Natif.exe "CCS-Natif-${{ steps.version.outputs.numero }}-win-x64.exe"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ccs-natif-windows
+          path: CCS-Natif-*-win-x64.exe
+      - name: Joindre à la release
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "${GITHUB_REF_NAME}" CCS-Natif-*-win-x64.exe --clobber
