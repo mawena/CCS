@@ -1068,6 +1068,18 @@ echo charles | sudo tee /etc/ccs/admins
 Le droit est vérifié par `ccs-auth` (root) à chaque connexion ; chaque bascule est écrite dans
 le journal (`journalctl -u ccs-auth -u ccs-web | grep super-admin`).
 
+### Machines partagées
+
+Une machine ajoutée (Ricochet, réseau maillé) est privée : elle vit dans le dossier personnel de
+celui qui l'a ajoutée, seul le serveur qui héberge CCS est visible de tous. Un super-administrateur
+peut ouvrir une de ses machines à un autre compte : Réglages, section « Machines partagées »
+(machine, compte, Partager ; Retirer pour reprendre l'accès). Le compte la voit dans le choix de
+machine (« partagée par … ») et y travaille avec les identifiants du propriétaire ; il n'a pas
+accès à ses réglages locaux (`machines.*`, Jarvis, modèles) ni à ses liens de partage. Les
+partages sont dans `/var/lib/ccs/machine-grants.json` (600) ; chaque ouverture est journalisée
+(`journalctl -u ccs-auth | grep "machine partagée"`), et un partage tombe si son propriétaire cesse
+d'être super-administrateur.
+
 ### Isolement des comptes
 
 Seuls les super-administrateurs voient les données des autres comptes. Le pont de tout autre
