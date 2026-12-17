@@ -5,6 +5,11 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnage
 
 ## [Non publié]
 
+## [2.14.3] - 2026-12-17
+
+### Corrigé
+- Web : la liste des machines gardée dans le navigateur est propre à chaque compte (et à « voir en tant que ») : un compte ne voit plus les machines privées du précédent.
+
 ## [2.14.2] - 2026-12-17
 
 ### Corrigé
