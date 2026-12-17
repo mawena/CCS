@@ -1,3 +1,10 @@
+ccs (2.15.1) noble; urgency=medium
+
+  * Sécurité : le réseau maillé et la santé du parc ne sont plus accessibles aux comptes non super-administrateurs.
+  * Web : « Ajouter un projet » aussi quand la liste est vide. Natif Windows : journal des erreurs de démarrage.
+
+ -- Charles GAMLIGO <gamligocharles3@gmail.com>  Thu, 17 Dec 2026 18:30:00 +0000
+
 ccs (2.15.0) noble; urgency=medium
 
   * Machines partagées : un super-administrateur ouvre une machine privée à un autre compte (Réglages).

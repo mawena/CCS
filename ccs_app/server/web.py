@@ -373,6 +373,11 @@ def make_app(auth, bridges, config):
             except rpc.RpcError:
                 raise web.HTTPForbidden(text="Machine non partagée avec ce compte.") from None
             user, ticket, bridge_token, shared = r["user"], r["ticket"], r["token"], True
+        # le réseau maillé et la santé du parc sont ceux du serveur : réservés aux super-administrateurs
+        try:
+            is_admin = bool((await auth.call("users", **who_params(request))).get("admin"))
+        except (OSError, rpc.RpcError):
+            is_admin = False
         client_protocol = protocol.client_protocol(request.query.get("protocol"))
         ws = web.WebSocketResponse(max_msg_size=rpc.MAX_LINE, heartbeat=30)
         await ws.prepare(request)
@@ -432,6 +437,7 @@ def make_app(auth, bridges, config):
                     or name in ("hello", "machines.attach")
                     or (shared and name.startswith(("machines.", "network.", "jarvis.", "audio.", "input.",
                                                     "templates.")))
+                    or (not is_admin and (name.startswith("network.") or name == "sante.run"))
                     or (name.startswith("share.") and name not in SHARE_METHODS)):
                 reply = {"id": mid, "error": {"code": "refuse", "message": "Requête refusée."}}
             elif name in SHARE_METHODS:
