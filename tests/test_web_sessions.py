@@ -161,6 +161,15 @@ class SessionsWebTest(unittest.TestCase):
                           'console.log(ids(a), ids(b), o.getMode(), ids(o.sortEntries(reopened)));')
         self.assertEqual(out, "term-1,c1,c2 term-1,c2,c1 manuel term-1,c9,c1,c8")
 
+    def test_manual_order_survives_session_id_arrival(self):
+        """Une session neuve n'a que son identifiant de chat ; sa conversation arrive après le premier
+        échange : la place choisie à la main doit rester la même."""
+        out = self.run_js(self.ORDER_JS + 'const n = [["a", { title: "A" }], ["b", { title: "B" }], ["c", { title: "C" }]];'
+                          'const m = o.move(n, "c", { target: "a" });'
+                          'const later = [["a", { title: "A", sessionId: "sa" }], ["b", { title: "B" }], ["c", { title: "C", sessionId: "sc" }]];'
+                          'console.log(ids(m), ids(o.sortEntries(later)));')
+        self.assertEqual(out, "c,a,b c,a,b")
+
     def test_sessions_page_uses_order(self):
         text = source("sessions.js")
         self.assertIn("sortEntries([...tabs])", text)

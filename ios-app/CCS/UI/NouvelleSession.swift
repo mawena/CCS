@@ -26,6 +26,8 @@ struct FeuilleNouvelleSession: View {
     @State private var compteTouche = false
     @State private var modeleIa = ""
     @State private var droits = "manual"
+    @State private var fournisseurs: [Fournisseur] = []
+    @State private var fournisseur = "claude"
     @State private var message: String? = nil
     @State private var occupe = false
     @State private var recents: [String] = []
@@ -93,8 +95,19 @@ struct FeuilleNouvelleSession: View {
                     }
                 }
                 Section {
+                    if fournisseurs.count > 1 {
+                        Picker("Fournisseur", selection: Binding<String>(
+                            get: { fournisseur },
+                            set: { fournisseur = $0; modeleIa = autre?.modeles.first?.valeur ?? "" }
+                        )) {
+                            ForEach(fournisseurs, id: \.name) { f in Text(f.label.isEmpty ? f.name : f.label).tag(f.name) }
+                        }
+                        if let probleme = autre?.problem {
+                            Text(probleme).font(.footnote).foregroundStyle(Color.avertissement)
+                        }
+                    }
                     Picker("Modèle", selection: $modeleIa) {
-                        ForEach(ChoixSession.modeles, id: \.valeur) { m in Text(m.libelle).tag(m.valeur) }
+                        ForEach(autre?.modeles ?? ChoixSession.modeles, id: \.valeur) { m in Text(m.libelle).tag(m.valeur) }
                     }
                     Picker("Droits", selection: $droits) {
                         ForEach(ChoixSession.droits, id: \.valeur) { d in Text(d.libelle).tag(d.valeur) }
@@ -134,6 +147,9 @@ struct FeuilleNouvelleSession: View {
         .task {
             if let e = try? await modele.client.appeler("accounts.state", en: EtatComptes.self) { home = e.home }
         }
+        .task {
+            if let r = try? await modele.client.appeler("chat.providers", en: ListeFournisseurs.self) { fournisseurs = r.providers }
+        }
         .task(id: essaiDepots) {
             echecDepots = nil
             depots = nil
@@ -157,6 +173,9 @@ struct FeuilleNouvelleSession: View {
         }
     }
 
+    /// Le fournisseur choisi quand ce n'est pas Claude (ses modèles remplacent ceux de Claude).
+    private var autre: Fournisseur? { fournisseurs.first { $0.name == fournisseur && $0.name != "claude" } }
+
     private func ouvrir() {
         let chemin = dossier.trimmingCharacters(in: .whitespaces)
         if chemin.isEmpty {
@@ -177,6 +196,7 @@ struct FeuilleNouvelleSession: View {
                 }
                 var options: [String: JSON] = ["rights": .chaine(droits)]
                 if !modeleIa.isEmpty { options["model"] = .chaine(modeleIa) }
+                if fournisseur != "claude" { options["provider"] = .chaine(fournisseur) }
                 let r = try await modele.client.appeler("chat.open", ["cwd": .chaine(chemin), "options": .objet(options)], delai: 60, en: ChatOuvert.self)
                 Prefs.retenirRecent(chemin)
                 ouvert(r, chemin)

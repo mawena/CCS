@@ -28,6 +28,9 @@ export function setMode(mode) {
 
 // Clé stable d'une session : sa conversation (l'identifiant de chat change à la reprise).
 export const keyOf = (id, t) => (t.term ? id : t.sessionId || id);
+// Toutes les clés qui la désignent : une session neuve n'a que son identifiant de chat, la
+// conversation n'arrive qu'après le premier échange ; la place gardée doit survivre à ce changement.
+const keysOf = (id, t) => (t.term || !t.sessionId ? [id] : [t.sessionId, id]);
 
 function loadOrder() {
   try {
@@ -60,14 +63,14 @@ export function sortEntries(entries, mode = getMode()) {
     return list.sort((a, b) => rank(a[1]) - rank(b[1]) || tie(a, b));
   }
   const pos = new Map(loadOrder().map((k, i) => [k, i]));
-  const at = ([id, t]) => pos.get(keyOf(id, t)) ?? Infinity;
+  const at = ([id, t]) => Math.min(...keysOf(id, t).map((k) => pos.get(k) ?? Infinity));
   return list.sort((a, b) => at(a) - at(b) || tie(a, b));
 }
 
 // Ordre manuel : `entries` (l'ordre affiché) devient l'ordre gardé. Les clés des sessions
 // fermées restent (une session rouverte retrouve sa place), après celles qui sont ouvertes.
 export function remember(entries) {
-  const keys = entries.map(([id, t]) => keyOf(id, t));
+  const keys = entries.flatMap(([id, t]) => keysOf(id, t));
   const shown = new Set(keys);
   saveOrder([...keys, ...loadOrder().filter((k) => !shown.has(k))]);
 }

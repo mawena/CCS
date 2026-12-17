@@ -86,8 +86,10 @@ PRESETS = {
         "base_url": "https://api.venice.ai/api/v1",
         "key_file": "~/.config/venice/cle",
         "default_model": "deepseek-v4-1-flash-1017-uncensored",
-        "extra_body": {"venice_parameters": {"include_venice_system_prompt": False},
-                       "reasoning_effort": "low"},   # raisonnement court : moins de sortie facturée
+        # sans raisonnement (disable_thinking) : c'est lui qui rallongeait chaque étape (300 à 500
+        # jetons de « réflexion » avant la réponse) ; on retrouve la vitesse du site de Venice
+        "extra_body": {"venice_parameters": {"include_venice_system_prompt": False,
+                                             "disable_thinking": True}},
         # petits appels de claude (titres, résumés) : le modèle le moins cher qui suffit
         "small_model": "deepseek-v4-flash-0731",
         "daily_budget": 3,   # $ par jour ; « ccs provider budget venice 0 » pour l'enlever

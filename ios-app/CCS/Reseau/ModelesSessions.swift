@@ -242,6 +242,32 @@ struct ProfilCompte: LisibleJSON, Equatable {
     }
 }
 
+/// Un fournisseur de `chat.providers` : Claude ou un autre service (OpenRouter…) avec ses modèles.
+struct Fournisseur: Equatable {
+    var name = ""
+    var label = ""
+    var modeles: [(valeur: String, libelle: String)] = []
+    var problem: String?
+    init(json j: JSON) {
+        name = j.texte("name")
+        label = j.texte("label")
+        modeles = j.liste("models").compactMap { m in
+            guard let t = m.tableau, t.count >= 2, let v = t[0].contenu, let l = t[1].contenu else { return nil }
+            return (v, l)
+        }
+        problem = j.texteOuNul("problem")
+    }
+    static func == (a: Fournisseur, b: Fournisseur) -> Bool {
+        a.name == b.name && a.label == b.label && a.problem == b.problem && a.modeles.map { $0.valeur } == b.modeles.map { $0.valeur }
+    }
+}
+
+/// `chat.providers`.
+struct ListeFournisseurs: LisibleJSON, Equatable {
+    var providers: [Fournisseur] = []
+    init(json j: JSON) { providers = j.liste("providers").map { Fournisseur(json: $0) } }
+}
+
 /// `projects.account` : comptes, compte actif et compte conseillé pour un dossier.
 struct CompteProjet: LisibleJSON, Equatable {
     var profiles: [ProfilCompte] = []

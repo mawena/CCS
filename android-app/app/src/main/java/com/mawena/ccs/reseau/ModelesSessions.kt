@@ -140,6 +140,21 @@ data class Corbeille(val items: List<ElementCorbeille> = emptyList(), val days: 
 @Serializable
 data class ProfilCompte(val name: String = "", val email: String = "", val active: Boolean = false)
 
+/** Un fournisseur de `chat.providers` : Claude ou un autre service (OpenRouter…) ; `models` : [identifiant, libellé]. */
+@Serializable
+data class Fournisseur(
+    val name: String,
+    val label: String = "",
+    val models: List<List<String>> = emptyList(),
+    val problem: String? = null,
+) {
+    /** Modèles à proposer : paires (identifiant, libellé). */
+    fun modeles(): List<Pair<String, String>> = models.filter { it.size >= 2 }.map { it[0] to it[1] }
+}
+
+@Serializable
+data class ListeFournisseurs(val providers: List<Fournisseur> = emptyList())
+
 /** `projects.account` : comptes, compte actif et compte conseillé pour un dossier. */
 @Serializable
 data class CompteProjet(
