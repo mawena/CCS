@@ -5,6 +5,11 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnage
 
 ## [Non publié]
 
+## [2.14.2] - 2026-12-17
+
+### Corrigé
+- Web : une session ouverte sous l'ancien nom d'une machine (`pc-bureau`) n'apparaît plus en double à côté de la machine actuelle (`lp-work`).
+
 ## [2.14.1] - 2026-12-16
 
 ### Corrigé

@@ -18,7 +18,7 @@ import { newSession } from "./sessions-new.js";
 import { getMode, MODES, move, setMode, sortEntries } from "./sessions-order.js";
 import { HANDOFF } from "./search-all.js";
 import { COLORS, markItems, markSigns, sortPinned } from "./project-marks.js";
-import { isOpen, loadTree, parseProject, projectSub, roots, saveTree, splitKey, tabKey } from "./sessions-tree.js";
+import { canonMachine, isOpen, loadTree, parseProject, projectSub, roots, saveTree, splitKey, tabKey } from "./sessions-tree.js";
 import { TerminalView } from "./terminal.js";
 import { svgIcon } from "./icons.js";
 import { openOfflineChat, renderOfflineList } from "./offline-view.js";
@@ -537,6 +537,7 @@ export function mountSessions(root, api, ctx = {}) {
   // Connexion d'une machine : celle de la page pour la machine pilotée, une connexion à part sinon
   // (ouverte au premier besoin, fermée avec la page).
   function ensureConn(m) {
+    m = canonMachine(m);
     if (conns.has(m)) return conns.get(m);
     const own = m !== P;
     const capi = own ? new Api({ machine: m }) : api;
