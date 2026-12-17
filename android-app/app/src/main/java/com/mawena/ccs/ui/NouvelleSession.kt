@@ -55,6 +55,8 @@ import com.mawena.ccs.reseau.ChatOuvert
 import com.mawena.ccs.reseau.CompteProjet
 import com.mawena.ccs.reseau.Depots
 import com.mawena.ccs.reseau.EtatComptes
+import com.mawena.ccs.reseau.Fournisseur
+import com.mawena.ccs.reseau.ListeFournisseurs
 import com.mawena.ccs.reseau.GabaritLance
 import com.mawena.ccs.reseau.ProjetAjoute
 import com.mawena.ccs.reseau.ResultatBascule
@@ -118,12 +120,18 @@ fun FeuilleNouvelleSession(
     var compteTouche by remember { mutableStateOf(false) }
     var modeleIa by remember { mutableStateOf("") }
     var droits by remember { mutableStateOf("manual") }
+    var fournisseurs by remember { mutableStateOf<List<Fournisseur>>(emptyList()) }
+    var fournisseur by remember { mutableStateOf("claude") }
     var message by remember { mutableStateOf<String?>(null) }
     var occupe by remember { mutableStateOf(false) }
     val recents = remember { modele.depot.recents.lire() }
 
     LaunchedEffect(Unit) {
         runCatching { client.appeler("accounts.state", EtatComptes.serializer()) }.onSuccess { home = it.home }
+    }
+    // Fournisseurs de modèles (Claude, OpenRouter, Venice…) : proposés s'il y en a plusieurs.
+    LaunchedEffect(Unit) {
+        runCatching { client.appeler("chat.providers", ListeFournisseurs.serializer()) }.onSuccess { fournisseurs = it.providers }
     }
     LaunchedEffect(essaiDepots) {
         echecDepots = null
@@ -165,6 +173,7 @@ fun FeuilleNouvelleSession(
                         put("cwd", chemin)
                         put("options", buildJsonObject {
                             if (modeleIa.isNotEmpty()) put("model", modeleIa)
+                            if (fournisseur != "claude") put("provider", fournisseur)
                             put("rights", droits)
                         })
                     },
@@ -239,8 +248,17 @@ fun FeuilleNouvelleSession(
                     Text("La bascule s'applique à toutes les sessions ouvertes.", color = Avertissement, style = MaterialTheme.typography.bodySmall)
                 }
             }
+            val autre = fournisseurs.firstOrNull { it.name == fournisseur && it.name != "claude" }
+            if (fournisseurs.size > 1) {
+                Choix(
+                    "Fournisseur", fournisseurs.map { it.name to it.label.ifBlank { it.name } }, fournisseur,
+                    { fournisseur = it; modeleIa = fournisseurs.firstOrNull { f -> f.name == it && it != "claude" }?.modeles()?.firstOrNull()?.first.orEmpty() },
+                    Modifier.fillMaxWidth(),
+                )
+                autre?.problem?.let { Text(it, color = Avertissement, style = MaterialTheme.typography.bodySmall) }
+            }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Choix("Modèle", ChoixSession.MODELES, modeleIa, { modeleIa = it }, Modifier.weight(1f))
+                Choix("Modèle", autre?.modeles() ?: ChoixSession.MODELES, modeleIa, { modeleIa = it }, Modifier.weight(1f))
                 Choix("Droits", ChoixSession.DROITS, droits, { droits = it }, Modifier.weight(1f))
             }
             if (droits == "bypassPermissions") {
