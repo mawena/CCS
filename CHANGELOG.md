@@ -5,6 +5,14 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnage
 
 ## [Non publié]
 
+## [2.14.1] - 2026-12-16
+
+### Corrigé
+- Web : le rangement manuel des onglets et des sessions n'est plus perdu quand la conversation reçoit son identifiant.
+
+### Ajouté
+- Android et iPhone : choix du fournisseur à la création d'une session, comme sur le web.
+
 ## [2.14.0] - 2026-12-15
 
 ### Ajouté
