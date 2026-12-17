@@ -148,7 +148,8 @@ export function mountSettings(root, api) {
   const forms = el("div", { class: "settings-wrap" });
   const shares = el("section", { class: "card flat" });
   const devices = el("section", { class: "card flat" });
-  wrap.append(themeGroup(), voiceGroup(), installGroup(), forms, shares, devices);
+  const grants = el("section", { class: "card flat", hidden: true });
+  wrap.append(themeGroup(), voiceGroup(), installGroup(), forms, shares, grants, devices);
   root.append(wrap);
 
   async function loadSettings() {
@@ -208,7 +209,45 @@ export function mountSettings(root, api) {
     }
   }
 
+  // Super-administrateur : machines privées ouvertes à d'autres comptes (le compte y travaille avec
+  // les identifiants du propriétaire). Section cachée pour un simple compte.
+  async function loadGrants() {
+    let r;
+    try {
+      const res = await fetch("/api/grants", { credentials: "same-origin" });
+      if (!res.ok) { grants.hidden = true; return; }
+      r = await res.json();
+    } catch { grants.hidden = true; return; }
+    grants.hidden = false;
+    clear(grants).append(el("h2", {}, "Machines partagées"),
+      el("p", { class: "subtle" }, "Une machine ajoutée est privée. Ici, tu l'ouvres à un autre compte : il y travaille avec tes identifiants. Retire l'accès quand tu veux."));
+    let machines = [];
+    try { machines = (await api.call("machines.list")).machines.filter((m) => !m.local && !m.shared_by); } catch { /* liste indisponible */ }
+    for (const g of r.grants || []) {
+      grants.append(el("div", { class: "row share-row" },
+        el("div", { class: "grow" }, el("strong", {}, g.name || g.machine), el("div", { class: "subtle" }, `Ouverte à ${g.user}`)),
+        el("button", { class: "small flat", onclick: async () => {
+          if (!await confirmSheet({ title: "Retirer l'accès ?", body: `${g.user} ne verra plus « ${g.name || g.machine} ».`, confirm: "Retirer", danger: true })) return;
+          await post("/api/grants", { remove: true, machine: g.machine, user: g.user });
+          toast("Accès retiré.", { kind: "success" });
+          loadGrants();
+        } }, "Retirer")));
+    }
+    if (!(r.grants || []).length) grants.append(el("p", { class: "subtle" }, "Aucune machine partagée."));
+    if (!machines.length || !(r.users || []).length) return;
+    const mSel = el("select", { "aria-label": "Machine" }, ...machines.map((m) => el("option", { value: m.id }, m.name || m.id)));
+    const uSel = el("select", { "aria-label": "Compte" }, ...r.users.map((u) => el("option", { value: u }, u)));
+    grants.append(el("div", { class: "row" }, mSel, uSel, el("button", { class: "small", onclick: async () => {
+      const m = machines.find((x) => x.id === mSel.value);
+      const res = await post("/api/grants", { machine: mSel.value, name: m?.name || "", user: uSel.value });
+      if (res && res.status === "error") { toast(res.message || "Partage impossible.", { kind: "error" }); return; }
+      toast(`« ${m?.name || mSel.value} » ouverte à ${uSel.value}.`, { kind: "success" });
+      loadGrants();
+    } }, "Partager")));
+  }
+
   loadSettings();
+  loadGrants();
   loadShares();
   loadDevices();
 }

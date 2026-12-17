@@ -262,6 +262,20 @@ def make_app(auth, bridges, config):
         p_user = portier_user(request)
         return {"portier": p_user} if p_user else {"session": request.cookies.get(SESSION, "")}
 
+    async def grants_get(request):
+        return web.json_response(await safe_call("grants_list", **who_params(request)))
+
+    async def grants_post(request):
+        if not origin_ok(request):
+            raise web.HTTPForbidden()
+        body = await request.json()
+        if not isinstance(body, dict):
+            raise web.HTTPBadRequest()
+        method = "grant_remove" if body.get("remove") else "grant_add"
+        return web.json_response(await safe_call(method, machine=str(body.get("machine") or ""),
+                                                 name=str(body.get("name") or ""),
+                                                 user=str(body.get("user") or ""), **who_params(request)))
+
     async def tokens(request):
         return web.json_response(await safe_call("tokens", **who_params(request)))
 
@@ -350,6 +364,15 @@ def make_app(auth, bridges, config):
             log.warning("super-admin : %s ouvre la session de %s", user, r["user"])
             user, ticket, bridge_token = r["user"], r["ticket"], r["token"]
         machine = request.query.get("machine") or ""
+        shared = False
+        if machine and request.query.get("shared") and not (target and target != user):
+            # machine privée d'un autre compte, ouverte par un super-admin : on passe par le pont du
+            # propriétaire, avec ses identifiants, mais sans toucher à ses réglages locaux
+            try:
+                r = await auth.call("grant_open", machine=machine, **who_params(request))
+            except rpc.RpcError:
+                raise web.HTTPForbidden(text="Machine non partagée avec ce compte.") from None
+            user, ticket, bridge_token, shared = r["user"], r["ticket"], r["token"], True
         client_protocol = protocol.client_protocol(request.query.get("protocol"))
         ws = web.WebSocketResponse(max_msg_size=rpc.MAX_LINE, heartbeat=30)
         await ws.prepare(request)
@@ -407,6 +430,8 @@ def make_app(auth, bridges, config):
             name = protocol.normalize(method, {})[0] if isinstance(method, str) else ""
             if (not isinstance(method, str) or not isinstance(params, dict)
                     or name in ("hello", "machines.attach")
+                    or (shared and name.startswith(("machines.", "network.", "jarvis.", "audio.", "input.",
+                                                    "templates.")))
                     or (name.startswith("share.") and name not in SHARE_METHODS)):
                 reply = {"id": mid, "error": {"code": "refuse", "message": "Requête refusée."}}
             elif name in SHARE_METHODS:
@@ -417,6 +442,21 @@ def make_app(auth, bridges, config):
                 except OSError:
                     reply = {"id": mid, "error": {"code": "indisponible",
                                                   "message": "Service de connexion indisponible."}}
+            elif name == "machines.list":
+                try:
+                    result = await bridge.call(method, **params)
+                    mine = await auth.call("grants_mine", **who_params(request))
+                    have = {m.get("id") for m in result.get("machines", [])}
+                    result["machines"] = result.get("machines", []) + [
+                        {"id": g["id"], "name": g["name"], "shared_by": g["owner"], "kind": "ssh",
+                         "online": True, "tunnel": True, "tools": [], "running": 0, "waiting": 0, "limit": 0}
+                        for g in mine.get("machines", []) if g["id"] not in have]
+                    reply = {"id": mid, "result": result}
+                except rpc.RpcError as e:
+                    reply = {"id": mid, "error": {"code": e.code, "message": e.message}}
+                except (OSError, Exception):
+                    log.exception("machines.list de %s", user)
+                    reply = {"id": mid, "error": {"code": "interne", "message": "Erreur interne."}}
             else:
                 try:
                     reply = {"id": mid, "result": await bridge.call(method, **params)}
@@ -619,6 +659,8 @@ def make_app(auth, bridges, config):
     app.router.add_post("/api/revoke", revoke)
     app.router.add_post("/api/apptoken", app_token)
     app.router.add_post("/api/app-token", app_token)   # compatibilité 1.x (applis mobiles), à retirer en 2.0
+    app.router.add_get("/api/grants", grants_get)
+    app.router.add_post("/api/grants", grants_post)
     app.router.add_get("/api/ws", ws_handler)
     app.router.add_get("/api/jarvis/oreille", jarvis_handler)
     app.router.add_get(SHARE_PREFIX + "{token}", share_handler)
