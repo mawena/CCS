@@ -9,10 +9,19 @@
       "bundleIdentifier": "com.mawena.ccs",
       "developerName": "Charles Gamligo",
       "subtitle": "Claude Code partout, depuis l'iPhone",
-      "localizedDescription": "Coffre-fort natif, coffre distant, remplissage navigateur.",
+      "localizedDescription": "Choix du fournisseur à la nouvelle session ; rangement des onglets corrigé.",
       "iconURL": "https://raw.githubusercontent.com/mawena/CCS/main/ios-app/CCS/Assets.xcassets/AppIcon.appiconset/icone-1024.png",
       "category": "developer",
       "versions": [
+        {
+          "version": "2.14.1",
+          "buildVersion": "60",
+          "date": "2026-12-17",
+          "localizedDescription": "Toutes les IA gratuites en secours, de la plus performante à la moins performante.",
+          "downloadURL": "https://github.com/mawena/CCS/releases/download/v2.14.1/CCS-2.14.1.ipa",
+          "size": 2974355,
+          "minOSVersion": "17.0"
+        },
         {
           "version": "2.7.0",
           "buildVersion": "59",
