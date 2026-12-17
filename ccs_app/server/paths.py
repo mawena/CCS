@@ -66,5 +66,9 @@ def web_config():
     return etc_dir() / "web.json"
 
 
+def grants_file():
+    return state_dir() / "machine-grants.json"
+
+
 def shares_file():
     return state_dir() / "shares.json"

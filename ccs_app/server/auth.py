@@ -19,6 +19,7 @@ import subprocess
 import time
 
 from . import pam_auth, paths, portier, rpc, totp
+from .grants import GrantStore
 from .ratelimit import Limiter
 from .shares import ShareStore, ticket_message
 from .tokens import TokenStore, session_hash
@@ -116,8 +117,9 @@ class AuthService:
     def __init__(self, tokens, pam_check=pam_auth.authenticate, allowed=pam_auth.allowed,
                  spawn_bridge=start_bridge, clock=time.time, host="ccs.mawena.cloud",
                  refuse_delay=1.0, chown=_chown, limiter=None, portier_config=portier.load,
-                 admins_file=None, list_users=None, shares=None):
+                 admins_file=None, list_users=None, shares=None, grants=None):
         self.tokens = tokens
+        self.grants = grants if grants is not None else GrantStore(paths.grants_file())
         self.shares = shares if shares is not None else ShareStore(paths.shares_file(), clock=clock)
         self.pam_check = pam_check
         self.allowed = allowed
@@ -145,6 +147,8 @@ class AuthService:
             ("check_app", "check_app"), ("logout", "logout"), ("app_token", "app_token"),
             ("tokens", "tokens_list"), ("revoke", "revoke"), ("portier", "portier"),
             ("users", "users"), ("as_user", "as_user"),
+            ("grants_list", "grants_list"), ("grants_mine", "grants_mine"), ("grant_add", "grant_add"),
+            ("grant_remove", "grant_remove"), ("grant_open", "grant_open"),
             ("share_create", "share_create"), ("share_list", "share_list"),
             ("share_revoke", "share_revoke"), ("share_open", "share_open"))}
 
@@ -384,6 +388,55 @@ class AuthService:
         log.warning("super-admin : %s consulte la session de %s", admin, target)
         token = f"admin:{admin}:" + secrets.token_urlsafe(24)
         return {"user": target, "admin": admin, "token": token, "ticket": await self._ticket(target, token)}
+
+    # ---- machines privées partagées ---------------------------------------------------
+
+    def _live_grants(self, grants):
+        """Un partage ne vaut que tant que son propriétaire est super-administrateur et que le
+        compte destinataire existe."""
+        admins = self._admins()
+        return [g for g in grants if g["owner"] in admins and self.allowed(g["owner"]) and self.allowed(g["user"])]
+
+    async def grants_list(self, params):
+        """Super-administrateur : tous les partages et les comptes auxquels on peut en donner."""
+        admin = self._admin_user(params)
+        users = sorted(u for u in self.list_users() if self.allowed(u) and u != admin)
+        return {"grants": self._live_grants(self.grants.all()), "users": users}
+
+    async def grants_mine(self, params):
+        """Machines privées d'autres comptes ouvertes à celui-ci."""
+        user = self._session_user(params)
+        return {"machines": [{"id": g["machine"], "name": g["name"], "owner": g["owner"]}
+                             for g in self._live_grants(self.grants.for_user(user))]}
+
+    async def grant_add(self, params):
+        admin = self._admin_user(params)
+        machine, user = self._str(params, "machine"), self._str(params, "user")
+        if not machine or len(machine) > 80 or not user or user == admin or not self.allowed(user):
+            raise rpc.RpcError("invalide", "Machine ou compte invalide.")
+        self.grants.add(admin, machine, self._str(params, "name")[:80], user)
+        log.warning("super-admin : %s partage la machine %s avec %s", admin, machine, user)
+        return {}
+
+    async def grant_remove(self, params):
+        admin = self._admin_user(params)
+        removed = self.grants.remove(admin, self._str(params, "machine"), self._str(params, "user"))
+        if removed:
+            log.warning("super-admin : %s retire le partage de %s à %s", admin, self._str(params, "machine"),
+                        self._str(params, "user"))
+        return {"removed": removed}
+
+    async def grant_open(self, params):
+        """Ticket du pont du propriétaire pour atteindre la machine partagée (jeton éphémère propre
+        à cette connexion, jamais enregistré). Le relais web n'y laisse passer que la machine."""
+        user = self._session_user(params)
+        machine = self._str(params, "machine")
+        g = next((g for g in self._live_grants(self.grants.for_user(user)) if g["machine"] == machine), None)
+        if g is None:
+            raise rpc.RpcError("refuse", "Machine non partagée avec ce compte.")
+        log.warning("machine partagée : %s ouvre %s de %s", user, machine, g["owner"])
+        token = f"shared:{user}:" + secrets.token_urlsafe(24)
+        return {"user": g["owner"], "token": token, "ticket": await self._ticket(g["owner"], token)}
 
     async def logout(self, params):
         self.tokens.end_session(self._str(params, "session"))

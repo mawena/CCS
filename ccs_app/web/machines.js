@@ -23,6 +23,7 @@ export function machineName(api) {
 export function describe(m) {
   if (!m.online) return "hors ligne";
   const parts = ["en ligne"];
+  if (m.shared_by) parts.push(`partagée par ${m.shared_by}`);
   if (m.cores) parts.push(`charge ${Number(m.load || 0).toFixed(1)} sur ${m.cores} cœurs`);
   if (!m.tunnel) parts.push("tunnel SSH non activé");
   return parts.join(" · ");

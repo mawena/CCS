@@ -27,6 +27,11 @@ export function bindMachinesTo(owner) {
   } catch { /* navigation privée */ }
 }
 
+// Machine privée d'un autre compte ouverte pour celui-ci : la connexion passe par le pont du propriétaire.
+function isShared(id) {
+  try { return JSON.parse(localStorage.getItem("ccs.machines") || "[]").some((m) => m.id === id && m.shared_by); } catch { return false; }
+}
+
 export async function post(path, body = {}) {
   const r = await fetch(path, {
     method: "POST", credentials: "same-origin",
@@ -77,7 +82,7 @@ export class Api {
   connect() {
     this.stopped = false;
     // `protocol` : version du protocole du pont que cette page connaît
-    const query = `?protocol=${PROTOCOL}` + (this.machine ? `&machine=${encodeURIComponent(this.machine)}` : "")
+    const query = `?protocol=${PROTOCOL}` + (this.machine ? `&machine=${encodeURIComponent(this.machine)}` + (isShared(this.machine) ? "&shared=1" : "") : "")
       + (this.as ? `&as=${encodeURIComponent(this.as)}` : "");
     const url = `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/api/ws${query}`;
     const ws = new WebSocket(url);

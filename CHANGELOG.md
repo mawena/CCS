@@ -5,6 +5,11 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnage
 
 ## [Non publié]
 
+## [2.15.0] - 2026-12-17
+
+### Ajouté
+- Machines partagées : une machine ajoutée reste privée à son propriétaire ; un super-administrateur peut l'ouvrir à un autre compte (Réglages > « Machines partagées »). Le compte la voit (« partagée par … ») et y travaille avec les identifiants du propriétaire, sans accès à ses réglages locaux ni à ses liens de partage ; le super-administrateur retire l'accès quand il veut, et le partage tombe si le propriétaire cesse d'être super-administrateur.
+
 ## [2.14.3] - 2026-12-17
 
 ### Corrigé

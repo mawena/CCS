@@ -318,6 +318,39 @@ class AdminTest(AuthTest):
             await self.svc.users({"session": "faux"})
 
 
+    async def test_grants_machine_privee_partagee(self):
+        self.admins = Path(self.tmp) / "admins"
+        self.admins.write_text("alice\n")
+        self.svc.admins_file = lambda: self.admins
+        self.svc.list_users = lambda: ["alice", "bob"]
+        ALLOWED.add("bob")
+        self.addCleanup(ALLOWED.discard, "bob")
+        session = (await self.enrolled())["session"]
+        bob = self.svc.tokens.new_session("bob")
+        with self.assertRaises(rpc.RpcError):          # un simple compte ne partage rien
+            await self.svc.grant_add({"session": bob, "machine": "lp-work", "user": "bob"})
+        with self.assertRaises(rpc.RpcError):          # pas de partage avec soi-même
+            await self.svc.grant_add({"session": session, "machine": "lp-work", "user": "alice"})
+        await self.svc.grant_add({"session": session, "machine": "lp-work", "name": "PC", "user": "bob"})
+        r = await self.svc.grants_list({"session": session})
+        self.assertEqual(r["users"], ["bob"])
+        self.assertEqual([(g["machine"], g["user"]) for g in r["grants"]], [("lp-work", "bob")])
+        self.assertEqual((await self.svc.grants_mine({"session": bob}))["machines"],
+                         [{"id": "lp-work", "name": "PC", "owner": "alice"}])
+        o = await self.svc.grant_open({"session": bob, "machine": "lp-work"})
+        self.assertEqual(o["user"], "alice")
+        self.assertTrue(o["token"].startswith("shared:bob:"))
+        with self.assertRaises(rpc.RpcError):          # machine non partagée
+            await self.svc.grant_open({"session": bob, "machine": "lp-home"})
+        self.admins.write_text("")                     # plus super-admin : le partage tombe
+        self.assertEqual((await self.svc.grants_mine({"session": bob}))["machines"], [])
+        self.admins.write_text("alice\n")
+        self.assertEqual((await self.svc.grant_remove(
+            {"session": session, "machine": "lp-work", "user": "bob"}))["removed"], True)
+        with self.assertRaises(rpc.RpcError):
+            await self.svc.grant_open({"session": bob, "machine": "lp-work"})
+
+
 class ShareTest(AuthTest):
     """Liens de partage en lecture seule (phase 78) : share_create, share_list, share_revoke,
     share_open."""
