@@ -39,7 +39,7 @@ class QuotaTest(unittest.TestCase):
     def test_command_output_and_usage(self):
         out = []
         self.assertEqual(quota_view.command([], accounts=[account("a", 10, 10, active=True)],
-                                            projects_dir="/nonexistent", out=out.append), 0)
+                                            projects_dir="/nonexistent", now=NOW.timestamp(), out=out.append), 0)
         self.assertIn("a (actif) : session 10 %", "\n".join(out))
         for bad in (["0"], ["x"], ["1", "2"], ["91"]):
             self.assertEqual(quota_view.command(bad, accounts=[], out=lambda _t: None), 2)
