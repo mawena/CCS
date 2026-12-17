@@ -11,6 +11,22 @@ const AS_KEY = "ccs.as";
 export const PROTOCOL = 1;
 export const MACHINE_DOWN = 4010;
 
+// Machines, arbre et nom de la machine pilotée sont gardés dans le navigateur : propres à un compte
+// (et à « voir en tant que »). Un autre compte ne doit jamais hériter de la liste du précédent.
+export function forgetMachines() {
+  try {
+    for (const k of [MACHINE_KEY, "ccs.machines", "ccs.machine.name", "ccs.sessions.tree"]) localStorage.removeItem(k);
+  } catch { /* navigation privée */ }
+}
+
+export function bindMachinesTo(owner) {
+  try {
+    if (localStorage.getItem("ccs.machines.owner") === owner) return;
+    forgetMachines();
+    localStorage.setItem("ccs.machines.owner", owner);
+  } catch { /* navigation privée */ }
+}
+
 export async function post(path, body = {}) {
   const r = await fetch(path, {
     method: "POST", credentials: "same-origin",
@@ -139,6 +155,7 @@ export class Api {
   // Super-administrateur : regarder les sessions d'un autre compte ("" = le sien). On repart
   // toujours sur ce serveur : les machines de l'autre compte ne sont pas les siennes.
   setAs(user, { reconnect = true } = {}) {
+    if ((user || "") !== this.as) forgetMachines();
     this.as = user || "";
     try {
       if (this.as) localStorage.setItem(AS_KEY, this.as);

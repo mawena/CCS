@@ -1,5 +1,5 @@
 // Charpente de la version web : connexion, navigation, bandeau de reconnexion, thème.
-import { Api, post, session } from "./api.js";
+import { Api, bindMachinesTo, post, session } from "./api.js";
 import { clear, confirmSheet, el, installContextMenus, toast } from "./dom.js";
 import { offerInstall } from "./install.js";
 import { showLogin } from "./login.js";
@@ -189,6 +189,9 @@ function start(user, info) {
   state.admin = info?.admin ? info : null;
   document.getElementById("login").hidden = true;
   document.getElementById("shell").hidden = false;
+  let as = "";
+  try { as = localStorage.getItem("ccs.as") || ""; } catch { /* navigation privée */ }
+  bindMachinesTo(as ? `${user}>${as}` : user);   // liste des machines : celle de ce compte seulement
   state.api = new Api();
   // plus super-administrateur (ou nouvelle connexion) : on revient à son propre compte
   if (state.api.as && (!state.admin || !state.admin.users.includes(state.api.as))) {
