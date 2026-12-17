@@ -5,6 +5,13 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnage
 
 ## [Non publié]
 
+## [2.15.1] - 2026-12-17
+
+### Corrigé
+- Sécurité : le réseau maillé (`network.*`) et la santé du parc (`sante.run`) sont refusés aux comptes qui ne sont pas super-administrateurs (un compte simple pouvait voir et modifier les appareils du réseau maillé du serveur).
+- Web : le bouton « Ajouter un projet » apparaît aussi dans l'état vide de la liste des sessions.
+- Natif Windows : une erreur au démarrage s'affiche et s'écrit dans `%APPDATA%\CCS\erreur.log` au lieu de fermer l'application en silence.
+
 ## [2.15.0] - 2026-12-17
 
 ### Ajouté

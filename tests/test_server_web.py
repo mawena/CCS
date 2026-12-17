@@ -429,6 +429,17 @@ class ShareWebTest(AioHTTPTestCase):
         self.assertFalse([c for c in bridge.calls if c[0].startswith("share.")])
         await ws.close()
 
+    async def test_reseau_maille_reserve_aux_admins(self):
+        for admin, attendu in ((False, "refuse"), (True, None)):
+            self.auth.admin = admin
+            ws = await self.ws()
+            await ws.send_json({"id": 1, "method": "network.status", "params": {}})
+            await ws.send_json({"id": 2, "method": "sante.run", "params": {}})
+            for _ in range(2):
+                msg = await ws.receive_json(timeout=5)
+                self.assertEqual((msg.get("error") or {}).get("code"), attendu, (admin, msg))
+            await ws.close()
+
     async def test_share_refused_for_other_account_or_machine(self):
         self.auth.admin = True
         ws = await self.ws("?as=bob")

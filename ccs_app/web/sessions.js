@@ -687,7 +687,8 @@ export function mountSessions(root, api, ctx = {}) {
     const reload = () => loadList(c, { quiet: true });
     if (!projects.length && !convs.length) {
       body.append(query ? emptyState(`Rien trouvé pour « ${query} ».`, el("button", { onclick: () => { search.value = ""; reloadAll(); } }, "Effacer la recherche"))
-        : emptyState("Aucun projet ni conversation pour l'instant.", el("button", { class: "primary", onclick: () => askNewSession(m) }, "Nouvelle session")));
+        : emptyState("Aucun projet ni conversation pour l'instant.", el("div", { class: "row" }, el("button", { class: "primary", onclick: () => askNewSession(m) }, "Nouvelle session"),
+          el("button", { onclick: () => addProject(capi, { folders: [], onDone: reload }) }, "Ajouter un projet"))));
       return;
     }
     const foldP = folded("projets"), foldC = folded("conversations");
