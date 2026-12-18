@@ -1,3 +1,9 @@
+ccs (2.17.0) noble; urgency=medium
+
+  * Codex (ChatGPT) comme moteur de chat : fournisseur « Codex (ChatGPT) » dans tous les clients, payé par l'abonnement ChatGPT.
+
+ -- Charles GAMLIGO <gamligocharles3@gmail.com>  Fri, 18 Dec 2026 12:00:00 +0000
+
 ccs (2.16.0) noble; urgency=medium
 
   * Connexions universelles : une machine déconnectée de Claude est reconnectée toute seule (même compte, sinon celui du VPS).
