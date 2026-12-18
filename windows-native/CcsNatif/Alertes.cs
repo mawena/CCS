@@ -124,7 +124,7 @@ public sealed class Alertes
     {
         try
         {
-            var u = UsageOpenAi.Lire(await _client.Appeler("openai.usage", null, 15000));
+            var u = OpenAi.Lire(await _client.Appeler("openai.usage", null, 15000));
             Montrer(AlertesRelevees.Budget(u, DateTime.Now, _deja));
         }
         catch (Exception) { }
