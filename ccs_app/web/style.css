@@ -381,6 +381,24 @@ dialog.palette::backdrop { background: rgb(12 10 9 / 0.45); -webkit-backdrop-fil
 .invalid { border-color: var(--error) !important; box-shadow: 0 0 0 3px color-mix(in srgb, var(--error) 20%, transparent); }
 
 /* ---- accueil ---- */
+/* tableau des connexions : machines × fournisseurs */
+.conn-head { display: flex; align-items: baseline; gap: var(--sp-3); flex-wrap: wrap; }
+.conn-head h2 { margin: 0; }
+.conn-alerts { list-style: none; margin: var(--sp-3) 0; padding: 0; display: grid; gap: var(--sp-2); }
+.conn-alert { padding: var(--sp-2) var(--sp-3); border-radius: var(--radius-sm); border-left: 3px solid var(--line); background: var(--surface-2); }
+.conn-alert.error { border-left-color: var(--error); }
+.conn-alert.warn { border-left-color: var(--warning); }
+.conn-fine { color: var(--success); margin: var(--sp-2) 0; }
+.conn-scroll { overflow-x: auto; }
+.conn-table { border-collapse: collapse; width: 100%; font-size: var(--fs-sm); }
+.conn-table th, .conn-table td { text-align: left; padding: var(--sp-2) var(--sp-3); border-bottom: 1px solid var(--line); white-space: nowrap; }
+.conn-table thead th { color: var(--fg-muted); font-weight: 500; }
+.conn-state { display: inline-flex; align-items: center; gap: var(--sp-2); }
+.conn-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--fg-muted); opacity: .5; flex: none; }
+.conn-state.ok .conn-dot { background: var(--success); opacity: 1; }
+.conn-state.error .conn-dot { background: var(--error); opacity: 1; }
+.conn-state.error { color: var(--error); }
+.conn-away { color: var(--fg-muted); }
 .status-line { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-4); }
 .status-line .subtle { flex: 1; min-width: 200px; }
 .accounts { display: grid; gap: var(--sp-4); grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr)); }

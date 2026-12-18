@@ -5,6 +5,9 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnage
 
 ## [Non publié]
 
+### Ajouté
+- Tableau des connexions : pour chaque machine, état de la connexion Claude (compte, expiration), de Codex et des clés des fournisseurs, relevé à chaque synchronisation (3 min) ; alertes en tête (connexion morte, expiration dans moins de 3 jours, machine injoignable) et notification une fois par jour et par problème. Sur le web, le bureau GTK, Android, iPhone et Windows natif ; méthode du pont `connections.board` (super-administrateur).
+
 ## [2.18.0] - 2026-12-18
 
 ### Ajouté

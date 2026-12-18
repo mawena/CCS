@@ -20,6 +20,8 @@ struct EcranAccueil: View {
     /// Clé d'API Anthropic ; nil si le pont ne connaît pas `apikey.state` (carte masquée).
     @State private var cleApi: EtatCleApi? = nil
     @State private var secours: EtatSecours? = nil
+    /// Relevé du compteur : change à chaque chargement et relit aussi le tableau des connexions.
+    @State private var releves = 0
 
     private var client: CcsClient { return modele.client }
 
@@ -51,6 +53,7 @@ struct EcranAccueil: View {
                     if let f = secours {
                         CarteSecours(etat: f) { secours = $0 }
                     }
+                    CarteConnexions(rechargement: releves)
                     CartePause(etat: e) { Task { await charger() } }
                     SectionTaches(home: e.home)
                     CarteAjoutCompte(home: e.home)
@@ -132,6 +135,7 @@ struct EcranAccueil: View {
         cleApi = try? await client.appeler("apikey.state", en: EtatCleApi.self)
         // même règle pour la chaîne de secours (`fallback.state`)
         secours = try? await client.appeler("fallback.state", en: EtatSecours.self)
+        releves += 1
         if version == nil {
             let serveur = modele.identifiants?.serveur ?? modele.adresse
             version = try? await ApiHttp.sante(serveur).version

@@ -89,6 +89,7 @@ class Bridge:
             "accounts.switch": self.accounts_switch,
             "accounts.remove": self.accounts_remove,
             "accounts.sync": self.accounts_sync,
+            "connections.board": self.connections_board,
             "pause.set": self.pause_set,
             "settings.get": self.settings_get,
             "settings.set": self.settings_set,
@@ -330,6 +331,12 @@ class Bridge:
             msg = (getattr(res, "stderr", "") or "").strip().splitlines()[-1:] or ["La synchronisation a échoué."]
             raise rpc.RpcError("refuse", msg[0])
         return {"lines": lines}
+
+    async def connections_board(self, _conn, _params):
+        """Tableau des connexions (machines × fournisseurs), tel que la dernière synchro l'a vu :
+        pas de SSH ici. `null` tant qu'aucune synchro complète n'a eu lieu."""
+        from .. import connections_board
+        return {"board": await asyncio.to_thread(connections_board.load)}
 
     async def accounts_switch(self, _conn, params):
         name = params.get("name")

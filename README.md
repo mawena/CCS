@@ -94,6 +94,13 @@ synchronise toutes les 3 minutes, et dans les 20 secondes quand une connexion
 change sur la machine ; `ccs sync` (ou le bouton « Synchroniser les machines »
 de l'accueil web) le fait à la demande (`--machine M` pour une seule machine).
 
+Chaque synchronisation complète laisse aussi un **tableau des connexions**
+(`~/.claude-accounts/.tableau.json`, sans aucun jeton) : pour chaque machine,
+la connexion Claude (compte, expiration), Codex et les clés des fournisseurs.
+Il s'affiche sur l'accueil (web, bureau, Android, iPhone, Windows), alertes en
+tête ; une connexion morte ou qui expire dans moins de 3 jours est notifiée une
+fois par jour.
+
 - Deux copies d'un même compte : le jeton le plus récent l'emporte partout, y
   compris pour le compte actif de chaque machine.
 - Une machine déconnectée de Claude (jeton refusé ou effacé) est reconnectée

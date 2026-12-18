@@ -170,3 +170,46 @@ public class TravauxTests
         Assert.Equal("aucun sous-agent", Travaux.FaitsConversation(new JsonObject(), new()).Split(" · ").Last());
     }
 }
+
+public class ConnexionsTests
+{
+    private const string Exemple = """
+    {"board":{"at":1000,"providers":["OpenAI"],"alerts":[{"level":"warn","machine":"pc","kind":"claude-exp","text":"pc : expire"}],
+     "machines":[{"id":"vps","claude":{"state":"ok","account":"a@b.c","expires":null},"codex":{"state":"ok","refreshed":null},
+                  "keys":{"OpenAI":true},"profiles":2},
+                 {"id":"pc","claude":{"state":"dead","account":"","expires":null},"codex":{"state":"absent","refreshed":null},
+                  "keys":{"OpenAI":false},"profiles":0}],
+     "unreachable":[{"id":"portable","why":"machine injoignable"}]}}
+    """;
+
+    [Fact]
+    public void Lire_rend_null_sans_releve() => Assert.Null(Connexions.Lire(JsonNode.Parse("""{"board":null}""")));
+
+    [Fact]
+    public void Lire_decode_le_tableau()
+    {
+        var t = Connexions.Lire(JsonNode.Parse(Exemple));
+        Assert.NotNull(t);
+        Assert.Equal("OpenAI", Assert.Single(t!.Fournisseurs));
+        Assert.Equal(2, t.Lignes.Count);
+        Assert.Equal("ok", t.Lignes[0].Claude.Etat);
+        Assert.Equal("a@b.c", t.Lignes[0].Claude.Detail);
+        Assert.Equal("ok", t.Lignes[0].Cles[0].Etat);
+        Assert.Equal("dead", t.Lignes[1].Claude.Etat);
+        Assert.Equal("absent", t.Lignes[1].Cles[0].Etat);
+        Assert.Single(t.Injoignables);
+        Assert.Equal("warn", t.Alertes[0].Niveau);
+    }
+
+    [Fact]
+    public void Libelles()
+    {
+        Assert.Equal("connecté", Connexions.Etat("ok"));
+        Assert.Equal("morte", Connexions.Etat("dead"));
+        Assert.Equal("expire dans 5 j", Connexions.Expiration(5 * 86400, 0));
+        Assert.Equal("expirée", Connexions.Expiration(1, 3 * 86400));
+        Assert.Equal("", Connexions.Expiration(0, 100));
+        Assert.Equal("il y a 5 min", Connexions.Anciennete(1000, 1300));
+        Assert.Equal("il y a 2 h", Connexions.Anciennete(1000, 1000 + 7200));
+    }
+}

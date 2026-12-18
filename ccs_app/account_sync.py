@@ -406,10 +406,12 @@ def runners(only=None):
     return out, skipped
 
 
-def sync(only=None, runners_fn=runners, files_fn=shared_files):
+def sync(only=None, runners_fn=runners, files_fn=shared_files, save_board=None):
     """Synchronise les profils, les connexions et les fichiers partagés. Renvoie {"recu":
     {machine: [éléments]}, "absentes": [(machine, raison)]}. Une machine injoignable est
     laissée de côté sans bloquer les autres."""
+    if save_board is None:   # tableau des connexions : seulement pour un tour complet et réel
+        save_board = not only and runners_fn is runners
     calls, skipped = runners_fn(only)
     try:
         ask = json.dumps({"f": files_fn()})
@@ -434,7 +436,16 @@ def sync(only=None, runners_fn=runners, files_fn=shared_files):
                 skipped.append((name, "écriture refusée"))
         except (subprocess.TimeoutExpired, OSError, ValueError):
             skipped.append((name, "écriture interrompue"))
-    return {"machines": sorted(views), "recu": received, "absentes": skipped}
+    res = {"machines": sorted(views), "recu": received, "absentes": skipped}
+    if save_board:
+        try:
+            from . import connections_board
+            res["tableau"] = connections_board.board(views, received, skipped,
+                                                     connections_board.key_files())
+            connections_board.save(res["tableau"])
+        except Exception:   # tableau en échec : la synchro, elle, a eu lieu
+            pass
+    return res
 
 
 def describe(res):

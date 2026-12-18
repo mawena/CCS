@@ -3,6 +3,7 @@
 // compte. Rafraîchi chaque minute.
 import { session } from "./api.js";
 import { ago, clear, confirmSheet, el, errorState, toast } from "./dom.js";
+import { connectionsCard } from "./pages-connections.js";
 import { healthCard } from "./pages-health.js";
 import { tasksSection } from "./pages-tasks.js";
 import { busy } from "./pages-util.js";
@@ -40,7 +41,8 @@ export function mountHome(root, api) {
   let addTerm = null;
   const health = healthCard(api);
   const tasks = tasksSection(api, ctx);
-  root.append(status, accounts, apiBox, pauseBox, health, tasks.node, addBox);
+  const conns = connectionsCard(api, superAdmin);
+  root.append(status, accounts, conns.node, apiBox, pauseBox, health, tasks.node, addBox);
   clear(accounts).append(skeleton());
   clear(status).append(el("div", { class: "skeleton line" }));
 
@@ -213,6 +215,7 @@ export function mountHome(root, api) {
       return;
     }
     ctx.home = st.home;
+    conns.reload();
     runningChats = cards.running_chats || 0;
     const best = cards.best?.name ? `Meilleur compte : ${cards.best.name} (${cards.best.reason})` : "";
     const decision = cards.auto_switch?.decision?.reason ? `Bascule automatique : ${cards.auto_switch.decision.reason}` : "";

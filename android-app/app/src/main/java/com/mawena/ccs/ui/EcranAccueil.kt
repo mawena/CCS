@@ -49,6 +49,7 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -118,6 +119,7 @@ fun EcranAccueil(
     var bascule by remember { mutableStateOf<String?>(null) }  // compte en cours de bascule
     var cleApi by remember { mutableStateOf<EtatCleApi?>(null) }  // null : carte masquée (pont ancien)
     var secours by remember { mutableStateOf<EtatSecours?>(null) }  // null : section masquée (pont ancien)
+    var releves by remember { mutableIntStateOf(0) }  // relu à chaque chargement : relit aussi les connexions
     val connecte = etat is EtatConnexion.Connecte
 
     suspend fun charger() {
@@ -147,6 +149,7 @@ fun EcranAccueil(
         } catch (e: Exception) {
             null
         }
+        releves++
         if (version == null) {
             val serveur = identifiants?.serveur ?: modele.adresse.value
             version = runCatching { modele.depot.api.sante(serveur).version }.getOrNull()
@@ -228,6 +231,7 @@ fun EcranAccueil(
                 }
                 cleApi?.let { k -> item(key = "cle-api") { CarteCleApi(modele, k) { cleApi = it } } }
                 secours?.let { f -> item(key = "secours") { CarteSecours(modele, f) { secours = it } } }
+                item(key = "connexions") { CarteConnexions(modele, releves) }
                 item { CartePause(modele, e) { portee.launch { charger() } } }
             }
             item { CarteBilan(modele) }
