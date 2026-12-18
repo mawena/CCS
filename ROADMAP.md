@@ -43,3 +43,6 @@ version : `CHANGELOG.md` ; conceptions et plans : `docs/superpowers/`. Phases te
 
 ## Phase 107 : horodatage des messages du chat (2.21.0)
 - [x] Heure sous chaque bulle (« 14:05 », « hier 14:05 », « 12 déc. 14:05 ») sur toutes les versions : web, bureau GTK, Windows natif, Android, iOS
+
+## Phase 108 : Codex, modèles du compte (2.21.1)
+- [x] Modèles et défaut lus dans le cache de la CLI Codex ; libellés « Codex » dans les chats Codex
