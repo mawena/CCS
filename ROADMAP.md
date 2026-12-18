@@ -26,8 +26,8 @@ version : `CHANGELOG.md` ; conceptions et plans : `docs/superpowers/`. Phases te
 - [x] Codex comme moteur de chat : fournisseur « codex » (`codex_engine.py`, `codex exec --json`), dans tous les clients
 - [ ] Historique d'un fil Codex relu depuis `~/.codex/sessions` (après redémarrage du pont) ; fils Codex dans la liste des sessions
 
-## Phase 102 : panneau « Travaux »
-- [ ] Arbre session → sous-agents → outils, avec statut, durée et coût, mis à jour en direct (web, puis applications)
+## Phase 102 : panneau « Travaux » (en cours)
+- [x] Arbre conversation → sous-agents → sous-agents, avec état, durée, étapes et coût, en direct, sur tous les clients
 
 ## Phase 103 : secours automatique Claude → Codex
 - [ ] Codex comme maillon de la chaîne de secours : la conversation continue sur un nouveau fil Codex avec un résumé du contexte, retour à Claude à la levée de la limite

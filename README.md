@@ -352,6 +352,13 @@ sur le web. Au bureau, la pastille reste avec ✓ quand il a fini ; sur le web, 
 la barre et le bouton « Terminés (n) » garde l'historique des sous-agents finis. Sa carte
 dans le fil garde un bouton « Voir ».
 
+Le volet **« Travaux »** (en-tête du chat sur le web, menu « Plus » sur Android et
+iPhone, bouton de la barre des sous-agents au bureau, bouton au-dessus du fil sur Windows
+natif) montre l'arbre en direct de la conversation : la conversation (moteur Claude ou
+Codex, état, coût depuis l'ouverture), puis ses sous-agents et ceux qu'ils lancent
+eux-mêmes, avec l'état, la durée, le nombre d'étapes et la dernière étape en cours. Il est
+relu toutes les 2 s tant qu'il est ouvert ; un appui sur un sous-agent ouvre sa vue.
+
 - **Barre cliquable** sous la zone de saisie : **modèle**, **effort** (faible à
   max ; les niveaux que le modèle n'accepte pas sont grisés), **ultracode**
   (bouton à bascule) et **droits** (Demander, Modifications acceptées, Plan,

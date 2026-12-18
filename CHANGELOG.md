@@ -5,6 +5,10 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnage
 
 ## [Non publié]
 
+### Ajouté
+- Volet « Travaux » : arbre en direct de la conversation et de ses sous-agents (y compris ceux qu'ils lancent), avec état, durée, nombre d'étapes et dernière étape, relu toutes les 2 s ; sur le web, le bureau GTK, Android, iPhone et Windows natif. Nouvelle méthode du pont `chat.works`.
+- Coût de la conversation depuis son ouverture, suivi par le pont.
+
 ## [2.17.0] - 2026-12-18
 
 ### Ajouté

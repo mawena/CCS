@@ -352,7 +352,7 @@ public sealed class SessionsVue : UserControl, IVue
         finally { _lectureTravaux = false; }
     }
 
-    private void AfficherTravaux(JsonObject r)
+    private void AfficherTravaux(System.Text.Json.Nodes.JsonNode? r)
     {
         var noeuds = Travaux.Aplatir(r);
         var enCours = noeuds.Count(n => n.Etat == "running");
