@@ -17,7 +17,10 @@ compilée et testée par GitHub Actions (`.github/workflows/windows-natif.yml`).
 
 Écrans : **Accueil** (comptes et jauges d'usage), **Sessions** (projets, conversations, chat avec
 historique, envoi par Ctrl+Entrée, flux de texte, autorisations), **Réseau** (machines et appareils),
-**Fichiers** (navigation en lecture seule). Thème clair ou sombre selon Windows, charte « Graphite ».
+**Fichiers** (navigation en lecture seule). Les réponses de l'assistant sont rendues en markdown (titres,
+gras, italique, code, listes, liens, citations). Des notifications Windows signalent la fin d'une tâche,
+une autorisation ou une demande de root (avec boutons), et les alertes de budget et de connexion ; un clic
+ramène la fenêtre ou ouvre la session. Thème clair ou sombre selon Windows, charte « Graphite ».
 
 ## Construire
 
@@ -34,14 +37,14 @@ Sur GitHub : le workflow se lance sur un tag `v*` (ou à la main) et joint l'ex�
 
 - `CcsNatif.Core/` : sans interface, testable. `Adresse` (URL http/ws), `CodecRpc` (trames
   `{id, method, params}` / `{id, result|error}` / `{event, data}`), `ApiHttp` (`/api/pair`,
-  `/api/enroll`), `CcsClient` (WebSocket, reconnexion 1 s à 30 s, appels corrélés par identifiant).
+  `/api/enroll`), `Markdown` (analyseur de blocs), `Notifications` (`Veilleur`, `AlertesRelevees` : choix et textes des toasts), `CcsClient` (WebSocket, reconnexion 1 s à 30 s, appels corrélés par identifiant).
 - `CcsNatif/` : l'application WPF. Écrans construits en code (`*Vue.cs`) avec les petits
   constructeurs de `Ui.cs`, thème dans `Theme.cs`, jeton dans `Stockage.cs`.
-- `CcsNatif.Tests/` : tests xUnit du codec JSON et des adresses.
+- `CcsNatif.Tests/` : tests xUnit du codec JSON, des adresses, du markdown et des notifications.
 
 ## Limites connues
 
-- Pas de rendu markdown dans le chat, pas d'images jointes, pas de notifications Windows.
+- Pas d'images jointes. Notifications : tant que l'application est fermée, rien n'arrive (pas de service) ; les alertes de budget et de connexion sont relevées toutes les 3 à 5 min.
 - Fichiers : liste seulement, pas d'aperçu ni d'ouverture (« bientôt »).
 - Le flux du chat (`chat.open`, `chat.attach`, événements `chat.event`) a été reproduit d'après le client
   Android, sans essai réel : à vérifier.

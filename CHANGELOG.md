@@ -5,6 +5,8 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnage
 
 ## [Non publié]
 
+- Windows natif : notifications toast (fin de tâche, autorisations et root avec boutons, alertes de budget et de connexion) et rendu markdown du chat.
+
 ## [2.19.0] - 2026-12-18
 
 ### Ajouté
