@@ -143,6 +143,8 @@ class FilChat {
     var seq = 0L; private set
     var sessionId: String? = null; private set
     var etat = "starting"; private set
+    /** Nom du moteur à afficher : « Codex » si le modèle annoncé est un GPT (chat Codex), sinon « Claude ». */
+    var moteur = "Claude"; private set
     var reflechit = false; private set
     var taches: List<Tache> = emptyList(); private set
     var contexte: EvChat.Contexte? = null; private set
@@ -235,7 +237,7 @@ class FilChat {
         if (agent != null) { evenementAgent(agent, ev); return emptySet() }
         val effets = HashSet<Effet>()
         when (ev) {
-            is EvChat.Init -> { definirSession(ev.sessionId); effets.add(Effet.SessionConnue) }
+            is EvChat.Init -> { definirSession(ev.sessionId); moteur = moteurDe(ev.modele); effets.add(Effet.SessionConnue) }
             is EvChat.Hello -> {
                 commandes = ev.commandes
                 modeles = ev.modeles
@@ -293,7 +295,7 @@ class FilChat {
             is EvChat.DemandeInconnue -> note("Demande non prise en charge : ${ev.sousType}", "warning")
             is EvChat.Fin -> {
                 arreterAgents()
-                if (!ev.demande && ev.code != null && ev.code != 0) note("Claude s'est arrêté (code ${ev.code}).", "error")
+                if (!ev.demande && ev.code != null && ev.code != 0) note("$moteur s'est arrêté (code ${ev.code}).", "error")
             }
             is EvChat.EtiquettesChangees, is EvChat.Autre -> Unit
         }
@@ -472,4 +474,10 @@ sealed interface LigneFil {
             is ElementFil.Separateur, is ElementFil.Arrete, is ElementFil.Usage -> ""
         }
     }
+}
+
+/** « Codex » pour un modèle d'OpenAI (gpt-…, codex-…), sinon « Claude ». */
+fun moteurDe(modele: String): String {
+    val m = modele.lowercase()
+    return if (m.startsWith("gpt") || m.startsWith("codex")) "Codex" else "Claude"
 }

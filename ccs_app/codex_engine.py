@@ -267,6 +267,8 @@ class CodexSession:
 
     def _model(self):
         model = self.options.model
+        if model and not providers.codex_model_ok(model):
+            model = None   # refusé pour ce compte ChatGPT (ancien défaut, autre offre) : le défaut
         if not model:
             try:
                 model = providers.get(self.options.provider or "codex").default_model

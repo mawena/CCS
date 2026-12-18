@@ -268,11 +268,19 @@ final class FilChat {
     private var evTs = 0.0
     private(set) var sessionId: String?
     private(set) var etat = "starting"
+    /// Nom du moteur à afficher : « Codex » si le modèle annoncé est un GPT (chat Codex), sinon « Claude ».
+    private(set) var moteur = "Claude"
     private(set) var reflechit = false
     private(set) var taches: [Tache] = []
     private(set) var contexte: MesureContexte?
     private(set) var commandes: [CommandeSlash] = []
     private(set) var modeles: [ModeleIa] = []
+
+    /// « Codex » pour un modèle d'OpenAI (gpt-…, codex-…), sinon « Claude ».
+    static func moteurDe(_ modele: String) -> String {
+        let m = modele.lowercased()
+        return m.hasPrefix("gpt") || m.hasPrefix("codex") ? "Codex" : "Claude"
+    }
     /// Droits annoncés par Claude (Status, Maj+Tab au bureau) ; nil : pas d'annonce.
     private(set) var droitsAnnonces: String?
     /// Coût cumulé des tours (dollars).
@@ -384,8 +392,9 @@ final class FilChat {
         }
         var effets = Set<Effet>()
         switch ev {
-        case .initial(let sid, _, _):
+        case .initial(let sid, let mod, _):
             definirSession(sid)
+            moteur = FilChat.moteurDe(mod)
             effets.insert(.sessionConnue)
         case .hello(let cmds, let mods, _):
             commandes = cmds
@@ -469,7 +478,7 @@ final class FilChat {
             note("Demande non prise en charge : \(sousType)", genre: "warning")
         case .fin(let code, let demande):
             arreterAgents()
-            if !demande, let c = code, c != 0 { note("Claude s'est arrêté (code \(c)).", genre: "error") }
+            if !demande, let c = code, c != 0 { note("\(moteur) s'est arrêté (code \(c)).", genre: "error") }
         case .etiquettesChangees, .autre:
             break
         }

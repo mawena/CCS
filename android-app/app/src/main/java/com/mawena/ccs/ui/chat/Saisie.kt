@@ -108,7 +108,7 @@ fun BandeauEtat(vue: VueChat) {
     val texte = when {
         vue.etat == "permission" -> "Attend ta réponse"
         vue.etat == "starting" && vue.pret -> "Démarrage…"
-        vue.etat == "busy" -> if (vue.reflechit) "Claude réfléchit…" else "Claude travaille…"
+        vue.etat == "busy" -> if (vue.reflechit) "${vue.moteur} réfléchit…" else "${vue.moteur} travaille…"
         vue.etat == "suspended" -> "En veille"
         else -> return
     }
@@ -274,7 +274,7 @@ fun Saisie(modele: ModeleChat, vue: VueChat, appli: com.mawena.ccs.ui.ModeleAppl
                     champ,
                     { champ = it; modele.saisir(it.text) },
                     Modifier.weight(1f).heightIn(min = 48.dp, max = 200.dp),
-                    placeholder = { Text("Écris à Claude…") },
+                    placeholder = { Text("Écris à ${vue.moteur}…") },
                     trailingIcon = if (dicteePossible) {
                         {
                             IconButton(onClick = {

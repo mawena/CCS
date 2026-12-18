@@ -66,6 +66,7 @@ class PieceJointe(val typeMedia: String, val base64: String, val apercu: Bitmap?
 
 /** Ce que montre l'écran du chat, publié au plus toutes les 40 ms pendant une réponse. */
 data class VueChat(
+    val moteur: String = "Claude",
     val lignes: List<LigneFil> = emptyList(),
     val agents: List<VueAgent> = emptyList(),
     val agentVu: String? = null,
@@ -406,6 +407,7 @@ class ModeleChat(private val depot: Depot, private val dest: DestChat) : ViewMod
             lignesAgent = agentVu?.let { LigneFil.de(fil.filAgent(it)) } ?: emptyList(),
             taches = fil.taches,
             etat = fil.etat,
+            moteur = fil.moteur,
             reflechit = fil.reflechit,
             contexte = when {
                 c != null -> "Contexte ${c.pourcentage} %"

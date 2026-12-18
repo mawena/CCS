@@ -5,6 +5,13 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnage
 
 ## [Non publié]
 
+## [2.21.1] - 2026-12-19
+
+### Corrigé
+
+- Codex : la liste des modèles et le modèle par défaut viennent de ce que Codex annonce pour le compte ChatGPT connecté (`~/.codex/models_cache.json`), au lieu d'une liste en dur dont certains modèles sont refusés (« not supported when using Codex with a ChatGPT account »). Un chat réglé sur un modèle refusé repart sur le défaut du compte.
+- Chats Codex (web, Android, iPhone) : « Codex travaille… », « Codex s'est arrêté » et « Écris à Codex… » au lieu de « Claude ».
+
 ## [2.21.0] - 2026-12-18
 
 ### Ajouté

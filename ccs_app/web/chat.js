@@ -544,7 +544,12 @@ export class ChatView {
     this.optBtn.setAttribute("aria-expanded", String(!this.bar.hidden));
   }
 
+  // nom du moteur à afficher : Codex pour un chat Codex (ChatGPT), sinon Claude
+  who() { return this.opts?.provider === "codex" || this.opts?.engine === "codex" ? "Codex" : "Claude"; }
+
   updateSummary() {
+    const who = this.who();
+    this.input.placeholder = matchMedia("(max-width: 719px)").matches ? `Écris à ${who}…` : `Écris à ${who}… (↑ messages précédents)`;
     const label = (sel) => sel.selectedOptions[0]?.textContent || "";
     // autre fournisseur que Claude (OpenRouter…) : toujours visible
     const parts = [this.opts?.provider || "", this.model.value ? label(this.model) : "", this.effort.value ? label(this.effort) : "", label(this.rights)];
@@ -1523,7 +1528,7 @@ export class ChatView {
   }
 
   setState(state) {
-    const labels = { busy: "Claude travaille…", starting: "Démarrage…", permission: "Attend ta réponse",
+    const labels = { busy: `${this.who()} travaille…`, starting: "Démarrage…", permission: "Attend ta réponse",
       idle: "", stopped: "", suspended: "En veille" };
     this.state.textContent = labels[state] ?? "";
     this.state.hidden = !this.state.textContent;
@@ -1532,7 +1537,7 @@ export class ChatView {
     this.syncSend();
     this.node.classList.toggle("busy", state === "busy");
     this.working.hidden = !["busy", "starting"].includes(state);
-    this.working.lastChild.textContent = state === "starting" ? "Démarrage…" : "Claude travaille…";
+    this.working.lastChild.textContent = state === "starting" ? "Démarrage…" : `${this.who()} travaille…`;
     if (state === "busy" || state === "starting") { if (!this.wasBusy) this.lastReply = null; this.wasBusy = true; }
     else if (state === "idle" || state === "stopped") {
       const reply = this.wasBusy ? this.lastReply : null;
@@ -1703,7 +1708,7 @@ export class ChatView {
         break;
       case "OptionRefused": this.notice(`Réglage refusé (${ev.what}) : ${ev.error}`, "warning"); break;
       case "UnhandledRequest": this.notice(`Demande non prise en charge : ${ev.subtype}`, "warning"); break;
-      case "ProcessExited": this.stopAgents(); if (!ev.requested && ev.code) this.notice(`Claude s'est arrêté (code ${ev.code}).`, "error"); break;
+      case "ProcessExited": this.stopAgents(); if (!ev.requested && ev.code) this.notice(`${this.who()} s'est arrêté (code ${ev.code}).`, "error"); break;
       default: break;
     }
   }
