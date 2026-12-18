@@ -14,6 +14,15 @@
       "category": "developer",
       "versions": [
         {
+          "version": "2.18.0",
+          "buildVersion": "67",
+          "date": "2026-12-18",
+          "localizedDescription": "Volet « Travaux » (sous-agents en direct) ; secours automatique Claude → Codex.",
+          "downloadURL": "https://github.com/mawena/CCS/releases/download/v2.18.0/CCS-2.18.0.ipa",
+          "size": 2997995,
+          "minOSVersion": "17.0"
+        },
+        {
           "version": "2.14.1",
           "buildVersion": "60",
           "date": "2026-12-17",
