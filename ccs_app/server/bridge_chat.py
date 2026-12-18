@@ -59,6 +59,7 @@ from pathlib import Path
 from .. import api_costs, avancement, core, chat_engine, chat_options, conversations, providers, chat_protocol as proto, context_alert, free_quota, limit_events, \
     limit_resume, markdown_render, message_tags, notify, phone, sessions, settings, stuck_chat, subagents
 from ..alerts import Alert
+from .. import codex_engine, codex_relay, preview
 from ..codex_engine import make_session as ChatSession   # Claude ou Codex selon le fournisseur
 from . import events, rpc
 from .bridge_data import safe_path
@@ -92,13 +93,19 @@ class _Chat:
         self.working = False        # au travail au dernier changement d'état (hors arrêt)
         self.title = None           # titre du journal, pour le fichier d'état
         self.saved_sid = None       # conversation au dernier enregistrement
+        self.claude_sid = None      # secours Codex : conversation Claude d'origine, rouverte au retour
+        self.claude_model = None    # … et son modèle
+        self.handover_seq = 0       # numéro d'événement au passage sur Codex (`codex_relay.digest`)
+        self.pending_prefix = None  # retour sur Claude : préfixe du prochain message (`codex_relay.back`)
         self.fallback = None        # (fournisseur, depuis) : passé sur le secours après une limite
         self.quota_hit = None       # (ts, texte) : quota d'une IA gratuite épuisé vu en fin de tour
         self.stuck = stuck_chat.Watch()     # suivi d'un blocage (aucune activité en plein tour)
 
 
 def _billing(name):
-    """« gratuit » ou « facturé à l'usage » selon le fournisseur de secours."""
+    """« gratuit », « abonnement ChatGPT » ou « facturé à l'usage » selon le fournisseur de secours."""
+    if codex_engine.is_codex(name):
+        return "abonnement ChatGPT"
     return "gratuit" if free_quota.is_free(name) else "facturé à l'usage"
 
 
@@ -226,6 +233,7 @@ class ChatHub:
             "chat.interrupt": self.interrupt, "chat.options": self.options,
             "chat.close": self.close, "chat.render": self.render, "chat.context": self.context,
             "chat.tags": self.tags, "chat.tag": self.tag, "chat.agent_log": self.agent_log,
+            "chat.works": self.works,
             "chat.providers": self.providers, "chat.account": self.account, "chat.progress": self.progress,
         })
 
@@ -266,6 +274,8 @@ class ChatHub:
             elif ev.is_limit:
                 chat.follower.limit_hit()
         chat.agents.feed(ev)
+        if isinstance(ev, proto.TurnResult) and isinstance(ev.usage, dict):
+            chat.cost_usd = getattr(chat, "cost_usd", 0.0) + float(ev.usage.get("cost_usd") or 0)
         if isinstance(ev, (proto.ToolUse, proto.ToolResult, proto.Unknown)):
             self._ensure_watch()
         chat.seq += 1
@@ -409,8 +419,10 @@ class ChatHub:
                 raise rpc.RpcError("invalide", "Image illisible.") from None
         uid = _uuid(params.get("uuid"))
         chat.follower.typed()
-        ok = await asyncio.to_thread(chat.engine.send, text, images, uid)
+        prefix = chat.pending_prefix
+        ok = await asyncio.to_thread(chat.engine.send, prefix + text if prefix else text, images, uid)
         if ok:
+            chat.pending_prefix = None
             shown, nonce = params.get("shown"), params.get("nonce")
             self._record(chat, chat_engine.UserSent(
                 shown if isinstance(shown, str) else text, len(images),
@@ -454,7 +466,12 @@ class ChatHub:
         """Bouton « Revenir sur le compte » : la conversation quitte le fournisseur (profil API,
         OpenRouter…) et repasse sur l'abonnement Claude, relancée avec --resume au prochain message."""
         chat = self._get(params)
-        if await asyncio.to_thread(chat.engine.switch_provider, None):
+        if chat.claude_sid and codex_engine.is_codex(chat.engine.options.provider):
+            if chat.engine.state not in ("idle", "suspended", "stopped"):
+                raise rpc.RpcError("occupe", "Codex travaille : attends la fin du tour.")
+            await self._back_to_claude(chat)
+            self._persist()
+        elif await asyncio.to_thread(chat.engine.switch_provider, None):
             chat.fallback = None
             self._record(chat, events.Notice(
                 "Retour sur le compte Claude : la conversation reprend sur l'abonnement "
@@ -532,6 +549,7 @@ class ChatHub:
                             "options": dataclasses.asdict(engine.options),
                             "busy": bool(chat.working or engine.state in BUSY),
                             "fallback": chat.fallback is not None,
+                            "claude_sid": chat.claude_sid, "claude_model": chat.claude_model,
                             "title": chat.title})
             except Exception:       # moteur incomplet (tests) : ce chat n'est pas gardé
                 continue
@@ -635,6 +653,11 @@ class ChatHub:
             chat.engine.state = "suspended"       # pas de processus : le prochain message le lance
             if fallback and options.provider:     # secours gardé : retour à l'abonnement possible
                 chat.fallback = (options.provider, 0)
+                csid = raw.get("claude_sid")
+                if isinstance(csid, str) and _SESSION_ID.fullmatch(csid):
+                    chat.claude_sid = csid
+                    model = raw.get("claude_model")
+                    chat.claude_model = model if isinstance(model, str) and model else None
             self.chats[chat_id] = chat
             if busy and sid:
                 resume.append(chat)
@@ -656,17 +679,37 @@ class ChatHub:
     def _agents_of(chat):
         """Sous-agents du chat (suivis en direct, complétés par le disque). Ceux que le pont n'a pas
         vus lancer, d'avant l'ouverture du chat, sont morts avec l'ancien processus `claude`."""
+        return [{k: item[k] for k in ("tool_id", "description", "type", "background",
+                                      "state", "started", "summary")}
+                for item in ChatHub._agent_items(chat)]
+
+    @staticmethod
+    def _agent_items(chat):
+        """Sous-agents suivis en direct complétés par le disque ; ceux d'avant l'ouverture du chat
+        encore « en cours » sur le disque sont morts avec l'ancien processus : arrêtés."""
         live = chat.agents.items()
         known = {i["tool_id"] for i in live}
-        disk = subagents.from_transcript(transcript_of(chat.cwd, chat.engine.session_id))
-        out = []
-        for item in subagents.merge(live, disk):
+        out = subagents.merge(live, subagents.from_transcript(transcript_of(chat.cwd, chat.engine.session_id)))
+        for item in out:
             if item["tool_id"] not in known and item["state"] == "running" \
                     and (item["started"] or 0) < chat.opened_at:
                 item["state"] = "stopped"
-            out.append({k: item[k] for k in ("tool_id", "description", "type", "background",
-                                             "state", "started", "summary")})
         return out
+
+    async def works(self, _conn, params):
+        """Panneau « Travaux » : la conversation (état, moteur, coût de la session) et l'arbre de
+        ses sous-agents (imbrication, état, durée, étapes). Relu par les clients pendant que le
+        panneau est ouvert."""
+        chat = self._get(params)
+
+        def work():
+            return subagents.tree(self._agent_items(chat))
+        options = chat.engine.options
+        return {"state": chat.engine.state, "engine": getattr(chat.engine, "engine", "claude"),
+                "provider": getattr(options, "provider", None) or "",
+                "model": getattr(options, "model", None) or "", "started": chat.opened_at,
+                "cost_usd": round(getattr(chat, "cost_usd", 0.0), 4),
+                "running": chat.agents.running(), "agents": await asyncio.to_thread(work)}
 
     async def agent_log(self, _conn, params):
         """Étapes d'un sous-agent lues dans sa transcription : sa vue reconstruite après un
@@ -832,6 +875,15 @@ class ChatHub:
                 continue
             if cfg["enabled"] and await self._to_fallback(chat, ev, can, cfg["chain"], ts):
                 continue
+            if (chat.claude_sid and chat.fallback is not None and can
+                    and codex_engine.is_codex(engine.options.provider)
+                    and ts - chat.fallback[1] >= FALLBACK_MIN_S):
+                if free is None:
+                    free = await asyncio.to_thread(limit_resume.any_usable, ts)
+                if free:
+                    await self._back_to_claude(chat)
+                    self._persist()
+                    continue
             if chat.fallback is not None and ev is None:   # même en plein tour : pris au prochain message
                 if chat.fallback[0] != engine.options.provider:
                     chat.fallback = None           # fournisseur changé à la main
@@ -888,6 +940,8 @@ class ChatHub:
             return False
         if not await asyncio.to_thread(limit_events.consume, ev.session_id, ev.ts):
             return False
+        if codex_engine.is_codex(name):
+            return await self._to_codex(chat, name, ts, ts)
         await asyncio.to_thread(engine.switch_provider, name)
         chat.fallback = (name, ts)
         chat.quota_hit = None
@@ -938,6 +992,9 @@ class ChatHub:
         typed = chat.follower.typed_at
         if typed is not None and typed > hit_ts:
             return False           # Charles a écrit depuis : on ne relance pas à sa place
+        if codex_engine.is_codex(nxt):
+            return await self._to_codex(chat, nxt, chat.fallback[1], ts)
+        await asyncio.to_thread(engine.switch_provider, nxt)
         await asyncio.to_thread(engine.switch_provider, nxt)
         chat.fallback = (nxt, chat.fallback[1])   # même départ : le retour à l'abonnement suit
         uid = str(uuidlib.uuid4())
@@ -951,6 +1008,70 @@ class ChatHub:
             f"sur « {nxt} » ({_billing(nxt)}). Retour à l'abonnement dès qu'un compte se libère.",
             "warning"))
         return True
+
+    def _new_engine(self, chat, session_id, options):
+        engine = ChatSession(chat.cwd, session_id=session_id, options=options,
+                             on_event=self._on_event(chat), claude=self.claude, environ=self.environ)
+        engine.state = "suspended"        # pas de processus : le prochain envoi le lance
+        return engine
+
+    async def _to_codex(self, chat, name, since, ts):
+        """Secours sur Codex : le fil Claude ne se reprend pas chez Codex, un nouveau fil Codex
+        reçoit le contexte récent de la conversation (`codex_relay.handover`) et continue. La
+        conversation Claude est gardée (`claude_sid`) pour le retour. Vrai si c'est fait."""
+        old = chat.engine
+        sid = old.session_id
+        path = transcript_of(chat.cwd, sid)
+        try:
+            msgs = await asyncio.to_thread(preview.read_messages, path, 200, False) if path else []
+        except Exception:
+            log.warning("conversation Claude illisible pour le passage sur Codex", exc_info=True)
+            msgs = []
+        try:
+            new = self._new_engine(chat, None, dataclasses.replace(old.options, provider=name, model=None))
+        except Exception:
+            log.warning("moteur Codex impossible à créer", exc_info=True)
+            self._record(chat, events.Notice(
+                f"Limite atteinte, mais « {name} » n'a pas pu démarrer : tape « continue » plus tard.",
+                "warning"))
+            return False
+        await asyncio.to_thread(old.stop)
+        chat.engine = new
+        if old.options.provider is None or not chat.claude_sid:
+            chat.claude_sid = sid
+            chat.claude_model = old.options.model if old.options.provider is None else chat.claude_model
+        chat.fallback = (name, since)
+        chat.quota_hit = None
+        chat.handover_seq = chat.seq
+        text = codex_relay.handover(msgs, chat.cwd)
+        uid = str(uuidlib.uuid4())
+        if not await asyncio.to_thread(new.send, text, (), uid):
+            self._record(chat, events.Notice(
+                f"Passée sur « {name} », mais la relance a échoué : tape « continue ».", "warning"))
+            self._persist()
+            return True
+        self._record(chat, chat_engine.UserSent(codex_relay.SHOWN_HANDOVER, 0, "", uid))
+        self._record(chat, events.Notice(
+            "Limite Claude atteinte et aucun compte libre : la conversation continue sur Codex "
+            "(abonnement ChatGPT), qui a reçu le contexte récent. Retour sur Claude dès qu'un "
+            "compte se libère, avec le résumé de ce que Codex a fait.", "warning"))
+        self._persist()
+        return True
+
+    async def _back_to_claude(self, chat):
+        """Retour du secours Codex : la conversation Claude d'origine est rouverte (`--resume`) et
+        son prochain message commence par ce que Codex a fait entre-temps."""
+        old = chat.engine
+        digest = codex_relay.digest(list(chat.buf), chat.handover_seq)
+        options = dataclasses.replace(old.options, provider=None, model=chat.claude_model)
+        await asyncio.to_thread(old.stop)
+        chat.engine = self._new_engine(chat, chat.claude_sid, options)
+        chat.pending_prefix = codex_relay.back(digest)
+        chat.claude_sid = chat.claude_model = None
+        chat.fallback = None
+        self._record(chat, events.Notice(
+            "Un compte Claude est libre : la conversation repasse sur Claude au prochain message, "
+            "avec le résumé de ce que Codex a fait.", "info"))
 
     @staticmethod
     def _settings():

@@ -352,6 +352,13 @@ sur le web. Au bureau, la pastille reste avec ✓ quand il a fini ; sur le web, 
 la barre et le bouton « Terminés (n) » garde l'historique des sous-agents finis. Sa carte
 dans le fil garde un bouton « Voir ».
 
+Le volet **« Travaux »** (en-tête du chat sur le web, menu « Plus » sur Android et
+iPhone, bouton de la barre des sous-agents au bureau, bouton au-dessus du fil sur Windows
+natif) montre l'arbre en direct de la conversation : la conversation (moteur Claude ou
+Codex, état, coût depuis l'ouverture), puis ses sous-agents et ceux qu'ils lancent
+eux-mêmes, avec l'état, la durée, le nombre d'étapes et la dernière étape en cours. Il est
+relu toutes les 2 s tant qu'il est ouvert ; un appui sur un sous-agent ouvre sa vue.
+
 - **Barre cliquable** sous la zone de saisie : **modèle**, **effort** (faible à
   max ; les niveaux que le modèle n'accepte pas sont grisés), **ultracode**
   (bouton à bascule) et **droits** (Demander, Modifications acceptées, Plan,
@@ -832,6 +839,7 @@ défaut est :
 
 | Rang | Maillon | Modèle | Clé gratuite |
 |---|---|---|---|
+| 0 | `codex` | Codex (abonnement ChatGPT, déjà payé) | `codex login` (pas de clé) |
 | 1 | `gemini-hydrogen` | Gemini 4 Hydrogen | aistudio.google.com/apikey |
 | 2 | `nim-kimi` | Kimi K3.1 Pro (NVIDIA NIM) | build.nvidia.com/settings/api-keys |
 | 3 | `gemini` | Gemini (modèle par défaut) | même clé que Gemini |
@@ -864,6 +872,15 @@ renouvellement (`~/.local/state/ccs/free_quota.json`) et la conversation est rel
 suivant ; le message indique « gratuit » ou « facturé à l'usage ». Dès qu'un compte Claude se libère,
 la conversation revient sur l'abonnement, quel que soit le maillon. Groq gratuit limite une requête
 à 8 000 jetons par minute : une conversation plus longue le fait sauter pour la journée.
+
+**Codex en premier.** Un fil Claude ne se reprend pas chez Codex : quand Codex est connecté (`codex
+login`, partagé par `ccs sync`) et que tous les comptes Claude sont pleins, le pont ouvre un nouveau
+fil Codex et lui envoie le contexte récent de la conversation Claude (messages et outils, 16 000
+caractères au plus) avec la consigne de continuer. Le fil affiche « Reprise sur Codex avec le
+contexte de la conversation Claude ». Dès qu'un compte Claude se libère (ou au bouton « Revenir sur
+le compte »), la conversation Claude d'origine est rouverte et son prochain message commence par le
+résumé de ce que Codex a fait entre-temps. Les deux restent dans le même chat, sur tous les clients.
+
 Ancien réglage `"fallback": "api"` toujours accepté. Dans le web, **Réglages > Secours quand Claude
 est plein** règle la même chaîne (ordre, état, « Remettre à prêt », clé d'une IA gratuite,
 « Créer une clé », « Ordre recommandé ») ; les applis Android et iPhone aussi.

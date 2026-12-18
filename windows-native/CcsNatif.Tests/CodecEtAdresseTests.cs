@@ -132,3 +132,41 @@ public class ReponseConnexionTests
         Assert.Equal("error", ApiHttp.LireReponse(200, "pas json").Status);
     }
 }
+
+public class TravauxTests
+{
+    private static JsonObject Reponse() => (JsonObject)JsonNode.Parse("""
+        {"state":"busy","engine":"claude","model":"opus","cost_usd":0.5,"agents":[
+          {"id":"a","name":"Fouiller","type":"Explore","state":"done","duration":75,"steps":3,"children":[
+            {"id":"b","name":"Lire","state":"running","duration":5,"steps":1,"last":"Read · x.py","children":[]}]},
+          {"id":"c","name":"Tests","state":"failed","duration":3700,"background":true}]}
+        """)!;
+
+    [Fact]
+    public void Aplatir_en_ordre_prefixe_avec_profondeur()
+    {
+        var n = Travaux.Aplatir(Reponse());
+        Assert.Equal(new[] { "a", "b", "c" }, n.Select(x => x.Id));
+        Assert.Equal(new[] { 1, 2, 1 }, n.Select(x => x.Profondeur));
+        Assert.Equal("Read · x.py", n[1].Derniere);
+        Assert.True(n[2].DeFond);
+    }
+
+    [Theory]
+    [InlineData(42, "42 s")]
+    [InlineData(185, "3 min 05")]
+    [InlineData(3720, "1 h 02")]
+    [InlineData(-1, "")]
+    public void Duree_lisible(double s, string attendu) => Assert.Equal(attendu, Travaux.Duree(s));
+
+    [Fact]
+    public void Faits_et_conversation()
+    {
+        var r = Reponse();
+        var n = Travaux.Aplatir(r);
+        Assert.Equal("terminé · 1 min 15 · 3 étapes", Travaux.Faits(n[0]));
+        Assert.Equal("échoué · 1 h 01 · de fond", Travaux.Faits(n[2]));
+        Assert.Equal("travaille · opus · 0.50 $ depuis l'ouverture · 3 sous-agents, 1 en cours", Travaux.FaitsConversation(r, n));
+        Assert.Equal("aucun sous-agent", Travaux.FaitsConversation(new JsonObject(), new()).Split(" · ").Last());
+    }
+}

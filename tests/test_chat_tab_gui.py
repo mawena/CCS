@@ -371,13 +371,24 @@ class ChatTabTest(HomeTestCase):
         self.assertTrue(b.pill.get_visible())
         self.assertTrue(tab.agent_bar.get_visible())
         tab._dispatch(proto.ToolResult("toolu_B", "fini", False, None))
-        self.assertFalse(tab.agent_bar.get_visible())              # plus personne : barre cachée
+        self.assertFalse(b.pill.get_visible())                     # plus personne au travail :
+        self.assertEqual(tab.works_btn.get_label(), "Travaux (2)")  # la barre ne garde que « Travaux »
         tab.show_agent("toolu_A")                                  # « Voir le sous-agent » sur sa carte
         self.assertTrue(a.pill.get_visible())
         self.assertTrue(tab.agent_bar.get_visible())
         self.assertIs(tab.view_stack.get_visible_child(), a.view)
         tab.show_agent(None)
-        self.assertFalse(tab.agent_bar.get_visible())
+        self.assertFalse(a.pill.get_visible())
+
+    def test_volet_travaux_en_arbre(self):
+        tab, _owner = self.make()
+        tab._dispatch(proto.ToolUse("toolu_A", "Task", {"description": "Explorer", "prompt": "…"}, None))
+        tab._dispatch(proto.ToolUse("toolu_x", "Bash", {"command": "ls -la"}, "toolu_A"))
+        tab._dispatch(proto.ToolUse("toolu_B", "Task", {"description": "Fouiller", "prompt": "…"}, "toolu_A"))
+        tab._works_refresh()
+        shown = labels_in(tab.works_list)
+        for text in ("Conversation · Claude", "Explorer", "Fouiller", "Task · Fouiller", "2 étapes"):
+            self.assertIn(text, shown)
 
     def test_background_subagent_ends_with_its_notice(self):
         tab, _owner = self.make()
@@ -393,7 +404,7 @@ class ChatTabTest(HomeTestCase):
         for ev in proto.parse_line(line):
             tab._dispatch(ev)
         self.assertTrue(agent.done)
-        self.assertFalse(tab.agent_bar.get_visible())
+        self.assertFalse(agent.pill.get_visible())
 
     def test_todos_pinned_above_the_composer(self):
         """Comme VS Code : la liste de tâches reste visible au-dessus de la saisie."""

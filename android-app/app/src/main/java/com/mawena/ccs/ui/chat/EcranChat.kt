@@ -22,6 +22,7 @@ import androidx.compose.material.icons.filled.AccountTree
 import androidx.compose.material.icons.filled.Checklist
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Hub
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Terminal
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -212,6 +213,8 @@ fun EcranChat(
                         onClick = { menuChat = false; volet = Volet.Changements })
                     androidx.compose.material3.DropdownMenuItem({ Text("Feuille de route") }, leadingIcon = { Icon(Icons.Filled.Checklist, null) },
                         onClick = { menuChat = false; volet = Volet.Feuille })
+                    androidx.compose.material3.DropdownMenuItem({ Text("Travaux") }, leadingIcon = { Icon(Icons.Filled.Hub, null) },
+                        onClick = { menuChat = false; volet = Volet.Travaux })
                     androidx.compose.material3.DropdownMenuItem({ Text("Terminal dans ce projet") }, leadingIcon = { Icon(Icons.Filled.Terminal, null) },
                         onClick = { menuChat = false; ouvrirTerminal(mc.cwd) })
                 }
@@ -299,8 +302,14 @@ fun EcranChat(
     }
 
     volet?.let { v ->
-        VoletChat(if (v == Volet.Changements) "Changements de la session" else "Feuille de route", fermer = { volet = null }) {
-            if (v == Volet.Changements) {
+        VoletChat(
+            when (v) { Volet.Changements -> "Changements de la session"; Volet.Travaux -> "Travaux"; else -> "Feuille de route" },
+            fermer = { volet = null },
+        ) {
+            if (v == Volet.Travaux) {
+                // Un appui sur un sous-agent ferme le volet et ouvre sa vue, comme sa pastille.
+                PanneauTravaux(modele, mc.chatId) { id -> volet = null; mc.voirAgent(id) }
+            } else if (v == Volet.Changements) {
                 com.mawena.ccs.ui.travail.PanneauChangements(modele, mc.chatId, mc.cwd, ouvrirFichier = { volet = null; ouvrirFichier(it, null) },
                     change = { mc.chargerFichiers() })
             } else {
@@ -367,7 +376,7 @@ fun EcranChat(
     }
 }
 
-private enum class Volet { Changements, Feuille }
+private enum class Volet { Changements, Feuille, Travaux }
 
 /** Volet plein écran du chat (le tiroir de la version web). */
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)

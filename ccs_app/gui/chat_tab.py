@@ -26,7 +26,7 @@ from gi.repository import Adw, Gdk, Gio, GLib, GObject, Gtk, Pango  # noqa: E402
 
 from .. import chat_engine, codex_engine, chat_options, chat_protocol as proto, context_alert, file_history, preview  # noqa: E402
 from .. import chat_quote, message_tags, roadmap, saved_messages, sessions, settings, shell_command  # noqa: E402
-from .. import terminal, token_use  # noqa: E402
+from .. import subagents, terminal, token_use  # noqa: E402
 from ..chat_options import ChatOptions  # noqa: E402
 from ..server import events as bridge_events  # noqa: E402
 from .chat_bar import ChatBar  # noqa: E402
@@ -83,6 +83,18 @@ class _Agent:
         self.background = background
         self.done = False
         self.card = None
+
+
+def _duration(seconds):
+    """Durée lisible : « 42 s », « 3 min 05 », « 1 h 02 » (comme le volet web)."""
+    if seconds is None:
+        return ""
+    if seconds < 60:
+        return f"{max(0, round(seconds))} s"
+    minutes = int(seconds // 60)
+    if minutes < 60:
+        return f"{minutes} min {round(seconds % 60):02d}"
+    return f"{minutes // 60} h {minutes % 60:02d}"
 
 
 def is_slash_command(text):
@@ -144,9 +156,20 @@ class ChatTab(Gtk.Box):
                                           css_classes=["pill", "small"])
         self.main_pill.connect("toggled", lambda b: b.get_active() and self.show_agent(None))
         self.agent_pills.append(self.main_pill)
-        self.agent_bar = Gtk.ScrolledWindow(child=self.agent_pills, visible=False, margin_start=12,
-                                            margin_end=12, margin_top=6, vscrollbar_policy=Gtk.PolicyType.NEVER,
-                                            propagate_natural_height=True)
+        # Volet « Travaux » : arbre des sous-agents (imbrication, état, durée, étapes), en direct
+        self.works = subagents.Subagents()
+        self.works_list = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2, margin_top=8,
+                                  margin_bottom=8, margin_start=8, margin_end=8)
+        self.works_pop = Gtk.Popover(child=Gtk.ScrolledWindow(child=self.works_list, min_content_width=380,
+                                                              max_content_height=520, propagate_natural_height=True))
+        self.works_pop.connect("show", lambda *_a: self._works_refresh())
+        self.works_btn = Gtk.MenuButton(label="Travaux", popover=self.works_pop, css_classes=["pill", "small"],
+                                        tooltip_text="Arbre des sous-agents de la conversation")
+        self.agent_bar = Gtk.Box(spacing=6, visible=False, margin_start=12, margin_end=12, margin_top=6)
+        self.agent_bar.append(Gtk.ScrolledWindow(child=self.agent_pills, hexpand=True,
+                                                 vscrollbar_policy=Gtk.PolicyType.NEVER,
+                                                 propagate_natural_height=True))
+        self.agent_bar.append(self.works_btn)
         self.todos_bar = TodosBar()           # liste de tâches épinglée au-dessus de la saisie
         self.progress_bar = Gtk.Box(visible=False, margin_start=12, margin_end=12, margin_top=4)
         self._progress_timer = None           # relecture différée de l'avancement (`ccs chat avancement`)
@@ -906,6 +929,8 @@ class ChatTab(Gtk.Box):
 
     def _dispatch(self, ev):
         """Un événement du moteur (déjà ramené dans la boucle GTK)."""
+        if hasattr(self, "works"):
+            self.works.feed(ev)
         parent = getattr(ev, "parent_id", None)
         if parent and parent in getattr(self, "agents", {}):
             self._agent_event(self.agents[parent], ev)
@@ -1102,7 +1127,59 @@ class ChatTab(Gtk.Box):
             keep = not agent.done or agent.view is shown
             agent.pill.set_visible(keep)
             left = left or keep
-        self.agent_bar.set_visible(left)
+        self.agent_bar.set_visible(bool(self.agents))   # « Travaux » reste joignable
+        self.works_btn.set_label(f"Travaux ({len(self.agents)})" if not left else "Travaux")
+
+    # ---- volet « Travaux » ------------------------------------------------------------------
+
+    _WORKS_STATES = {"running": "en cours", "done": "terminé", "failed": "échoué", "stopped": "arrêté"}
+    _WORKS_ICONS = {"done": "emblem-ok-symbolic", "failed": "dialog-error-symbolic",
+                    "stopped": "media-playback-stop-symbolic"}
+
+    def _works_refresh(self):
+        """Redessine l'arbre ; relu toutes les 2 s tant que le volet est ouvert."""
+        child = self.works_list.get_first_child()
+        while child is not None:
+            self.works_list.remove(child)
+            child = self.works_list.get_first_child()
+        roots = subagents.tree(self.works.items())
+        engine = "Codex" if getattr(self.engine, "engine", "claude") == "codex" else "Claude"
+        head = Gtk.Label(label=f"Conversation · {engine}", xalign=0, css_classes=["heading"])
+        self.works_list.append(head)
+        if not roots:
+            self.works_list.append(Gtk.Label(
+                label="Les sous-agents lancés par la conversation apparaîtront ici, en arbre,\n"
+                      "avec leur état, leur durée et leurs étapes.", xalign=0, css_classes=["dim-label"]))
+        for node in roots:
+            self._works_node(node, 0)
+        if self.works_pop.get_visible():
+            GLib.timeout_add_seconds(2, lambda: self.works_pop.get_visible() and self._works_refresh() and False)
+        return False
+
+    def _works_node(self, node, depth):
+        row = Gtk.Box(spacing=8, margin_start=16 * depth)
+        if node["state"] == "running":
+            row.append(Gtk.Spinner(spinning=True))
+        else:
+            icon = Gtk.Image(icon_name=self._WORKS_ICONS.get(node["state"], "emblem-ok-symbolic"))
+            icon.add_css_class({"done": "success", "failed": "error"}.get(node["state"], "dim-label"))
+            row.append(icon)
+        text = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        text.append(Gtk.Label(label=node["name"], xalign=0, ellipsize=Pango.EllipsizeMode.END,
+                              max_width_chars=48, css_classes=["heading"]))
+        facts = [self._WORKS_STATES.get(node["state"], node["state"]), _duration(node["duration"]),
+                 f"{node['steps']} étape{'s' if node['steps'] > 1 else ''}" if node["steps"] else "",
+                 "de fond" if node["background"] else ""]
+        text.append(Gtk.Label(label=" · ".join(f for f in facts if f), xalign=0, css_classes=["caption", "dim-label"]))
+        if node["state"] == "running" and node["last"]:
+            text.append(Gtk.Label(label=node["last"], xalign=0, ellipsize=Pango.EllipsizeMode.END,
+                                  max_width_chars=56, css_classes=["caption", "monospace"]))
+        row.append(text)
+        button = Gtk.Button(child=row, css_classes=["flat"], tooltip_text=node["summary"] or node["name"])
+        button.connect("clicked", lambda *_b, tid=node["id"]: (self.works_pop.popdown(), self.show_agent(tid)))
+        self.works_list.append(button)
+        for child in node["children"]:
+            self._works_node(child, depth + 1)
 
     def _agent_event(self, agent, ev):
         """Événement émis par un sous-agent : dans sa vue, pas dans le fil principal."""

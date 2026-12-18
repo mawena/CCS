@@ -15,6 +15,7 @@ import { enrich, resolveSrc } from "./chat-rich.js";
 import { claudeNode, icon, quoteOf, REPLY_ICON, selectionIn, setMsgId, userNode } from "./chat-message.js";
 import { CLAUDE, ME, compose, oneLine, sourceText } from "./chat-quote.js";
 import { openTagSheet, TAG_ICON, TagsPanel, tagChips } from "./chat-tags.js";
+import { WorksPanel } from "./chat-works.js";
 import { openSavedSheet } from "./chat-saved.js";
 import { FindBar } from "./chat-search.js";
 import { openGallery } from "./chat-gallery.js";
@@ -48,7 +49,7 @@ const RIGHTS = [["manual", "Demander"], ["acceptEdits", "Modifications acceptée
 const CYCLE_RIGHTS = ["manual", "acceptEdits", "plan"];
 const EFFORTS = [["", "Effort par défaut"], ["low", "Faible"], ["medium", "Moyen"], ["high", "Élevé"],
   ["xhigh", "Très élevé"], ["max", "Max"]];
-const DRAWER_TITLES = { files: "Fichiers", roadmap: "Feuille de route", git: "Git", changes: "Changements de la session", tags: "Étiquettes" };
+const DRAWER_TITLES = { files: "Fichiers", roadmap: "Feuille de route", git: "Git", changes: "Changements de la session", tags: "Étiquettes", works: "Travaux" };
 const HISTORY_LIMIT = 200;
 const COPY_DELAY = 2000;        // copie hors ligne : 2 s après le dernier message affiché
 const fr = (n) => Number(n).toLocaleString("fr-FR");
@@ -227,6 +228,7 @@ export class ChatView {
     this.menu = el("div", { class: "chat-menu", hidden: true });
     const items = [
       { label: "Fichiers", icon: "folder", run: () => this.openDrawer("files"), phone: true },
+      { label: "Travaux", icon: "network", run: () => this.openDrawer("works") },
       { label: "Feuille de route", icon: "list", run: () => this.openDrawer("roadmap") },
       { label: "Git", icon: "split", run: () => this.openDrawer("git") },
       { label: "Changements", icon: "file", run: () => this.openDrawer("changes") },
@@ -992,6 +994,8 @@ export class ChatView {
     if (kind === "files") panel = new FilesPanel(holder, this.api, this.cwd);
     else if (kind === "git") panel = new GitPanel(holder, this.api, this.cwd);
     else if (kind === "changes") panel = new ChangesPanel(holder, this.api, this.chatId, this.cwd, { openFile: (p) => this.openFile(p), changed: () => { this.filesP = null; } });
+    else if (kind === "works") panel = new WorksPanel(holder, this.api, this.chatId, { open: (id) => this.showAgent(id),
+      visible: () => holder.isConnected && !holder.hidden && !this.drawer.hidden && this.drawer.dataset.kind === "works" });
     else if (kind === "tags") panel = new TagsPanel(holder, { messages: () => this.tagMap, jump: (id) => this.jumpTo(id) });
     else panel = new RoadmapPanel(holder, this.api, this.cwd, { send: (text) => this.sendText(text) });
     this.panels.set(kind, { holder, panel });

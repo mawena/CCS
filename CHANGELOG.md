@@ -5,6 +5,13 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnage
 
 ## [Non publié]
 
+## [2.18.0] - 2026-12-18
+
+### Ajouté
+- Volet « Travaux » : arbre en direct de la conversation et de ses sous-agents (y compris ceux qu'ils lancent), avec état, durée, nombre d'étapes et dernière étape, relu toutes les 2 s ; sur le web, le bureau GTK, Android, iPhone et Windows natif. Nouvelle méthode du pont `chat.works`.
+- Coût de la conversation depuis son ouverture, suivi par le pont.
+- Secours automatique Claude → Codex : Codex (abonnement ChatGPT) devient le premier maillon de la chaîne de secours par défaut. Quand tous les comptes Claude sont pleins, la conversation continue sur un nouveau fil Codex qui reçoit le contexte récent ; au retour d'un compte Claude (ou par « Revenir sur le compte »), la conversation Claude d'origine reprend avec le résumé de ce que Codex a fait. Gardé au redémarrage du pont.
+
 ## [2.17.0] - 2026-12-18
 
 ### Ajouté
