@@ -839,6 +839,7 @@ défaut est :
 
 | Rang | Maillon | Modèle | Clé gratuite |
 |---|---|---|---|
+| 0 | `codex` | Codex (abonnement ChatGPT, déjà payé) | `codex login` (pas de clé) |
 | 1 | `gemini-hydrogen` | Gemini 4 Hydrogen | aistudio.google.com/apikey |
 | 2 | `nim-kimi` | Kimi K3.1 Pro (NVIDIA NIM) | build.nvidia.com/settings/api-keys |
 | 3 | `gemini` | Gemini (modèle par défaut) | même clé que Gemini |
@@ -871,6 +872,15 @@ renouvellement (`~/.local/state/ccs/free_quota.json`) et la conversation est rel
 suivant ; le message indique « gratuit » ou « facturé à l'usage ». Dès qu'un compte Claude se libère,
 la conversation revient sur l'abonnement, quel que soit le maillon. Groq gratuit limite une requête
 à 8 000 jetons par minute : une conversation plus longue le fait sauter pour la journée.
+
+**Codex en premier.** Un fil Claude ne se reprend pas chez Codex : quand Codex est connecté (`codex
+login`, partagé par `ccs sync`) et que tous les comptes Claude sont pleins, le pont ouvre un nouveau
+fil Codex et lui envoie le contexte récent de la conversation Claude (messages et outils, 16 000
+caractères au plus) avec la consigne de continuer. Le fil affiche « Reprise sur Codex avec le
+contexte de la conversation Claude ». Dès qu'un compte Claude se libère (ou au bouton « Revenir sur
+le compte »), la conversation Claude d'origine est rouverte et son prochain message commence par le
+résumé de ce que Codex a fait entre-temps. Les deux restent dans le même chat, sur tous les clients.
+
 Ancien réglage `"fallback": "api"` toujours accepté. Dans le web, **Réglages > Secours quand Claude
 est plein** règle la même chaîne (ordre, état, « Remettre à prêt », clé d'une IA gratuite,
 « Créer une clé », « Ordre recommandé ») ; les applis Android et iPhone aussi.

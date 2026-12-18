@@ -67,8 +67,9 @@ AUTO_FALLBACK = "api"
 
 
 def default_chain():
-    """Chaîne recommandée : toutes les IA gratuites connues, de la plus performante à la moins
-    performante (`rank` des préréglages), puis l'API payante."""
+    """Chaîne recommandée : Codex (abonnement ChatGPT, déjà payé) s'il est connu, puis toutes les
+    IA gratuites, de la plus performante à la moins performante (`rank` des préréglages), puis
+    l'API payante. Un maillon non connecté (Codex sans `codex login`) est simplement sauté."""
     from . import providers
     try:
         known = providers.load()
@@ -76,7 +77,8 @@ def default_chain():
         known = {n: providers._build(n, raw) for n, raw in providers.PRESETS.items()}
     free = sorted((p for p in known.values() if p.free),
                   key=lambda p: (p.rank if p.rank is not None else 1000, p.name))
-    return tuple(p.name for p in free) + (AUTO_FALLBACK,)
+    codex = tuple(n for n, p in known.items() if p.engine == "codex" and not p.free)
+    return codex + tuple(p.name for p in free) + (AUTO_FALLBACK,)
 
 
 DEFAULT_CHAIN = default_chain()
