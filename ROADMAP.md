@@ -32,10 +32,10 @@ version : `CHANGELOG.md` ; conceptions et plans : `docs/superpowers/`. Phases te
 ## Phase 103 : secours automatique Claude → Codex (2.18.0)
 - [x] Codex premier maillon de la chaîne de secours : nouveau fil Codex avec le contexte, retour sur Claude avec le résumé
 
-## Phase 104 : tableau des connexions (en cours)
+## Phase 104 : tableau des connexions (2.19.0)
 - [x] Machines × fournisseurs (Claude, clés, Codex) : connecté, expiré, absent ; alerte avant expiration (web, applis)
 
-## Phase 105 : coûts OpenAI et Codex (en cours)
+## Phase 105 : coûts OpenAI et Codex (2.19.0)
 - [x] Usage Codex (jetons, limites de l'abonnement) et dépenses de l'API OpenAI (clé admin saisie par Charles) ; budget mensuel avec alerte
 
 ## Phase 106 : application Windows native, suite
