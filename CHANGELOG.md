@@ -5,6 +5,12 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnage
 
 ## [Non publié]
 
+## [2.21.0] - 2026-12-18
+
+### Ajouté
+
+- Chat : chaque message porte son heure (« 14:05 » aujourd'hui, « hier 14:05 », « 12 déc. 14:05 » avant, date complète au survol), sur toutes les versions : web, bureau, Windows natif, Android et iPhone. L'heure vient du journal (historique) ou du serveur (rattrapage), pas de l'heure d'affichage.
+
 ## [2.20.0] - 2026-12-18
 
 ### Ajouté

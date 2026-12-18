@@ -147,4 +147,41 @@ final class FilChatTests: XCTestCase {
         XCTAssertEqual(Recherche.pas(0, 2, -1), 1)
         XCTAssertEqual(Recherche.pas(0, 0, 1), -1)
     }
+
+    // MARK: horodatage
+
+    private func cal() -> Calendar {
+        var c = Calendar(identifier: .gregorian)
+        c.timeZone = TimeZone(identifier: "UTC")!
+        return c
+    }
+
+    private func epoch(_ a: Int, _ m: Int, _ j: Int, _ h: Int, _ mi: Int) -> Double {
+        let d = DateComponents(calendar: cal(), timeZone: cal().timeZone, year: a, month: m, day: j, hour: h, minute: mi)
+        return d.date!.timeIntervalSince1970
+    }
+
+    func testLibelleHeureAujourdhuiHierEtAvant() {
+        let maintenant = Date(timeIntervalSince1970: epoch(2026, 12, 18, 16, 0))
+        XCTAssertEqual(HorodatageChat.libelle(epoch(2026, 12, 18, 14, 5), maintenant: maintenant, calendrier: cal()), "14:05")
+        XCTAssertEqual(HorodatageChat.libelle(epoch(2026, 12, 17, 23, 30), maintenant: maintenant, calendrier: cal()), "hier 23:30")
+        XCTAssertEqual(HorodatageChat.libelle(epoch(2026, 12, 12, 9, 7), maintenant: maintenant, calendrier: cal()), "12 déc. 09:07")
+        XCTAssertEqual(HorodatageChat.libelle(epoch(2025, 12, 12, 9, 7), maintenant: maintenant, calendrier: cal()), "12 déc. 2025 09:07")
+    }
+
+    func testLHeureVientDeLEvenementOuDeLaReception() {
+        let f = FilChat()
+        _ = f.recevoir(1, ev(["type": "AssistantText", "msg_id": "m1", "text": "a"]), ts: 1_700_000_000)
+        _ = f.recevoir(2, ev(["type": "AssistantText", "msg_id": "m2", "text": "b"]))
+        if case .claude(let m) = f.fil.elements[0] { XCTAssertEqual(m.ts, 1_700_000_000) } else { XCTFail("bulle attendue") }
+        if case .claude(let m) = f.fil.elements[1] { XCTAssertGreaterThan(m.ts, 1_700_000_000) } else { XCTFail("bulle attendue") }
+    }
+
+    func testHistoriqueGardeLHeureDesMessages() {
+        let f = FilChat()
+        var u = MessageHistorique(role: "user", text: "q", uuid: "u1")
+        u.ts = 1_700_000_000
+        f.prefixerHistorique([u])
+        if case .toi(let m) = f.fil.elements[0] { XCTAssertEqual(m.ts, 1_700_000_000) } else { XCTFail("bulle attendue") }
+    }
 }

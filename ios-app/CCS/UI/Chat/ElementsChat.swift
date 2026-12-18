@@ -139,6 +139,20 @@ private struct MenuMessage: View {
     }
 }
 
+/// Heure sous une bulle : petite, discrète, chiffres de largeur fixe.
+@MainActor
+private struct HeureMessage: View {
+    let ts: Double
+
+    var body: some View {
+        if ts > 0 {
+            Text(HorodatageChat.libelle(ts))
+                .font(.caption2.monospacedDigit())
+                .foregroundStyle(.secondary)
+        }
+    }
+}
+
 @MainActor
 private struct MessageToi: View {
     let m: ElementFil.MsgToi
@@ -162,6 +176,7 @@ private struct MessageToi: View {
             .background(UnevenRoundedRectangle(topLeadingRadius: 16, bottomLeadingRadius: 16, bottomTrailingRadius: 4, topTrailingRadius: 16)
                 .fill(Color.accentCcs.opacity(0.18)))
             .contextMenu { MenuMessage(m: MessageChoisi(auteur: .moi, brut: m.texte, msgId: m.msgId), actions: actions) }
+            HeureMessage(ts: m.ts)
             Pastilles(etiquettes: etiquettes, actions: actions, fin: true)
         }
         .frame(maxWidth: .infinity, alignment: .trailing)
@@ -217,6 +232,7 @@ private struct MessageClaude: View {
                 .buttonStyle(.bordered)
                 .controlSize(.mini)
             }
+            HeureMessage(ts: m.ts)
             Pastilles(etiquettes: etiquettes, actions: actions, fin: false)
         }
     }

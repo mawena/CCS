@@ -244,6 +244,8 @@ class RemoteChatEngine:
         if seq and seq <= self.seq:
             return
         self.seq = max(self.seq, seq)
+        ts = item.get("ts")
+        self.event_ts = ts if isinstance(ts, (int, float)) and not isinstance(ts, bool) else None  # heure de l'événement
         ev = events.from_json(item.get("event") or {})
         if isinstance(ev, events.PermissionSettled):   # réglée ici ou ailleurs : la carte se fige
             self._emit(ev)

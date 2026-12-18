@@ -297,6 +297,32 @@ out = { reply: [reply.querySelector(".quoted").dataset.author, reply.querySelect
         self.assertEqual(out["other"], ["Toi", "La BNon, la A"])
         self.assertEqual(out["quoteFromHistory"], {"author": "claude", "text": "A ou B ?"})
 
+    def test_messages_are_timestamped(self):
+        out = run("""
+const { timeLabel } = await import("./chat-message.js");
+const now = new Date(2026, 11, 18, 20, 30);
+const at = (y, mo, d, h, mi) => new Date(y, mo, d, h, mi).getTime() / 1000;
+history = [{ role: "user", text: "ancien", uuid: "u1", ts: at(2026, 11, 12, 9, 5) },
+           { role: "assistant", text: "réponse", msg_id: "m1", ts: at(2026, 11, 12, 9, 6) }];
+const view = open({ history: "/j.jsonl" });
+await settle();
+view.receive({ seq: 1, ts: Date.now() / 1000, event: { type: "UserSent", text: "direct", images: 0, nonce: "o", uuid: "u2" } });
+await settle();
+const times = [...msgs(view)].map((m) => m.querySelector("time.msg-time"));
+out = { n: times.filter(Boolean).length, old: times[0].dataset.t, iso: times[1].getAttribute("datetime"),
+        search: msgs(view)[0].textContent,
+        today: timeLabel(at(2026, 11, 18, 14, 5), now), yesterday: timeLabel(at(2026, 11, 17, 23, 59), now),
+        before: timeLabel(at(2026, 11, 12, 9, 5), now), lastYear: timeLabel(at(2025, 5, 3, 8, 0), now) };
+""")
+        self.assertEqual(out["n"], 3)
+        self.assertTrue(out["old"].endswith("09:05"))
+        self.assertTrue(out["iso"].startswith("2026-12-12T"))
+        self.assertNotIn("09:05", out["search"])          # l'heure n'est pas dans le texte cherché
+        self.assertEqual(out["today"], "14:05")
+        self.assertEqual(out["yesterday"], "hier 23:59")
+        self.assertEqual(out["before"], "12 déc. 09:05")
+        self.assertIn("2025", out["lastYear"])
+
     def test_images_of_history_and_other_devices_are_shown(self):
         out = run("""
 api.images = { u1: [{ media_type: "image/png", data: "AAAA" }], u2: [{ media_type: "image/jpeg", data: "QkJC" }] };
@@ -444,7 +470,7 @@ out = { suggestions, tagCall, chips, order, after: claude.querySelectorAll(".tag
         self.assertEqual(out["tagCall"], {"session_id": "s1", "msg_id": "msg_1", "tags": ["Important", "à revoir"],
                                           "text": "Réponse **utile**", "role": "assistant"})
         self.assertEqual(out["chips"], ["Important", "à revoir"])
-        self.assertEqual(out["order"], ["md", "msg-tags", "msg-actions"])
+        self.assertEqual(out["order"], ["md", "msg-time", "msg-tags", "msg-actions"])
         self.assertEqual(out["after"], 0)
         self.assertTrue(out["sheetGone"])
 

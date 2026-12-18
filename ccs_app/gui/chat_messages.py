@@ -136,6 +136,35 @@ def _duration(seconds):
     return f"{s // 3600} h {(s % 3600) // 60:02d} min"
 
 
+MONTHS = ("janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc.")
+
+
+def time_label(ts, now=None):
+    """Heure d'un message (epoch) comme le chat web : « 14:05 » aujourd'hui, « hier 14:05 »,
+    « 12 déc. 14:05 » avant, l'année en plus si ce n'est pas la même."""
+    from datetime import datetime
+    d = datetime.fromtimestamp(ts)
+    now = now or datetime.now()
+    hm = f"{d:%H:%M}"
+    days = (now.date() - d.date()).days
+    if days == 0:
+        return hm
+    if days == 1:
+        return f"hier {hm}"
+    year = f" {d.year}" if d.year != now.year else ""
+    return f"{d.day} {MONTHS[d.month - 1]}{year} {hm}"
+
+
+def _time_widget(ts, halign):
+    """Ligne discrète sous une bulle ; date complète en infobulle. Hors de la recherche (is_time)."""
+    from datetime import datetime
+    ts = ts if isinstance(ts, (int, float)) and ts > 0 else time.time()
+    label = Gtk.Label(label=time_label(ts), halign=halign, xalign=0, css_classes=["ccs-subtle", "caption", "ccs-msg-time"],
+                      tooltip_text=f"{datetime.fromtimestamp(ts):%d/%m/%Y %H:%M}")
+    label.is_time = True
+    return label
+
+
 def _fold(text, max_lines=FOLD_LINES, max_chars=FOLD_CHARS):
     """Les `max_lines` premières lignes (et au plus `max_chars` caractères) suivies de « … »,
     ou le texte tel quel s'il est court."""
@@ -1090,7 +1119,7 @@ class MessageList(Gtk.ScrolledWindow):
         self._views.append(view)
         return view
 
-    def _user_widget(self, text, images=(), during=False, on_rewind=None, msg_id=""):
+    def _user_widget(self, text, images=(), during=False, on_rewind=None, msg_id="", ts=None):
         col = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
         for media_type, data in images or ():
             try:
@@ -1152,6 +1181,7 @@ class MessageList(Gtk.ScrolledWindow):
         if during:
             outer.append(Gtk.Label(label="envoyé pendant que Claude travaille", xalign=1,
                                    css_classes=["ccs-subtle", "caption"]))
+        outer.append(_time_widget(ts, Gtk.Align.END))
         outer.is_user = True
         outer.copy_text, outer.quote_author = raw, chat_quote.ME
         outer.tag_id, outer.tag_role = msg_id or "", preview.USER
@@ -1208,7 +1238,7 @@ class MessageList(Gtk.ScrolledWindow):
         if text:
             self.on_reply(author, text)
 
-    def _assistant_widget(self, text="", msg_id=""):
+    def _assistant_widget(self, text="", msg_id="", ts=None):
         view = self._markdown(text)
         bubble = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, css_classes=["ccs-bubble-claude"], hexpand=True,
                          margin_end=24, visible=bool(text))
@@ -1244,6 +1274,7 @@ class MessageList(Gtk.ScrolledWindow):
         bubble.add_controller(hover)
         bubble.copy_button, bubble.hover_actions = copy, actions
         bubble.append(row)
+        bubble.append(_time_widget(ts, Gtk.Align.START))
         bubble.tag_id, bubble.tag_role = msg_id or "", preview.ASSISTANT
         if msg_id:
             bubble.tags_box = self._tags_widget(msg_id, Gtk.Align.START)
@@ -1417,8 +1448,8 @@ class MessageList(Gtk.ScrolledWindow):
         self.scroll_end_if_stuck()
         return card
 
-    def add_user(self, text, images=(), during=False, on_rewind=None, msg_id=""):
-        row = self._append(self._user_widget(text, images, during, on_rewind, msg_id))
+    def add_user(self, text, images=(), during=False, on_rewind=None, msg_id="", ts=None):
+        row = self._append(self._user_widget(text, images, during, on_rewind, msg_id, ts))
         self.scroll_end_if_stuck()
         return row
 
@@ -1431,7 +1462,8 @@ class MessageList(Gtk.ScrolledWindow):
         def walk(widget):
             if getattr(widget, "is_user", False):
                 out.append((widget, " ".join(
-                    w.get_label() or "" for w in _descendants(widget) if isinstance(w, Gtk.Label))))
+                    w.get_label() or "" for w in _descendants(widget)
+                    if isinstance(w, Gtk.Label) and not getattr(w, "is_time", False))))
             elif hasattr(widget, "copy_text"):
                 out.append((widget, widget.copy_text or ""))
             elif isinstance(widget, ToolCard):
@@ -1518,7 +1550,7 @@ class MessageList(Gtk.ScrolledWindow):
             return seg
         if not create:
             return None
-        bubble, view = self._assistant_widget(msg_id=msg_id or "")
+        bubble, view = self._assistant_widget(msg_id=msg_id or "", ts=getattr(self, "event_ts", None))
         seg = _Segment(bubble, view)
         self._append(bubble)
         self._segs[msg_id] = seg
@@ -1770,11 +1802,11 @@ class MessageList(Gtk.ScrolledWindow):
             text = m.text
             if getattr(m, "images", 0) and not pics:
                 text = f"{text}\n\n({m.images} image(s) jointe(s))".strip()
-            return self._user_widget(text, images=pics, msg_id=uuid)
+            return self._user_widget(text, images=pics, msg_id=uuid, ts=m.ts)
         if m.role == preview.ASSISTANT:
             if not (m.text or "").strip():
                 return None
-            bubble, _view = self._assistant_widget(m.text, getattr(m, "msg_id", "") or "")
+            bubble, _view = self._assistant_widget(m.text, getattr(m, "msg_id", "") or "", ts=m.ts)
             return bubble
         if m.role == preview.TOOL and m.tool is not None:
             card = self._tool_widget(m.tool.name, m.tool.target or "")

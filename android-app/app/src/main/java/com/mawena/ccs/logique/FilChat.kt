@@ -11,8 +11,8 @@ import kotlinx.serialization.json.contentOrNull
 sealed interface ElementFil {
     val cle: String
 
-    data class MsgToi(override val cle: String, val texte: String, val images: Int = 0, val msgId: String = "") : ElementFil
-    data class MsgClaude(override val cle: String, val texte: String, val msgId: String = "", val fini: Boolean = false) : ElementFil
+    data class MsgToi(override val cle: String, val texte: String, val images: Int = 0, val msgId: String = "", val ts: Double? = null) : ElementFil
+    data class MsgClaude(override val cle: String, val texte: String, val msgId: String = "", val fini: Boolean = false, val ts: Double? = null) : ElementFil
     data class Outil(
         override val cle: String,
         val nom: String,
@@ -136,6 +136,9 @@ class FilChat {
     private val demandes = LinkedHashSet<String>()        // request_id en attente
     private val propres = HashSet<String>()               // nonces de nos envois (écho ignoré)
     private var compteur = 0L
+    /** Heure (secondes) de l'événement en cours de traitement ; à défaut, l'heure de réception. */
+    private var tsEvenement: Double? = null
+    private fun maintenant(): Double = System.currentTimeMillis() / 1000.0
 
     var seq = 0L; private set
     var sessionId: String? = null; private set
@@ -177,7 +180,7 @@ class FilChat {
 
     fun bulleToi(texte: String, images: Int = 0, msgId: String = ""): String {
         val c = cle("u")
-        fil.ajouter(ElementFil.MsgToi(c, texte, images, msgId))
+        fil.ajouter(ElementFil.MsgToi(c, texte, images, msgId, tsEvenement ?: maintenant()))
         return c
     }
 
@@ -217,7 +220,12 @@ class FilChat {
     // ---- événements du pont ----------------------------------------------------------------
 
     /** Événement numéroté : ignoré s'il est déjà vu (rattachement). */
-    fun recevoir(numero: Long, ev: EvChat): Set<Effet> {
+    fun recevoir(numero: Long, ev: EvChat, ts: Double? = null): Set<Effet> {
+        tsEvenement = ts?.takeIf { it > 0 } ?: maintenant()
+        try { return traiter(numero, ev) } finally { tsEvenement = null }
+    }
+
+    private fun traiter(numero: Long, ev: EvChat): Set<Effet> {
         if (numero > 0) {
             if (numero <= seq) return emptySet()
             seq = numero
@@ -297,7 +305,7 @@ class FilChat {
     private fun texteClaude(msgId: String, texte: String, fini: Boolean, liste: Liste = fil) {
         val l = textes.getOrPut(msgId) { liste }
         val c = "m$msgId"
-        if (l[c] == null) l.ajouter(ElementFil.MsgClaude(c, texte, msgId, fini))
+        if (l[c] == null) l.ajouter(ElementFil.MsgClaude(c, texte, msgId, fini, tsEvenement ?: maintenant()))
         else l.maj(c) { (it as ElementFil.MsgClaude).copy(texte = texte, fini = fini || it.fini) }
     }
 
@@ -374,8 +382,8 @@ class FilChat {
         val avant = messages.mapNotNull { m ->
             n++
             when (m.role) {
-                "user", "utilisateur" -> ElementFil.MsgToi("h$n-${m.uuid}", m.text, m.images, m.uuid)
-                "assistant" -> ElementFil.MsgClaude("h$n-${m.msgId}", m.text, m.msgId, true)
+                "user", "utilisateur" -> ElementFil.MsgToi("h$n-${m.uuid}", m.text, m.images, m.uuid, m.ts ?: maintenant())
+                "assistant" -> ElementFil.MsgClaude("h$n-${m.msgId}", m.text, m.msgId, true, m.ts ?: maintenant())
                 "tool", "outil" -> m.tool?.let { t ->
                     ElementFil.Outil("h$n-${t.toolId}", t.name, t.target, resultat = t.result, erreur = t.erreur, fini = true)
                 }

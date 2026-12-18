@@ -345,7 +345,7 @@ final class ModeleChat {
         guard let brut = item["event"], case .objet = brut else { return }
         let ev = EvChat.lire(brut)
         let numero = item.entier("seq")
-        let effets = fil.recevoir(numero, ev)
+        let effets = fil.recevoir(numero, ev, ts: item.double("ts"))
         if case .etiquettesChangees(let sid, let msgId, let entree) = ev, sid == fil.sessionId {
             appliquerEtiquette(msgId, entree)
         }

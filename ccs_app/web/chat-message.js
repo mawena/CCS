@@ -60,7 +60,33 @@ export function setMsgId(node, msgId) {
   if (msgId) node.dataset.msg = msgId; else delete node.dataset.msg;
 }
 
-function messageNode(kind, author, content, actions, msgId = "") {
+// Heure d'un message (`ts` en secondes epoch, sinon maintenant) : « 14:05 » aujourd'hui, « hier 14:05 »,
+// « 12 déc. 14:05 » avant (année ajoutée si ce n'est pas la même), date complète au survol.
+// Le texte est posé par la feuille de style (data-t) : la recherche dans le fil ne le voit pas.
+export function timeLabel(ts, now = new Date()) {
+  const d = new Date(ts * 1000);
+  const hm = d.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+  const day = (x) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  const diff = Math.round((day(now) - day(d)) / 86400000);
+  if (diff === 0) return hm;
+  if (diff === 1) return `hier ${hm}`;
+  const opts = { day: "numeric", month: "short", ...(d.getFullYear() !== now.getFullYear() ? { year: "numeric" } : {}) };
+  return `${d.toLocaleDateString("fr-FR", opts)} ${hm}`;
+}
+
+export function stampTime(node, ts) {
+  const t = typeof ts === "number" && ts > 0 ? ts : Date.now() / 1000;
+  node.ts = t;
+  const d = new Date(t * 1000);
+  const time = el("time", { class: "msg-time", datetime: d.toISOString(),
+    title: d.toLocaleString("fr-FR", { dateStyle: "full", timeStyle: "short" }), dataset: { t: timeLabel(t) } });
+  node.timeNode?.remove();
+  node.timeNode = time;
+  node.insertBefore(time, [...node.children].find((c) => c.classList.contains("msg-actions")) || null);
+  return node;
+}
+
+function messageNode(kind, author, content, actions, msgId = "", ts = null) {
   const node = el("div", { class: `msg ${kind}` }, content);
   node.author = author;          // CLAUDE | ME
   node.content = content;        // ce que le message montre (bulle, Markdown rendu)
@@ -68,6 +94,7 @@ function messageNode(kind, author, content, actions, msgId = "") {
   node.selected = null;
   node.tagsNode = null;          // pastilles des étiquettes, entre le message et ses actions
   setMsgId(node, msgId);
+  stampTime(node, ts);
   if (actions?.length) node.append(actionsRow(node, actions));
   return node;
 }
@@ -101,18 +128,18 @@ export function imageStrip(images, load = null) {
 
 // Bulle d'un message de l'utilisateur ; `text` peut commencer par une citation (chat-quote.js).
 // `images`, `loadImages` : voir imageStrip.
-export function userNode(text, images = 0, actions = [], renderQuote = null, msgId = "", loadImages = null) {
+export function userNode(text, images = 0, actions = [], renderQuote = null, msgId = "", loadImages = null, ts = null) {
   const q = split(text);
   const bubble = el("div", { class: "bubble" }, q ? quoteBlock(q, renderQuote) : null, q ? q.body : text,
     imageStrip(images, loadImages));
-  const node = messageNode("user", ME, bubble, actions, msgId);
+  const node = messageNode("user", ME, bubble, actions, msgId, ts);
   node.raw = text;
   return node;
 }
 
 // Réponse de Claude : le Markdown rendu va dans `node.content`, son texte d'origine dans `node.raw`.
-export function claudeNode(actions = [], msgId = "") {
-  return messageNode("claude", CLAUDE, el("div", { class: "md" }), actions, msgId);
+export function claudeNode(actions = [], msgId = "", ts = null) {
+  return messageNode("claude", CLAUDE, el("div", { class: "md" }), actions, msgId, ts);
 }
 
 // Ce qu'on cite d'un message : le passage sélectionné dedans, sinon son texte (début d'un long
