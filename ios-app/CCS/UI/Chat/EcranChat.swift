@@ -53,7 +53,7 @@ struct EcranChat: View {
 
 /// Volets ouverts depuis le menu du chat.
 private enum VoletChat: String, Identifiable {
-    case changements, feuille, messages
+    case changements, feuille, messages, travaux
     var id: String { return rawValue }
 }
 
@@ -218,6 +218,11 @@ private struct FilChatVue: View {
                         Label("Changements de la session", systemImage: "doc.badge.clock")
                     }
                     Button {
+                        volet = .travaux
+                    } label: {
+                        Label("Travaux", systemImage: "network")
+                    }
+                    Button {
                         volet = .feuille
                     } label: {
                         Label("Feuille de route", systemImage: "checklist")
@@ -316,6 +321,17 @@ private struct FilChatVue: View {
                     naviguer(.chat(DestChat.nouveauAvec(mc.cwd, t)))
                 })
                 .navigationTitle("Feuille de route")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Fermer") { volet = nil } } }
+            }
+        case .travaux:
+            NavigationStack {
+                // Un appui sur un sous-agent ferme le volet et ouvre sa vue, comme sa pastille.
+                PanneauTravaux(chatId: mc.chatId) { id in
+                    volet = nil
+                    mc.voirAgent(id)
+                }
+                .navigationTitle("Travaux")
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Fermer") { volet = nil } } }
             }

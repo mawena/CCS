@@ -226,6 +226,7 @@ class ChatHub:
             "chat.interrupt": self.interrupt, "chat.options": self.options,
             "chat.close": self.close, "chat.render": self.render, "chat.context": self.context,
             "chat.tags": self.tags, "chat.tag": self.tag, "chat.agent_log": self.agent_log,
+            "chat.works": self.works,
             "chat.providers": self.providers, "chat.account": self.account, "chat.progress": self.progress,
         })
 
@@ -266,6 +267,8 @@ class ChatHub:
             elif ev.is_limit:
                 chat.follower.limit_hit()
         chat.agents.feed(ev)
+        if isinstance(ev, proto.TurnResult) and isinstance(ev.usage, dict):
+            chat.cost_usd = getattr(chat, "cost_usd", 0.0) + float(ev.usage.get("cost_usd") or 0)
         if isinstance(ev, (proto.ToolUse, proto.ToolResult, proto.Unknown)):
             self._ensure_watch()
         chat.seq += 1
@@ -656,17 +659,37 @@ class ChatHub:
     def _agents_of(chat):
         """Sous-agents du chat (suivis en direct, complétés par le disque). Ceux que le pont n'a pas
         vus lancer, d'avant l'ouverture du chat, sont morts avec l'ancien processus `claude`."""
+        return [{k: item[k] for k in ("tool_id", "description", "type", "background",
+                                      "state", "started", "summary")}
+                for item in ChatHub._agent_items(chat)]
+
+    @staticmethod
+    def _agent_items(chat):
+        """Sous-agents suivis en direct complétés par le disque ; ceux d'avant l'ouverture du chat
+        encore « en cours » sur le disque sont morts avec l'ancien processus : arrêtés."""
         live = chat.agents.items()
         known = {i["tool_id"] for i in live}
-        disk = subagents.from_transcript(transcript_of(chat.cwd, chat.engine.session_id))
-        out = []
-        for item in subagents.merge(live, disk):
+        out = subagents.merge(live, subagents.from_transcript(transcript_of(chat.cwd, chat.engine.session_id)))
+        for item in out:
             if item["tool_id"] not in known and item["state"] == "running" \
                     and (item["started"] or 0) < chat.opened_at:
                 item["state"] = "stopped"
-            out.append({k: item[k] for k in ("tool_id", "description", "type", "background",
-                                             "state", "started", "summary")})
         return out
+
+    async def works(self, _conn, params):
+        """Panneau « Travaux » : la conversation (état, moteur, coût de la session) et l'arbre de
+        ses sous-agents (imbrication, état, durée, étapes). Relu par les clients pendant que le
+        panneau est ouvert."""
+        chat = self._get(params)
+
+        def work():
+            return subagents.tree(self._agent_items(chat))
+        options = chat.engine.options
+        return {"state": chat.engine.state, "engine": getattr(chat.engine, "engine", "claude"),
+                "provider": getattr(options, "provider", None) or "",
+                "model": getattr(options, "model", None) or "", "started": chat.opened_at,
+                "cost_usd": round(getattr(chat, "cost_usd", 0.0), 4),
+                "running": chat.agents.running(), "agents": await asyncio.to_thread(work)}
 
     async def agent_log(self, _conn, params):
         """Étapes d'un sous-agent lues dans sa transcription : sa vue reconstruite après un

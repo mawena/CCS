@@ -31,6 +31,13 @@ public sealed class SessionsVue : UserControl, IVue
     private bool _occupe;
     private int _generation;     // incrémenté à chaque ouverture : une réponse en retard est ignorée
 
+    // volet « Travaux » : arbre des sous-agents de la conversation (chat.works), relu toutes les 2 s s'il est ouvert
+    private readonly System.Windows.Controls.Primitives.ToggleButton _travauxBtn = new() { Content = "Travaux", IsEnabled = false };
+    private readonly StackPanel _travaux = new();
+    private readonly Border _voletTravaux = new() { Visibility = Visibility.Collapsed, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(10), Padding = new Thickness(12, 10, 12, 10), Margin = new Thickness(0, 0, 0, 8), MaxHeight = 280 };
+    private readonly System.Windows.Threading.DispatcherTimer _minuterie = new() { Interval = TimeSpan.FromSeconds(2) };
+    private bool _lectureTravaux;
+
     public SessionsVue()
     {
         _envoyer = Ui.Bouton("Envoyer", (_, _) => Envoyer(), true);
@@ -66,15 +73,31 @@ public sealed class SessionsVue : UserControl, IVue
         // colonne 2 : chat
         var c2 = new Grid { Margin = new Thickness(8, 20, 20, 16) };
         c2.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        c2.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         c2.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
         c2.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         c2.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        _etatChat.Margin = new Thickness(0, 0, 0, 8);
-        c2.Children.Add(_etatChat);
+        var entete2 = new DockPanel { Margin = new Thickness(0, 0, 0, 8) };
+        _travauxBtn.ToolTip = "Arbre des sous-agents de la conversation : état, durée, étapes";
+        _travauxBtn.Padding = new Thickness(12, 4, 12, 4);
+        _travauxBtn.Checked += (_, _) => { _voletTravaux.Visibility = Visibility.Visible; LireTravaux(); _minuterie.Start(); };
+        _travauxBtn.Unchecked += (_, _) => { _voletTravaux.Visibility = Visibility.Collapsed; _minuterie.Stop(); };
+        DockPanel.SetDock(_travauxBtn, Dock.Right);
+        entete2.Children.Add(_travauxBtn);
+        _etatChat.VerticalAlignment = VerticalAlignment.Center;
+        entete2.Children.Add(_etatChat);
+        c2.Children.Add(entete2);
+        _voletTravaux.SetResourceReference(Border.BackgroundProperty, "Surface");
+        _voletTravaux.SetResourceReference(Border.BorderBrushProperty, "Ligne");
+        _voletTravaux.Child = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Content = _travaux };
+        Grid.SetRow(_voletTravaux, 1);
+        c2.Children.Add(_voletTravaux);
+        _minuterie.Tick += (_, _) => LireTravaux();
+        Unloaded += (_, _) => _minuterie.Stop();
         _defil.Content = _fil;
-        Grid.SetRow(_defil, 1);
+        Grid.SetRow(_defil, 2);
         c2.Children.Add(_defil);
-        Grid.SetRow(_demandes, 2);
+        Grid.SetRow(_demandes, 3);
         c2.Children.Add(_demandes);
 
         var saisie = new Grid { Margin = new Thickness(0, 8, 0, 0) };
@@ -85,7 +108,7 @@ public sealed class SessionsVue : UserControl, IVue
         _envoyer.VerticalAlignment = VerticalAlignment.Bottom;
         Grid.SetColumn(_envoyer, 1);
         saisie.Children.Add(_envoyer);
-        Grid.SetRow(saisie, 3);
+        Grid.SetRow(saisie, 4);
         c2.Children.Add(saisie);
         Grid.SetColumn(c2, 2);
         grille.Children.Add(c2);
@@ -208,6 +231,7 @@ public sealed class SessionsVue : UserControl, IVue
         _fil.Children.Clear();
         _demandes.Children.Clear();
         _etatChat.Text = "Ouverture…";
+        _travaux.Children.Clear();
         MajEnvoi();
         try
         {
@@ -235,6 +259,7 @@ public sealed class SessionsVue : UserControl, IVue
             _chatId = chatId;
             _dernierSeq = seq;
             _etatChat.Text = cwd;
+            if (_travauxBtn.IsChecked == true) LireTravaux();
             var att = await client.Appeler("chat.attach", new JsonObject { ["chat_id"] = chatId, ["since"] = seq });
             if (gen != _generation) return;
             foreach (var e in att.Liste("events")) Traiter(e);
@@ -303,6 +328,63 @@ public sealed class SessionsVue : UserControl, IVue
     }
 
     private void Defiler() => _defil.ScrollToEnd();
+
+    // ---- volet Travaux -----------------------------------------------------------------------
+
+    private async void LireTravaux()
+    {
+        var client = _client;
+        var chatId = _chatId;
+        if (client == null || chatId.Length == 0 || _lectureTravaux) return;
+        _lectureTravaux = true;
+        try
+        {
+            var r = await client.Appeler("chat.works", new JsonObject { ["chat_id"] = chatId });
+            if (chatId != _chatId) return;
+            AfficherTravaux(r);
+        }
+        catch (Exception ex)
+        {
+            if (chatId != _chatId) return;
+            _travaux.Children.Clear();
+            _travaux.Children.Add(Ui.Texte("Travaux indisponibles : " + ex.Message, "Erreur", 13));
+        }
+        finally { _lectureTravaux = false; }
+    }
+
+    private void AfficherTravaux(JsonObject r)
+    {
+        var noeuds = Travaux.Aplatir(r);
+        var enCours = noeuds.Count(n => n.Etat == "running");
+        _travauxBtn.Content = noeuds.Count == 0 ? "Travaux" : enCours > 0 ? $"Travaux ({enCours} en cours)" : $"Travaux ({noeuds.Count})";
+        _travaux.Children.Clear();
+        var moteur = r.Texte("engine") == "codex" ? "Codex" : "Claude";
+        var racine = new StackPanel { Margin = new Thickness(0, 0, 0, 6) };
+        racine.Children.Add(Ui.Texte((r.Texte("state") == "busy" ? "◐ " : "● ") + "Conversation · " + moteur, "Texte", 14, true));
+        racine.Children.Add(Ui.Texte(Travaux.FaitsConversation(r, noeuds), "TexteDoux", 12));
+        _travaux.Children.Add(racine);
+        if (noeuds.Count == 0)
+        {
+            _travaux.Children.Add(Ui.Texte("Les sous-agents lancés par la conversation apparaîtront ici, en arbre, avec leur état, leur durée et leurs étapes.", "Discret", 12));
+            return;
+        }
+        foreach (var n in noeuds)
+        {
+            var ligne = new StackPanel { Margin = new Thickness(n.Profondeur * 18, 3, 0, 3) };
+            var marque = n.Etat switch { "running" => "◐", "done" => "✓", "failed" => "✕", _ => "■" };
+            var couleur = n.Etat switch { "running" => "Alerte", "done" => "Succes", "failed" => "Erreur", _ => "Discret" };
+            var titre = new WrapPanel();
+            var m = Ui.Texte(marque + " ", couleur, 13, true, false);
+            titre.Children.Add(m);
+            titre.Children.Add(Ui.Texte(n.Nom, "Texte", 13, true, false));
+            if (n.Type.Length > 0 && n.Type != "general-purpose") titre.Children.Add(Ui.Texte("  " + n.Type, "Discret", 12, false, false));
+            ligne.Children.Add(titre);
+            ligne.Children.Add(Ui.Texte(Travaux.Faits(n), "TexteDoux", 12));
+            if (n.Etat == "running" && n.Derniere.Length > 0) ligne.Children.Add(Ui.Texte(n.Derniere, "Discret", 12, false, false));
+            if (n.Resume.Length > 0) ligne.ToolTip = n.Resume;
+            _travaux.Children.Add(ligne);
+        }
+    }
 
     // ---- événements du serveur ---------------------------------------------------------------
 
@@ -431,6 +513,7 @@ public sealed class SessionsVue : UserControl, IVue
         var pret = _chatId.Length > 0 && !_occupe;
         _envoyer.IsEnabled = pret;
         _saisie.IsEnabled = _chatId.Length > 0;
+        _travauxBtn.IsEnabled = _chatId.Length > 0;
     }
 
     private async void Envoyer()

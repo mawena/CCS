@@ -52,6 +52,10 @@ class Subagents:
     # ---- suivi ---------------------------------------------------------------------------
 
     def feed(self, ev):
+        if isinstance(ev, proto.ToolUse) and ev.parent_id in self._by_tool:
+            parent = self._by_tool[ev.parent_id]           # étape d'un sous-agent (panneau Travaux)
+            parent["steps"] = parent.get("steps", 0) + 1
+            parent["last"] = step_label(ev.name, ev.input)
         if isinstance(ev, proto.ToolUse) and ev.name in AGENT_TOOLS:
             self._launched(ev)
         elif isinstance(ev, proto.ToolResult):
@@ -83,7 +87,7 @@ class Subagents:
                 "type": _text(data.get("subagent_type"), 60) or "general-purpose",
                 "background": bool(data.get("run_in_background")),
                 "parent": ev.parent_id or None, "state": "running",
-                "started": self._clock(), "ended": None, "summary": ""}
+                "started": self._clock(), "ended": None, "summary": "", "steps": 0, "last": ""}
         self._items.append(item)
         self._by_tool[ev.tool_id] = item
         self._trim()
@@ -132,6 +136,43 @@ class Subagents:
 
     def running(self):
         return sum(1 for i in self._items if i["state"] == "running")
+
+
+def step_label(name, data):
+    """Étape courte d'un sous-agent : « Bash · ls -la », « Read · chat.js »."""
+    data = data if isinstance(data, dict) else {}
+    arg = ""
+    for key in ("command", "file_path", "path", "pattern", "url", "query", "description", "prompt"):
+        if isinstance(data.get(key), str) and data[key].strip():
+            arg = data[key]
+            if key in ("file_path", "path"):
+                arg = os.path.basename(arg.rstrip("/")) or arg
+            break
+    arg = _text(arg, 70)
+    return f"{name} · {arg}" if arg else str(name)
+
+
+def tree(items, now=None):
+    """Arbre des travaux d'un chat (panneau « Travaux ») : chaque sous-agent avec ses enfants
+    (lancés depuis lui), sa durée (en cours : jusqu'à maintenant), son nombre d'étapes et la
+    dernière. Un parent inconnu (hors de la liste) fait d'un sous-agent une racine."""
+    now = time.time() if now is None else now
+    nodes, roots = {}, []
+    for item in items:
+        started = item.get("started")
+        end = item.get("ended") or (now if item.get("state") == "running" else None)
+        nodes[item["tool_id"]] = {
+            "id": item["tool_id"], "name": item.get("description") or item.get("type") or "Sous-agent",
+            "type": item.get("type") or "", "background": bool(item.get("background")),
+            "state": item.get("state") or "done", "started": started,
+            "duration": round(end - started) if started and end else None,
+            "steps": int(item.get("steps") or 0), "last": item.get("last") or "",
+            "summary": item.get("summary") or "", "children": []}
+    for item in items:
+        node = nodes[item["tool_id"]]
+        parent = nodes.get(item.get("parent"))
+        (parent["children"] if parent is not None and parent is not node else roots).append(node)
+    return roots
 
 
 def numbered(items):
@@ -189,7 +230,7 @@ def from_transcript(path):
                     "background": data.get("requestShape") == "background",
                     "parent": None, "state": "done" if data.get("finished") else "running",
                     "started": _started_at(folder / f"agent-{agent_id}.jsonl"), "ended": None,
-                    "summary": ""})
+                    "summary": "", "steps": 0, "last": ""})
     out.sort(key=lambda i: i["started"])
     return out
 

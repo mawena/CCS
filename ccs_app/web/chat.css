@@ -431,6 +431,20 @@ dl.shortcuts kbd { font: inherit; font-family: var(--mono); font-size: 0.82em; p
 .tag-suggest { display: flex; flex-wrap: wrap; gap: 6px; margin: var(--sp-2) 0; }
 .tag-excerpt { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tag-sheet .field { display: grid; gap: var(--sp-1); }
+.works-panel { display: grid; gap: var(--sp-1); padding: var(--sp-2); }
+.works-root, .works-node { display: flex; align-items: flex-start; gap: var(--sp-2); padding: var(--sp-2) var(--sp-3); border-radius: var(--radius-sm); }
+.works-root { background: var(--soft); }
+.works-node { width: 100%; text-align: left; background: none; border: 0; color: inherit; filter: none; min-height: 44px; cursor: pointer; }
+.works-node:hover, .works-node:focus-visible { background: var(--surface-2); }
+.works-children { display: grid; gap: 2px; margin-left: 14px; padding-left: var(--sp-2); border-left: 1px solid var(--line); }
+.works-mark .spinner { width: 10px; height: 10px; border: 2px solid currentColor; border-right-color: transparent; }
+.works-mark { flex: none; display: inline-flex; width: 18px; height: 20px; align-items: center; justify-content: center; color: var(--fg-muted); }
+.works-node.done .works-mark { color: var(--success); }
+.works-node.failed .works-mark { color: var(--error); }
+.works-main { display: grid; gap: 1px; min-width: 0; font-size: var(--fs-sm); }
+.works-name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.works-type { font-weight: 400; }
+.works-last { font-family: var(--mono); font-size: var(--fs-xs); color: var(--fg-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tags-panel { display: grid; gap: var(--sp-2); padding: var(--sp-2); }
 .tag-group > summary { cursor: pointer; padding: 6px 2px; min-height: 36px; font-weight: 600; }
 .tag-items { display: grid; gap: var(--sp-1); }

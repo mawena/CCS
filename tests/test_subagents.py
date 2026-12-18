@@ -24,6 +24,36 @@ def started(tool_id, task_id, backgrounded=None):
     return proto.Unknown(raw)
 
 
+class TreeTest(unittest.TestCase):
+    def test_arbre_etapes_et_durees(self):
+        now = [100.0]
+        t = subagents.Subagents(clock=lambda: now[0])
+        t.feed(launch("a", "Parent"))
+        t.feed(proto.ToolUse("s1", "Bash", {"command": "ls -la"}, "a"))
+        t.feed(proto.ToolUse("s2", "Read", {"file_path": "/x/chat.js"}, "a"))
+        t.feed(launch("b", "Enfant", parent="a"))
+        t.feed(launch("c", "Seul"))
+        now[0] = 130.0
+        t.feed(proto.ToolResult("b", "fini"))
+        roots = subagents.tree(t.items(), now=160.0)
+        self.assertEqual([n["id"] for n in roots], ["a", "c"])
+        a = roots[0]
+        self.assertEqual(a["steps"], 3)                     # Bash, Read, lancement de l'enfant
+        self.assertEqual(a["last"], "Agent · Enfant")
+        self.assertEqual(a["duration"], 60)                 # en cours : jusqu'à maintenant
+        (b,) = a["children"]
+        self.assertEqual((b["name"], b["state"], b["duration"]), ("Enfant", "done", 30))
+
+    def test_parent_inconnu_devient_racine(self):
+        items = [{"tool_id": "x", "parent": "absent", "state": "done", "started": None}]
+        self.assertEqual([n["id"] for n in subagents.tree(items)], ["x"])
+        self.assertIsNone(subagents.tree(items)[0]["duration"])
+
+    def test_etiquette(self):
+        self.assertEqual(subagents.step_label("Grep", {"pattern": "foo"}), "Grep · foo")
+        self.assertEqual(subagents.step_label("TodoWrite", {}), "TodoWrite")
+
+
 class TrackerTest(unittest.TestCase):
     def setUp(self):
         self.now = 100.0

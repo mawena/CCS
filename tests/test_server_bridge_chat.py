@@ -355,6 +355,10 @@ class ChatBridgeTest(unittest.IsolatedAsyncioTestCase):
         steps = (await c.call("chat.agent_log", chat_id=r["chat_id"], tool_id="t1"))["events"]
         self.assertEqual([e["text"] for e in steps], ["J'avance.", "Fini."])
         self.assertEqual((await c.call("chat.agent_log", chat_id=r["chat_id"], tool_id="inconnu"))["events"], [])
+        works = await c.call("chat.works", chat_id=r["chat_id"])
+        self.assertEqual([(n["id"], n["state"], n["background"]) for n in works["agents"]], [("t1", "done", True)])
+        self.assertIn("cost_usd", works)
+        self.assertEqual(works["engine"], "claude")
 
     async def test_attach_lists_agents_launched_before_the_chat(self):
         """Conversation reprise : les sous-agents d'avant sont rendus (pastilles), arrêtés s'ils
