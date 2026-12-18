@@ -11,6 +11,7 @@ public sealed class AccueilVue : UserControl, IVue
     private readonly StackPanel _racine = new();
     private readonly WrapPanel _cartes = new();
     private readonly StackPanel _connexions = new() { Visibility = Visibility.Collapsed };
+    private readonly OpenAiVue _openai = new();
     private readonly TextBlock _info = Ui.Texte("", "Discret", 13);
     private CcsClient? _client;
 
@@ -20,6 +21,7 @@ public sealed class AccueilVue : UserControl, IVue
         _racine.Children.Add(_info);
         _racine.Children.Add(_cartes);
         _racine.Children.Add(_connexions);
+        _racine.Children.Add(_openai.Racine);
         Content = Ui.Page(_racine);
     }
 
@@ -43,6 +45,7 @@ public sealed class AccueilVue : UserControl, IVue
             var r = await client.Appeler("accounts.cards");
             Afficher(r);
             await ChargerConnexions(client);
+            await _openai.Charger(client);     // OpenAI et Codex (phase 105) : cachée si refusé
         }
         catch (Exception ex)
         {

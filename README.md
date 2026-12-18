@@ -101,6 +101,17 @@ Il s'affiche sur l'accueil (web, bureau, Android, iPhone, Windows), alertes en
 tête ; une connexion morte ou qui expire dans moins de 3 jours est notifiée une
 fois par jour.
 
+### OpenAI et Codex : usage et budget
+
+La carte **OpenAI et Codex** de l'accueil (et `ccs openai`) montre les jetons
+Codex du jour et du mois et les limites de l'abonnement (fenêtre de 5 h et
+semaine), lus dans `~/.codex/sessions`, puis les dépenses de l'API OpenAI du mois,
+lues avec une **clé d'administration** de l'organisation (platform.openai.com,
+Organisation → Admin keys). La clé se colle dans la carte ou par
+`ccs openai cle` ; elle reste sur le serveur (`~/.config/ccs/openai-admin.json`,
+600) et n'est jamais renvoyée aux appareils. `ccs openai budget 20` fixe un
+budget mensuel : alerte à 80 % et 100 %, et quand une limite Codex dépasse 90 %.
+
 - Deux copies d'un même compte : le jeton le plus récent l'emporte partout, y
   compris pour le compte actif de chaque machine.
 - Une machine déconnectée de Claude (jeton refusé ou effacé) est reconnectée

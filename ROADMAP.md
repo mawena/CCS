@@ -35,8 +35,8 @@ version : `CHANGELOG.md` ; conceptions et plans : `docs/superpowers/`. Phases te
 ## Phase 104 : tableau des connexions (en cours)
 - [x] Machines × fournisseurs (Claude, clés, Codex) : connecté, expiré, absent ; alerte avant expiration (web, applis)
 
-## Phase 105 : coûts OpenAI et Codex
-- [ ] Usage Codex (jetons, limites de l'abonnement) et dépenses de l'API OpenAI (clé admin saisie par Charles) ; budget mensuel avec alerte
+## Phase 105 : coûts OpenAI et Codex (en cours)
+- [x] Usage Codex (jetons, limites de l'abonnement) et dépenses de l'API OpenAI (clé admin saisie par Charles) ; budget mensuel avec alerte
 
 ## Phase 106 : application Windows native, suite
 - [ ] Première compilation validée ; notifications Windows ; rendu markdown du chat

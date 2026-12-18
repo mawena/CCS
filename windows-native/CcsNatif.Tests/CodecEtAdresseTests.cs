@@ -213,3 +213,105 @@ public class ConnexionsTests
         Assert.Equal("il y a 2 h", Connexions.Anciennete(1000, 1000 + 7200));
     }
 }
+
+public class OpenAiTests
+{
+    private const string Exemple = """
+    {"month":"2026-12",
+     "codex":{"today":{"input":1,"cached":0,"output":2,"total":183000},"month":{"total":4200000},"sessions":3,
+              "limits":[{"name":"5 h","used_pct":63.0,"resets_at":null,"window_min":300},
+                        {"name":"semaine","used_pct":85.5,"resets_at":1800000000,"window_min":10080}],"plan":null,"at":null},
+     "api":{"key":true,"month":12.5,"today":null,"days":[],"error":"refusée","at":1000},
+     "budget":{"monthly":50.0,"pct":25.0,"alert_pcts":[80,100]}}
+    """;
+
+    [Fact]
+    public void Lire_decode_l_usage()
+    {
+        var u = OpenAi.Lire(JsonNode.Parse(Exemple));
+        Assert.NotNull(u);
+        Assert.Equal(183000, u!.JetonsJour);
+        Assert.Equal(3, u.Sessions);
+        Assert.Equal(2, u.Limites.Count);
+        Assert.Equal("5 h", u.Limites[0].Nom);
+        Assert.Equal(63.0, u.Limites[0].Pourcent);
+        Assert.Equal(0, u.Limites[0].Remise);
+        Assert.True(u.Cle);
+        Assert.Equal(12.5, u.DepensesMois);
+        Assert.Null(u.DepensesJour);
+        Assert.Equal("refusée", u.Erreur);
+        Assert.Equal(50.0, u.Budget);
+        Assert.Equal(25.0, u.BudgetPourcent);
+    }
+
+    [Fact]
+    public void Lire_rend_null_sans_les_blocs() => Assert.Null(OpenAi.Lire(JsonNode.Parse("""{"month":"2026-12"}""")));
+
+    [Fact]
+    public void Lire_sans_budget_ni_cle()
+    {
+        var u = OpenAi.Lire(JsonNode.Parse("""
+            {"codex":{"today":{"total":0},"month":{"total":0},"sessions":0,"limits":[]},
+             "api":{"key":false,"month":null,"today":null,"error":null,"at":null},
+             "budget":{"monthly":null,"pct":null}}
+            """));
+        Assert.NotNull(u);
+        Assert.False(u!.Cle);
+        Assert.Null(u.Budget);
+        Assert.Null(u.DepensesMois);
+        Assert.Equal("", u.Erreur);
+        Assert.Empty(u.Limites);
+    }
+
+    [Fact]
+    public void Formats()
+    {
+        Assert.Equal("183.0 k", OpenAi.Jetons(183000));
+        Assert.Equal("4.20 M", OpenAi.Jetons(4_200_000));
+        Assert.Equal("0", OpenAi.Jetons(0));
+        Assert.Equal("999", OpenAi.Jetons(999));
+        Assert.Equal("12.50 $", OpenAi.Dollars(12.5));
+        Assert.Equal("—", OpenAi.Dollars(null));
+        Assert.Equal("1 session", OpenAi.Sessions(1));
+        Assert.Equal("3 sessions", OpenAi.Sessions(3));
+        Assert.Equal("63 %", OpenAi.Pourcent(62.6));
+        Assert.Equal("—", OpenAi.Pourcent(null));
+        Assert.Equal("", OpenAi.Remise(0));
+        Assert.StartsWith("remise à zéro ", OpenAi.Remise(1800000000));
+        Assert.Equal("Relevé il y a 5 min (toutes les heures).", OpenAi.ReleveTexte(1000, 1300));
+        Assert.Equal("", OpenAi.ReleveTexte(0, 1300));
+    }
+
+    [Fact]
+    public void Niveaux_de_jauge()
+    {
+        Assert.Equal("", OpenAi.Niveau(79.9));
+        Assert.Equal("alerte", OpenAi.Niveau(80));
+        Assert.Equal("erreur", OpenAi.Niveau(100));
+        Assert.Equal("", OpenAi.Niveau(null));
+        Assert.Equal("Erreur", OpenAi.Pinceau("erreur"));
+        Assert.Equal("Alerte", OpenAi.Pinceau("alerte"));
+        Assert.Equal("Texte", OpenAi.Pinceau(""));
+        Assert.Equal(100, OpenAi.Remplissage(150));
+        Assert.Equal(0, OpenAi.Remplissage(null));
+    }
+
+    [Fact]
+    public void Budget_saisi()
+    {
+        Assert.True(OpenAi.LireBudget("50", out var m, out var msg));
+        Assert.Equal(50.0, m);
+        Assert.Equal("Budget enregistré.", msg);
+        Assert.True(OpenAi.LireBudget("12,5", out m, out _));
+        Assert.Equal(12.5, m);
+        Assert.True(OpenAi.LireBudget("  ", out m, out msg));
+        Assert.Null(m);
+        Assert.Equal("Budget retiré.", msg);
+        Assert.True(OpenAi.LireBudget("0", out m, out _));
+        Assert.Null(m);
+        Assert.False(OpenAi.LireBudget("abc", out _, out msg));
+        Assert.Equal("Montant invalide.", msg);
+        Assert.False(OpenAi.LireBudget("-3", out _, out _));
+        Assert.False(OpenAi.LireBudget("NaN", out _, out _));
+    }
+}
