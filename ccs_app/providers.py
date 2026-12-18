@@ -278,6 +278,38 @@ PRESETS["codex"] = {
 APIS = ("anthropic", "openai")
 ENGINES = ("claude", "codex")
 CODEX_AUTH = "~/.codex/auth.json"
+CODEX_MODELS_CACHE = "~/.codex/models_cache.json"
+
+
+def codex_models(path=CODEX_MODELS_CACHE):
+    """Modèles que Codex annonce pour le compte connecté (cache tenu par la CLI) :
+    ([(libellé, identifiant)] des modèles visibles, ensemble de tous les identifiants), ou
+    None si le cache manque ou n'a aucun modèle visible. Selon l'offre ChatGPT, certains modèles
+    sont refusés (« not supported when using Codex with a ChatGPT account ») : la liste en dur
+    de PRESETS["codex"] ne sert que de secours."""
+    try:
+        with open(os.path.expanduser(path), encoding="utf-8") as f:
+            data = json.load(f).get("models") or []
+    except (OSError, ValueError, AttributeError):
+        return None
+    shown, every = [], set()
+    for m in sorted((m for m in data if isinstance(m, dict)), key=lambda m: m.get("priority") or 99):
+        slug = m.get("slug")
+        if not isinstance(slug, str) or not slug:
+            continue
+        every.add(slug)
+        if m.get("visibility") == "list":
+            shown.append((str(m.get("display_name") or slug), slug))
+    if not shown:
+        return None
+    shown[0] = (f"{shown[0][0]} (défaut)", shown[0][1])
+    return shown, every
+
+
+def codex_model_ok(model):
+    """Faux si le cache Codex existe et ne connaît pas ce modèle (refusé pour ce compte)."""
+    known = codex_models()
+    return known is None or model in known[1]
 
 
 @dataclass(frozen=True)
@@ -387,6 +419,9 @@ def _workspace(value):
 def load():
     """Fournisseurs connus, par nom (préréglages complétés par le fichier de l'utilisateur)."""
     merged = {k: dict(v) for k, v in PRESETS.items()}
+    real = codex_models()
+    if real:
+        merged["codex"].update(models=[list(m) for m in real[0]], default_model=real[0][0][1])
     for name, raw in _user_config().items():
         if isinstance(raw, dict):
             merged[name] = {**merged.get(name, {}), **raw}

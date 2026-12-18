@@ -129,6 +129,27 @@ class ProviderTest(unittest.TestCase):
             open(os.path.join(home, ".codex", "auth.json"), "w").close()
             self.assertIsNone(providers.key_problem(providers.load()["codex"]))
 
+    def test_modeles_du_compte(self):
+        """La liste et le défaut viennent du cache de la CLI ; un modèle refusé retombe sur le défaut."""
+        cache = {"models": [
+            {"slug": "gpt-cache", "display_name": "GPT-Cache", "visibility": "hide", "priority": 1},
+            {"slug": "gpt-6-luna", "display_name": "GPT-6-Luna", "visibility": "list", "priority": 2},
+            {"slug": "gpt-5.6-luna", "display_name": "GPT-5.6-Luna", "visibility": "list", "priority": 4}]}
+        with tempfile.TemporaryDirectory() as home, mock.patch.dict(os.environ, {"HOME": home}):
+            self.assertEqual(providers.load()["codex"].default_model, "gpt-6.3-astra")   # pas de cache
+            os.makedirs(os.path.join(home, ".codex"))
+            with open(os.path.join(home, ".codex", "models_cache.json"), "w") as f:
+                json.dump(cache, f)
+            p = providers.load()["codex"]
+            self.assertEqual(p.default_model, "gpt-6-luna")
+            self.assertEqual([m for _, m in p.models], ["gpt-6-luna", "gpt-5.6-luna"])
+            self.assertTrue(providers.codex_model_ok("gpt-cache"))
+            self.assertFalse(providers.codex_model_ok("gpt-6.3-astra"))
+            s = ce.CodexSession("/tmp", options=ChatOptions(provider="codex", model="gpt-6.3-astra"))
+            self.assertEqual(s._model(), "gpt-6-luna")
+            s = ce.CodexSession("/tmp", options=ChatOptions(provider="codex", model="gpt-5.6-luna"))
+            self.assertEqual(s._model(), "gpt-5.6-luna")
+
     def test_fabrique(self):
         s = ce.make_session("/tmp", options=ChatOptions(provider="codex"))
         self.assertIsInstance(s, ce.CodexSession)

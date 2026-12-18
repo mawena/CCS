@@ -40,7 +40,7 @@ struct BandeauEtat: View {
         switch vue.etat {
         case "permission": return "Attend ta réponse"
         case "starting": return vue.pret ? "Démarrage…" : nil
-        case "busy": return vue.reflechit ? "Claude réfléchit…" : "Claude travaille…"
+        case "busy": return vue.reflechit ? "\(vue.moteur) réfléchit…" : "\(vue.moteur) travaille…"
         case "suspended": return "En veille"
         default: return nil
         }
@@ -192,7 +192,7 @@ struct Saisie: View {
                         mc.dire("Fichier impossible à joindre : " + texteErreur(e))
                     }
                 }
-                TextField("Message à Claude…", text: Binding<String>(get: { mc.saisie }, set: { mc.saisir($0) }), axis: .vertical)
+                TextField("Message à \(mc.vue.moteur)…", text: Binding<String>(get: { mc.saisie }, set: { mc.saisir($0) }), axis: .vertical)
                     .lineLimit(1...8)
                     .focused($focus)
                     .padding(.horizontal, 12)

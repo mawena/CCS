@@ -25,6 +25,7 @@ struct DocumentJoint: Identifiable, Equatable {
 
 /// Ce que montre l'écran du chat, publié au plus toutes les 40 ms pendant une réponse.
 struct VueChat {
+    var moteur = "Claude"
     var lignes: [LigneFil] = []
     var agents: [VueAgent] = []
     var agentVu: String? = nil
@@ -401,6 +402,7 @@ final class ModeleChat {
         v.lignesAgent = agentVu.map { LigneFil.de(fil.filAgent($0)) } ?? []
         v.taches = fil.taches
         v.etat = fil.etat
+        v.moteur = fil.moteur
         v.reflechit = fil.reflechit
         let seuil = reglagesContexte?.seuil ?? 0          // 0 : seuil par défaut (150 000)
         if let c = fil.contexte, c.total > 0 {
