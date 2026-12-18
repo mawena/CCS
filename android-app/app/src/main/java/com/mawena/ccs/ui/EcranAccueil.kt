@@ -232,6 +232,7 @@ fun EcranAccueil(
                 cleApi?.let { k -> item(key = "cle-api") { CarteCleApi(modele, k) { cleApi = it } } }
                 secours?.let { f -> item(key = "secours") { CarteSecours(modele, f) { secours = it } } }
                 item(key = "connexions") { CarteConnexions(modele, releves) }
+                item(key = "openai") { CarteOpenai(modele, releves) }
                 item { CartePause(modele, e) { portee.launch { charger() } } }
             }
             item { CarteBilan(modele) }

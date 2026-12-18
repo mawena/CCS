@@ -54,6 +54,7 @@ struct EcranAccueil: View {
                         CarteSecours(etat: f) { secours = $0 }
                     }
                     CarteConnexions(rechargement: releves)
+                    CarteOpenai(rechargement: releves)
                     CartePause(etat: e) { Task { await charger() } }
                     SectionTaches(home: e.home)
                     CarteAjoutCompte(home: e.home)
