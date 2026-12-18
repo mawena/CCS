@@ -42,7 +42,9 @@ class FallbackBridgeTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual({x["state"] for x in st["chain"]}, {"sans_cle"})
         first = st["chain"][0]
         self.assertEqual(set(first), {"link", "name", "label", "free", "state", "until", "key_url"})
-        self.assertTrue(first["free"])
+        self.assertEqual(first["name"], "codex")            # abonnement ChatGPT d'abord
+        self.assertFalse(first["free"])
+        self.assertTrue(st["chain"][1]["free"])
         self.assertFalse(st["chain"][-1]["free"])
         names = [c["name"] for c in st["choices"]]
         self.assertIn("api", names)
