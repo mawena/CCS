@@ -5,6 +5,17 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnage
 
 ## [Non publié]
 
+## [2.16.0] - 2026-12-18
+
+### Ajouté
+- Connexions universelles : une machine déconnectée de Claude (jeton refusé ou effacé) est reconnectée toute seule, avec le même compte si une autre machine en a un jeton valide, sinon avec celui de la machine connectée la plus fraîche (en pratique le VPS). Une machine sans Claude Code n'est pas touchée.
+- Les clés des fournisseurs (`~/.config/<fournisseur>/cle`, `providers.json`) et la connexion Codex (`~/.codex/auth.json`) suivent aussi sur toutes les machines : le fichier le plus récent l'emporte, écrit en `0600`.
+- Synchro toutes les 3 minutes (au lieu de 10), et dans les 20 secondes quand une connexion change sur la machine.
+- Web : bouton « Synchroniser les machines » sur l'accueil (méthode `accounts.sync` du pont).
+
+### Corrigé
+- Un compte actif marqué supprimé sur une autre machine bloquait la synchro de ses jetons : la suppression est annulée partout tant qu'il est actif quelque part.
+
 ## [2.15.1] - 2026-12-17
 
 ### Corrigé

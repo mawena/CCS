@@ -28,7 +28,8 @@ SESSION_NOTIFY_GAP_S = 120
 TASKS_WAKE_S = 30           # réveil tant qu'une tâche est en file, en cours ou en attente
 ARCHIVE_EVERY_S = 30 * 60   # un passage d'archive toutes les 30 min
 BUDGET_EVERY_S = 15 * 60    # alertes de budget : au plus toutes les 15 min
-ACCOUNTS_EVERY_S = 10 * 60  # synchro des comptes Claude entre machines : toutes les 10 min
+ACCOUNTS_EVERY_S = 3 * 60   # synchro des connexions (Claude, fournisseurs, Codex) : toutes les 3 min
+ACCOUNTS_WATCH_S = 20       # une connexion qui change ici part vers les autres machines sous 20 s
 EDGE_MARGIN_S = 2.0  # marge après une borne de plage horaire (début ou fin) avant de se réveiller
 
 
@@ -197,7 +198,7 @@ class Daemon:
                 log.info("comptes : %s", line)
 
     def _background(self, settings, now):
-        """Archive (30 min), budget (15 min), comptes (10 min) et compte rendu du matin,
+        """Archive (30 min), budget (15 min), connexions (3 min) et compte rendu du matin,
         chacun dans son fil."""
         if not self.background_jobs:
             return
@@ -214,6 +215,24 @@ class Daemon:
             if self._spawn("accounts", self._run_accounts):
                 self.last_accounts = ts
         self._morning_report(settings, now)
+
+    def watch_accounts(self, stop):
+        """Fil de veille : un jeton renouvelé, une connexion, une clé ou une connexion Codex qui
+        change ici part tout de suite vers les autres machines, sans attendre le tour de 3 min."""
+        from . import account_sync
+        last = None
+        while not stop.wait(ACCOUNTS_WATCH_S):
+            try:
+                sig = account_sync.local_signature()
+            except Exception:
+                continue
+            if sig == last:
+                continue
+            if last is None or not self.background_jobs:
+                last = sig
+            elif self._spawn("accounts", self._run_accounts):
+                self.last_accounts = time.time()
+                last = sig
 
     def _morning_report(self, settings, now):
         """Compte rendu du matin par mail : une fois par jour à l'heure réglée, dans un fil ;
@@ -758,6 +777,8 @@ def run():
                             sessions.sessions_dir())
     bridge.start()
     d.notifier = bridge.send
+    threading.Thread(target=d.watch_accounts, args=(stop,), name="ccs-veille-connexions",
+                     daemon=True).start()
     try:
         from . import warmup
         d.hooks.append(warmup.hook)
