@@ -21,7 +21,7 @@ public sealed class SessionsVue : UserControl, IVue
     private readonly TextBox _saisie = new() { AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 44, MaxHeight = 160, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
     private readonly Button _envoyer;
     private readonly TextBlock _etatChat = Ui.Texte("Choisissez une conversation, ou démarrez-en une nouvelle.", "Discret", 13);
-    private readonly Dictionary<string, TextBlock> _flux = new();
+    private readonly Dictionary<string, Bulle> _flux = new();
     private readonly HashSet<string> _nonces = new();
 
     private CcsClient? _client;
@@ -292,22 +292,43 @@ public sealed class SessionsVue : UserControl, IVue
         }
     }
 
-    private TextBlock AjouterBulle(bool utilisateur, string texte)
+    /// <summary>Bulle de l'assistant : garde le texte brut et le rend en markdown (regroupé pendant le flux).</summary>
+    private sealed class Bulle
     {
-        var t = Ui.Texte(texte, "Texte", 14);
+        private readonly Border _cadre;
+        private string _texte;
+        private bool _planifie;
+        public Bulle(Border cadre, string texte) { _cadre = cadre; _texte = texte; Rendre(); }
+        public void Ajouter(string suite) { _texte += suite; Planifier(); }
+        public void Remplacer(string texte) { _texte = texte; Planifier(); }
+        private void Planifier()
+        {
+            if (_planifie) return;
+            _planifie = true;
+            _cadre.Dispatcher.BeginInvoke(new Action(() => { _planifie = false; Rendre(); }), System.Windows.Threading.DispatcherPriority.Background);
+        }
+        private void Rendre() => _cadre.Child = MarkdownVue.Rendre(_texte);
+    }
+
+    private Bulle AjouterBulle(bool utilisateur, string texte)
+    {
         var b = new Border
         {
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(10),
             Padding = new Thickness(12, 8, 12, 8),
             Margin = new Thickness(utilisateur ? 48 : 0, 4, utilisateur ? 0 : 48, 4),
-            Child = t,
         };
         b.SetResourceReference(Border.BackgroundProperty, utilisateur ? "Surface2" : "Surface");
         b.SetResourceReference(Border.BorderBrushProperty, "Ligne");
         _fil.Children.Add(b);
         Defiler();
-        return t;
+        if (utilisateur)
+        {
+            b.Child = Ui.Texte(texte, "Texte", 14);
+            return new Bulle(new Border(), "");
+        }
+        return new Bulle(b, texte);
     }
 
     private void AjouterOutil(string nom, string cible)
@@ -325,6 +346,17 @@ public sealed class SessionsVue : UserControl, IVue
         t.Margin = new Thickness(6, 4, 0, 4);
         _fil.Children.Add(t);
         Defiler();
+    }
+
+    /// <summary>Chat affiché (pour ne pas notifier ce que l'on regarde déjà).</summary>
+    public string ChatAffiche => _chatId;
+
+    /// <summary>Ouvre la conversation d'un projet (clic sur une notification).</summary>
+    public void OuvrirDepuisNotification(string cwd, string sessionId)
+    {
+        if (_client == null) return;
+        _cwd = cwd;
+        OuvrirChat(cwd, sessionId);
     }
 
     private void Defiler() => _defil.ScrollToEnd();
@@ -416,14 +448,14 @@ public sealed class SessionsVue : UserControl, IVue
                         t = AjouterBulle(false, "");
                         _flux[id] = t;
                     }
-                    t.Text += ev.Texte("text");
+                    t.Ajouter(ev.Texte("text"));
                     Defiler();
                     break;
                 }
             case "AssistantText":
                 {
                     var id = ev.Texte("msg_id");
-                    if (_flux.TryGetValue(id, out var t)) t.Text = ev.Texte("text");
+                    if (_flux.TryGetValue(id, out var t)) t.Remplacer(ev.Texte("text"));
                     else if (ev.Texte("text").Length > 0) _flux[id] = AjouterBulle(false, ev.Texte("text"));
                     Defiler();
                     break;

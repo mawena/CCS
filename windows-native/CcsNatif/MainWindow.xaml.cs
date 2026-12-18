@@ -17,6 +17,7 @@ public partial class MainWindow : Window
     private readonly Dictionary<string, UserControl> _vues = new();
     private readonly string _nomAppareil = "CCS Windows (" + Environment.MachineName + ")";
     private CcsClient? _client;
+    private Alertes? _alertes;
     private string _serveur = Adresse.ParDefaut;
     private string _utilisateur = "";
     private string? _enAttente;
@@ -24,7 +25,7 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
-        Closed += (_, _) => _client?.Arreter();
+        Closed += (_, _) => { _alertes?.Arreter(); _client?.Arreter(); };
 
         var session = Stockage.Lire();
         if (session != null)
@@ -140,6 +141,8 @@ public partial class MainWindow : Window
 
     private void Demarrer(SessionLocale s)
     {
+        _alertes?.Arreter();
+        _alertes = null;
         _client?.Arreter();
         _vues.Clear();
         _serveur = s.Serveur;
@@ -151,6 +154,8 @@ public partial class MainWindow : Window
         _client = client;
         client.EtatChange += (etat, raison) => Dispatcher.BeginInvoke(new Action(() => SurEtat(client, etat, raison)));
         client.Demarrer();
+        _alertes = new Alertes(this, client, ChatEstAffiche, OuvrirDepuisNotification);
+        _alertes.Demarrer();
 
         PageConnexion.Visibility = Visibility.Collapsed;
         Coque.Visibility = Visibility.Visible;
@@ -178,6 +183,8 @@ public partial class MainWindow : Window
                 break;
             case EtatConnexion.Refuse:
                 Stockage.Effacer();
+                _alertes?.Arreter();
+                _alertes = null;
                 client.Arreter();
                 _client = null;
                 AfficherConnexion(raison);
@@ -188,6 +195,8 @@ public partial class MainWindow : Window
     private void Deconnecter_Click(object sender, RoutedEventArgs e)
     {
         Stockage.Effacer();
+        _alertes?.Arreter();
+        _alertes = null;
         _client?.Arreter();
         _client = null;
         _vues.Clear();
@@ -196,6 +205,18 @@ public partial class MainWindow : Window
     }
 
     // ---- navigation --------------------------------------------------------------------------
+
+    /// <summary>Vrai si ce chat est à l'écran, fenêtre active : pas de notification pour ce que l'on regarde.</summary>
+    private bool ChatEstAffiche(string chatId) =>
+        IsActive && WindowState != WindowState.Minimized
+        && Contenu.Content is SessionsVue v && v.ChatAffiche == chatId;
+
+    private void OuvrirDepuisNotification(string chatId, string cwd, string sessionId)
+    {
+        Naviguer("sessions");
+        if (_vues.TryGetValue("sessions", out var vue) && vue is SessionsVue sv && cwd.Length > 0)
+            sv.OuvrirDepuisNotification(cwd, sessionId);
+    }
 
     private void Nav_Click(object sender, RoutedEventArgs e)
     {
