@@ -90,6 +90,9 @@ class Bridge:
             "accounts.remove": self.accounts_remove,
             "accounts.sync": self.accounts_sync,
             "connections.board": self.connections_board,
+            "openai.usage": self.openai_usage,
+            "openai.key": self.openai_key,
+            "openai.budget": self.openai_budget,
             "pause.set": self.pause_set,
             "settings.get": self.settings_get,
             "settings.set": self.settings_set,
@@ -337,6 +340,37 @@ class Bridge:
         pas de SSH ici. `null` tant qu'aucune synchro complète n'a eu lieu."""
         from .. import connections_board
         return {"board": await asyncio.to_thread(connections_board.load)}
+
+    async def openai_usage(self, _conn, params):
+        """Usage Codex, dépenses de l'API OpenAI et budget du mois. `refresh` relit OpenAI tout
+        de suite (sinon au plus une fois par heure). La clé n'est jamais renvoyée."""
+        from .. import openai_usage
+        return await asyncio.to_thread(openai_usage.summary, None, bool(params.get("refresh")))
+
+    async def openai_key(self, _conn, params):
+        """Garde (`key`) ou efface (`key` vide ou absent) la clé d'administration OpenAI."""
+        from .. import openai_usage
+        key = params.get("key")
+        if not isinstance(key, str) or not key.strip():
+            await asyncio.to_thread(openai_usage.clear_key)
+        else:
+            try:
+                await asyncio.to_thread(openai_usage.set_key, key)
+            except ValueError as e:
+                raise rpc.RpcError("invalide", str(e)) from None
+        return await asyncio.to_thread(openai_usage.summary)
+
+    async def openai_budget(self, _conn, params):
+        """Budget mensuel en dollars (`amount`, null ou 0 pour le retirer)."""
+        from .. import openai_usage
+        amount = params.get("amount")
+        if amount is not None and (isinstance(amount, bool) or not isinstance(amount, (int, float))):
+            raise rpc.RpcError("invalide", "Montant invalide.")
+        try:
+            await asyncio.to_thread(openai_usage.set_budget, amount)
+        except ValueError as e:
+            raise rpc.RpcError("invalide", str(e)) from None
+        return await asyncio.to_thread(openai_usage.summary)
 
     async def accounts_switch(self, _conn, params):
         name = params.get("name")

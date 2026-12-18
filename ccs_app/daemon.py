@@ -189,6 +189,12 @@ class Daemon:
             return
         for a in budget.pending_alerts(now, settings):
             self.notifier(a)
+        from . import openai_usage
+        try:
+            for a in openai_usage.pending_alerts(now):
+                self.notifier(a)
+        except Exception:   # OpenAI injoignable ou fichier illisible : réessayé dans 15 min
+            log.debug("openai : alertes non vérifiées", exc_info=True)
 
     def _run_accounts(self):
         from . import account_sync
