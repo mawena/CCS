@@ -5,6 +5,9 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnage
 
 ## [Non publié]
 
+### Ajouté
+- Codex (ChatGPT) comme moteur de chat : fournisseur « Codex (ChatGPT) » proposé partout (web, Android, iPhone, Windows, bureau), modèles GPT-6.3 Astra, GPT-6.2 Sol, GPT-6 Luna… Un chat Codex s'affiche comme un chat Claude (texte en direct, commandes, fichiers modifiés, liste de tâches, contexte, jetons) ; les droits du chat choisissent le bac à sable ; payé par l'abonnement ChatGPT.
+
 ## [2.16.0] - 2026-12-18
 
 ### Ajouté

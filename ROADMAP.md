@@ -23,7 +23,20 @@ version : `CHANGELOG.md` ; conceptions et plans : `docs/superpowers/`. Phases te
 ## Phase 101 : moteur Codex (ChatGPT Team) (en cours)
 - [x] Connexion Codex (`~/.codex/auth.json`) partagée entre les machines (2.16.0)
 - [ ] Connexion au compte Team « MawenaLand » (code d'appareil à autoriser dans l'espace de travail, ou `codex login` dans un navigateur)
-- [ ] Codex comme moteur de session (choix du moteur à la création, `codex exec`), suivi de son usage
+- [x] Codex comme moteur de chat : fournisseur « codex » (`codex_engine.py`, `codex exec --json`), dans tous les clients
+- [ ] Historique d'un fil Codex relu depuis `~/.codex/sessions` (après redémarrage du pont) ; fils Codex dans la liste des sessions
 
 ## Phase 102 : panneau « Travaux »
 - [ ] Arbre session → sous-agents → outils, avec statut, durée et coût, mis à jour en direct (web, puis applications)
+
+## Phase 103 : secours automatique Claude → Codex
+- [ ] Codex comme maillon de la chaîne de secours : la conversation continue sur un nouveau fil Codex avec un résumé du contexte, retour à Claude à la levée de la limite
+
+## Phase 104 : tableau des connexions
+- [ ] Machines × fournisseurs (Claude, clés, Codex) : connecté, expiré, absent ; alerte avant expiration (web, applis)
+
+## Phase 105 : coûts OpenAI et Codex
+- [ ] Usage Codex (jetons, limites de l'abonnement) et dépenses de l'API OpenAI (clé admin saisie par Charles) ; budget mensuel avec alerte
+
+## Phase 106 : application Windows native, suite
+- [ ] Première compilation validée ; notifications Windows ; rendu markdown du chat

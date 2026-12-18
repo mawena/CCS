@@ -34,7 +34,7 @@ def _choices(known):
         api_names = set()
     out = [{"name": n, "label": p.label, "free": bool(p.free), "key_url": p.key_url,
             "_rank": p.rank if p.rank is not None else 1000}
-           for n, p in known.items() if n not in api_names]
+           for n, p in known.items() if n not in api_names and p.engine == "claude"]
     out.sort(key=lambda c: (not c["free"], c["name"] == limit_resume.AUTO_FALLBACK, c["_rank"],
                             c["label"].casefold()))
     for c in out:
