@@ -40,3 +40,8 @@ version : `CHANGELOG.md` ; conceptions et plans : `docs/superpowers/`. Phases te
 
 ## Phase 106 : application Windows native, suite (2.20.0)
 - [x] Compilation validée par la CI ; notifications toast ; rendu markdown du chat
+
+## Phase 107 : horodatage des messages du chat (2.21.0) (en cours)
+- [x] Heure sous chaque bulle (« 14:05 », « hier 14:05 », « 12 déc. 14:05 ») : web, bureau GTK, Windows natif, iOS
+- [x] Android
+- [ ] Construction des APK et IPA ; installation partout

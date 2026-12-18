@@ -362,7 +362,7 @@ class ModeleChat(private val depot: Depot, private val dest: DestChat) : ViewMod
     private fun traiter(item: JsonObject, direct: Boolean = false) {
         val ev = (item["event"] as? JsonObject)?.let(EvChat::lire) ?: return
         val numero = (item["seq"] as? JsonPrimitive)?.longOrNull ?: 0L
-        val effets = fil.recevoir(numero, ev)
+        val effets = fil.recevoir(numero, ev, (item["ts"] as? JsonPrimitive)?.doubleOrNull)
         if (ev is EvChat.EtiquettesChangees && ev.sessionId == fil.sessionId) appliquerEtiquette(ev.msgId, ev.entree)
         if (ev is EvChat.Statut && fil.droitsAnnonces != null) {
             _reglages.value = _reglages.value.let { it.copy(options = it.options.copy(rights = fil.droitsAnnonces!!)) }

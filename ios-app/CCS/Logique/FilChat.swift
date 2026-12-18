@@ -17,6 +17,34 @@ struct QuestionClaude: Equatable {
     var options: [OptionQuestion]
 }
 
+/// Heure affichée sous une bulle : « 14:05 », « hier 14:05 », « 12 déc. 14:05 » (avec l'année si elle change).
+enum HorodatageChat {
+    static let localeFr = Locale(identifier: "fr_FR")
+
+    /// Fonction pure : `maintenant` et le calendrier (donc le fuseau) sont des paramètres.
+    static func libelle(_ ts: Double, maintenant: Date = Date(), calendrier: Calendar = .current) -> String {
+        let d = Date(timeIntervalSince1970: ts)
+        func format(_ modele: String) -> String {
+            let f = DateFormatter()
+            f.locale = localeFr
+            f.calendar = calendrier
+            f.timeZone = calendrier.timeZone
+            f.dateFormat = modele
+            return f.string(from: d)
+        }
+        let heure = format("HH:mm")
+        let jours = calendrier.dateComponents([.day],
+            from: calendrier.startOfDay(for: d), to: calendrier.startOfDay(for: maintenant)).day ?? 0
+        if jours == 0 { return heure }
+        if jours == 1 { return "hier \(heure)" }
+        let autreAnnee = calendrier.component(.year, from: d) != calendrier.component(.year, from: maintenant)
+        return format(autreAnnee ? "d MMM y" : "d MMM") + " " + heure
+    }
+
+    /// `ts` du serveur, sinon l'heure de réception.
+    static func ou(_ ts: Double) -> Double { return ts > 0 ? ts : Date().timeIntervalSince1970 }
+}
+
 /// Ce que montre le fil du chat. Valeurs immuables : un élément qui ne change pas reste égal à lui-même.
 enum ElementFil: Equatable, Identifiable {
     struct MsgToi: Equatable {
@@ -24,6 +52,7 @@ enum ElementFil: Equatable, Identifiable {
         var texte: String
         var images = 0
         var msgId = ""
+        var ts = 0.0            // epoch en secondes ; 0 = inconnue
     }
 
     struct MsgClaude: Equatable {
@@ -31,6 +60,7 @@ enum ElementFil: Equatable, Identifiable {
         var texte: String
         var msgId = ""
         var fini = false
+        var ts = 0.0            // epoch en secondes ; 0 = inconnue
     }
 
     struct Outil: Equatable, Identifiable {
@@ -234,6 +264,8 @@ final class FilChat {
     private var compteur = 0
 
     private(set) var seq = 0
+    /// Heure (epoch, secondes) de l'événement en cours de traitement ; 0 = inconnue.
+    private var evTs = 0.0
     private(set) var sessionId: String?
     private(set) var etat = "starting"
     private(set) var reflechit = false
@@ -293,7 +325,7 @@ final class FilChat {
     @discardableResult
     func bulleToi(_ texte: String, images: Int = 0, msgId: String = "") -> String {
         let c = cle("u")
-        fil.ajouter(.toi(ElementFil.MsgToi(cle: c, texte: texte, images: images, msgId: msgId)))
+        fil.ajouter(.toi(ElementFil.MsgToi(cle: c, texte: texte, images: images, msgId: msgId, ts: HorodatageChat.ou(evTs))))
         return c
     }
 
@@ -339,7 +371,9 @@ final class FilChat {
 
     /// Événement numéroté : ignoré s'il est déjà vu (rattachement).
     @discardableResult
-    func recevoir(_ numero: Int, _ ev: EvChat) -> Set<Effet> {
+    func recevoir(_ numero: Int, _ ev: EvChat, ts: Double = 0) -> Set<Effet> {
+        evTs = ts
+        defer { evTs = 0 }
         if numero > 0 {
             if numero <= seq { return [] }
             seq = numero
@@ -457,7 +491,7 @@ final class FilChat {
         }
         let c = "m" + msgId
         if l[c] == nil {
-            l.ajouter(.claude(ElementFil.MsgClaude(cle: c, texte: texte, msgId: msgId, fini: fini)))
+            l.ajouter(.claude(ElementFil.MsgClaude(cle: c, texte: texte, msgId: msgId, fini: fini, ts: HorodatageChat.ou(evTs))))
         } else {
             l.maj(c) { e in
                 if case .claude(var m) = e {
@@ -568,9 +602,9 @@ final class FilChat {
             n += 1
             switch m.role {
             case "user", "utilisateur":
-                avant.append(.toi(ElementFil.MsgToi(cle: "h\(n)-\(m.uuid)", texte: m.text, images: m.images, msgId: m.uuid)))
+                avant.append(.toi(ElementFil.MsgToi(cle: "h\(n)-\(m.uuid)", texte: m.text, images: m.images, msgId: m.uuid, ts: HorodatageChat.ou(m.ts ?? 0))))
             case "assistant":
-                avant.append(.claude(ElementFil.MsgClaude(cle: "h\(n)-\(m.msgId)", texte: m.text, msgId: m.msgId, fini: true)))
+                avant.append(.claude(ElementFil.MsgClaude(cle: "h\(n)-\(m.msgId)", texte: m.text, msgId: m.msgId, fini: true, ts: HorodatageChat.ou(m.ts ?? 0))))
             case "tool", "outil":
                 if let t = m.tool {
                     avant.append(.outil(ElementFil.Outil(

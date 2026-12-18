@@ -1218,11 +1218,11 @@ export class ChatView {
     flush();
   }
 
-  userBubble(text, images = 0, msgId = "") {
+  userBubble(text, images = 0, msgId = "", ts = null) {
     this.showAgent(null);                            // on écrit à Claude, pas au sous-agent
     this.follow = true;                              // nouveau message : on revient en bas
     return this.append(this.paintTags(userNode(text, images, this.msgActions, this.renderQuote, msgId,
-      this.imageLoader(msgId, true))));
+      this.imageLoader(msgId, true), ts)));
   }
 
   // « Partager » : lien public en lecture seule vers le journal de la conversation affichée.
@@ -1311,7 +1311,7 @@ export class ChatView {
   assistant(msgId, text, final) {
     let entry = this.texts.get(msgId);
     if (!entry) {
-      entry = { node: this.append(this.paintTags(claudeNode(this.replyActions, msgId))), text: "", timer: null };
+      entry = { node: this.append(this.paintTags(claudeNode(this.replyActions, msgId, this.evTs))), text: "", timer: null };
       this.texts.set(msgId, entry);
     }
     entry.text = entry.node.raw = text;
@@ -1475,7 +1475,7 @@ export class ChatView {
     if (ev.type === "ToolUse") { if (ev.name !== "TodoWrite") this.toolCard(ev, agent.view); }
     else if (ev.type === "ToolResult") this.toolResult(ev);
     else if (ev.type === "AssistantText" && ev.text) {
-      const node = claudeNode([], ev.msg_id);
+      const node = claudeNode([], ev.msg_id, this.evTs);
       node.raw = ev.text;
       node.content.textContent = ev.text;
       this.append(node, agent.view);
@@ -1631,6 +1631,7 @@ export class ChatView {
       if (item.seq <= this.seq) return;
       this.seq = item.seq;
     }
+    this.evTs = typeof item.ts === "number" ? item.ts : null;   // heure de l'événement (horodatage des messages)
     const ev = item.event;
     const agent = ev.parent_id ? this.agents.get(ev.parent_id) : null;
     if (agent) { this.agentEvent(agent, ev); return; }
@@ -1671,7 +1672,7 @@ export class ChatView {
       }
       case "Todos": this.setTodos(ev.items || []); this.requestProgress(); break;
       case "PermissionRequest": this.permissionCard(ev); break;
-      case "UserSent": if (!this.ownSent?.delete(ev.nonce)) this.userBubble(ev.text, ev.images || 0, ev.uuid || ""); break;
+      case "UserSent": if (!this.ownSent?.delete(ev.nonce)) this.userBubble(ev.text, ev.images || 0, ev.uuid || "", this.evTs); break;
       case "TagsChanged": if (ev.session_id === this.sessionId) this.applyTag(ev.msg_id, ev.entry); break;
       case "PermissionSettled": { const c = this.perms.get(ev.request_id); if (c) { c.remove(); this.perms.delete(ev.request_id); } break; }
       case "ControlReply": break;
@@ -1710,8 +1711,8 @@ export class ChatView {
   // ---- historique d'une conversation reprise ----------------------------------------------
 
   historyNode(m) {
-    if (m.role === "user") return this.paintTags(userNode(m.text, m.images || 0, this.msgActions, this.renderQuote, m.uuid || "", this.imageLoader(m.uuid)));
-    if (m.role === "assistant") { const n = this.paintTags(claudeNode(this.replyActions, m.msg_id || "")); n.raw = m.text; this.render(n.content, m.text); return n; }
+    if (m.role === "user") return this.paintTags(userNode(m.text, m.images || 0, this.msgActions, this.renderQuote, m.uuid || "", this.imageLoader(m.uuid), m.ts));
+    if (m.role === "assistant") { const n = this.paintTags(claudeNode(this.replyActions, m.msg_id || "", m.ts)); n.raw = m.text; this.render(n.content, m.text); return n; }
     if (m.role === "tool" && m.tool) {
       return el("details", { class: `tool done${m.tool.is_error ? " error" : ""}` },
         el("summary", {}, toolIcon(m.tool.name), el("strong", {}, TOOL_LABELS[m.tool.name] || m.tool.name), " ", el("span", { class: "subtle" }, m.tool.target)),

@@ -791,3 +791,17 @@ class TagsTest(unittest.TestCase):
         pop.tag_entry.set_text("a, c")
         pop.tag_ok.emit("clicked")
         self.assertEqual(got, [["a", "c"]])
+
+
+class TimeLabelTest(unittest.TestCase):
+    """Heure sous les bulles : même format que le chat web (chat-message.js, timeLabel)."""
+
+    def test_formats(self):
+        from datetime import datetime
+        from ccs_app.gui.chat_messages import time_label
+        now = datetime(2026, 12, 18, 20, 30)
+        at = lambda *a: datetime(*a).timestamp()  # noqa: E731
+        self.assertEqual(time_label(at(2026, 12, 18, 14, 5), now), "14:05")
+        self.assertEqual(time_label(at(2026, 12, 17, 23, 59), now), "hier 23:59")
+        self.assertEqual(time_label(at(2026, 12, 12, 9, 5), now), "12 déc. 09:05")
+        self.assertEqual(time_label(at(2025, 6, 3, 8, 0), now), "3 juin 2025 08:00")

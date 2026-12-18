@@ -288,7 +288,7 @@ public sealed class SessionsVue : UserControl, IVue
         }
         else if (texte.Length > 0)
         {
-            AjouterBulle(role == "user", texte);
+            AjouterBulle(role == "user", texte, m.Nombre("ts", 0));
         }
     }
 
@@ -310,7 +310,7 @@ public sealed class SessionsVue : UserControl, IVue
         private void Rendre() => _cadre.Child = MarkdownVue.Rendre(_texte);
     }
 
-    private Bulle AjouterBulle(bool utilisateur, string texte)
+    private Bulle AjouterBulle(bool utilisateur, string texte, double ts = 0)
     {
         var b = new Border
         {
@@ -322,6 +322,13 @@ public sealed class SessionsVue : UserControl, IVue
         b.SetResourceReference(Border.BackgroundProperty, utilisateur ? "Surface2" : "Surface");
         b.SetResourceReference(Border.BorderBrushProperty, "Ligne");
         _fil.Children.Add(b);
+        // heure du message, discrète sous la bulle (date complète au survol)
+        var quand = Horodatage.Instant(ts);
+        var heure = Ui.Texte(Horodatage.Libelle(quand, DateTime.Now), "Discret", 11, false, false);
+        heure.ToolTip = Horodatage.Complet(quand);
+        heure.HorizontalAlignment = utilisateur ? HorizontalAlignment.Right : HorizontalAlignment.Left;
+        heure.Margin = new Thickness(4, 0, 4, 4);
+        _fil.Children.Add(heure);
         Defiler();
         if (utilisateur)
         {
@@ -438,6 +445,7 @@ public sealed class SessionsVue : UserControl, IVue
         }
         var ev = donnees.Objet("event");
         if (ev == null) return;
+        var ts = donnees.Nombre("ts", 0);                // heure de l'événement (rattrapage du tampon)
         switch (ev.Texte("type"))
         {
             case "TextDelta":
@@ -445,7 +453,7 @@ public sealed class SessionsVue : UserControl, IVue
                     var id = ev.Texte("msg_id");
                     if (!_flux.TryGetValue(id, out var t))
                     {
-                        t = AjouterBulle(false, "");
+                        t = AjouterBulle(false, "", ts);
                         _flux[id] = t;
                     }
                     t.Ajouter(ev.Texte("text"));
@@ -456,7 +464,7 @@ public sealed class SessionsVue : UserControl, IVue
                 {
                     var id = ev.Texte("msg_id");
                     if (_flux.TryGetValue(id, out var t)) t.Remplacer(ev.Texte("text"));
-                    else if (ev.Texte("text").Length > 0) _flux[id] = AjouterBulle(false, ev.Texte("text"));
+                    else if (ev.Texte("text").Length > 0) _flux[id] = AjouterBulle(false, ev.Texte("text"), ts);
                     Defiler();
                     break;
                 }
@@ -474,7 +482,7 @@ public sealed class SessionsVue : UserControl, IVue
                     var nonce = ev.Texte("nonce");
                     if (_nonces.Remove(nonce)) break;            // déjà affiché à l'envoi
                     var texte = ev.Texte("text");
-                    if (texte.Length > 0) AjouterBulle(true, texte);
+                    if (texte.Length > 0) AjouterBulle(true, texte, ts);
                     break;
                 }
             case "PermissionRequest":

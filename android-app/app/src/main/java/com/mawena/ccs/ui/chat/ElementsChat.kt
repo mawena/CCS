@@ -71,6 +71,7 @@ import com.mawena.ccs.logique.ActionNote
 import com.mawena.ccs.logique.Citation
 import com.mawena.ccs.logique.Diff
 import com.mawena.ccs.logique.ElementFil
+import com.mawena.ccs.logique.Horodatage
 import com.mawena.ccs.logique.LigneFil
 import com.mawena.ccs.logique.Outils
 import com.mawena.ccs.logique.StatutAgent
@@ -165,8 +166,24 @@ private fun MessageToi(e: ElementFil.MsgToi, etiquettes: List<String>?, surligne
                 }
             }
         }
+        HeureMessage(e.ts, fin = true)
         Pastilles(etiquettes, actions, fin = true)
     }
+}
+
+/** Heure discrète sous une bulle (chiffres tabulaires, couleur atténuée). */
+@Composable
+private fun HeureMessage(ts: Double?, fin: Boolean) {
+    if (ts == null) return
+    val texte = remember(ts) { Horodatage.libelle(ts, System.currentTimeMillis()) }
+    if (texte.isEmpty()) return
+    Text(
+        texte,
+        Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
+        style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+        textAlign = if (fin) TextAlign.End else TextAlign.Start,
+    )
 }
 
 /** Citation dans une bulle : l'auteur et le passage, replié sur trois lignes (toucher le déplie). */
@@ -205,6 +222,7 @@ private fun MessageClaude(e: ElementFil.MsgClaude, etiquettes: List<String>?, su
                 Text(" Lecture en cours · Arrêter", style = MaterialTheme.typography.labelMedium)
             }
         }
+        if (e.fini) HeureMessage(e.ts, fin = false)
         Pastilles(etiquettes, actions, fin = false)
     }
 }

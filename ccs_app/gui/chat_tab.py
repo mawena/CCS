@@ -929,6 +929,8 @@ class ChatTab(Gtk.Box):
 
     def _dispatch(self, ev):
         """Un événement du moteur (déjà ramené dans la boucle GTK)."""
+        # heure de l'événement venu d'un serveur distant (rattrapage du tampon), sinon maintenant
+        self.messages.event_ts = getattr(getattr(self, "engine", None), "event_ts", None)
         if hasattr(self, "works"):
             self.works.feed(ev)
         parent = getattr(ev, "parent_id", None)
@@ -946,7 +948,8 @@ class ChatTab(Gtk.Box):
         handler = {
             chat_engine.StateChanged: self._on_state,
             chat_engine.UserSent: lambda e: self.messages.add_user(   # envoyé d'un autre appareil
-                e.text, (), during=self._engine_busy(), msg_id=getattr(e, "uuid", "") or ""),
+                e.text, (), during=self._engine_busy(), msg_id=getattr(e, "uuid", "") or "",
+                ts=self.messages.event_ts),
             chat_engine.TagsChanged: self._on_tags_changed,
             chat_engine.ProcessExited: self._on_exited,
             chat_engine.ContextUsage: self._on_context,
