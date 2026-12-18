@@ -435,7 +435,8 @@ class ShareWebTest(AioHTTPTestCase):
             ws = await self.ws()
             await ws.send_json({"id": 1, "method": "network.status", "params": {}})
             await ws.send_json({"id": 2, "method": "sante.run", "params": {}})
-            for _ in range(2):
+            await ws.send_json({"id": 3, "method": "accounts.sync", "params": {}})
+            for _ in range(3):
                 msg = await ws.receive_json(timeout=5)
                 self.assertEqual((msg.get("error") or {}).get("code"), attendu, (admin, msg))
             await ws.close()

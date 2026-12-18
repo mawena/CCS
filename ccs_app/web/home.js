@@ -1,6 +1,7 @@
 // Accueil : comptes Claude (jauges, rythme, prévision, statut lisible, détails repliables),
 // bascule avec confirmation, actualisation, pause, bilan de santé, tâches de nuit, ajout d'un
 // compte. Rafraîchi chaque minute.
+import { session } from "./api.js";
 import { ago, clear, confirmSheet, el, errorState, toast } from "./dom.js";
 import { healthCard } from "./pages-health.js";
 import { tasksSection } from "./pages-tasks.js";
@@ -26,6 +27,8 @@ function skeleton() {
 }
 
 export function mountHome(root, api) {
+  // synchro des connexions entre machines : réservée au super-administrateur (refusée par le serveur sinon)
+  const superAdmin = session().then((s) => !!s?.admin).catch(() => false);
   const status = el("div", { class: "card flat status-line" });
   const accounts = el("section", { class: "accounts" });
   const pauseBox = el("div", { class: "card flat pause-box" });
@@ -184,6 +187,17 @@ export function mountHome(root, api) {
     });
   }
 
+  async function syncAccounts(button) {
+    await busy(button, async () => {
+      let res;
+      try { res = await api.call("accounts.sync"); } catch (e) { toast(e.message, { kind: "error", action: { label: "Réessayer", run: () => syncAccounts(button) } }); return; }
+      const lines = (res.lines || []).filter((l) => !l.startsWith("Machines lues"));
+      const changed = lines.filter((l) => !/injoignable|hors ligne|pas de SSH|synchro coupée|déjà à jour/.test(l));
+      toast(changed.length ? changed.join(" ") : "Connexions déjà à jour sur toutes les machines.", { kind: "success" });
+      load();
+    });
+  }
+
   async function setPause(choice, button, done) {
     await busy(button, async () => {
       try { await api.call("pause.set", { choice }); toast(done, { kind: "success" }); } catch (e) { toast(e.message, { kind: "error" }); }
@@ -203,9 +217,11 @@ export function mountHome(root, api) {
     const best = cards.best?.name ? `Meilleur compte : ${cards.best.name} (${cards.best.reason})` : "";
     const decision = cards.auto_switch?.decision?.reason ? `Bascule automatique : ${cards.auto_switch.decision.reason}` : "";
     const refresh = el("button", { class: "small flat", onclick: (e) => refreshAccounts(e.currentTarget) }, "Actualiser");
+    const sync = el("button", { class: "small flat", title: "Recopier les connexions (Claude, fournisseurs, Codex) sur toutes les machines et reconnecter celles qui sont déconnectées", onclick: (e) => syncAccounts(e.currentTarget), hidden: true }, "Synchroniser les machines");
+    superAdmin.then((ok) => { sync.hidden = !ok; });
     clear(status).append(el("strong", {}, `Compte actif : ${st.active || "aucun"}`),
       el("span", { class: "subtle" }, [best, decision, cards.updated_at ? `mis à jour ${ago(cards.updated_at)}` : ""].filter(Boolean).join(" · ")),
-      refresh);
+      refresh, sync);
     clear(accounts).append(...(cards.cards.length ? cards.cards.map(accountCard)
       : [el("div", { class: "card flat empty" }, "Aucun compte enregistré : ajoute-en un plus bas.")]));
     const select = el("select", { "aria-label": "Mettre en pause" },

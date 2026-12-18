@@ -88,6 +88,7 @@ class Bridge:
             "accounts.refresh": self.accounts_refresh,
             "accounts.switch": self.accounts_switch,
             "accounts.remove": self.accounts_remove,
+            "accounts.sync": self.accounts_sync,
             "pause.set": self.pause_set,
             "settings.get": self.settings_get,
             "settings.set": self.settings_set,
@@ -319,6 +320,16 @@ class Bridge:
                 daemon.collect_once()
         await asyncio.to_thread(work)
         return {}
+
+    async def accounts_sync(self, _conn, _params):
+        """Synchronise tout de suite les connexions (Claude, fournisseurs, Codex) avec les autres
+        machines : une machine déconnectée est reconnectée."""
+        res = await asyncio.to_thread(core.run_ccs, ["sync"], 120)
+        lines = (getattr(res, "stdout", "") or "").strip().splitlines()
+        if getattr(res, "returncode", 1) != 0:
+            msg = (getattr(res, "stderr", "") or "").strip().splitlines()[-1:] or ["La synchronisation a échoué."]
+            raise rpc.RpcError("refuse", msg[0])
+        return {"lines": lines}
 
     async def accounts_switch(self, _conn, params):
         name = params.get("name")

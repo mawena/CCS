@@ -16,3 +16,14 @@ version : `CHANGELOG.md` ; conceptions et plans : `docs/superpowers/`. Phases te
 
 ## Phase 99 : machines partagées (2.15.0)
 - [x] Machine ajoutée = privée à son propriétaire ; le super-administrateur l'ouvre à un compte (Réglages > Machines partagées), accès par les identifiants du propriétaire, retirable ; le partage tombe si le propriétaire n'est plus super-administrateur
+
+## Phase 100 : connexions universelles (2.16.0)
+- [x] Machine déconnectée de Claude reconnectée toute seule (même compte, sinon celui de la machine la plus fraîche) ; clés des fournisseurs et connexion Codex synchronisées ; 3 min + 20 s après un changement ; bouton « Synchroniser les machines »
+
+## Phase 101 : moteur Codex (ChatGPT Team) (en cours)
+- [x] Connexion Codex (`~/.codex/auth.json`) partagée entre les machines (2.16.0)
+- [ ] Connexion au compte Team « MawenaLand » (code d'appareil à autoriser dans l'espace de travail, ou `codex login` dans un navigateur)
+- [ ] Codex comme moteur de session (choix du moteur à la création, `codex exec`), suivi de son usage
+
+## Phase 102 : panneau « Travaux »
+- [ ] Arbre session → sous-agents → outils, avec statut, durée et coût, mis à jour en direct (web, puis applications)

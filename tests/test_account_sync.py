@@ -34,6 +34,22 @@ def _runner(home):
     return run
 
 
+def _dead_live(home, uuid=None):
+    """Connexion vivante effacée par Claude Code après un refus (jeton de renouvellement vide)."""
+    cfg = Path(home) / ".claude"
+    cfg.mkdir(exist_ok=True)
+    (cfg / ".credentials.json").write_text(json.dumps(
+        {"claudeAiOauth": {"accessToken": "", "refreshToken": "", "expiresAt": 0}}))
+    acc = {"accountUuid": uuid, "organizationUuid": "org"} if uuid else None
+    (Path(home) / ".claude.json").write_text(json.dumps({"oauthAccount": acc} if acc else {"numStartups": 3}))
+
+
+def _live(home):
+    creds = json.loads((Path(home) / ".claude" / ".credentials.json").read_text())["claudeAiOauth"]
+    acc = json.loads((Path(home) / ".claude.json").read_text()).get("oauthAccount") or {}
+    return creds, acc
+
+
 def _expires(home, name):
     f = Path(home) / ".claude-accounts" / name / "oauth.json"
     return json.loads(f.read_text())["claudeAiOauth"]["expiresAt"]
@@ -92,6 +108,67 @@ class AccountSyncTest(unittest.TestCase):
         (self.b / ".claude-accounts" / ".supprimes.json").write_text(json.dumps(tombs))
         account_sync.sync(runners_fn=self.calls)
         self.assertEqual(_expires(self.b, "un"), 100)
+
+    def test_active_profile_is_never_buried_and_dead_login_comes_back(self):
+        _profile(self.a, "m3", "u3", 500, active=True)            # machine centrale, connectée
+        _profile(self.b, "m3", "u3", 100)
+        _dead_live(self.b, "u3")                                    # b : connexion effacée
+        tombs = {"m3": {"key": "u3|org", "at": time.time() + 60}}  # suppression plus récente
+        (self.b / ".claude-accounts" / ".supprimes.json").write_text(json.dumps(tombs))
+        res = account_sync.sync(runners_fn=self.calls, files_fn=lambda: [])
+        self.assertEqual(_expires(self.b, "m3"), 500)
+        creds, acc = _live(self.b)
+        self.assertEqual((creds["refreshToken"], creds["expiresAt"], acc["accountUuid"]), ("r", 500, "u3"))
+        self.assertIn("+m3", res["recu"]["b"])
+        self.assertTrue((self.a / ".claude-accounts" / "m3").exists())
+        for home in (self.a, self.b):   # suppression annulée partout
+            t = json.loads((home / ".claude-accounts" / ".supprimes.json").read_text())["m3"]
+            self.assertIsNone(t["key"])
+        again = account_sync.sync(runners_fn=self.calls, files_fn=lambda: [])
+        self.assertFalse(any(again["recu"].values()))
+
+    def test_logged_out_machine_gets_the_connected_account(self):
+        _profile(self.a, "un", "u1", 300, active=True)
+        _dead_live(self.b)                                          # b : déconnecté, sans compte
+        account_sync.sync(runners_fn=self.calls, files_fn=lambda: [])
+        creds, acc = _live(self.b)
+        self.assertEqual((creds["expiresAt"], acc["accountUuid"]), (300, "u1"))
+        self.assertEqual(_expires(self.b, "un"), 300)
+        self.assertEqual(json.loads((self.b / ".claude.json").read_text())["numStartups"], 3)
+
+    def test_machine_without_claude_code_is_not_connected(self):
+        _profile(self.a, "un", "u1", 300, active=True)
+        account_sync.sync(runners_fn=self.calls, files_fn=lambda: [])
+        self.assertFalse((self.b / ".claude" / ".credentials.json").exists())
+        self.assertEqual(_expires(self.b, "un"), 300)               # le profil, lui, suit
+
+    def test_connected_machine_keeps_its_own_account(self):
+        _profile(self.a, "un", "u1", 300, active=True)
+        _profile(self.b, "deux", "u2", 100, active=True)
+        account_sync.sync(runners_fn=self.calls, files_fn=lambda: [])
+        _creds, acc = _live(self.b)
+        self.assertEqual(acc["accountUuid"], "u2")
+
+    def test_shared_files_newest_wins(self):
+        key = ".config/x/cle"
+        for home, text, when in ((self.a, "ancienne", 1000), (self.b, "nouvelle", 2000)):
+            f = home / key
+            f.parent.mkdir(parents=True)
+            f.write_text(text)
+            os.utime(f, (when, when))
+        codex = self.a / ".codex" / "auth.json"
+        codex.parent.mkdir()
+        codex.write_text('{"tokens": {}}')
+        files = lambda: [key, ".codex/auth.json", "../dehors"]
+        res = account_sync.sync(runners_fn=self.calls, files_fn=files)
+        self.assertEqual((self.a / key).read_text(), "nouvelle")
+        self.assertEqual(int((self.a / key).stat().st_mtime), 2000)
+        self.assertEqual((self.a / key).stat().st_mode & 0o777, 0o600)
+        self.assertEqual((self.b / ".codex" / "auth.json").read_text(), '{"tokens": {}}')
+        self.assertIn("~.codex/auth.json", res["recu"]["b"])
+        self.assertTrue(any("fichier(s) de connexion" in l for l in account_sync.describe(res)))
+        again = account_sync.sync(runners_fn=self.calls, files_fn=files)
+        self.assertFalse(any(again["recu"].values()))
 
     def test_unreachable_machine_is_skipped(self):
         def broken(action, data=None, timeout=30):

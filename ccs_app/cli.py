@@ -1310,7 +1310,7 @@ def cmd_distant(args):
 
 
 def cmd_sync(args):
-    """Comptes Claude : mêmes profils et jetons les plus récents sur toutes les machines."""
+    """Connexions (comptes Claude, clés des fournisseurs, Codex) : les plus récentes sur toutes les machines."""
     from . import account_sync
     res = account_sync.sync(only=args.machine or None)
     if not args.quiet:
@@ -1719,7 +1719,7 @@ def build_parser():
     dij = _action(di_sub, "log", "journal", help="sortie d'un travail détaché")
     dij.add_argument("id")
     di.set_defaults(func=cmd_distant)
-    sy = _command(sub, "sync", old=["synchroniser"], help="comptes Claude : les mêmes sur toutes les machines (réseau maillé)")
+    sy = _command(sub, "sync", old=["synchroniser"], help="connexions (Claude, fournisseurs, Codex) : les mêmes sur toutes les machines (réseau maillé)")
     sy.add_argument("--machine", action="append", help="seulement cette machine (répétable)")
     sy.add_argument("--quiet", action="store_true", help="sans rien afficher")
     sy.set_defaults(func=cmd_sync)

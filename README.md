@@ -85,15 +85,26 @@ ces comptes se comportent comme un seul :
 > les utiliser. CCS n'est pas un produit Anthropic ; il s'appuie sur les
 > fichiers et l'API d'usage de Claude Code, qui peuvent évoluer.
 
-### Les mêmes comptes sur toutes tes machines
+### Les mêmes connexions sur toutes tes machines
 
-Un compte connecté (`ccs add`) sur une machine arrive tout seul sur les autres
+Une connexion faite sur une machine (compte Claude par `ccs add` ou `claude`,
+clé d'un fournisseur, connexion Codex) arrive toute seule sur les autres
 machines du réseau maillé (celles de `ccs remote machines`), par SSH. Le démon
-synchronise toutes les 10 minutes, et tout de suite après `ccs add` ;
-`ccs sync` le fait à la demande (`--machine M` pour une seule machine).
+synchronise toutes les 3 minutes, et dans les 20 secondes quand une connexion
+change sur la machine ; `ccs sync` (ou le bouton « Synchroniser les machines »
+de l'accueil web) le fait à la demande (`--machine M` pour une seule machine).
 
 - Deux copies d'un même compte : le jeton le plus récent l'emporte partout, y
   compris pour le compte actif de chaque machine.
+- Une machine déconnectée de Claude (jeton refusé ou effacé) est reconnectée
+  toute seule : avec le même compte si une autre machine en a un jeton valide,
+  sinon avec celui de la machine connectée la plus fraîche (en pratique le
+  VPS). Une machine sans Claude Code n'est pas touchée.
+- Clés des fournisseurs (`~/.config/<fournisseur>/cle`, `providers.json`) et
+  connexion Codex (`~/.codex/auth.json`) : le fichier le plus récent l'emporte,
+  écrit en `0600`.
+- Les applications (web, Android, iPhone, Windows) passent par le serveur :
+  elles n'ont rien à synchroniser.
 - Deux comptes différents sous le même nom ne s'écrasent jamais.
 - Supprimer un compte (`ccs remove`, ou le bouton « Supprimer » de la version
   web) le supprime aussi sur les autres machines, sauf là où il est actif. Le
