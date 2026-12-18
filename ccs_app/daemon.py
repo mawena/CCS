@@ -189,6 +189,12 @@ class Daemon:
             return
         for a in budget.pending_alerts(now, settings):
             self.notifier(a)
+        from . import openai_usage
+        try:
+            for a in openai_usage.pending_alerts(now):
+                self.notifier(a)
+        except Exception:   # OpenAI injoignable ou fichier illisible : réessayé dans 15 min
+            log.debug("openai : alertes non vérifiées", exc_info=True)
 
     def _run_accounts(self):
         from . import account_sync
@@ -196,6 +202,27 @@ class Daemon:
         if any(res["recu"].values()):
             for line in account_sync.describe(res):
                 log.info("comptes : %s", line)
+        self._connection_alerts(res.get("tableau"))
+
+    def _connection_alerts(self, board, now=None):
+        """Tableau des connexions : une connexion morte ou qui expire bientôt est signalée (une
+        fois par jour et par problème), sur le bureau et les téléphones."""
+        if not board:
+            return
+        now = now or datetime.now()
+        day = f"{now:%Y-%m-%d}"
+        todo = [a for a in board.get("alerts") or () if a.get("level") in ("error", "warn")]
+        if not todo:
+            return
+        sent = {e.detail.get("key") for e in self.store.events(
+            (now - timedelta(days=2)).timestamp(), type="alert")}
+        for a in todo:
+            key = f"connexion:{a.get('machine')}:{a.get('kind')}:{day}"
+            if key in sent:
+                continue
+            self.notifier(alerts.Alert(key, "Connexion à vérifier", a.get("text", ""),
+                                       2 if a["level"] == "error" else 1))
+            self.store.add_event(now.timestamp(), "alert", None, {"key": key, "title": a.get("text", "")})
 
     def _background(self, settings, now):
         """Archive (30 min), budget (15 min), connexions (3 min) et compte rendu du matin,

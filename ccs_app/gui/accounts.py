@@ -9,6 +9,7 @@ from gi.repository import Adw, Gio, GLib, Gtk
 
 from .. import api_key, core, daemon, pause
 from ..forecast import weekly_forecast_text
+from . import connections_card, openai_card
 from .charts import Sparkline
 from .common import (PAGE_WIDTH, account_rgb, ask_name, bar_for, big_number, caption, card_box, clear,
                      empty_state, in_thread, now_utc, parse_ts, run_ccs_async, sync_accounts, tag_account)
@@ -218,6 +219,10 @@ class AccountsPage(Gtk.ScrolledWindow):
             self.grid.append(card)
             self.grid.get_last_child().set_focusable(False)
         self.list.append(self.grid)
+        conn = connections_card.build()      # relevé des connexions (None : cette machine ne synchronise pas)
+        if conn is not None:
+            self.list.append(conn)
+        self.list.append(openai_card.build())   # OpenAI et Codex : usage, dépenses, clé, budget
         self.list.append(self.api.refresh())
 
     def summary_card(self, state):

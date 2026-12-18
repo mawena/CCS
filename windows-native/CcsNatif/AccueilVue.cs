@@ -10,6 +10,8 @@ public sealed class AccueilVue : UserControl, IVue
 {
     private readonly StackPanel _racine = new();
     private readonly WrapPanel _cartes = new();
+    private readonly StackPanel _connexions = new() { Visibility = Visibility.Collapsed };
+    private readonly OpenAiVue _openai = new();
     private readonly TextBlock _info = Ui.Texte("", "Discret", 13);
     private CcsClient? _client;
 
@@ -18,6 +20,8 @@ public sealed class AccueilVue : UserControl, IVue
         _racine.Children.Add(Ui.EnTete("Accueil", "Comptes et limites d'usage", (_, _) => Charger()));
         _racine.Children.Add(_info);
         _racine.Children.Add(_cartes);
+        _racine.Children.Add(_connexions);
+        _racine.Children.Add(_openai.Racine);
         Content = Ui.Page(_racine);
     }
 
@@ -40,11 +44,29 @@ public sealed class AccueilVue : UserControl, IVue
         {
             var r = await client.Appeler("accounts.cards");
             Afficher(r);
+            await ChargerConnexions(client);
+            await _openai.Charger(client);     // OpenAI et Codex (phase 105) : cachée si refusé
         }
         catch (Exception ex)
         {
             _cartes.Children.Clear();
             _info.Text = "Impossible de charger les comptes : " + ex.Message;
+        }
+    }
+
+    /// <summary>Tableau des connexions (phase 104) : réservé au super-administrateur, section cachée si refusé.</summary>
+    private async Task ChargerConnexions(CcsClient client)
+    {
+        try
+        {
+            var r = await client.Appeler("connections.board");
+            _connexions.Children.Clear();
+            _connexions.Children.Add(ConnexionsVue.Construire(Connexions.Lire(r)));
+            _connexions.Visibility = Visibility.Visible;
+        }
+        catch (Exception)
+        {
+            _connexions.Visibility = Visibility.Collapsed;
         }
     }
 

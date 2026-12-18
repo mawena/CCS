@@ -380,7 +380,40 @@ dialog.palette::backdrop { background: rgb(12 10 9 / 0.45); -webkit-backdrop-fil
 .dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
 .invalid { border-color: var(--error) !important; box-shadow: 0 0 0 3px color-mix(in srgb, var(--error) 20%, transparent); }
 
+.oa-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: var(--sp-4); margin-top: var(--sp-3); }
+.oa-col { display: grid; gap: var(--sp-3); align-content: start; }
+.oa-col h3 { margin: 0; font-size: var(--fs-sm); color: var(--fg-muted); font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
+.oa-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: var(--sp-3); }
+.oa-stat { display: grid; gap: 2px; padding: var(--sp-2) var(--sp-3); background: var(--surface-2); border-radius: var(--radius-sm); }
+.oa-stat strong { font-size: var(--fs-lg, 1.25rem); font-variant-numeric: tabular-nums; }
+.oa-gauge { display: grid; gap: var(--sp-1); }
+.oa-gauge-head { display: flex; justify-content: space-between; font-size: var(--fs-sm); }
+.oa-gauge-head strong { font-variant-numeric: tabular-nums; }
+.oa-track { height: 6px; border-radius: 3px; background: var(--surface-2); overflow: hidden; }
+.oa-fill { height: 100%; background: var(--fg-muted); transition: width .3s; }
+.oa-gauge.warn .oa-fill { background: var(--warning); }
+.oa-gauge.error .oa-fill { background: var(--error); }
+.oa-form { display: flex; gap: var(--sp-2); flex-wrap: wrap; }
+.oa-form input { flex: 1 1 180px; min-width: 0; }
 /* ---- accueil ---- */
+/* tableau des connexions : machines × fournisseurs */
+.conn-head { display: flex; align-items: baseline; gap: var(--sp-3); flex-wrap: wrap; }
+.conn-head h2 { margin: 0; }
+.conn-alerts { list-style: none; margin: var(--sp-3) 0; padding: 0; display: grid; gap: var(--sp-2); }
+.conn-alert { padding: var(--sp-2) var(--sp-3); border-radius: var(--radius-sm); border-left: 3px solid var(--line); background: var(--surface-2); }
+.conn-alert.error { border-left-color: var(--error); }
+.conn-alert.warn { border-left-color: var(--warning); }
+.conn-fine { color: var(--success); margin: var(--sp-2) 0; }
+.conn-scroll { overflow-x: auto; }
+.conn-table { border-collapse: collapse; width: 100%; font-size: var(--fs-sm); }
+.conn-table th, .conn-table td { text-align: left; padding: var(--sp-2) var(--sp-3); border-bottom: 1px solid var(--line); white-space: nowrap; }
+.conn-table thead th { color: var(--fg-muted); font-weight: 500; }
+.conn-state { display: inline-flex; align-items: center; gap: var(--sp-2); }
+.conn-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--fg-muted); opacity: .5; flex: none; }
+.conn-state.ok .conn-dot { background: var(--success); opacity: 1; }
+.conn-state.error .conn-dot { background: var(--error); opacity: 1; }
+.conn-state.error { color: var(--error); }
+.conn-away { color: var(--fg-muted); }
 .status-line { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-4); }
 .status-line .subtle { flex: 1; min-width: 200px; }
 .accounts { display: grid; gap: var(--sp-4); grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr)); }
