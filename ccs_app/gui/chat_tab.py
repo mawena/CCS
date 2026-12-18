@@ -24,7 +24,7 @@ gi.require_version("Adw", "1")
 gi.require_version("Gtk", "4.0")
 from gi.repository import Adw, Gdk, Gio, GLib, GObject, Gtk, Pango  # noqa: E402
 
-from .. import chat_engine, chat_options, chat_protocol as proto, context_alert, file_history, preview  # noqa: E402
+from .. import chat_engine, codex_engine, chat_options, chat_protocol as proto, context_alert, file_history, preview  # noqa: E402
 from .. import chat_quote, message_tags, roadmap, saved_messages, sessions, settings, shell_command  # noqa: E402
 from .. import terminal, token_use  # noqa: E402
 from ..chat_options import ChatOptions  # noqa: E402
@@ -192,8 +192,8 @@ class ChatTab(Gtk.Box):
         if engine_factory is not None:      # chat d'un serveur CCS (même interface que le local)
             self.engine = engine_factory(launch.cwd, launch.session_id, self.options, on_event)
         else:
-            self.engine = chat_engine.ChatSession(launch.cwd, launch.session_id, self.options,
-                                                  on_event=on_event, claude=claude, environ=environ)
+            self.engine = codex_engine.make_session(launch.cwd, launch.session_id, self.options,
+                                                    on_event=on_event, claude=claude, environ=environ)
         self._history_path = history_path
         self._load_history(history_path)
         self._tags_sid = None                 # conversation dont les étiquettes sont chargées

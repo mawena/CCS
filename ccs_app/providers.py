@@ -256,7 +256,28 @@ PRESETS["api"] = {
         ["Haiku 5.5", "claude-haiku-5-5"],
     ],
 }
+# Codex (ChatGPT) : pas un service derrière claude, un autre moteur de chat (`codex exec`,
+# codex_engine.py). Connexion : `codex login` (fichier ~/.codex/auth.json, partagé entre les
+# machines par `ccs sync`) ; l'abonnement ChatGPT (Plus, Pro, Team) paie, pas de clé d'API.
+PRESETS["codex"] = {
+    "label": "Codex (ChatGPT)",
+    "engine": "codex",
+    "base_url": "https://chatgpt.com/backend-api/codex",
+    "key_file": None,
+    # liste de `codex debug models` (CLI 0.179.0, 18/12/2026)
+    "default_model": "gpt-6.3-astra",
+    "models": [
+        ["GPT-6.3 Astra (défaut, le plus capable)", "gpt-6.3-astra"],
+        ["GPT-6.2 Sol (rapide, code au quotidien)", "gpt-6.2-sol"],
+        ["GPT-6.2 Astra", "gpt-6.2-astra"],
+        ["GPT-6.1 Terra (images)", "gpt-6.1-terra"],
+        ["GPT-6 Luna (tâches simples, économe)", "gpt-6-luna"],
+        ["GPT-5.5", "gpt-5.5"],
+    ],
+}
 APIS = ("anthropic", "openai")
+ENGINES = ("claude", "codex")
+CODEX_AUTH = "~/.codex/auth.json"
 
 
 @dataclass(frozen=True)
@@ -278,6 +299,7 @@ class Provider:
     free: bool = False                # offre gratuite (quota journalier, rien de facturé)
     rank: int | None = None           # place dans la chaîne de secours par défaut (petit = essayé tôt)
     key_url: str | None = None        # page où créer la clé
+    engine: str = "claude"            # « codex » : chat mené par `codex exec` (codex_engine.py)
 
     def claude_url(self):
         """Adresse donnée à claude : le service lui-même, ou le proxy local pour OpenAI."""
@@ -330,12 +352,15 @@ def _build(name, raw):
     if api not in APIS:
         raise ValueError(f"fournisseur « {name} » : api inconnue {api!r} ({', '.join(APIS)})")
     extra = raw.get("extra_body") if isinstance(raw.get("extra_body"), dict) else None
+    engine = str(raw.get("engine") or "claude").casefold()
+    if engine not in ENGINES:
+        raise ValueError(f"fournisseur « {name} » : moteur inconnu {engine!r} ({', '.join(ENGINES)})")
     return Provider(name, str(raw.get("label") or name), str(raw["base_url"]).rstrip("/"),
                     raw.get("key_file"), default, tuple(models), raw.get("models_url"), api, extra,
                     bool(raw.get("native")), _workspace(raw.get("workspace")),
                     raw.get("small_model") or None, _budget(raw.get("daily_budget")),
                     _budget(raw.get("session_budget")), bool(raw.get("free")),
-                    _rank(raw.get("rank")), _url(raw.get("key_url")))
+                    _rank(raw.get("rank")), _url(raw.get("key_url")), engine)
 
 
 def _rank(value):
@@ -424,6 +449,10 @@ def last_model(path, tail=256 * 1024):
 
 def key_problem(provider):
     """Ce qui empêche d'utiliser la clé (texte), ou None si tout va bien."""
+    if provider.engine == "codex":
+        if not os.path.isfile(os.path.expanduser(CODEX_AUTH)):
+            return "Codex non connecté : « codex login » sur une machine (ccs sync le partage)"
+        return None
     path = provider.key_path()
     if not path:
         return None
@@ -478,6 +507,8 @@ def claude_args(name, model=None, check=True):
     if name is None:
         return []
     provider = load()[name]
+    if provider.engine != "claude":
+        raise ValueError(f"{provider.label} : moteur à part, seulement dans les chats CCS")
     if check:
         problem = key_problem(provider)
         if problem:

@@ -59,7 +59,7 @@ from pathlib import Path
 from .. import api_costs, avancement, core, chat_engine, chat_options, conversations, providers, chat_protocol as proto, context_alert, free_quota, limit_events, \
     limit_resume, markdown_render, message_tags, notify, phone, sessions, settings, stuck_chat, subagents
 from ..alerts import Alert
-from ..chat_engine import ChatSession
+from ..codex_engine import make_session as ChatSession   # Claude ou Codex selon le fournisseur
 from . import events, rpc
 from .bridge_data import safe_path
 

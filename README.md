@@ -726,6 +726,27 @@ liste montre le dernier passage (état, durée, coût), `ccs task show` le journ
 et `ccs task cancel` arrête la répétition. La version web et l'application proposent le même choix
 (une fois, chaque jour, certains jours) dès qu'une heure est donnée.
 
+## Codex (ChatGPT) comme moteur de chat
+
+Un chat CCS peut tourner sur **Codex** (OpenAI) au lieu de Claude : choisir le fournisseur
+« Codex (ChatGPT) » à la création du chat (web, Android, iPhone, Windows, bureau), puis le
+modèle (GPT-6.3 Astra par défaut, GPT-6.2 Sol, GPT-6 Luna…). L'abonnement ChatGPT (Plus, Pro,
+Team) paie : pas de clé d'API, coût affiché 0 $, jetons comptés.
+
+Connexion : `codex login` (ou `codex login --device-auth`) sur une machine ; `ccs sync` copie
+`~/.codex/auth.json` sur les autres.
+
+Ce qui change par rapport à Claude :
+
+| | Claude | Codex |
+|---|---|---|
+| Processus | un `claude -p` vit entre les messages | un `codex exec --json` par message (`resume` ensuite) |
+| Autorisations | demandées outil par outil | bac à sable : « Demander » et « Plan » = lecture seule, « Modifications acceptées » = écriture dans le projet, « Tout autoriser » = sans bac à sable |
+| Message pendant un tour | lu par Claude en cours de route | attend la fin du tour |
+| Effort | low à max, ultracode | low à max ; ultracode = « ultra » (délégation automatique) |
+
+Le moteur ne change pas en cours de conversation (les fils Claude et Codex sont incompatibles).
+
 ## Autres fournisseurs de modèles (OpenRouter, DeepSeek…)
 
 Claude Code peut tourner sur un autre service que Claude, pour des modèles ouverts moins filtrés
