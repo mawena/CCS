@@ -9,7 +9,7 @@ import threading
 import time
 from datetime import datetime, timedelta, timezone
 
-from . import (alerts, autoswitch, core, limit_resume, notify, orchestrator, pause, phone, quiet,
+from . import (alerts, autoswitch, core, limit_resume, notify, orchestrator, pause, phone, quiet, relais,
                switch_log, updates)
 from .forecast import (AccountState, best_account, capacity, effective_percent,
                        session_forecast, weekly_forecast, weekly_pace)
@@ -151,6 +151,10 @@ class Daemon:
                        project=_task_project(alert))
         except Exception:
             log.exception("envoi au téléphone en échec")
+        try:
+            relais.send(alert, self.settings)   # SMS : alertes urgentes seulement
+        except Exception:
+            log.exception("envoi du SMS en échec")
         return self._notifier(alert)
 
     # ---- tâches de fond ------------------------------------------------------

@@ -95,6 +95,12 @@ class Bridge:
             "openai.budget": self.openai_budget,
             "moteur_local.etat": self.moteur_local_etat,
             "moteur_local.essai": self.moteur_local_essai,
+            "couts.mois": self.couts_mois,
+            "couts.config": self.couts_config,
+            "relais.etat": self.relais_etat,
+            "relais.config": self.relais_config,
+            "relais.cle": self.relais_cle,
+            "relais.essai": self.relais_essai,
             "menage.list": self.menage_list,
             "menage.stop": self.menage_stop,
             "entretien.vigie": self.entretien_vigie,
@@ -462,6 +468,65 @@ class Bridge:
         except ValueError as e:
             raise rpc.RpcError("invalide", str(e)) from None
         return await asyncio.to_thread(openai_usage.summary)
+
+    async def couts_mois(self, _conn, params):
+        """Coûts complets du mois (abonnements, Modal, API, Codemagic). Rend tout de suite le
+        dernier relevé ; `refresh` en lance un nouveau (attendu 3 s au plus)."""
+        from .. import couts
+        return await asyncio.to_thread(couts.mois, None, bool(params.get("refresh")))
+
+    async def couts_config(self, _conn, params):
+        """Enregistre les montants saisis : `abonnements`, `codemagic`, `anthropic_api`."""
+        from .. import couts
+        try:
+            await asyncio.to_thread(couts.save_config, params)
+        except ValueError as e:
+            raise rpc.RpcError("invalide", str(e)) from None
+        return await asyncio.to_thread(couts.mois, None, False, None, 0)
+
+    async def relais_etat(self, _conn, _params):
+        """Réglages de Relais et « clé enregistrée oui/non » : la clé n'est jamais renvoyée."""
+        from .. import relais
+        return await asyncio.to_thread(relais.status)
+
+    async def relais_config(self, _conn, params):
+        """Adresse de Relais (`url`) et numéro à prévenir (`numero`)."""
+        from .. import relais, settings
+        url, numero = params.get("url"), params.get("numero")
+
+        def work():
+            s = settings.load_settings()
+            new = dict(s["relais"], **{k: v for k, v in (("url", url), ("numero", numero))
+                                       if isinstance(v, str)})
+            if not settings._valid("relais.url", new["url"], "") or not settings._valid(
+                    "relais.numero", new["numero"], ""):
+                raise ValueError("Adresse ou numéro invalide (numéro au format +228 90 12 34 56).")
+            s["relais"] = new
+            settings.save_settings(s)
+            return relais.status(s)
+        try:
+            return await asyncio.to_thread(work)
+        except ValueError as e:
+            raise rpc.RpcError("invalide", str(e)) from None
+
+    async def relais_cle(self, _conn, params):
+        """Garde (`key`) ou efface (`key` vide) la clé d'appli Relais (fichier 600)."""
+        from .. import relais
+        key = params.get("key")
+        if not isinstance(key, str) or not key.strip():
+            await asyncio.to_thread(relais.clear_key)
+        else:
+            try:
+                await asyncio.to_thread(relais.set_key, key)
+            except ValueError as e:
+                raise rpc.RpcError("invalide", str(e)) from None
+        return await asyncio.to_thread(relais.status)
+
+    async def relais_essai(self, _conn, _params):
+        """SMS d'essai (envoi réel : seulement sur demande de Charles)."""
+        from .. import relais
+        ok, message = await asyncio.to_thread(relais.send_test)
+        return {"ok": ok, "message": message}
 
     async def accounts_switch(self, _conn, params):
         name = params.get("name")

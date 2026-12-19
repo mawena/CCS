@@ -831,3 +831,34 @@ button.kpi:hover { background: var(--card); border-color: var(--line-strong); bo
 .ml-essai-ligne input { flex: 1 1 220px; min-width: 0; }
 .ml-sortie { margin: 0; padding: var(--sp-3); background: var(--surface-2); border-radius: var(--radius-md, 12px); white-space: pre-wrap; overflow-wrap: anywhere; font-family: var(--mono, ui-monospace, monospace); font-size: var(--fs-sm); }
 .ml-sortie.bad { color: var(--error); }
+/* ---- page Coûts (phase 118) : gris neutres, la couleur ne marque que les états ---- */
+.cm { display: grid; gap: var(--sp-4); }
+.cm-total { display: grid; gap: var(--sp-1); }
+.cm-big { font-size: var(--fs-xl, 2rem); font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
+.cm-grid { grid-template-columns: repeat(auto-fit, minmax(min(380px, 100%), 1fr)); align-items: start; margin-top: 0; }
+.cm-grid > * { min-width: 0; }
+.cm-col { display: grid; gap: var(--sp-3); align-content: start; }
+.cm-list { list-style: none; margin: 0; padding: 0; display: grid; }
+.cm-row { display: grid; grid-template-columns: minmax(0, 1.4fr) auto minmax(80px, 1fr); gap: var(--sp-1) var(--sp-3); align-items: center;
+  padding: var(--sp-3) 0; border-top: 1px solid var(--line); }
+.cm-row:first-child { border-top: 0; }
+.cm-name { display: flex; flex-wrap: wrap; gap: var(--sp-1) var(--sp-2); align-items: baseline; min-width: 0; }
+.cm-amount { display: grid; text-align: right; font-variant-numeric: tabular-nums; }
+.cm-share { display: flex; align-items: center; gap: var(--sp-2); }
+.cm-share .oa-track { flex: 1; }
+.cm-pct { min-width: 3ch; text-align: right; font-variant-numeric: tabular-nums; }
+.cm-detail { grid-column: 1 / -1; margin: 0; font-size: var(--fs-sm); }
+.cm-off .cm-name strong { color: var(--fg-muted); }
+.cm-ind { opacity: .75; }
+.cm-bad { color: var(--error); }
+.cm-on { color: var(--success); }
+.cm-field { display: grid; gap: var(--sp-1); }
+.cm-abos { display: grid; gap: var(--sp-2); }
+.cm-abo { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) 8ch auto; gap: var(--sp-2); align-items: center; }
+.cm-abo input { min-width: 0; width: 100%; }
+@media (max-width: 640px) {
+  .cm-row { grid-template-columns: 1fr auto; }
+  .cm-share { grid-column: 1 / -1; }
+  .cm-abo { grid-template-columns: 1fr 1fr 8ch; }
+  .cm-abo > button { grid-column: 1 / -1; justify-self: start; }
+}

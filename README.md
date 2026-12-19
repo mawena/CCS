@@ -129,6 +129,32 @@ budget mensuel : alerte à 80 % et 100 %, et quand une limite Codex dépasse 90 
   reconnecter plus tard le fait revenir.
 - Une machine éteinte est simplement sautée et rattrapée au passage suivant.
 
+## Coûts du mois et alertes par SMS
+
+La page **Coûts** (version web, super-administrateur) et `ccs couts` réunissent tout ce que le mois
+a coûté, en dollars, avec le total et la part de chaque poste :
+
+- **Abonnements** (Claude, ChatGPT…) : montants saisis (réglage `couts.abonnements`, liste de
+  `{nom, montant, devise}`), convertis avec `couts.taux` (par défaut `EUR` : 1,08).
+- **Modal** : un poste par profil de `~/.modal.toml` (`modal billing summary`), dépense facturée
+  après crédits. Seuls les noms de profils sont lus, jamais les jetons. La limite de dépense n'est
+  pas exposée par la CLI : elle se lit sur modal.com.
+- **API OpenAI** : relevé par la clé d'administration de la carte « OpenAI et Codex ».
+- **Codemagic** et **API Anthropic** : aucune API de facturation exploitable, montants saisis à la
+  main (`couts.codemagic`, `couts.anthropic_api`).
+- **Indicatif, hors total** : l'équivalent API de l'usage Claude Code du mois.
+
+Le relevé distant tourne en fond et se garde une heure (`~/.cache/ccs/couts.json`) : la page et
+l'accueil ne sont jamais bloqués par le réseau. `ccs couts` (ou `ccs couts actualiser`) force un
+nouveau relevé.
+
+**Alertes urgentes par SMS** : par la passerelle SMS Relais. Réglages `relais.url` et
+`relais.numero` ; la clé d'appli (`rl_app_…`) se colle dans la page Coûts ou se range par
+`ccs relais cle` (`ccs relais cle aucune` l'efface, `ccs relais essai` envoie un SMS d'essai). Elle
+reste seule dans `~/.config/ccs/relais-cle.json` (600), jamais dans `settings.json`, jamais
+renvoyée aux appareils (ils voient « enregistrée » oui ou non). Seules les alertes urgentes partent
+par SMS, une même alerte au plus toutes les 6 h et 5 SMS par heure au plus ; sans clé, rien n'est envoyé.
+
 ## L'orchestrateur
 
 Pendant ta plage horaire (par défaut 8 h → 2 h), il applique quatre règles :
