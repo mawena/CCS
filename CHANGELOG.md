@@ -5,6 +5,8 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnage
 
 ## [Non publié]
 
+## [2.23.0] - 2026-12-19
+
 ### Ajouté
 
 - `make version V=x.y.z` (`scripts/version.py`) : change la version partout d'un seul geste (Python, Windows, Android, iOS, Debian) et transforme la section « Non publié » du CHANGELOG.
