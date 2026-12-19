@@ -29,20 +29,80 @@ function skeleton() {
     el("div", { class: "skeleton" }), el("div", { class: "skeleton" }));
 }
 
+const SVG = "http://www.w3.org/2000/svg";
+
+// Courbe des 7 derniers jours (le dernier point = aujourd'hui), sans axe : la tendance seule.
+function sparkline(values) {
+  const w = 120, h = 28, max = Math.max(...values, 0);
+  const svg = document.createElementNS(SVG, "svg");
+  svg.setAttribute("viewBox", `0 0 ${w} ${h}`);
+  svg.setAttribute("preserveAspectRatio", "none");
+  svg.setAttribute("class", "kpi-spark");
+  svg.setAttribute("aria-hidden", "true");
+  const pts = values.map((v, i) => [i * w / (values.length - 1), h - 2 - (max ? v / max : 0) * (h - 4)]);
+  const line = pts.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(" ");
+  const area = document.createElementNS(SVG, "polygon");
+  area.setAttribute("points", `0,${h} ${line} ${w},${h}`);
+  area.setAttribute("class", "kpi-spark-area");
+  const poly = document.createElementNS(SVG, "polyline");
+  poly.setAttribute("points", line);
+  poly.setAttribute("class", "kpi-spark-line");
+  poly.setAttribute("vector-effect", "non-scaling-stroke");
+  const [lx, ly] = pts[pts.length - 1];
+  const dot = document.createElementNS(SVG, "circle");
+  dot.setAttribute("cx", lx); dot.setAttribute("cy", ly); dot.setAttribute("r", "2.5");
+  dot.setAttribute("class", "kpi-spark-dot");
+  svg.append(area, poly, dot);
+  return svg;
+}
+
 // Tuile de synthèse : un clic mène au bloc détaillé. kind : ok | warn | error | "" (pastille d'état).
+// trend(valeurs, formater[, court]) ajoute la courbe des 7 jours (rien si tout est à zéro).
 function tile(label, target) {
   const value = el("strong", { class: "kpi-value" }, "—");
   const sub = el("span", { class: "kpi-sub" });
+  const spark = el("span", { class: "kpi-trend" });
   const node = el("button", { type: "button", class: "kpi", hidden: true,
     onclick: () => target.scrollIntoView({ behavior: "smooth", block: "start" }) },
-  el("span", { class: "kpi-label" }, label), value, sub);
-  return { node, set(v, text, kind = "") {
-    node.hidden = false;
-    value.textContent = v;
-    sub.textContent = text || "";
-    node.dataset.kind = kind;
-    node.setAttribute("aria-label", `${label} : ${v}${text ? `, ${text}` : ""}. Voir le détail.`);
-  } };
+  el("span", { class: "kpi-label" }, label), value, sub, spark);
+  let text = "", trendText = "";
+  const describe = () => node.setAttribute("aria-label",
+    `${label} : ${value.textContent}${text ? `, ${text}` : ""}${trendText}. Voir le détail.`);
+  return { node,
+    set(v, t, kind = "") {
+      node.hidden = false;
+      value.textContent = v;
+      text = t || "";
+      sub.textContent = text;
+      node.dataset.kind = kind;
+      describe();
+    },
+    trend(values, fmt, short = fmt) {
+      const ok = Array.isArray(values) && values.length > 1 && values.some((v) => v > 0);
+      clear(spark);
+      trendText = "";
+      if (ok) {
+        const total = values.reduce((a, b) => a + b, 0);
+        spark.title = `7 derniers jours : ${fmt(total)} (dernier point : aujourd'hui)`;
+        spark.append(sparkline(values), el("span", { class: "kpi-trend-label" }, `7 j : ${short(total)}`));
+        trendText = `, ${fmt(total)} sur 7 jours`;
+      }
+      spark.hidden = !ok;
+      describe();
+    } };
+}
+
+// [[horodatage du début du jour, montant]] (relevé OpenAI) → 7 valeurs, aujourd'hui en dernier.
+function lastWeek(days) {
+  const out = [];
+  const now = new Date();
+  for (let i = 6; i >= 0; i--) {
+    const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i);
+    const key = d.toDateString();
+    out.push((days || []).filter(([ts]) => new Date(ts * 1000).toDateString() === key)
+      .reduce((a, [, v]) => a + (Number(v) || 0), 0));
+  }
+  return out;
 }
 
 function blockHead(title, hint, ...actions) {
@@ -102,9 +162,11 @@ export function mountHome(root, api) {
     tCodex.set(`${tokens(c.today.total)} jetons`,
       top ? `aujourd'hui · limite ${top.name} : ${Math.round(top.used_pct ?? 0)} %` : "aujourd'hui",
       top ? levelOf(top.used_pct ?? 0) : "");
+    tCodex.trend((c.by_day || []).map(([, v]) => v), (v) => `${tokens(v)} jetons`, tokens);
     if (!a.key) tOpenai.set("Pas de clé", "ajoute une clé d'administration", "");
     else tOpenai.set(dollars(a.month), b.monthly ? `ce mois · ${Math.round(b.pct ?? 0)} % du budget de ${dollars(b.monthly)}` : "ce mois · sans budget",
       a.error ? "error" : b.monthly ? (b.pct >= 100 ? "error" : b.pct >= 80 ? "warn" : "ok") : "");
+    tOpenai.trend(a.key ? lastWeek(a.days) : [], dollars);
   });
   openai.node.prepend(oaTarget);
   conns.node.prepend(connTarget);
@@ -303,6 +365,13 @@ export function mountHome(root, api) {
       st.active ? (peak == null ? "" : levelOf(peak)) : "warn");
 
     clear(accounts).append(...cards.cards.map(accountCard), addBox);
+    // équivalent API de l'usage Claude sur 7 jours : calcul lent, gardé 5 min par le pont,
+    // chargé après le reste pour ne pas retarder la page
+    api.call("costs.by_project_day", { days: 7 }).then((r) => {
+      const byDay = r.subscription?.by_day || {};
+      tClaude.trend((r.dates || []).map((d) => Object.values(byDay[d] || {}).reduce((a, b) => a + b, 0)),
+        (v) => `${dollars(v)} éq. API`, dollars);
+    }).catch(() => {});
 
     const decision = cards.auto_switch?.decision?.reason || "";
     const select = el("select", { "aria-label": "Durée de la pause" },

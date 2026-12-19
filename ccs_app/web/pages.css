@@ -696,6 +696,14 @@ button.kpi:hover { background: var(--card); border-color: var(--line-strong); bo
 .kpi-sub { font-size: var(--fs-sm); color: var(--subtle); overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 .kpi .row { margin-top: auto; padding-top: var(--sp-2); gap: var(--sp-2); flex-wrap: nowrap; }
 .kpi .row select { flex: 1; min-width: 0; width: auto; min-height: 36px; }
+/* courbe des 7 jours : gris neutres, la couleur reste réservée aux états */
+.kpi-trend { display: flex; align-items: center; gap: var(--sp-2); margin-top: auto; padding-top: var(--sp-2); min-width: 0; }
+.kpi-trend[hidden] { display: none; }
+.kpi-spark { flex: 1 0 48px; min-width: 48px; height: 28px; overflow: visible; }
+.kpi-spark-line { fill: none; stroke: var(--fg-muted); stroke-width: 1.5; stroke-linejoin: round; stroke-linecap: round; }
+.kpi-spark-area { fill: var(--line); opacity: 0.6; }
+.kpi-spark-dot { fill: var(--fg); }
+.kpi-trend-label { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: var(--fs-xs); color: var(--subtle); font-variant-numeric: tabular-nums; white-space: nowrap; }
 
 .home-block { display: grid; gap: var(--sp-3); align-content: start; min-width: 0; scroll-margin-top: var(--sp-4); }
 .home-block[hidden] { display: none; }
