@@ -1,0 +1,18 @@
+# Recette de release de CCS (lue par `ccs release` et la page Projets).
+nom = "ccs"
+
+# Change la version partout (scripts/version.py) ; la commande publie aussi le CHANGELOG.
+version = "make version V={version}"
+
+# `make deb` lance déjà la suite de tests (scripts/build-deb.sh) : pas de clé « tests » ici.
+construire = "make deb"
+
+# Joints à la release GitHub.
+fichiers = ["dist/*.deb", "dist/SHA256SUMS"]
+
+# Dépôt APT signé : depot.py synchroniser ccs
+apt = true
+
+# Pas de déploiement automatique : installer ccs-serveur redémarre le pont, qui fait tourner les chats.
+# Si Charles le veut, commande programmée dans 2 minutes (le temps de finir les réponses en cours) :
+# deployer = "ccs root -- systemd-run --on-active=120 /bin/sh -c 'dpkg --configure -a; apt-get install -y ccs ccs-serveur ccs-bureau'"

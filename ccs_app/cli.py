@@ -114,6 +114,11 @@ def cmd_openai(args):
     return openai_usage.command(list(args.args))
 
 
+def cmd_release(args):
+    from . import release
+    return release.command(list(args.args))
+
+
 def cmd_quota(args):
     from . import quota_view
     return quota_view.command(list(args.args))
@@ -1488,6 +1493,7 @@ SELF_PARSED = (
      cmd_tache),
     ("budget", (), "budget hebdomadaire par projet", cmd_budget),
     ("openai", ("codex",), "usage Codex, dépenses de l'API OpenAI et budget mensuel", cmd_openai),
+    ("release", ("publier",), "release en un clic : version, CHANGELOG, tests, paquets, git flow, gh, APT", cmd_release),
     ("quota", (), "tableau de bord : comptes, alertes avant la limite, dépenses par projet", cmd_quota),
     ("sante", ("santé", "parc"), "santé du parc : disque, RAM, réseau maillé, machines, Modal, gh", cmd_sante),
     ("recap", ("fiche",), "fiche « où j'en étais » d'une conversation", cmd_fiche),

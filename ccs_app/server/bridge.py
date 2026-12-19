@@ -93,6 +93,8 @@ class Bridge:
             "openai.usage": self.openai_usage,
             "openai.key": self.openai_key,
             "openai.budget": self.openai_budget,
+            "projets.list": self.projets_list,
+            "projets.release": self.projets_release,
             "pause.set": self.pause_set,
             "settings.get": self.settings_get,
             "settings.set": self.settings_set,
@@ -340,6 +342,25 @@ class Bridge:
         pas de SSH ici. `null` tant qu'aucune synchro complète n'a eu lieu."""
         from .. import connections_board
         return {"board": await asyncio.to_thread(connections_board.load)}
+
+    async def projets_list(self, _conn, params):
+        """Les projets git des trois dossiers de travail (lecture seule, cache 60 s)."""
+        from .. import projets
+        return await asyncio.to_thread(projets.lister, None, bool(params.get("refresh")))
+
+    async def projets_release(self, _conn, params):
+        """Release d'un projet de la liste. `sec` : plan à blanc ; sinon lance la release dans un
+        processus détaché → {id} ; avec `id` : suit le journal depuis `offset`."""
+        from .. import projets
+        try:
+            if params.get("id"):
+                return await asyncio.to_thread(projets.suivre, params["id"], params.get("offset", 0))
+            chemin, version = str(params.get("chemin") or ""), str(params.get("version") or "") or None
+            if params.get("sec"):
+                return await asyncio.to_thread(projets.plan, chemin, version)
+            return await asyncio.to_thread(projets.lancer, chemin, version)
+        except ValueError as e:
+            raise rpc.RpcError("refuse", str(e))
 
     async def openai_usage(self, _conn, params):
         """Usage Codex, dépenses de l'API OpenAI et budget du mois. `refresh` relit OpenAI tout

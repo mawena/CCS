@@ -486,6 +486,21 @@ fichier. Tu y vois le diff de chaque fichier, tu peux **annuler un fichier** ou 
 avant un message**. Ces copies n'ont pas de format documenté : si Claude Code le change, le
 volet n'offre plus rien et `ccs doctor` le signale (ligne « Historique des fichiers »).
 
+## Release en un clic et page Projets
+
+La page **Projets** (réservée au super-admin) liste les dépôts de `~/Work/perso`, `~/Work/pro` et
+`~/Work/Mawena` : branche, fichiers modifiés, dernier tag, phase en cours, état du déploiement
+(paquet installé comparé au dernier tag) et filtres « À publier », « Non commités », « En retard ».
+Le bouton **Publier** ouvre un panneau : plan à blanc, version proposée d'après le CHANGELOG
+(modifiable), puis journal en direct. La release tourne dans un processus détaché : redémarrer
+`ccs-serveur` ne l'interrompt pas.
+
+En ligne de commande : `ccs release [<dossier>] [--version x.y.z] [--sec]` (`--sec` = à blanc).
+Étapes : vérifications, worktree détaché, CHANGELOG, tests, construction, fusion dans `main` et
+`develop`, tag poussé et vérifié, `gh release create`, dépôt APT, déploiement. Arrêt à la première
+erreur, rien n'est détruit. La recette d'un projet est `.ccs/release.toml` (clés `nom`, `version`,
+`tests`, `construire`, `fichiers`, `apt`, `deployer`) ; celle de CCS en est l'exemple.
+
 ## Page Git
 
 Une troisième page à gauche, **Git**, inspirée de GiGit :
