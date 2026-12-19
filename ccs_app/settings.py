@@ -136,6 +136,12 @@ DEFAULTS = {
     # Coffre d'une autre machine (id `ccs remote machines`) qui répond aux demandes root d'ici
     # quand le coffre local n'a pas le mot de passe (vide : aucun).
     "coffre": {"distant": ""},
+    # Coûts du mois (`ccs couts`) : abonnements fixes [{"nom", "montant", "devise"}], Codemagic et
+    # API Anthropic saisis à la main (en $, 0 = rien), taux de change vers le dollar.
+    "couts": {"abonnements": [], "codemagic": 0, "anthropic_api": 0, "taux": {"EUR": 1.08}},
+    # Alertes urgentes par SMS via Relais (`relais.py`) : la clé de l'appli est dans un fichier
+    # à part (jamais ici) ; sans clé enregistrée, rien n'est envoyé.
+    "relais": {"url": "https://relais.mawena.cloud", "numero": ""},
 }
 
 
@@ -260,6 +266,12 @@ def _valid(path, v, default):
         return isinstance(v, str) and (v == "" or bool(_MACHINE.match(v)))
     if path == "jarvis.fingerprint":
         return isinstance(v, str) and bool(_FINGERPRINT.match(v))
+    if path == "relais.url":
+        return isinstance(v, str) and re.fullmatch(r"https?://[^\s/]+(/\S*)?", v) is not None
+    if path == "relais.numero":
+        return isinstance(v, str) and re.fullmatch(r"(\+|00)?[0-9 ]{0,20}", v) is not None
+    if path == "couts.abonnements":
+        return isinstance(v, list) and all(isinstance(x, dict) for x in v)
     if path in CHOICES:
         return isinstance(v, str) and v in CHOICES[path]
     if path == "budget.alert_pcts":
@@ -348,6 +360,8 @@ def _clean(value, default, path, bad):
     if path == "alerts.quiet":
         return _clean_quiet(value, default, path, bad)
     if path == "advisor.plan_prices":
+        return _clean_dict_of(value, lambda v: _is_number(v) and v > 0, path, bad)
+    if path == "couts.taux":
         return _clean_dict_of(value, lambda v: _is_number(v) and v > 0, path, bad)
     if path == "advisor.profile_plans":
         return _clean_dict_of(value, lambda v: isinstance(v, str), path, bad)

@@ -1492,12 +1492,24 @@ def _integration_action(text):
 
 
 # Commandes qui analysent elles-mêmes leurs options (-C, --droits, --oui…) : argparse ne voit
+def cmd_couts(args):
+    from . import couts
+    return couts.command(list(args.args))
+
+
+def cmd_relais(args):
+    from . import relais
+    return relais.command(list(args.args))
+
+
 # pas leurs arguments. (nom, anciens noms, aide, fonction)
 SELF_PARSED = (
     ("task", ("tache", "taches", "tasks"), "file de tâches lancées par le service : ajouter, voir, annuler",
      cmd_tache),
     ("budget", (), "budget hebdomadaire par projet", cmd_budget),
     ("openai", ("codex",), "usage Codex, dépenses de l'API OpenAI et budget mensuel", cmd_openai),
+    ("couts", ("coûts",), "coûts complets du mois : abonnements, Modal, Codemagic, API", cmd_couts),
+    ("relais", (), "alertes urgentes par SMS (Relais) : clé d'appli, SMS d'essai", cmd_relais),
     ("menage", ("ménage",), "libère la RAM : arrête les serveurs de dev, démons Gradle et navigateurs de test oubliés", cmd_menage),
     ("release", ("publier",), "release en un clic : version, CHANGELOG, tests, paquets, git flow, gh, APT", cmd_release),
     ("quota", (), "tableau de bord : comptes, alertes avant la limite, dépenses par projet", cmd_quota),
