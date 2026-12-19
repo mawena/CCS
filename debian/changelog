@@ -1,3 +1,9 @@
+ccs (2.26.0) noble; urgency=medium
+
+  * Conversation vocale iPhone et Android, voix neuronale gratuite
+
+ -- Charles GAMLIGO <gamligocharles3@gmail.com>  Sat, 19 Dec 2026 17:00:00 +0000
+
 ccs (2.25.0) noble; urgency=medium
 
   * Coffre central : mode permanent et mot de passe root rangé dans le coffre
