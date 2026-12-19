@@ -5,6 +5,14 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnage
 
 ## [Non publié]
 
+### Ajouté
+
+- `make version V=x.y.z` (`scripts/version.py`) : change la version partout d'un seul geste (Python, Windows, Android, iOS, Debian) et transforme la section « Non publié » du CHANGELOG.
+
+### Modifié
+
+- Web : le cache hors ligne porte l'empreinte des fichiers de l'interface, calculée par le serveur. Après une mise à jour, la nouvelle interface se charge d'elle-même, sans rechargement forcé.
+
 ## [2.22.0] - 2026-12-19
 
 ### Modifié
