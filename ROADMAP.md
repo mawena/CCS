@@ -61,3 +61,30 @@ version : `CHANGELOG.md` ; conceptions et plans : `docs/superpowers/`. Phases te
 ## Phase 112 : première configuration guidée
 - [ ] Assistant au premier lancement : dépendances vérifiées (avec la commande qui corrige), compte Claude ou Codex connecté, machine ajoutée au réseau maillé, première session
 - [ ] Relançable depuis les Réglages ; reprend où il s'était arrêté
+
+## Phase 113 : outillage de release (en cours)
+- [ ] `make version V=x.y.z` : un seul geste pour tous les numéros (Python, Debian, Android, iOS, Windows) et l'entrée du CHANGELOG
+- [ ] Cache hors ligne nommé d'après l'empreinte des fichiers web, calculée par le serveur (plus de `ccs-vNN` à la main)
+
+## Phase 114 : accueil plus rapide et plus parlant
+- [ ] Une seule requête `home.summary` pour tout le résumé, rafraîchie en direct
+- [ ] Courbe des 7 derniers jours dans les tuiles (usage Claude, jetons Codex, dépenses OpenAI)
+
+## Phase 115 : release en un clic et page « Projets »
+- [ ] Release d'un projet de bout en bout : version, tests, paquets, git flow, release GitHub, dépôt APT, déploiement programmé
+- [ ] Page « Projets » : version, changements non commités, phase en cours, déployé ou non
+
+## Phase 116 : ménage de la mémoire
+- [ ] Repérer ce qu'une session a laissé tourner (serveurs de dev, démons Gradle et Kotlin, navigateurs de test, émulateurs) et l'arrêter proprement, avec réglage et journal
+
+## Phase 117 : santé du VPS et sauvegarde dans « Entretien »
+- [ ] État de Vigie (disque, certificats, conteneurs, sauvegardes) sur l'accueil
+- [ ] Sauvegarde de CCS (conversations, réglages, coffre) et restauration depuis l'accueil
+
+## Phase 118 : coûts complets et alertes SMS
+- [ ] Tous les coûts du mois au même endroit : abonnements Claude et ChatGPT, Modal (3 comptes et limites), Codemagic, API
+- [ ] Alertes urgentes par SMS via Relais quand le téléphone n'a plus Internet
+
+## Phase 119 : moteur local (Atelier)
+- [ ] Modèle local d'Atelier en secours de Claude et Codex, et pour les petites tâches (message de commit, résumé)
+
