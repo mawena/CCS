@@ -1,6 +1,6 @@
 PYTHON ?= python3
 
-.PHONY: test unit e2e deb clean
+.PHONY: test unit e2e deb clean version
 
 # Suite complète en parallèle, sautée si l'arbre a déjà été testé (scripts/run-tests.py :
 # CCS_TEST_JOBS, CCS_FORCE_TESTS).
@@ -18,6 +18,10 @@ unit:
 
 e2e:
 	bash tests/ccs_e2e.sh
+
+# Change la version partout : make version V=2.23.0 [M="résumé"] (scripts/version.py).
+version:
+	$(PYTHON) scripts/version.py $(V) $(if $(M),-m "$(M)")
 
 deb:
 	bash scripts/build-deb.sh

@@ -63,8 +63,8 @@ version : `CHANGELOG.md` ; conceptions et plans : `docs/superpowers/`. Phases te
 - [ ] Relançable depuis les Réglages ; reprend où il s'était arrêté
 
 ## Phase 113 : outillage de release (en cours)
-- [ ] `make version V=x.y.z` : un seul geste pour tous les numéros (Python, Debian, Android, iOS, Windows) et l'entrée du CHANGELOG
-- [ ] Cache hors ligne nommé d'après l'empreinte des fichiers web, calculée par le serveur (plus de `ccs-vNN` à la main)
+- [x] `make version V=x.y.z` : un seul geste pour tous les numéros (Python, Debian, Android, iOS, Windows) et l'entrée du CHANGELOG
+- [x] Cache hors ligne nommé d'après l'empreinte des fichiers web, calculée par le serveur (plus de `ccs-vNN` à la main)
 
 ## Phase 114 : accueil plus rapide et plus parlant
 - [ ] Une seule requête `home.summary` pour tout le résumé, rafraîchie en direct
