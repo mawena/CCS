@@ -14,7 +14,7 @@ import functools
 import os
 import re
 
-from .. import git_repo
+from .. import git_repo, moteur_local
 from . import rpc
 from .bridge_data import safe_path
 
@@ -120,7 +120,7 @@ class GitApi:
             return {"repo": True, "root": str(root), "branch": dataclasses.asdict(b),
                     "files": [dataclasses.asdict(f) for f in files[:MAX_STATUS_FILES]],
                     "truncated": len(files) > MAX_STATUS_FILES,
-                    "proposed": git_repo.propose_message(root, files), "last_message": last}
+                    "proposed": moteur_local.proposer_commit(root, git_repo.propose_message(root, files)), "last_message": last}
         try:
             return await asyncio.to_thread(work)
         except git_repo.GitError as e:

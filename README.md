@@ -196,6 +196,31 @@ Réglage `menage.auto` (désactivé par défaut) : le service fait ce passage to
 30 min ; `menage.hours` règle le seuil. La page **Réseau > Santé** liste les oubliés avec un
 bouton « Arrêter » par ligne et « Tout arrêter » (super-administrateur).
 
+## Moteur local (Atelier)
+
+[Atelier](https://github.com/mawena/atelier) sert des modèles open source (Llama, Qwen, Mistral…) derrière
+une API compatible OpenAI. CCS peut s'en servir pour **de petites tâches seulement**, jamais pour Claude
+Code lui-même. Tout est désactivé par défaut.
+
+```
+sudo atelier install            # installe la pile (Docker) et un premier modèle
+atelier model pull <modèle>     # un modèle plus adapté, si besoin
+ccs local                       # état : activé ou non, joignable, modèle, latence
+ccs local essai "Bonjour"       # envoie un texte court et mesure la latence
+```
+
+- Réglages : `moteur_local.actif` (désactivé par défaut), `moteur_local.url` (défaut
+  `http://127.0.0.1:8080/v1`), `moteur_local.modele` (défaut `default`). Si Atelier exige une clé
+  (`atelier key create`), mets-la dans `~/.config/ccs/moteur-local-cle` (droits 600) : elle n'est jamais
+  renvoyée au navigateur.
+- Usages, avec repli automatique sur le comportement d'avant si le moteur est coupé ou injoignable :
+  message de commit proposé d'après le diff indexé (page Git ; calculé en arrière-plan, la proposition
+  s'affiche à l'actualisation suivante), résumé en fin de `ccs recap`, et mention dans l'alerte « comptes
+  presque épuisés » quand le moteur peut prendre le relais de ces petites tâches.
+- La page **Réseau > Santé** montre l'état (joignable, modèle, latence), l'adresse, le bouton d'essai et,
+  si rien ne répond, comment installer Atelier. Réservé au super-administrateur (méthodes de pont
+  `moteur_local.etat` et `moteur_local.essai`).
+
 ## Conseils
 
 En haut de l'onglet **Analyse**, et dans le terminal :

@@ -119,6 +119,11 @@ def cmd_menage(args):
     return menage.command(list(args.args))
 
 
+def cmd_local(args):
+    from . import moteur_local
+    return moteur_local.command(list(args.args))
+
+
 def cmd_release(args):
     from . import release
     return release.command(list(args.args))
@@ -1498,6 +1503,7 @@ SELF_PARSED = (
      cmd_tache),
     ("budget", (), "budget hebdomadaire par projet", cmd_budget),
     ("openai", ("codex",), "usage Codex, dépenses de l'API OpenAI et budget mensuel", cmd_openai),
+    ("local", ("moteur-local",), "moteur local (Atelier) : état et essai", cmd_local),
     ("menage", ("ménage",), "libère la RAM : arrête les serveurs de dev, démons Gradle et navigateurs de test oubliés", cmd_menage),
     ("release", ("publier",), "release en un clic : version, CHANGELOG, tests, paquets, git flow, gh, APT", cmd_release),
     ("quota", (), "tableau de bord : comptes, alertes avant la limite, dépenses par projet", cmd_quota),
