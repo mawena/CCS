@@ -136,6 +136,7 @@ final class ModeleChat {
 
     init(client: CcsClient, avis: Avis, dest: DestChat) {
         self.client = client
+        Lecteur.partage.pont = client
         self.avis = avis
         self.dest = dest
         self.chatId = dest.chatId

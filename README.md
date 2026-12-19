@@ -771,12 +771,15 @@ Au bureau, le bouton micro n'apparaît que si `faster-whisper` et un outil
 d'enregistrement (`pw-record`, `parecord` ou `arecord`) sont présents ; rien ne
 quitte la machine.
 
-**Conversation vocale (web).** Le bouton « vagues » à côté du micro ouvre un écran plein cadre
+**Conversation vocale (web, iPhone, Android).** Le bouton « vagues » à côté du micro ouvre un écran plein cadre
 pour parler sans toucher au clavier : tu parles, le message part tout seul après 1,6 s de
 silence, la réponse est lue à voix haute puis l'écoute reprend. Appuie sur la bulle pendant la
 lecture pour couper la parole, sur « Couper le micro » pour faire une pause, sur « Terminer »
 (ou Échap) pour sortir. Même moteur que la dictée : navigateur compatible requis (Chrome, Edge,
-Safari). iPhone et Android : voir la feuille de route (phase 120).
+Safari). Sur iPhone et Android, le bouton « vagues » de la zone de saisie ouvre le même écran
+(reconnaissance et micro du téléphone). La réponse est lue avec une voix neuronale gratuite
+fournie par le pont (edge-tts, `CCS_EDGE_VOICE` pour en changer, `CCS_EDGE=0` pour la couper) ;
+si elle est injoignable, ElevenLabs puis la voix du système prennent le relais.
 
 ## Commandes root sans terminal
 

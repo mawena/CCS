@@ -91,9 +91,10 @@ version : `CHANGELOG.md` ; conceptions et plans : `docs/superpowers/`. Phases te
 
 ## Phase 120 : conversation vocale façon ChatGPT (en cours)
 - [x] Web : écran plein cadre, envoi au silence, lecture de la réponse, réécoute, coupure de parole, micro coupé (2.24.0)
-- [ ] iPhone : même boucle avec la reconnaissance et la voix d'iOS (`Dictee.swift`, `Lecteur.swift`), écran dédié
-- [ ] Android : même boucle (`Lecteur.kt`, reconnaissance du téléphone)
-- [ ] Voix plus naturelle : lecture par phrases dès qu'elles arrivent (sans attendre la fin du tour) et voix ElevenLabs du pont
+- [x] iPhone : même boucle avec la reconnaissance et la voix d'iOS (`Dictee.swift`, `Lecteur.swift`), écran dédié (à vérifier sur l'appareil)
+- [x] Android : même boucle (`Lecteur.kt`, reconnaissance du téléphone) (APK compilé sur Kaggle ; à essayer sur le Pixel)
+- [x] Voix neuronale gratuite du pont (edge-tts), lecture phrase par phrase sur le web et l'iPhone
+- [ ] Lire les phrases dès qu'elles arrivent, sans attendre la fin du tour
 - [ ] Bureau : conversation avec Whisper local
 
 ## Phase 121 : coffre central, une seule demande de mot de passe (en cours)
