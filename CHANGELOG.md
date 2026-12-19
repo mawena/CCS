@@ -5,6 +5,8 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnage
 
 ## [Non publié]
 
+## [2.26.0] - 2026-12-19
+
 ### Ajouté
 
 - **Conversation vocale mains libres sur iPhone et Android** : même boucle que sur le web (écoute, envoi au silence, lecture de la réponse, réécoute), écran dédié avec bulle d'état, micro coupé et bouton « Terminer ».
