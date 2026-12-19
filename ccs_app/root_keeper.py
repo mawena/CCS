@@ -220,6 +220,7 @@ class Keeper:
         self.ask_timeout = ask_timeout
         self.max_tries = max_tries
         self.listeners = []
+        self.on_validated = []            # fonctions `(Secret)` : mot de passe vérifié par sudo
         self._secret = None
         self._expires_at = 0.0
         self._expiry = None
@@ -409,6 +410,11 @@ class Keeper:
             secret.wipe()
             raise KeeperError("introuvable", "Demande expirée ou abandonnée.")
         if ok:
+            for fn in list(self.on_validated):
+                try:
+                    fn(secret)
+                except Exception as e:  # noqa: BLE001 — jamais le secret dans le message
+                    log.warning("root : rangement du mot de passe impossible (%s)", type(e).__name__)
             self.store(secret)
             self._finish(req, True)
             return {"ok": True}

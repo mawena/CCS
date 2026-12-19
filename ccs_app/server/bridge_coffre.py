@@ -118,9 +118,11 @@ class Gardien:
         ouvert = self.ouvert()
         d = self._demande
         return {"initialise": self.initialise(), "ouvert": ouvert,
-                "expire_a": self._expires_at if ouvert else None,
-                "restant": max(0, int(self._expires_at - self.clock())) if ouvert else 0,
+                "expire_a": self._expires_at if ouvert and self._expires_at != float("inf") else None,
+                "restant": (0 if not ouvert else None if self._expires_at == float("inf")
+                            else max(0, int(self._expires_at - self.clock()))),
                 "nb": len(self.coffre) if ouvert else None,
+                "permanent": bool(ouvert and self.coffre.permanent),
                 "demande": d.data() if d is not None else None}
 
     def _set_open(self, c):
@@ -130,13 +132,17 @@ class Gardien:
             self._expiry.cancel()
             self._expiry = None
         self.coffre = c
-        self._expires_at = self.clock() + self.keep_s
-        try:
-            self._expiry = asyncio.get_running_loop().call_later(self.keep_s, self._expire, c)
-        except RuntimeError:
-            self._expiry = None
-        log.info("coffre : ouvert pour %d s", self.keep_s)
-        self._emit("coffre.unlocked", {"expires_at": self._expires_at})
+        if c.permanent:                   # mode permanent : ouvert jusqu'à « Fermer » ou l'arrêt
+            self._expires_at = float("inf")
+            log.info("coffre : ouvert (mode permanent)")
+        else:
+            self._expires_at = self.clock() + self.keep_s
+            try:
+                self._expiry = asyncio.get_running_loop().call_later(self.keep_s, self._expire, c)
+            except RuntimeError:
+                self._expiry = None
+            log.info("coffre : ouvert pour %d s", self.keep_s)
+        self._emit("coffre.unlocked", {"expires_at": None if c.permanent else self._expires_at})
         d = self._demande
         if d is not None:
             self._finish(d, True)
@@ -202,6 +208,38 @@ class Gardien:
             maitre = None
         self.journaliser(None, "ouvert", source="web")
         self._set_open(c)
+        return {"ok": True}
+
+    async def ouvrir_auto(self):
+        """Ouvre seul avec la clé d'appareil (mode permanent). Vrai si ouvert."""
+        if self.ouvert():
+            return True
+        try:
+            c = await asyncio.to_thread(coffre.Coffre.ouvrir_auto, self.path, self.clock)
+        except coffre.CoffreError:
+            return False
+        except OSError as e:
+            log.warning("coffre : ouverture automatique impossible (%s)", type(e).__name__)
+            return False
+        self.journaliser(None, "ouvert", source="permanent")
+        self._set_open(c)
+        return True
+
+    def permanent(self, actif):
+        """Active ou retire le mode permanent (coffre ouvert requis)."""
+        if not self.ouvert():
+            return {"ok": False, "error": "ferme"}
+        try:
+            if actif:
+                self.coffre.activer_permanent()
+            else:
+                self.coffre.desactiver_permanent()
+        except OSError as e:
+            log.warning("coffre : mode permanent impossible (%s)", type(e).__name__)
+            return {"ok": False, "error": "disque"}
+        self.journaliser(None, "permanent" if actif else "temporaire", source="web")
+        self._set_open(self.coffre)
+        self._emit("coffre.changed", {})
         return {"ok": True}
 
     async def changer(self, ancien, nouveau):
@@ -424,7 +462,7 @@ class CoffreServer(root_keeper.KeeperServer):
 # --------------------------------------------------------------------------
 
 METHODS = ("status", "creer", "ouvrir", "refuser", "fermer", "lister", "ajouter", "supprimer",
-           "reveler", "journal", "changer")
+           "reveler", "journal", "changer", "permanent")
 
 
 class CoffreApi:
@@ -448,6 +486,7 @@ class CoffreApi:
         self.root = root if root is not None else getattr(bridge, "hubs", {}).get("root")
         if self.root is not None:
             self.root.keeper.listeners.append(self._on_root_event)
+            self.root.keeper.on_validated.append(self._garder_root)
         bridge.prepare_hooks.append(self.start)
         bridge.stop_hooks.append(self.stop)
         bridge.busy_checks.append(self.gardien.busy)
@@ -469,7 +508,53 @@ class CoffreApi:
             log.warning("coffre : socket impossible à ouvrir (%s)", type(e).__name__)
             return False
         self.owner = True
+        asyncio.ensure_future(self._demarrer_coffre())
         return True
+
+    async def _demarrer_coffre(self):
+        """Mode permanent : le coffre s'ouvre seul au démarrage ; le mot de passe root déjà gardé
+        (`root.vault`) y est rangé s'il n'y est pas encore."""
+        try:
+            if await self.gardien.ouvrir_auto():
+                self._migrer_root()
+        except Exception as e:  # noqa: BLE001
+            log.warning("coffre : démarrage automatique impossible (%s)", type(e).__name__)
+
+    def _nom_root(self):
+        return f"root@{self.root.keeper.machine}"
+
+    def _migrer_root(self):
+        """Copie le mot de passe de `root.vault` dans le coffre (une fois)."""
+        if self.root is None or not self.gardien.ouvert():
+            return
+        keeper = self.root.keeper
+        nom = self._nom_root()
+        if nom in self.gardien.coffre or keeper._secret is None:
+            return
+        self._ranger_root(keeper._secret, source="migration")
+
+    def _ranger_root(self, secret, source="root"):
+        """Ajoute le mot de passe root de cette machine au coffre (local ou distant)."""
+        nom = self._nom_root()
+        valeur = bytearray(secret.view())
+        try:
+            if self.gardien.ouvert():
+                if source == "root" and nom in self.gardien.coffre:
+                    return                # déjà rangé (réponse venue du coffre lui-même)
+                self.gardien.ajouter(nom, "motdepasse", valeur, note="Mot de passe sudo", source=source)
+                return
+            machine = self._coffre_distant()
+            if machine is not None and self._loop is not None:
+                v = bytes(valeur)
+                self._loop.run_in_executor(None, self._ajouter_distant, machine, nom, v)
+        finally:
+            coffre.wipe(valeur)
+
+    def _ajouter_distant(self, machine, nom, valeur):
+        try:
+            coffre.ajouter_distant(machine, nom, valeur, "Mot de passe sudo")
+        except (OSError, ValueError, coffre.CoffreError) as e:
+            log.info("coffre : ajout dans le coffre de %s impossible (%s)", machine, type(e).__name__)
 
     async def _relay_loop(self):
         while True:
@@ -562,6 +647,8 @@ class CoffreApi:
                 except (TypeError, ValueError):
                     limite = 100
                 return {"journal": coffre.lire_journal(limite, g.journal_path)}
+            if methode == "permanent":
+                return g.permanent(bool(params.get("actif")))
             if methode == "changer":
                 return await g.changer(params.pop("ancien", None), params.pop("nouveau", None))
         finally:
@@ -569,6 +656,12 @@ class CoffreApi:
         raise rpc.RpcError("inconnu", "Méthode du coffre inconnue.")
 
     # ---- intégration root -------------------------------------------------------------
+
+    def _garder_root(self, secret):
+        """Un appareil vient de donner le mot de passe root (vérifié par sudo) : on le range dans le
+        coffre, pour ne plus jamais le redemander."""
+        if self.owner or self._coffre_distant() is not None:
+            self._ranger_root(secret)
 
     def _root_noms(self):
         keeper = self.root.keeper

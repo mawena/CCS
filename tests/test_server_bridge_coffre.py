@@ -220,6 +220,37 @@ class CoffreBridgeTest(unittest.IsolatedAsyncioTestCase):
         now[0] += 10
         self.assertFalse((await c.call("coffre.status"))["ouvert"])
 
+    async def test_root_donne_par_appareil_est_range_dans_le_coffre(self):
+        _b, api, c = await self.make_bridge("a", with_root=True)
+        await c.call("coffre.creer", maitre=MAITRE)
+        task = asyncio.ensure_future(asyncio.to_thread(rk.fetch_password, "apt update", 10))
+        asks = await self.wait_for(c, "root.ask")
+        self.assertEqual(await c.call("root.answer", id=asks[-1]["id"], password=GOOD), {"ok": True})
+        (await task).wipe()
+        for _ in range(100):
+            if "root@vps" in api.gardien.coffre:
+                break
+            await asyncio.sleep(0.01)
+        self.assertIn("root@vps", api.gardien.coffre)
+        self.assertEqual(bytes(api.gardien.coffre.valeur("root@vps")), GOOD.encode())
+
+    async def test_mode_permanent_s_ouvre_seul_et_ne_expire_pas(self):
+        cle = Path(self.tmp) / "coffre.key"
+        with mock.patch.object(coffre, "cle_appareil_path", return_value=cle):
+            _b, api, c = await self.make_bridge("a")
+            await c.call("coffre.creer", maitre=MAITRE)
+            self.assertEqual(await c.call("coffre.permanent", actif=True), {"ok": True})
+            st = await c.call("coffre.status")
+            self.assertTrue(st["permanent"])
+            self.assertIsNone(st["restant"])
+            api.gardien.fermer()
+            self.assertFalse((await c.call("coffre.status"))["ouvert"])
+            self.assertTrue(await api.gardien.ouvrir_auto())
+            self.assertTrue((await c.call("coffre.status"))["ouvert"])
+            self.assertEqual(await c.call("coffre.permanent", actif=False), {"ok": True})
+            api.gardien.fermer()
+            self.assertFalse(await api.gardien.ouvrir_auto())
+
     async def test_root_answered_from_coffre(self):
         _b, api, c = await self.make_bridge("a", with_root=True)
         await c.call("coffre.creer", maitre=MAITRE)

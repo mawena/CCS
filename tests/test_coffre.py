@@ -28,6 +28,29 @@ class CoffreTest(unittest.TestCase):
         self.path = self.tmp / "coffre.vault"
         self.journal = self.tmp / "coffre.journal"
 
+    def test_mode_permanent_ouvre_sans_mot_de_passe(self):
+        cle = self.tmp / "coffre.key"
+        c = coffre.Coffre.creer(MAITRE, n=N, path=self.path)
+        c.ajouter("api", "jeton", SECRET)
+        with self.assertRaises(coffre.CoffreError):          # pas encore permanent
+            coffre.Coffre.ouvrir_auto(self.path, cle_path=cle)
+        c.activer_permanent(cle_path=cle)
+        self.assertEqual(stat.S_IMODE(os.stat(cle).st_mode), 0o600)
+        self.assertNotIn(SECRET.encode(), self.path.read_bytes())
+        c2 = coffre.Coffre.ouvrir_auto(self.path, cle_path=cle)
+        self.assertTrue(c2.permanent)
+        self.assertEqual(bytes(c2.valeur("api")), SECRET.encode())
+        c2.ajouter("autre", "jeton", "x")                    # l'écriture garde le mode permanent
+        self.assertTrue(coffre.Coffre.ouvrir_auto(self.path, cle_path=cle).permanent)
+        self.assertEqual(len(coffre.Coffre.ouvrir(MAITRE, self.path)), 2)   # maître toujours valable
+        c2.changer("Nouveau-Maitre-99")                      # clé changée : mode permanent conservé
+        self.assertEqual(len(coffre.Coffre.ouvrir_auto(self.path, cle_path=cle)), 2)
+        c2.desactiver_permanent(cle_path=cle)
+        self.assertFalse(cle.exists())
+        with self.assertRaises(coffre.CoffreError):
+            coffre.Coffre.ouvrir_auto(self.path, cle_path=cle)
+        self.assertEqual(len(coffre.Coffre.ouvrir("Nouveau-Maitre-99", self.path)), 2)
+
     def test_creer_ouvrir_chiffre(self):
         self.assertFalse(coffre.initialise(self.path))
         c = coffre.Coffre.creer(MAITRE, n=N, path=self.path)
