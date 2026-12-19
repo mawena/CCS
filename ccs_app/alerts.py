@@ -196,6 +196,9 @@ def decision_alert(decision, now):
         reset = None
         if decision.source_reset is not None:
             reset = datetime.fromtimestamp(decision.source_reset, timezone.utc)
+        from . import moteur_local
+        extra = moteur_local.secours()
         return Alert(f"exhausted:{decision.source}:{window_id(reset)}",
-                     "Comptes Claude presque épuisés", decision.reason, 2)
+                     "Comptes Claude presque épuisés",
+                     decision.reason + (f". {extra}" if extra else ""), 2)
     return None

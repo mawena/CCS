@@ -2,6 +2,7 @@
 // Lecture seule : « sante.run » ; la commande qui corrige est montrée, jamais lancée d'ici.
 import { clear, el, errorState, loading, toast } from "./dom.js";
 import { icon } from "./reseau.js";
+import { moteurLocalSection } from "./moteur-local.js";
 
 export const STATUTS = {
   ok: { label: "Bon", icon: "ok" },
@@ -102,6 +103,8 @@ export function mountSante(root, api) {
   root.append(el("div", { class: "page-head" }, el("h2", {}, "Santé du parc"), refresh), body);
   const menage = menageSection(api);
   root.append(menage);
+  const local = moteurLocalSection(api);
+  root.append(local);
   let token = 0;
   let gone = false;
 
@@ -126,5 +129,5 @@ export function mountSante(root, api) {
   }
 
   load();
-  return () => { gone = true; token++; menage.dispose(); };
+  return () => { gone = true; token++; menage.dispose(); local.dispose(); };
 }

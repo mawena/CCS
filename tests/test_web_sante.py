@@ -48,7 +48,7 @@ out = { ok: sante.bilan([{ statut: "ok" }]), un: sante.bilan([{ statut: "erreur"
         deux: sante.bilan([{ statut: "erreur" }, { statut: "avertissement" }]) };
 const root = document.createElement("div");
 let calls = 0;
-const api = { call: async (m) => { calls++; out.method = m; return { checks: [
+const api = { call: async (m) => { if (m.startsWith("moteur_local.") || m === "settings.get") throw new Error("inconnu"); calls++; out.method = m; return { checks: [
   { nom: "Disque", statut: "erreur", detail: "96 % plein", commande: "docker system prune" },
   { nom: "RAM", statut: "ok", detail: "40 % disponible", commande: null }] }; } };
 const stop = sante.mountSante(root, api);

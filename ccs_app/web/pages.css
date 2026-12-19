@@ -814,3 +814,20 @@ button.kpi:hover { background: var(--card); border-color: var(--line-strong); bo
 .backup-name { min-width: 0; }
 .backup-actions { display: flex; gap: var(--sp-2); }
 .backup-open { flex-basis: 100%; display: grid; gap: var(--sp-1); }
+
+/* Moteur local (Atelier), page Santé */
+.ml { display: grid; gap: var(--sp-3); }
+.ml h3 { margin: 0; }
+.ml-body { display: grid; gap: var(--sp-3); }
+.ml-statut { margin: 0; font-weight: 600; }
+.ml-statut.good { color: var(--success); }
+.ml-statut.bad { color: var(--warning); }
+.ml-vide { display: grid; gap: var(--sp-2); justify-items: start; padding: var(--sp-3); background: var(--surface-2); border-radius: var(--radius-md, 12px); }
+.ml-vide p { margin: 0; }
+.ml-champs { display: grid; gap: var(--sp-3); grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); align-items: start; }
+.ml-champs > p { grid-column: 1 / -1; margin: 0; }
+.ml-essai { display: grid; gap: var(--sp-2); }
+.ml-essai-ligne { display: flex; gap: var(--sp-2); flex-wrap: wrap; }
+.ml-essai-ligne input { flex: 1 1 220px; min-width: 0; }
+.ml-sortie { margin: 0; padding: var(--sp-3); background: var(--surface-2); border-radius: var(--radius-md, 12px); white-space: pre-wrap; overflow-wrap: anywhere; font-family: var(--mono, ui-monospace, monospace); font-size: var(--fs-sm); }
+.ml-sortie.bad { color: var(--error); }

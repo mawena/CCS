@@ -93,6 +93,8 @@ class Bridge:
             "openai.usage": self.openai_usage,
             "openai.key": self.openai_key,
             "openai.budget": self.openai_budget,
+            "moteur_local.etat": self.moteur_local_etat,
+            "moteur_local.essai": self.moteur_local_essai,
             "menage.list": self.menage_list,
             "menage.stop": self.menage_stop,
             "entretien.vigie": self.entretien_vigie,
@@ -418,6 +420,17 @@ class Bridge:
             return await asyncio.to_thread(projets.lancer, chemin, version)
         except ValueError as e:
             raise rpc.RpcError("refuse", str(e))
+
+    async def moteur_local_etat(self, _conn, _params):
+        """État du moteur local (Atelier) : actif, joignable, modèle, latence. Jamais la clé."""
+        from .. import moteur_local
+        return await asyncio.to_thread(moteur_local.etat)
+
+    async def moteur_local_essai(self, _conn, params):
+        """Envoie un texte court au moteur local (même coupé : c'est un essai) et mesure la latence."""
+        from .. import moteur_local
+        texte = params.get("texte")
+        return await asyncio.to_thread(moteur_local.essai, texte if isinstance(texte, str) else "")
 
     async def openai_usage(self, _conn, params):
         """Usage Codex, dépenses de l'API OpenAI et budget du mois. `refresh` relit OpenAI tout

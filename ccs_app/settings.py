@@ -64,6 +64,9 @@ DEFAULTS = {
         "max_accounts": 3,
     },
     "updates": {"enabled": True},
+    # Moteur local (Atelier, API compatible OpenAI) pour les petites tâches : message de commit,
+    # résumé de fiche, secours quand les comptes sont épuisés. Désactivé par défaut.
+    "moteur_local": {"actif": False, "url": "http://127.0.0.1:8080/v1", "modele": "default"},
     # Réveil des comptes (`warmup`) : par profil, une liste de créneaux
     # {"time": "HH:MM", "days": [0…6] (facultatif, 0 = lundi ; absent = tous les jours)},
     # par ex. {"perso": [{"time": "07:00", "days": [0, 1, 2, 3, 4]}]}. Vide : aucun réveil.
@@ -254,6 +257,10 @@ def _valid(path, v, default):
         return isinstance(v, str) and phone.valid_server(v)
     if path in ("phone.topic", "phone.reply_topic"):
         return isinstance(v, str) and (v == "" or phone.valid_topic(v))
+    if path == "moteur_local.url":
+        return isinstance(v, str) and bool(re.fullmatch(r"https?://[^\s/]+(/\S*)?", v)) and len(v) <= 300
+    if path == "moteur_local.modele":
+        return isinstance(v, str) and bool(re.fullmatch(r"[\w.:/@-]{1,100}", v))
     if path == "jarvis.machine":
         return isinstance(v, str) and bool(_MACHINE.match(v))
     if path == "coffre.distant":
