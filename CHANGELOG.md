@@ -8,6 +8,8 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnage
 ### Ajouté
 
 - `make version V=x.y.z` (`scripts/version.py`) : change la version partout d'un seul geste (Python, Windows, Android, iOS, Debian) et transforme la section « Non publié » du CHANGELOG.
+- `ccs release [dossier]` et page « Projets » (super-admin) : release d'un projet en un clic selon sa recette `.ccs/release.toml` (version, tests, paquets, git flow, tag vérifié, release GitHub, dépôt APT), dans un processus détaché avec journal suivi en direct ; la page liste les projets de ~/Work avec version, changements en attente, phase en cours et version installée.
+- `ccs menage` et section « Ménage de la mémoire » dans Santé : repère les serveurs de dev, démons Gradle et Kotlin, navigateurs de test et émulateurs oubliés, montre la RAM à rendre et les arrête proprement (SIGTERM puis SIGKILL), avec journal ; passage automatique toutes les 30 min si le réglage `menage.auto` est activé (désactivé par défaut).
 - Accueil : courbe des 7 derniers jours dans les tuiles Claude (équivalent API), Codex (jetons) et API OpenAI (dépenses), avec le total de la semaine.
 
 ### Modifié

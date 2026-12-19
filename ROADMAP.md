@@ -71,11 +71,11 @@ version : `CHANGELOG.md` ; conceptions et plans : `docs/superpowers/`. Phases te
 - [x] Courbe des 7 derniers jours dans les tuiles (usage Claude, jetons Codex, dépenses OpenAI)
 
 ## Phase 115 : release en un clic et page « Projets »
-- [ ] Release d'un projet de bout en bout : version, tests, paquets, git flow, release GitHub, dépôt APT, déploiement programmé
-- [ ] Page « Projets » : version, changements non commités, phase en cours, déployé ou non
+- [x] Release d'un projet de bout en bout : version, tests, paquets, git flow, release GitHub, dépôt APT, déploiement programmé
+- [x] Page « Projets » : version, changements non commités, phase en cours, déployé ou non
 
 ## Phase 116 : ménage de la mémoire
-- [ ] Repérer ce qu'une session a laissé tourner (serveurs de dev, démons Gradle et Kotlin, navigateurs de test, émulateurs) et l'arrêter proprement, avec réglage et journal
+- [x] Repérer ce qu'une session a laissé tourner (serveurs de dev, démons Gradle et Kotlin, navigateurs de test, émulateurs) et l'arrêter proprement, avec réglage et journal
 
 ## Phase 117 : santé du VPS et sauvegarde dans « Entretien » (en cours)
 - [ ] État de Vigie (disque, certificats, conteneurs, sauvegardes) sur l'accueil
