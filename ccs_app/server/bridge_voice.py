@@ -16,6 +16,7 @@ import base64
 import hashlib
 import json
 import os
+import sys
 import tempfile
 import time
 import urllib.error
@@ -35,6 +36,28 @@ QUOTA_TTL = 600                          # le reste du quota est relu toutes les
 CACHE_TTL = 24 * 3600
 CACHE_MAX = 40
 TIMEOUT = 30
+
+
+EDGE_VOICE = os.environ.get("CCS_EDGE_VOICE", "fr-FR-VivienneMultilingualNeural")
+
+
+def _edge():
+    """Le module edge_tts (voix neuronales Microsoft, sans clé ni quota), livré dans `_vendor`."""
+    vendor = str(Path(__file__).resolve().parent.parent / "_vendor")
+    if vendor not in sys.path:
+        sys.path.append(vendor)
+    import edge_tts
+    return edge_tts
+
+
+def edge_ok():
+    if os.environ.get("CCS_EDGE", "1") == "0":
+        return False
+    try:
+        _edge()
+        return True
+    except ImportError:
+        return False
 
 
 def _config():
@@ -102,6 +125,8 @@ class VoiceApi:
         return left
 
     async def status(self, _conn, _params):
+        if edge_ok():       # voix neuronale gratuite : toujours assez
+            return {"available": True, "remaining": None, "enough": True, "engine": "edge"}
         key = api_key()
         if not key:
             return {"available": False, "remaining": None, "enough": False}
@@ -118,15 +143,43 @@ class VoiceApi:
         if not isinstance(offset, int) or offset < 0:
             raise rpc.RpcError("bad_request", "offset invalide")
         key = api_key()
-        if not key:
-            raise rpc.RpcError("indisponible", "voix ElevenLabs non configurée sur ce pont")
-        voice = voice_id()
-        target = _cache() / (hashlib.sha256(f"{MODEL}\0{voice}\0{text}".encode()).hexdigest()[:32] + ".mp3")
+        use_edge = params.get("engine") != "elevenlabs" and edge_ok()
+        if not use_edge and not key:
+            raise rpc.RpcError("indisponible", "aucune voix configurée sur ce pont")
+
+        def path_for(model, voice):
+            return _cache() / (hashlib.sha256(f"{model}\0{voice}\0{text}".encode()).hexdigest()[:32] + ".mp3")
+
+        target = path_for("edge", EDGE_VOICE) if use_edge else path_for(MODEL, voice_id())
         if not target.exists():
             async with self.lock:
                 if not target.exists():
-                    await self.produce(key, voice, text, target)
+                    try:
+                        if use_edge:
+                            await self.produce_edge(text, target)
+                        else:
+                            await self.produce(key, voice_id(), text, target)
+                    except rpc.RpcError:
+                        if not (use_edge and key):
+                            raise
+                        target = path_for(MODEL, voice_id())     # edge-tts en panne : ElevenLabs
+                        if not target.exists():
+                            await self.produce(key, voice_id(), text, target)
         return await asyncio.to_thread(self.chunk, target, offset)
+
+    async def produce_edge(self, text, target):
+        part = target.with_suffix(".part")
+        try:
+            comm = _edge().Communicate(text, EDGE_VOICE)
+            await asyncio.wait_for(comm.save(str(part)), TIMEOUT)
+        except Exception:  # noqa: BLE001 — réseau, service Microsoft, délai : repli sur la suite
+            part.unlink(missing_ok=True)
+            raise rpc.RpcError("echec", "voix neuronale injoignable") from None
+        if not part.exists() or part.stat().st_size == 0:
+            part.unlink(missing_ok=True)
+            raise rpc.RpcError("echec", "voix neuronale : réponse vide")
+        os.replace(part, target)
+        _prune(target.parent, target)
 
     async def produce(self, key, voice, text, target):
         left = await self.remaining(key)

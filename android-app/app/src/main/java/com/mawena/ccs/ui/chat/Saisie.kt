@@ -1,6 +1,10 @@
 package com.mawena.ccs.ui.chat
 
 import android.app.Activity
+import androidx.core.content.ContextCompat
+import android.speech.SpeechRecognizer
+import android.content.pm.PackageManager
+import android.Manifest
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
@@ -36,6 +40,7 @@ import androidx.compose.material.icons.filled.BookmarkBorder
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Photo
+import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.filled.Tune
@@ -175,6 +180,19 @@ fun Saisie(modele: ModeleChat, vue: VueChat, appli: com.mawena.ccs.ui.ModeleAppl
         val texte = r.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull().orEmpty()
         if (texte.isNotBlank()) modele.saisir(Vocal.ajouterDictee(modele.saisie.value, texte))
     }
+    // conversation vocale (écran plein cadre) : permission micro, puis ConversationVocale
+    var vocal by remember { mutableStateOf<ConversationVocale?>(null) }
+    val vocalPossible = remember { SpeechRecognizer.isRecognitionAvailable(ctx) }
+    fun ouvrirVocal() {
+        val c = ConversationVocale(ctx.applicationContext, modele)
+        if (c.ouvrir()) { modele.vocal = c; vocal = c }
+    }
+    val permMicro = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
+        if (ok) ouvrirVocal() else modele.dire("Conversation vocale impossible : autorise le micro pour CCS.")
+    }
+    vocal?.let { c ->
+        EcranVocal(c, vue) { c.terminer(); if (modele.vocal === c) modele.vocal = null; vocal = null }
+    }
     val travaille = vue.etat in setOf("busy", "permission", "starting") && vue.pret
     val proposees = remember(champ.text, commandes) { Envoi.completer(champ.text, commandes) }
 
@@ -275,15 +293,21 @@ fun Saisie(modele: ModeleChat, vue: VueChat, appli: com.mawena.ccs.ui.ModeleAppl
                     { champ = it; modele.saisir(it.text) },
                     Modifier.weight(1f).heightIn(min = 48.dp, max = 200.dp),
                     placeholder = { Text("Écris à ${vue.moteur}…") },
-                    trailingIcon = if (dicteePossible) {
+                    trailingIcon = if (dicteePossible || vocalPossible) {
                         {
-                            IconButton(onClick = {
-                                try {
-                                    dicter.launch(dictee)
-                                } catch (e: ActivityNotFoundException) {
-                                    modele.dire("Pas de reconnaissance vocale sur ce téléphone : installe l'appli Google (ou une autre appli de dictée).")
-                                }
-                            }) { Icon(Icons.Filled.Mic, "Dicter") }
+                            Row {
+                                if (vocalPossible) IconButton(onClick = {
+                                    if (ContextCompat.checkSelfPermission(ctx, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) ouvrirVocal()
+                                    else permMicro.launch(Manifest.permission.RECORD_AUDIO)
+                                }) { Icon(Icons.Filled.GraphicEq, "Conversation vocale") }
+                                if (dicteePossible) IconButton(onClick = {
+                                    try {
+                                        dicter.launch(dictee)
+                                    } catch (e: ActivityNotFoundException) {
+                                        modele.dire("Pas de reconnaissance vocale sur ce téléphone : installe l'appli Google (ou une autre appli de dictée).")
+                                    }
+                                }) { Icon(Icons.Filled.Mic, "Dicter") }
+                            }
                         }
                     } else {
                         null

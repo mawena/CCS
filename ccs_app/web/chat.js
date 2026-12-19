@@ -27,7 +27,7 @@ import { GitPanel } from "./git.js";
 import { RoadmapPanel } from "./roadmap.js";
 import { openViewer } from "./viewer.js";
 import { ConversationVocale } from "./chat-vocal.js";
-import { autoRead, canDictate, canSpeak, dictate, dictationError, speak, speakingKey, stopSpeaking, unlockSpeech } from "./voice.js";
+import { autoRead, canDictate, canSpeak, dictate, dictationError, speak, speakingKey, stopSpeaking, unlockSpeech, useNeuralVoice } from "./voice.js";
 
 // Paramètres de lancement de chaque conversation (modèle, effort, droits, fournisseur…), gardés
 // après l'arrêt du chat : une reprise repart avec les mêmes.
@@ -93,6 +93,7 @@ export class ChatView {
   // host : { resume(view) } appelé par « Reprendre la conversation » quand le pont a perdu ce chat.
   constructor(root, api, { chatId, cwd, title, history, sessionId = null, options = null, host = null }) {
     this.api = api;
+    useNeuralVoice(api);
     this.chatId = chatId;
     this.cwd = cwd;
     this.host = host;

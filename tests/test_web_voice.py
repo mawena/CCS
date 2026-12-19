@@ -87,6 +87,18 @@ out = { n, lang, key, afterEnd, ended, stopped: v.speakingKey() };
 """)
         self.assertEqual(out, {"n": 2, "lang": "fr-FR", "key": "m1", "afterEnd": None, "ended": 2, "stopped": None})
 
+    def test_neural_voice_phrase_par_phrase_puis_repli(self):
+        out = run(r"""
+const calls = [];
+const played = [];
+globalThis.Audio = class { play() { played.push(this.src); setTimeout(() => this.onended?.(), 0); return Promise.resolve(); } pause() {} };
+globalThis.URL.createObjectURL = () => "blob:x";
+globalThis.URL.revokeObjectURL = () => {};
+await v.useNeuralVoice({ call: async (m, p) => { calls.push([m, p.text]); return { data: btoa("abc"), done: true }; } });
+out = { chunks: v.chunks("Un. Deux. Trois."), sys: v.sentences("Un. Deux.") };
+""")
+        self.assertEqual(out, {"chunks": ["Un. Deux. Trois."], "sys": ["Un.", "Deux."]})
+
     def test_dictation_reports_text_then_error(self):
         out = run(r"""
 const texts = []; const ends = [];

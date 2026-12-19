@@ -81,6 +81,8 @@ Architecture: all
 Depends: ${misc:Depends},
          ccs (= ${binary:Version}),
          python3-aiohttp,
+         python3-certifi,
+         python3-typing-extensions,
          python3-pyotp,
          python3-qrcode,
          libpam0g,
