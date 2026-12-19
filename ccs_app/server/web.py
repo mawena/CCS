@@ -463,7 +463,7 @@ def make_app(auth, bridges, config):
                     or (shared and name.startswith(("machines.", "network.", "jarvis.", "audio.", "input.",
                                                     "templates.")))
                     or (not is_admin and (name.startswith("network.") or name in ("sante.run", "accounts.sync", "connections.board")
-                                          or name.startswith(("openai.", "menage.", "projets."))))
+                                          or name.startswith(("openai.", "menage.", "projets.", "entretien."))))
                     or (name.startswith("share.") and name not in SHARE_METHODS)):
                 reply = {"id": mid, "error": {"code": "refuse", "message": "Requête refusée."}}
             elif name in SHARE_METHODS:

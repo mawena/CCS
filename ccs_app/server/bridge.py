@@ -95,6 +95,11 @@ class Bridge:
             "openai.budget": self.openai_budget,
             "menage.list": self.menage_list,
             "menage.stop": self.menage_stop,
+            "entretien.vigie": self.entretien_vigie,
+            "entretien.sauvegardes": self.entretien_sauvegardes,
+            "entretien.sauvegarder": self.entretien_sauvegarder,
+            "entretien.restaurer": self.entretien_restaurer,
+            "entretien.supprimer": self.entretien_supprimer,
             "projets.list": self.projets_list,
             "projets.release": self.projets_release,
             "pause.set": self.pause_set,
@@ -361,6 +366,39 @@ class Bridge:
             raise rpc.RpcError("invalide", "Liste de PID invalide.")
         res = await asyncio.to_thread(menage.stop, pids)
         return {"arretes": res, **await asyncio.to_thread(menage.resume)}
+
+    async def entretien_vigie(self, _conn, params):
+        """Sondes de Vigie (disque, RAM, services, certificats…), problèmes d'abord ; 1 min de cache."""
+        from .. import entretien
+        return await asyncio.to_thread(entretien.vigie, bool(params.get("refresh")))
+
+    async def entretien_sauvegardes(self, _conn, params):
+        from .. import entretien
+        return await asyncio.to_thread(entretien.lister)
+
+    async def entretien_sauvegarder(self, _conn, params):
+        """Sauvegarde chiffrée des comptes et réglages ; `phrase` passe à gpg par un tube."""
+        from .. import entretien
+        try:
+            return await asyncio.to_thread(entretien.sauvegarder, params.get("phrase"))
+        except entretien.EntretienError as e:
+            raise rpc.RpcError("refuse", str(e))
+
+    async def entretien_restaurer(self, _conn, params):
+        """Sans `confirmer` : contenu et ce qui serait écrasé ; avec : restaure."""
+        from .. import entretien
+        try:
+            return await asyncio.to_thread(entretien.restaurer, params.get("nom"), params.get("phrase"),
+                                           params.get("confirmer") is True)
+        except entretien.EntretienError as e:
+            raise rpc.RpcError("refuse", str(e))
+
+    async def entretien_supprimer(self, _conn, params):
+        from .. import entretien
+        try:
+            return await asyncio.to_thread(entretien.supprimer, params.get("nom"))
+        except entretien.EntretienError as e:
+            raise rpc.RpcError("refuse", str(e))
 
     async def projets_list(self, _conn, params):
         """Les projets git des trois dossiers de travail (lecture seule, cache 60 s)."""
