@@ -216,7 +216,8 @@ class CoffreBridgeTest(unittest.IsolatedAsyncioTestCase):
         self.assertIsNone(api.gardien.coffre)
         # horloge passée sans minuterie
         await c.call("coffre.ouvrir", maitre=MAITRE)
-        api.gardien._expiry.cancel()
+        if api.gardien._expiry is not None:    # la minuterie de 50 ms peut déjà avoir sonné
+            api.gardien._expiry.cancel()
         now[0] += 10
         self.assertFalse((await c.call("coffre.status"))["ouvert"])
 
