@@ -5,6 +5,12 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnage
 
 ## [Non publié]
 
+## [2.24.0] - 2026-12-19
+
+### Ajouté
+
+- Version web : **conversation vocale** façon ChatGPT (bouton « vagues » à côté du micro). Un écran plein cadre : tu parles, CCS envoie le message quand tu te tais, lit la réponse à voix haute puis se remet à écouter. Appui sur la bulle pour couper la parole, bouton pour couper le micro, « Terminer » pour sortir.
+
 ## [2.23.1] - 2026-12-19
 
 ### Corrigé

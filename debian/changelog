@@ -1,3 +1,9 @@
+ccs (2.24.0) noble; urgency=medium
+
+  * Version web : conversation vocale façon ChatGPT (bouton « vagues » à côté du micro). Un écran plein…
+
+ -- Charles GAMLIGO <gamligocharles3@gmail.com>  Sat, 19 Dec 2026 15:00:00 +0000
+
 ccs (2.23.1) noble; urgency=medium
 
   * Chat Codex : chaque réponse s'affichait dans la première bulle au lieu d'une nouvelle (Codex numéro…

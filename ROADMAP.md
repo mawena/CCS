@@ -88,3 +88,10 @@ version : `CHANGELOG.md` ; conceptions et plans : `docs/superpowers/`. Phases te
 ## Phase 119 : moteur local (Atelier)
 - [x] Modèle local d'Atelier en secours de Claude et Codex, et pour les petites tâches (message de commit, résumé)
 
+
+## Phase 120 : conversation vocale façon ChatGPT (en cours)
+- [x] Web : écran plein cadre, envoi au silence, lecture de la réponse, réécoute, coupure de parole, micro coupé (2.24.0)
+- [ ] iPhone : même boucle avec la reconnaissance et la voix d'iOS (`Dictee.swift`, `Lecteur.swift`), écran dédié
+- [ ] Android : même boucle (`Lecteur.kt`, reconnaissance du téléphone)
+- [ ] Voix plus naturelle : lecture par phrases dès qu'elles arrivent (sans attendre la fin du tour) et voix ElevenLabs du pont
+- [ ] Bureau : conversation avec Whisper local

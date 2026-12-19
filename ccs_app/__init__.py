@@ -1,3 +1,3 @@
 """CCS — Claude Code partout : appareils, machines et comptes."""
 
-__version__ = "2.23.1"
+__version__ = "2.24.0"
