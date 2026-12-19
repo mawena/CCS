@@ -21,7 +21,7 @@ class VoiceTest(unittest.IsolatedAsyncioTestCase):
         self.tmp = tempfile.mkdtemp(prefix="ccs-voix-test-")
         self.addCleanup(shutil.rmtree, self.tmp, True)
         self.home = make_home(self.tmp)
-        env = mock.patch.dict(os.environ, {"HOME": str(self.home)})
+        env = mock.patch.dict(os.environ, {"HOME": str(self.home), "CCS_EDGE": "0"})
         env.start()
         self.addCleanup(env.stop)
         for k in ("CCS_ELEVENLABS_KEY", "CCS_ELEVENLABS_VOICE", "XDG_CONFIG_HOME"):
@@ -148,3 +148,39 @@ class PontCompletTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class EdgeVoiceTest(unittest.IsolatedAsyncioTestCase):
+    """Voix neuronale gratuite : edge-tts simulé."""
+
+    async def asyncSetUp(self):
+        self.tmp = tempfile.mkdtemp(prefix="ccs-edge-test-")
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+        env = mock.patch.dict(os.environ, {"HOME": self.tmp, "XDG_CONFIG_HOME": self.tmp + "/c", "CCS_EDGE": "1"})
+        env.start()
+        self.addCleanup(env.stop)
+        os.environ.pop("CCS_ELEVENLABS_KEY", None)
+        self.api = bridge_voice.VoiceApi(mock.Mock())
+
+    def fake_edge(self, ok=True):
+        class Comm:
+            def __init__(self, text, voice):
+                self.text = text
+
+            async def save(self, path):
+                if not ok:
+                    raise OSError("hors ligne")
+                Path(path).write_bytes(MP3)
+        return mock.patch.object(bridge_voice, "_edge", return_value=mock.Mock(Communicate=Comm))
+
+    async def test_edge_sans_cle(self):
+        with self.fake_edge():
+            st = await self.api.status(None, {})
+            r = await self.api.speak(None, {"text": "Bonjour"})
+        self.assertTrue(st["enough"])
+        self.assertEqual(base64.b64decode(r["data"]), MP3)
+
+    async def test_edge_en_panne_sans_cle(self):
+        with self.fake_edge(ok=False), self.assertRaises(rpc.RpcError) as cm:
+            await self.api.speak(None, {"text": "Bonjour"})
+        self.assertEqual(cm.exception.code, "echec")
