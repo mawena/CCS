@@ -86,5 +86,5 @@ version : `CHANGELOG.md` ; conceptions et plans : `docs/superpowers/`. Phases te
 - [ ] Alertes urgentes par SMS via Relais quand le téléphone n'a plus Internet
 
 ## Phase 119 : moteur local (Atelier)
-- [ ] Modèle local d'Atelier en secours de Claude et Codex, et pour les petites tâches (message de commit, résumé)
+- [x] Modèle local d'Atelier en secours de Claude et Codex, et pour les petites tâches (message de commit, résumé)
 

@@ -12,6 +12,7 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnage
 - `ccs menage` et section « Ménage de la mémoire » dans Santé : repère les serveurs de dev, démons Gradle et Kotlin, navigateurs de test et émulateurs oubliés, montre la RAM à rendre et les arrête proprement (SIGTERM puis SIGKILL), avec journal ; passage automatique toutes les 30 min si le réglage `menage.auto` est activé (désactivé par défaut).
 - Accueil : courbe des 7 derniers jours dans les tuiles Claude (équivalent API), Codex (jetons) et API OpenAI (dépenses), avec le total de la semaine.
 - Accueil, section « Entretien » : santé du serveur relevée par Vigie (sondes en problème d'abord, tuile « Serveur » en tête de page) et sauvegardes chiffrées de CCS (comptes et réglages) à créer, restaurer après aperçu ou supprimer ; les 20 plus récentes sont gardées dans `~/.local/share/ccs/sauvegardes`.
+- Moteur local (Atelier, API compatible OpenAI) : `ccs local [etat|essai]`, section dans Santé (état, activation, adresse, modèle, essai) ; s'il est activé, il propose le message de commit de la page Git, ajoute un résumé à `ccs recap` et l'alerte « comptes presque épuisés » le signale en secours. Désactivé par défaut, clé dans `~/.config/ccs/moteur-local-cle` (600).
 
 ### Modifié
 
