@@ -181,6 +181,9 @@ class ModeleChat(private val depot: Depot, private val dest: DestChat) : ViewMod
     /** Chat affiché (écran au premier plan) : la lecture automatique ne parle que dans ce cas. */
     @Volatile var aLEcran = false
 
+    /** Conversation vocale en cours (écran plein cadre), s'il y en a une. */
+    @Volatile var vocal: ConversationVocale? = null
+
     private val shells = HashMap<String, String>()          // run_id → clé de la carte
     private val shellsTot = HashMap<String, JsonObject>()   // fins arrivées avant la réponse du pont
     private val notesShell = ArrayList<String>()
@@ -239,6 +242,8 @@ class ModeleChat(private val depot: Depot, private val dest: DestChat) : ViewMod
 
     override fun onCleared() {
         mort = true
+        vocal?.terminer()
+        vocal = null
         lecteur.fermer()
         sauverBrouillon()
     }
@@ -378,7 +383,12 @@ class ModeleChat(private val depot: Depot, private val dest: DestChat) : ViewMod
             Effet.TourFini -> {
                 lireCout()
                 lireAvancement()
-                if (direct && ev is EvChat.Tour && ev.ok && !ev.interrompu) lireFinDeTour()
+                if (direct && ev is EvChat.Tour) {
+                    val v = vocal
+                    val fini = ev.ok && !ev.interrompu
+                    if (v != null && v.actif) v.tourFini(if (fini) Vocal.derniereReponse(fil.fil.elements) else null)
+                    else if (fini) lireFinDeTour()
+                }
             }
             Effet.MesureContexte -> fil.contexte?.let { verifierContexte(it) }
             Effet.AutorisationArrivee -> agentVu = null       // la demande est dans le fil : on y revient

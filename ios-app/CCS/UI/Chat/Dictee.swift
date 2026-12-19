@@ -26,6 +26,8 @@ final class Dictee {
     @ObservationIgnored private var base = ""
     @ObservationIgnored private var ecrire: (String) -> Void = { _ in }
     @ObservationIgnored private var dire: (String) -> Void = { _ in }
+    /// Appelé quand la reconnaissance a rendu son dernier résultat (conversation vocale : on envoie alors).
+    @ObservationIgnored var surFin: () -> Void = {}
 
     /// Silence qui arrête la dictée (après un premier mot), et attente du premier mot.
     private static let delaiSilence: UInt64 = 2_000_000_000
@@ -165,6 +167,7 @@ final class Dictee {
                 arreter()
             }
             tache = nil
+            surFin()
         }
     }
 
