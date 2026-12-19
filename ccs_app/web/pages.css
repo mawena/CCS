@@ -799,3 +799,18 @@ button.kpi:hover { background: var(--card); border-color: var(--line-strong); bo
   .projets-action button { min-height: 44px; }
   .projets-recherche { flex: 1 1 100%; }
 }
+
+/* Entretien : sondes de Vigie et sauvegardes */
+.vigie-list, .backup-list { list-style: none; margin: 0; padding: 0; display: grid; }
+.vigie-row { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; gap: 2px var(--sp-2); align-items: center; padding: var(--sp-2) 0; border-top: 1px solid var(--line); }
+.vigie-row:first-child { border-top: 0; }
+.vigie-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vigie-val { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.vigie-detail { grid-column: 2 / -1; font-size: var(--fs-sm); overflow-wrap: anywhere; }
+.backup-form { display: flex; flex-wrap: wrap; gap: var(--sp-2); align-items: center; }
+.backup-form input { flex: 1 1 200px; min-width: 0; }
+.backup-row { display: flex; flex-wrap: wrap; gap: var(--sp-2); align-items: center; justify-content: space-between; padding: var(--sp-2) 0; border-top: 1px solid var(--line); }
+.backup-row:first-child { border-top: 0; }
+.backup-name { min-width: 0; }
+.backup-actions { display: flex; gap: var(--sp-2); }
+.backup-open { flex-basis: 100%; display: grid; gap: var(--sp-1); }

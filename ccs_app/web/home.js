@@ -7,6 +7,7 @@ import { ago, clear, confirmSheet, el, errorState, toast } from "./dom.js";
 import { connectionsCard } from "./pages-connections.js";
 import { dollars, openaiCard, tokens } from "./pages-openai.js";
 import { healthCard } from "./pages-health.js";
+import { backupCard, vigieCard } from "./pages-entretien.js";
 import { tasksSection } from "./pages-tasks.js";
 import { busy } from "./pages-util.js";
 import { TerminalView } from "./terminal.js";
@@ -142,9 +143,11 @@ export function mountHome(root, api) {
   const tOpenai = tile("API OpenAI", oaTarget);
   const connTarget = el("span");
   const tConn = tile("Connexions", connTarget);
+  const careTarget = el("span");
+  const tVigie = tile("Serveur", careTarget);
   const pauseBox = el("div", { class: "kpi kpi-pause" });
   const kpis = el("div", { class: "home-kpis", role: "region", "aria-label": "Synthèse" },
-    tClaude.node, tCodex.node, tOpenai.node, tConn.node, pauseBox);
+    tClaude.node, tCodex.node, tOpenai.node, tConn.node, tVigie.node, pauseBox);
 
   const conns = connectionsCard(api, superAdmin, (b) => {
     if (!b) { tConn.set("En attente", "premier relevé sous 3 min"); return; }
@@ -170,9 +173,16 @@ export function mountHome(root, api) {
   });
   openai.node.prepend(oaTarget);
   conns.node.prepend(connTarget);
+  const vigie = vigieCard(api, superAdmin, (v) => {
+    if (!v) return;
+    tVigie.set(v.titre, v.texte, v.niveau);
+  });
+  vigie.node.prepend(careTarget);
+  const saves = backupCard(api, superAdmin);
   const care = el("section", { class: "home-block", "aria-label": "Entretien" },
-    blockHead("Entretien", "Bilan de santé de l'installation et tâches lancées la nuit."),
-    el("div", { class: "home-duo" }, health, tasks.node));
+    blockHead("Entretien", "Santé du serveur, bilan de l'installation, sauvegardes et tâches lancées la nuit."),
+    el("div", { class: "home-duo" }, vigie.node, health),
+    el("div", { class: "home-duo" }, saves.node, tasks.node));
   root.append(hero, kpis, claudeBlock, openai.node, apiBlock, conns.node, care);
   clear(accounts).append(skeleton());
   clear(heroSub).append(el("span", { class: "skeleton line" }));

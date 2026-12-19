@@ -77,11 +77,11 @@ version : `CHANGELOG.md` ; conceptions et plans : `docs/superpowers/`. Phases te
 ## Phase 116 : ménage de la mémoire
 - [x] Repérer ce qu'une session a laissé tourner (serveurs de dev, démons Gradle et Kotlin, navigateurs de test, émulateurs) et l'arrêter proprement, avec réglage et journal
 
-## Phase 117 : santé du VPS et sauvegarde dans « Entretien » (en cours)
-- [ ] État de Vigie (disque, certificats, conteneurs, sauvegardes) sur l'accueil
-- [ ] Sauvegarde de CCS (conversations, réglages, coffre) et restauration depuis l'accueil
+## Phase 117 : santé du VPS et sauvegarde dans « Entretien »
+- [x] État de Vigie (disque, certificats, conteneurs, sauvegardes) sur l'accueil
+- [x] Sauvegarde de CCS (comptes et réglages, chiffrés) et restauration depuis l'accueil
 
-## Phase 118 : coûts complets et alertes SMS
+## Phase 118 : coûts complets et alertes SMS (en cours)
 - [ ] Tous les coûts du mois au même endroit : abonnements Claude et ChatGPT, Modal (3 comptes et limites), Codemagic, API
 - [ ] Alertes urgentes par SMS via Relais quand le téléphone n'a plus Internet
 

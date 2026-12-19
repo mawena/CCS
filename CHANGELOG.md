@@ -11,11 +11,13 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnage
 - `ccs release [dossier]` et page « Projets » (super-admin) : release d'un projet en un clic selon sa recette `.ccs/release.toml` (version, tests, paquets, git flow, tag vérifié, release GitHub, dépôt APT), dans un processus détaché avec journal suivi en direct ; la page liste les projets de ~/Work avec version, changements en attente, phase en cours et version installée.
 - `ccs menage` et section « Ménage de la mémoire » dans Santé : repère les serveurs de dev, démons Gradle et Kotlin, navigateurs de test et émulateurs oubliés, montre la RAM à rendre et les arrête proprement (SIGTERM puis SIGKILL), avec journal ; passage automatique toutes les 30 min si le réglage `menage.auto` est activé (désactivé par défaut).
 - Accueil : courbe des 7 derniers jours dans les tuiles Claude (équivalent API), Codex (jetons) et API OpenAI (dépenses), avec le total de la semaine.
+- Accueil, section « Entretien » : santé du serveur relevée par Vigie (sondes en problème d'abord, tuile « Serveur » en tête de page) et sauvegardes chiffrées de CCS (comptes et réglages) à créer, restaurer après aperçu ou supprimer ; les 20 plus récentes sont gardées dans `~/.local/share/ccs/sauvegardes`.
 
 ### Modifié
 
 - Web : le cache hors ligne porte l'empreinte des fichiers de l'interface, calculée par le serveur. Après une mise à jour, la nouvelle interface se charge d'elle-même, sans rechargement forcé.
 - Pont : les dépenses par projet et par jour (`costs.by_project_day`) sont gardées 5 min, au lieu d'être relues à chaque rafraîchissement (près de 4 s).
+- Sauvegardes : la phrase de passe peut venir de l'appelant et passe à gpg par un tube, jamais écrite.
 
 ## [2.22.0] - 2026-12-19
 

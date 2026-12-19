@@ -8,7 +8,7 @@ const SHELL = ["/", "/style.css", "/chat.css", "/sessions.css", "/pages.css", "/
   "/chat-changes.js", "/chat-complete.js", "/chat-context.js", "/chat-diff.js", "/chat-history.js", "/chat-links.js", "/chat-rich.js", "/chat-message.js", "/chat-quote.js", "/chat-saved.js", "/chat-tags.js", "/chat-works.js",
   "/chat-search.js", "/voice.js",
   "/project.js", "/install.js", "/machines.js", "/sessions-conv.js", "/sessions-new.js", "/sessions-manage.js", "/sessions-order.js", "/progress.js", "/sessions-tree.js",
-  "/pages-util.js", "/pages-health.js", "/pages-connections.js",
+  "/pages-util.js", "/pages-health.js", "/pages-entretien.js", "/pages-connections.js",
   "/pages-openai.js", "/pages-tasks.js", "/pages-phone.js", "/pages-fallback.js", "/chat-templates.js", "/calcul.js", "/reseau.js", "/reseau-onglets.js", "/sante.js", "/son.js",
   "/entree.js", "/clavier.js", "/souris.js", "/root.js", "/coffre.js", "/projets.js", "/icons.js", "/palette.js",
   "/jarvis.js", "/jarvis-ear.js", "/jarvis-worklet.js",

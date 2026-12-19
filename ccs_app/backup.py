@@ -98,18 +98,24 @@ def _gpg_error(stderr, decrypting):
     return "gpg a échoué" + (f" : {detail[:300]}" if detail else ".")
 
 
-def _run_gpg(args, data=None):
-    """Lance gpg ; renvoie la sortie standard. Lève BackupError (gpg absent, échec)."""
+def _run_gpg(args, data=None, passphrase=None):
+    """Lance gpg ; renvoie la sortie standard. Lève BackupError (gpg absent, échec).
+    `passphrase` (interface web) : passée par un tube (`--passphrase-fd`), jamais en argument
+    ni en variable d'environnement ; sans elle, gpg la demande dans sa fenêtre (pinentry)."""
     cmd = ["gpg", "--status-fd", "2", *args]
     env = dict(os.environ)
     pass_fds, fd_r = (), None
+    if _TEST_GPG and passphrase is None:
+        passphrase = _TEST_GPG["passphrase"]
     if _TEST_GPG:
+        env["GNUPGHOME"] = str(_TEST_GPG["home"])
+    if passphrase is not None:
         fd_r, fd_w = os.pipe()
-        os.write(fd_w, _TEST_GPG["passphrase"].encode())
+        os.write(fd_w, passphrase.encode())
         os.close(fd_w)
         pass_fds = (fd_r,)
-        cmd[1:1] = ["--batch", "--yes", "--pinentry-mode", "loopback", "--passphrase-fd", str(fd_r)]
-        env["GNUPGHOME"] = str(_TEST_GPG["home"])
+        cmd[1:1] = ["--batch", "--yes", "--no-symkey-cache", "--pinentry-mode", "loopback",
+                      "--passphrase-fd", str(fd_r)]
     try:
         r = subprocess.run(cmd, input=data, capture_output=True, env=env, pass_fds=pass_fds)
     except FileNotFoundError:
@@ -124,14 +130,14 @@ def _run_gpg(args, data=None):
     return r.stdout
 
 
-def _encrypt(data, dest):
+def _encrypt(data, dest, passphrase=None):
     """Chiffre `data` vers `dest` : fichier créé en 600 puis posé atomiquement."""
     dest = Path(dest)
     fd, tmp = tempfile.mkstemp(prefix=dest.name + ".", suffix=".tmp", dir=dest.parent)
     os.close(fd)  # mkstemp : déjà en 600
     try:
         _run_gpg(["--yes", "--symmetric", "--cipher-algo", "AES256", "--s2k-digest-algo", "SHA512",
-                  "--output", tmp], data)
+                  "--output", tmp], data, passphrase)
         os.chmod(tmp, 0o600)
         os.replace(tmp, dest)
     except BaseException:
@@ -211,7 +217,7 @@ def _tar(entries, manifest, now=None):
     return buf.getvalue()
 
 
-def create(dest, now=None, backend=None):
+def create(dest, now=None, backend=None, passphrase=None):
     """Crée la sauvegarde chiffrée `dest` (600) ; refuse d'écraser un fichier existant.
     Renvoie le contenu sauvegardé (`Contents`). `backend` : moteur des raccourcis (tests)."""
     dest = Path(dest)
@@ -223,7 +229,7 @@ def create(dest, now=None, backend=None):
     if not any(_MEMBER_RE.match(n) for n in entries) and not any(n.startswith(SETTINGS) for n in entries):
         raise BackupError("Rien à sauvegarder : aucun profil ni réglage.")
     manifest = _manifest(entries, now)
-    _encrypt(_tar(entries, manifest, now), dest)
+    _encrypt(_tar(entries, manifest, now), dest, passphrase)
     return _contents(entries, manifest)
 
 
@@ -312,12 +318,12 @@ def _parse(data):
     return manifest, entries
 
 
-def open_backup(path):
-    """Déchiffre `path` (gpg demande la phrase de passe) et renvoie une `Backup`."""
+def open_backup(path, passphrase=None):
+    """Déchiffre `path` (gpg demande la phrase de passe, sauf `passphrase`) → `Backup`."""
     path = Path(path)
     if not path.is_file():
         raise BackupError(f"« {path} » est introuvable.")
-    manifest, entries = _parse(_run_gpg(["--decrypt", str(path)]))
+    manifest, entries = _parse(_run_gpg(["--decrypt", str(path)], passphrase=passphrase))
     return Backup(entries, _contents(entries, manifest))
 
 
