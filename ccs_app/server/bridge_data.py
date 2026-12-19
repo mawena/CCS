@@ -575,7 +575,15 @@ class DataApi:
         days = params.get("days")
         days = days if isinstance(days, int) and not isinstance(days, bool) else 7
         days = max(1, min(days, 365))
-        return await asyncio.to_thread(costs.by_project_day, core.paths().config_dir / "projects", days)
+        # relire les journaux prend plusieurs secondes : résultat gardé 5 min par durée
+        # (l'accueil en tire sa courbe des 7 jours à chaque rafraîchissement)
+        cache = self.__dict__.setdefault("_costs_cache", {})
+        hit = cache.get(days)
+        if hit and time.monotonic() - hit[0] < 300 and not params.get("refresh"):
+            return hit[1]
+        r = await asyncio.to_thread(costs.by_project_day, core.paths().config_dir / "projects", days)
+        cache[days] = (time.monotonic(), r)
+        return r
 
     async def tasks_list(self, _conn, _params):
         return {"tasks": _plain(await asyncio.to_thread(tasks.all))}

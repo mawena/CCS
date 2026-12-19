@@ -114,6 +114,21 @@ def cmd_openai(args):
     return openai_usage.command(list(args.args))
 
 
+def cmd_menage(args):
+    from . import menage
+    return menage.command(list(args.args))
+
+
+def cmd_local(args):
+    from . import moteur_local
+    return moteur_local.command(list(args.args))
+
+
+def cmd_release(args):
+    from . import release
+    return release.command(list(args.args))
+
+
 def cmd_quota(args):
     from . import quota_view
     return quota_view.command(list(args.args))
@@ -1482,12 +1497,27 @@ def _integration_action(text):
 
 
 # Commandes qui analysent elles-mêmes leurs options (-C, --droits, --oui…) : argparse ne voit
+def cmd_couts(args):
+    from . import couts
+    return couts.command(list(args.args))
+
+
+def cmd_relais(args):
+    from . import relais
+    return relais.command(list(args.args))
+
+
 # pas leurs arguments. (nom, anciens noms, aide, fonction)
 SELF_PARSED = (
     ("task", ("tache", "taches", "tasks"), "file de tâches lancées par le service : ajouter, voir, annuler",
      cmd_tache),
     ("budget", (), "budget hebdomadaire par projet", cmd_budget),
     ("openai", ("codex",), "usage Codex, dépenses de l'API OpenAI et budget mensuel", cmd_openai),
+    ("local", ("moteur-local",), "moteur local (Atelier) : état et essai", cmd_local),
+    ("couts", ("coûts",), "coûts complets du mois : abonnements, Modal, Codemagic, API", cmd_couts),
+    ("relais", (), "alertes urgentes par SMS (Relais) : clé d'appli, SMS d'essai", cmd_relais),
+    ("menage", ("ménage",), "libère la RAM : arrête les serveurs de dev, démons Gradle et navigateurs de test oubliés", cmd_menage),
+    ("release", ("publier",), "release en un clic : version, CHANGELOG, tests, paquets, git flow, gh, APT", cmd_release),
     ("quota", (), "tableau de bord : comptes, alertes avant la limite, dépenses par projet", cmd_quota),
     ("sante", ("santé", "parc"), "santé du parc : disque, RAM, réseau maillé, machines, Modal, gh", cmd_sante),
     ("recap", ("fiche",), "fiche « où j'en étais » d'une conversation", cmd_fiche),

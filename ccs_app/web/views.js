@@ -2,10 +2,12 @@
 // `hidden` : absent de la barre de navigation ; `parent` : l'onglet allumé quand il est ouvert.
 import { mountAnalysis } from "./analysis.js";
 import { mountCoffre } from "./coffre.js";
+import { mountCouts } from "./pages-couts.js";
 import { el } from "./dom.js";
 import { mountFiles } from "./files-browser.js";
 import { mountHome } from "./home.js";
 import { mountJarvis } from "./jarvis.js";
+import { mountProjets } from "./projets.js";
 import { mountQuota } from "./quota.js";
 import { mountReseauOnglets } from "./reseau-onglets.js";
 import { mountSearchAll } from "./search-all.js";
@@ -25,6 +27,8 @@ export const VIEWS = {
   fichiers: { title: "Fichiers", icon: "folder", mount: mountFiles },
   jarvis: { title: "Jarvis", icon: "mic", mount: mountJarvis },
   analyse: { title: "Analyse", icon: "chart-column", mount: mountAnalysis },
+  couts: { title: "Coûts", icon: "gauge", mount: mountCouts },
+  projets: { title: "Projets", icon: "git-branch", mount: mountProjets },
   coffre: { title: "Coffre", icon: "lock", mount: mountCoffre },
   reglages: { title: "Réglages", icon: "settings", mount: mountSettings },
   quota: { title: "Quota", icon: "gauge", mount: mountQuota, hidden: true, parent: "analyse" },

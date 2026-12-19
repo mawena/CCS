@@ -64,6 +64,9 @@ DEFAULTS = {
         "max_accounts": 3,
     },
     "updates": {"enabled": True},
+    # Moteur local (Atelier, API compatible OpenAI) pour les petites tâches : message de commit,
+    # résumé de fiche, secours quand les comptes sont épuisés. Désactivé par défaut.
+    "moteur_local": {"actif": False, "url": "http://127.0.0.1:8080/v1", "modele": "default"},
     # Réveil des comptes (`warmup`) : par profil, une liste de créneaux
     # {"time": "HH:MM", "days": [0…6] (facultatif, 0 = lundi ; absent = tous les jours)},
     # par ex. {"perso": [{"time": "07:00", "days": [0, 1, 2, 3, 4]}]}. Vide : aucun réveil.
@@ -97,6 +100,9 @@ DEFAULTS = {
     },
     "archive": {"enabled": True, "idle_days": 1, "max_age_days": 0},
     "sessions": {"idle_hours": 2},
+    # Ménage de la mémoire (`ccs menage`) : auto = le service arrête lui-même, toutes les 30 min,
+    # les processus oubliés (serveurs de dev, Gradle, navigateurs de test) ; hours = seuil d'inactivité.
+    "menage": {"auto": False, "hours": 2},
     # auto_compact : dans les chats, CCS envoie `/compact` tout seul au-delà du seuil.
     "context_alert": {"enabled": True, "threshold_tokens": 150000, "auto_compact": True},
     "budget": {"enabled": True, "alert_pcts": [80, 100]},
@@ -133,6 +139,12 @@ DEFAULTS = {
     # Coffre d'une autre machine (id `ccs remote machines`) qui répond aux demandes root d'ici
     # quand le coffre local n'a pas le mot de passe (vide : aucun).
     "coffre": {"distant": ""},
+    # Coûts du mois (`ccs couts`) : abonnements fixes [{"nom", "montant", "devise"}], Codemagic et
+    # API Anthropic saisis à la main (en $, 0 = rien), taux de change vers le dollar.
+    "couts": {"abonnements": [], "codemagic": 0, "anthropic_api": 0, "taux": {"EUR": 1.08}},
+    # Alertes urgentes par SMS via Relais (`relais.py`) : la clé de l'appli est dans un fichier
+    # à part (jamais ici) ; sans clé enregistrée, rien n'est envoyé.
+    "relais": {"url": "https://relais.mawena.cloud", "numero": ""},
 }
 
 
@@ -182,6 +194,7 @@ BOUNDS = {
     "archive.idle_days": (0, 3650),
     "archive.max_age_days": (0, 36500),
     "sessions.idle_hours": (0.01, 720),
+    "menage.hours": (0.5, 168),
     "context_alert.threshold_tokens": (1000, 10_000_000),
     "chat.idle_suspend_min": (0, 1440),
     "stuck_chat.minutes": (1, 1440),
@@ -250,12 +263,22 @@ def _valid(path, v, default):
         return isinstance(v, str) and phone.valid_server(v)
     if path in ("phone.topic", "phone.reply_topic"):
         return isinstance(v, str) and (v == "" or phone.valid_topic(v))
+    if path == "moteur_local.url":
+        return isinstance(v, str) and bool(re.fullmatch(r"https?://[^\s/]+(/\S*)?", v)) and len(v) <= 300
+    if path == "moteur_local.modele":
+        return isinstance(v, str) and bool(re.fullmatch(r"[\w.:/@-]{1,100}", v))
     if path == "jarvis.machine":
         return isinstance(v, str) and bool(_MACHINE.match(v))
     if path == "coffre.distant":
         return isinstance(v, str) and (v == "" or bool(_MACHINE.match(v)))
     if path == "jarvis.fingerprint":
         return isinstance(v, str) and bool(_FINGERPRINT.match(v))
+    if path == "relais.url":
+        return isinstance(v, str) and re.fullmatch(r"https?://[^\s/]+(/\S*)?", v) is not None
+    if path == "relais.numero":
+        return isinstance(v, str) and re.fullmatch(r"(\+|00)?[0-9 ]{0,20}", v) is not None
+    if path == "couts.abonnements":
+        return isinstance(v, list) and all(isinstance(x, dict) for x in v)
     if path in CHOICES:
         return isinstance(v, str) and v in CHOICES[path]
     if path == "budget.alert_pcts":
@@ -344,6 +367,8 @@ def _clean(value, default, path, bad):
     if path == "alerts.quiet":
         return _clean_quiet(value, default, path, bad)
     if path == "advisor.plan_prices":
+        return _clean_dict_of(value, lambda v: _is_number(v) and v > 0, path, bad)
+    if path == "couts.taux":
         return _clean_dict_of(value, lambda v: _is_number(v) and v > 0, path, bad)
     if path == "advisor.profile_plans":
         return _clean_dict_of(value, lambda v: isinstance(v, str), path, bad)

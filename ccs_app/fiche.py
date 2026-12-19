@@ -220,4 +220,8 @@ def command(args, out=None, err=None, store=None):
         print(f"Erreur : {e}", file=err)
         return 1
     print(format_text(fiche), file=out)
+    from . import moteur_local
+    resume = moteur_local.resumer(format_text(fiche))   # None si coupé ou injoignable
+    if resume:
+        print(f"\nRésumé (moteur local) :\n  {resume}", file=out)
     return 0

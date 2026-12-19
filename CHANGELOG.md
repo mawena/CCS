@@ -5,6 +5,25 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnage
 
 ## [Non publié]
 
+## [2.23.0] - 2026-12-19
+
+### Ajouté
+
+- `make version V=x.y.z` (`scripts/version.py`) : change la version partout d'un seul geste (Python, Windows, Android, iOS, Debian) et transforme la section « Non publié » du CHANGELOG.
+- `ccs release [dossier]` et page « Projets » (super-admin) : release d'un projet en un clic selon sa recette `.ccs/release.toml` (version, tests, paquets, git flow, tag vérifié, release GitHub, dépôt APT), dans un processus détaché avec journal suivi en direct ; la page liste les projets de ~/Work avec version, changements en attente, phase en cours et version installée.
+- `ccs menage` et section « Ménage de la mémoire » dans Santé : repère les serveurs de dev, démons Gradle et Kotlin, navigateurs de test et émulateurs oubliés, montre la RAM à rendre et les arrête proprement (SIGTERM puis SIGKILL), avec journal ; passage automatique toutes les 30 min si le réglage `menage.auto` est activé (désactivé par défaut).
+- Accueil : courbe des 7 derniers jours dans les tuiles Claude (équivalent API), Codex (jetons) et API OpenAI (dépenses), avec le total de la semaine.
+- Accueil, section « Entretien » : santé du serveur relevée par Vigie (sondes en problème d'abord, tuile « Serveur » en tête de page) et sauvegardes chiffrées de CCS (comptes et réglages) à créer, restaurer après aperçu ou supprimer ; les 20 plus récentes sont gardées dans `~/.local/share/ccs/sauvegardes`.
+- Moteur local (Atelier, API compatible OpenAI) : `ccs local [etat|essai]`, section dans Santé (état, activation, adresse, modèle, essai) ; s'il est activé, il propose le message de commit de la page Git, ajoute un résumé à `ccs recap` et l'alerte « comptes presque épuisés » le signale en secours. Désactivé par défaut, clé dans `~/.config/ccs/moteur-local-cle` (600).
+- Page « Coûts » et `ccs couts` (super-admin) : total du mois et part de chaque poste — abonnements (avec taux de change), dépense Modal de chaque profil, API OpenAI, Codemagic et API Anthropic (saisis), et l'équivalent API de Claude Code à titre indicatif ; relevé en fond, gardé une heure.
+- Alertes urgentes par SMS via Relais (`ccs relais`, carte dans Coûts) : clé d'appli dans `~/.config/ccs/relais-cle.json` (600), une même alerte au plus toutes les 6 h et 5 SMS par heure ; rien n'est envoyé sans clé.
+
+### Modifié
+
+- Web : le cache hors ligne porte l'empreinte des fichiers de l'interface, calculée par le serveur. Après une mise à jour, la nouvelle interface se charge d'elle-même, sans rechargement forcé.
+- Pont : les dépenses par projet et par jour (`costs.by_project_day`) sont gardées 5 min, au lieu d'être relues à chaque rafraîchissement (près de 4 s).
+- Sauvegardes : la phrase de passe peut venir de l'appelant et passe à gpg par un tube, jamais écrite.
+
 ## [2.22.0] - 2026-12-19
 
 ### Modifié

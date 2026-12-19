@@ -93,6 +93,23 @@ class Bridge:
             "openai.usage": self.openai_usage,
             "openai.key": self.openai_key,
             "openai.budget": self.openai_budget,
+            "moteur_local.etat": self.moteur_local_etat,
+            "moteur_local.essai": self.moteur_local_essai,
+            "couts.mois": self.couts_mois,
+            "couts.config": self.couts_config,
+            "relais.etat": self.relais_etat,
+            "relais.config": self.relais_config,
+            "relais.cle": self.relais_cle,
+            "relais.essai": self.relais_essai,
+            "menage.list": self.menage_list,
+            "menage.stop": self.menage_stop,
+            "entretien.vigie": self.entretien_vigie,
+            "entretien.sauvegardes": self.entretien_sauvegardes,
+            "entretien.sauvegarder": self.entretien_sauvegarder,
+            "entretien.restaurer": self.entretien_restaurer,
+            "entretien.supprimer": self.entretien_supprimer,
+            "projets.list": self.projets_list,
+            "projets.release": self.projets_release,
             "pause.set": self.pause_set,
             "settings.get": self.settings_get,
             "settings.set": self.settings_set,
@@ -341,6 +358,86 @@ class Bridge:
         from .. import connections_board
         return {"board": await asyncio.to_thread(connections_board.load)}
 
+    async def menage_list(self, _conn, params):
+        """Processus oubliés (serveurs de dev, Gradle, navigateurs de test…) et RAM qu'ils rendraient.
+        Réservé au super-admin (filtré par le serveur web)."""
+        from .. import menage
+        return await asyncio.to_thread(menage.resume)
+
+    async def menage_stop(self, _conn, params):
+        """Arrête les oubliés : ceux de `pids`, ou tous sans `pids`. Seuls les processus que le
+        ménage juge oubliés sont visés ; renvoie le résultat de chacun et l'état à jour."""
+        from .. import menage
+        pids = params.get("pids")
+        if pids is not None and (not isinstance(pids, list) or not all(
+                isinstance(p, int) and not isinstance(p, bool) for p in pids)):
+            raise rpc.RpcError("invalide", "Liste de PID invalide.")
+        res = await asyncio.to_thread(menage.stop, pids)
+        return {"arretes": res, **await asyncio.to_thread(menage.resume)}
+
+    async def entretien_vigie(self, _conn, params):
+        """Sondes de Vigie (disque, RAM, services, certificats…), problèmes d'abord ; 1 min de cache."""
+        from .. import entretien
+        return await asyncio.to_thread(entretien.vigie, bool(params.get("refresh")))
+
+    async def entretien_sauvegardes(self, _conn, params):
+        from .. import entretien
+        return await asyncio.to_thread(entretien.lister)
+
+    async def entretien_sauvegarder(self, _conn, params):
+        """Sauvegarde chiffrée des comptes et réglages ; `phrase` passe à gpg par un tube."""
+        from .. import entretien
+        try:
+            return await asyncio.to_thread(entretien.sauvegarder, params.get("phrase"))
+        except entretien.EntretienError as e:
+            raise rpc.RpcError("refuse", str(e))
+
+    async def entretien_restaurer(self, _conn, params):
+        """Sans `confirmer` : contenu et ce qui serait écrasé ; avec : restaure."""
+        from .. import entretien
+        try:
+            return await asyncio.to_thread(entretien.restaurer, params.get("nom"), params.get("phrase"),
+                                           params.get("confirmer") is True)
+        except entretien.EntretienError as e:
+            raise rpc.RpcError("refuse", str(e))
+
+    async def entretien_supprimer(self, _conn, params):
+        from .. import entretien
+        try:
+            return await asyncio.to_thread(entretien.supprimer, params.get("nom"))
+        except entretien.EntretienError as e:
+            raise rpc.RpcError("refuse", str(e))
+
+    async def projets_list(self, _conn, params):
+        """Les projets git des trois dossiers de travail (lecture seule, cache 60 s)."""
+        from .. import projets
+        return await asyncio.to_thread(projets.lister, None, bool(params.get("refresh")))
+
+    async def projets_release(self, _conn, params):
+        """Release d'un projet de la liste. `sec` : plan à blanc ; sinon lance la release dans un
+        processus détaché → {id} ; avec `id` : suit le journal depuis `offset`."""
+        from .. import projets
+        try:
+            if params.get("id"):
+                return await asyncio.to_thread(projets.suivre, params["id"], params.get("offset", 0))
+            chemin, version = str(params.get("chemin") or ""), str(params.get("version") or "") or None
+            if params.get("sec"):
+                return await asyncio.to_thread(projets.plan, chemin, version)
+            return await asyncio.to_thread(projets.lancer, chemin, version)
+        except ValueError as e:
+            raise rpc.RpcError("refuse", str(e))
+
+    async def moteur_local_etat(self, _conn, _params):
+        """État du moteur local (Atelier) : actif, joignable, modèle, latence. Jamais la clé."""
+        from .. import moteur_local
+        return await asyncio.to_thread(moteur_local.etat)
+
+    async def moteur_local_essai(self, _conn, params):
+        """Envoie un texte court au moteur local (même coupé : c'est un essai) et mesure la latence."""
+        from .. import moteur_local
+        texte = params.get("texte")
+        return await asyncio.to_thread(moteur_local.essai, texte if isinstance(texte, str) else "")
+
     async def openai_usage(self, _conn, params):
         """Usage Codex, dépenses de l'API OpenAI et budget du mois. `refresh` relit OpenAI tout
         de suite (sinon au plus une fois par heure). La clé n'est jamais renvoyée."""
@@ -371,6 +468,65 @@ class Bridge:
         except ValueError as e:
             raise rpc.RpcError("invalide", str(e)) from None
         return await asyncio.to_thread(openai_usage.summary)
+
+    async def couts_mois(self, _conn, params):
+        """Coûts complets du mois (abonnements, Modal, API, Codemagic). Rend tout de suite le
+        dernier relevé ; `refresh` en lance un nouveau (attendu 3 s au plus)."""
+        from .. import couts
+        return await asyncio.to_thread(couts.mois, None, bool(params.get("refresh")))
+
+    async def couts_config(self, _conn, params):
+        """Enregistre les montants saisis : `abonnements`, `codemagic`, `anthropic_api`."""
+        from .. import couts
+        try:
+            await asyncio.to_thread(couts.save_config, params)
+        except ValueError as e:
+            raise rpc.RpcError("invalide", str(e)) from None
+        return await asyncio.to_thread(couts.mois, None, False, None, 0)
+
+    async def relais_etat(self, _conn, _params):
+        """Réglages de Relais et « clé enregistrée oui/non » : la clé n'est jamais renvoyée."""
+        from .. import relais
+        return await asyncio.to_thread(relais.status)
+
+    async def relais_config(self, _conn, params):
+        """Adresse de Relais (`url`) et numéro à prévenir (`numero`)."""
+        from .. import relais, settings
+        url, numero = params.get("url"), params.get("numero")
+
+        def work():
+            s = settings.load_settings()
+            new = dict(s["relais"], **{k: v for k, v in (("url", url), ("numero", numero))
+                                       if isinstance(v, str)})
+            if not settings._valid("relais.url", new["url"], "") or not settings._valid(
+                    "relais.numero", new["numero"], ""):
+                raise ValueError("Adresse ou numéro invalide (numéro au format +228 90 12 34 56).")
+            s["relais"] = new
+            settings.save_settings(s)
+            return relais.status(s)
+        try:
+            return await asyncio.to_thread(work)
+        except ValueError as e:
+            raise rpc.RpcError("invalide", str(e)) from None
+
+    async def relais_cle(self, _conn, params):
+        """Garde (`key`) ou efface (`key` vide) la clé d'appli Relais (fichier 600)."""
+        from .. import relais
+        key = params.get("key")
+        if not isinstance(key, str) or not key.strip():
+            await asyncio.to_thread(relais.clear_key)
+        else:
+            try:
+                await asyncio.to_thread(relais.set_key, key)
+            except ValueError as e:
+                raise rpc.RpcError("invalide", str(e)) from None
+        return await asyncio.to_thread(relais.status)
+
+    async def relais_essai(self, _conn, _params):
+        """SMS d'essai (envoi réel : seulement sur demande de Charles)."""
+        from .. import relais
+        ok, message = await asyncio.to_thread(relais.send_test)
+        return {"ok": ok, "message": message}
 
     async def accounts_switch(self, _conn, params):
         name = params.get("name")

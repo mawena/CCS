@@ -7,6 +7,7 @@ aucun secret : session et appareil sont des cookies `HttpOnly`, `Secure`, `SameS
 
 import asyncio
 import base64
+import hashlib
 import json
 import logging
 import re
@@ -21,6 +22,30 @@ from .tokens import DEVICE_AGE, MAX_AGE, session_hash
 log = logging.getLogger("ccs.web")
 
 WEB_DIR = Path(__file__).resolve().parent.parent / "web"
+SW_CACHE_LINE = re.compile(r'^const CACHE = "[^"]*";', re.M)
+_sw_cache: dict[str, str] = {}
+
+
+def web_fingerprint(root: Path = WEB_DIR) -> str:
+    """Empreinte courte du contenu des fichiers web (chemins et octets).
+
+    Elle nomme le cache du service worker : toute mise à jour de l'interface change le
+    nom, le navigateur jette l'ancien cache et recharge tout, sans numéro à monter à la main.
+    """
+    h = hashlib.sha256()
+    for f in sorted(p for p in root.rglob("*") if p.is_file() and "__pycache__" not in p.parts):
+        h.update(f.relative_to(root).as_posix().encode() + b"\0")
+        h.update(f.read_bytes())
+    return h.hexdigest()[:12]
+
+
+def service_worker_source(root: Path = WEB_DIR) -> str:
+    """sw.js avec `CACHE` remplacé par `ccs-<empreinte>` (calculé une fois par démarrage)."""
+    key = str(root)
+    if key not in _sw_cache:
+        src = (root / "sw.js").read_text(encoding="utf-8")
+        _sw_cache[key] = SW_CACHE_LINE.sub(f'const CACHE = "ccs-{web_fingerprint(root)}";', src, count=1)
+    return _sw_cache[key]
 DEFAULT_CONFIG = {"listen": "127.0.0.1:8420", "origin": "https://ccs.mawena.cloud"}
 # img-src et media-src https : images et lecteurs du chat riche ; blob: pour les fichiers locaux
 # lus par l'explorateur (docs/chat-riche.md) ; frame-src blob: pour les PDF de la visionneuse.
@@ -438,7 +463,7 @@ def make_app(auth, bridges, config):
                     or (shared and name.startswith(("machines.", "network.", "jarvis.", "audio.", "input.",
                                                     "templates.")))
                     or (not is_admin and (name.startswith("network.") or name in ("sante.run", "accounts.sync", "connections.board")
-                                          or name.startswith("openai.")))
+                                          or name.startswith(("openai.", "menage.", "projets.", "entretien.", "moteur_local.", "couts.", "relais."))))
                     or (name.startswith("share.") and name not in SHARE_METHODS)):
                 reply = {"id": mid, "error": {"code": "refuse", "message": "Requête refusée."}}
             elif name in SHARE_METHODS:
@@ -671,7 +696,12 @@ def make_app(auth, bridges, config):
     app.router.add_get("/api/ws", ws_handler)
     app.router.add_get("/api/jarvis/oreille", jarvis_handler)
     app.router.add_get(SHARE_PREFIX + "{token}", share_handler)
+    async def service_worker(_request):
+        return web.Response(text=service_worker_source(), content_type="text/javascript",
+                            headers={"Cache-Control": "no-cache"})
+
     app.router.add_get("/", index)
+    app.router.add_get("/sw.js", service_worker)
     app.router.add_static("/", WEB_DIR, show_index=False, follow_symlinks=False)
     return app
 

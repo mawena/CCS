@@ -17,7 +17,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 
 from . import core
@@ -225,7 +225,12 @@ def codex_usage(now=None, root=None):
     now = now or datetime.now()
     root = Path(root or sessions_dir())
     month0 = _month_start(now)
-    today0 = datetime(now.year, now.month, now.day).timestamp()
+    midnight = datetime(now.year, now.month, now.day)
+    today0 = midnight.timestamp()
+    # jetons des 7 derniers jours (aujourd'hui compris), pour la courbe de la tuile Codex
+    week = [(midnight - timedelta(days=6 - i)).date().isoformat() for i in range(7)]
+    week0 = (midnight - timedelta(days=6)).timestamp()
+    by_day = dict.fromkeys(week, 0)
     zero = {"input": 0, "cached": 0, "output": 0, "total": 0}
     today, month = dict(zero), dict(zero)
     sessions, last_limits, last_at, plan = 0, None, 0.0, None
@@ -233,7 +238,7 @@ def codex_usage(now=None, root=None):
     if root.is_dir():
         for p in root.rglob("*.jsonl"):
             try:
-                if p.stat().st_mtime >= month0:
+                if p.stat().st_mtime >= min(month0, week0):
                     files.append(p)
             except OSError:
                 pass
@@ -265,6 +270,10 @@ def codex_usage(now=None, root=None):
                            "total": int(tot.get("total_tokens") or 0)}
                     delta = {k: max(0, cur[k] - prev[k]) for k in zero}
                     prev = cur
+                    if ts >= week0 and delta["total"]:
+                        day = datetime.fromtimestamp(ts).date().isoformat()
+                        if day in by_day:
+                            by_day[day] += delta["total"]
                     if ts >= month0 and delta["total"]:
                         counted = True
                         for k in zero:
@@ -291,6 +300,7 @@ def codex_usage(now=None, root=None):
         limits.append({"name": _limit_name(r.get("window_minutes")), "used_pct": round(used, 1),
                        "resets_at": reset, "window_min": r.get("window_minutes")})
     return {"today": today, "month": month, "sessions": sessions, "limits": limits,
+            "by_day": [[d, by_day[d]] for d in week],
             "plan": plan, "at": last_at or None}
 
 

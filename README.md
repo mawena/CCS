@@ -129,6 +129,32 @@ budget mensuel : alerte à 80 % et 100 %, et quand une limite Codex dépasse 90 
   reconnecter plus tard le fait revenir.
 - Une machine éteinte est simplement sautée et rattrapée au passage suivant.
 
+## Coûts du mois et alertes par SMS
+
+La page **Coûts** (version web, super-administrateur) et `ccs couts` réunissent tout ce que le mois
+a coûté, en dollars, avec le total et la part de chaque poste :
+
+- **Abonnements** (Claude, ChatGPT…) : montants saisis (réglage `couts.abonnements`, liste de
+  `{nom, montant, devise}`), convertis avec `couts.taux` (par défaut `EUR` : 1,08).
+- **Modal** : un poste par profil de `~/.modal.toml` (`modal billing summary`), dépense facturée
+  après crédits. Seuls les noms de profils sont lus, jamais les jetons. La limite de dépense n'est
+  pas exposée par la CLI : elle se lit sur modal.com.
+- **API OpenAI** : relevé par la clé d'administration de la carte « OpenAI et Codex ».
+- **Codemagic** et **API Anthropic** : aucune API de facturation exploitable, montants saisis à la
+  main (`couts.codemagic`, `couts.anthropic_api`).
+- **Indicatif, hors total** : l'équivalent API de l'usage Claude Code du mois.
+
+Le relevé distant tourne en fond et se garde une heure (`~/.cache/ccs/couts.json`) : la page et
+l'accueil ne sont jamais bloqués par le réseau. `ccs couts` (ou `ccs couts actualiser`) force un
+nouveau relevé.
+
+**Alertes urgentes par SMS** : par la passerelle SMS Relais. Réglages `relais.url` et
+`relais.numero` ; la clé d'appli (`rl_app_…`) se colle dans la page Coûts ou se range par
+`ccs relais cle` (`ccs relais cle aucune` l'efface, `ccs relais essai` envoie un SMS d'essai). Elle
+reste seule dans `~/.config/ccs/relais-cle.json` (600), jamais dans `settings.json`, jamais
+renvoyée aux appareils (ils voient « enregistrée » oui ou non). Seules les alertes urgentes partent
+par SMS, une même alerte au plus toutes les 6 h et 5 SMS par heure au plus ; sans clé, rien n'est envoyé.
+
 ## L'orchestrateur
 
 Pendant ta plage horaire (par défaut 8 h → 2 h), il applique quatre règles :
@@ -173,6 +199,53 @@ bandeau **Meilleur compte** de l'Accueil. Pendant la pause, l'en-tête de la fen
 « Auto ⏸ jusqu'à 14:00 » (un clic propose « Reprendre maintenant ») ;
 `ccs status`, la section Planning de l'Accueil, l'icône et la ligne d'état de Claude Code la
 rappellent aussi.
+
+## Ménage de la mémoire
+
+`ccs menage` repère les processus oubliés par les sessions Claude et rend la RAM : serveurs de
+dev (vite, `npm run dev`, `python -m http.server`, uvicorn, flask), démons Gradle et Kotlin,
+navigateurs de test (Chromium de Playwright, `chrome --headless`), émulateurs Android, tests node.
+Un processus est « oublié » s'il tourne depuis plus de 2 h sans CPU notable, ou si la session
+qui l'a lancé est terminée (processus orphelin).
+
+```
+ccs menage              # liste : nom, PID, mémoire, âge, raison
+ccs menage --sec --arreter   # simule l'arrêt, sans rien toucher
+ccs menage --arreter    # arrête les oubliés (SIGTERM, puis SIGKILL après 10 s)
+ccs menage --tout       # montre aussi les processus repérés mais encore actifs
+```
+
+Jamais touchés : les processus d'un autre utilisateur (root compris), les services systemd
+(nginx, php-fpm, mysql, docker, libvirt, ccs-bridge, ccs-serveur…), sauf ce qui descend d'un
+processus `claude` ou `ccs`. Les arrêts sont notés dans `~/.local/state/ccs/menage.jsonl`.
+Réglage `menage.auto` (désactivé par défaut) : le service fait ce passage tout seul toutes les
+30 min ; `menage.hours` règle le seuil. La page **Réseau > Santé** liste les oubliés avec un
+bouton « Arrêter » par ligne et « Tout arrêter » (super-administrateur).
+
+## Moteur local (Atelier)
+
+[Atelier](https://github.com/mawena/atelier) sert des modèles open source (Llama, Qwen, Mistral…) derrière
+une API compatible OpenAI. CCS peut s'en servir pour **de petites tâches seulement**, jamais pour Claude
+Code lui-même. Tout est désactivé par défaut.
+
+```
+sudo atelier install            # installe la pile (Docker) et un premier modèle
+atelier model pull <modèle>     # un modèle plus adapté, si besoin
+ccs local                       # état : activé ou non, joignable, modèle, latence
+ccs local essai "Bonjour"       # envoie un texte court et mesure la latence
+```
+
+- Réglages : `moteur_local.actif` (désactivé par défaut), `moteur_local.url` (défaut
+  `http://127.0.0.1:8080/v1`), `moteur_local.modele` (défaut `default`). Si Atelier exige une clé
+  (`atelier key create`), mets-la dans `~/.config/ccs/moteur-local-cle` (droits 600) : elle n'est jamais
+  renvoyée au navigateur.
+- Usages, avec repli automatique sur le comportement d'avant si le moteur est coupé ou injoignable :
+  message de commit proposé d'après le diff indexé (page Git ; calculé en arrière-plan, la proposition
+  s'affiche à l'actualisation suivante), résumé en fin de `ccs recap`, et mention dans l'alerte « comptes
+  presque épuisés » quand le moteur peut prendre le relais de ces petites tâches.
+- La page **Réseau > Santé** montre l'état (joignable, modèle, latence), l'adresse, le bouton d'essai et,
+  si rien ne répond, comment installer Atelier. Réservé au super-administrateur (méthodes de pont
+  `moteur_local.etat` et `moteur_local.essai`).
 
 ## Conseils
 
@@ -485,6 +558,21 @@ depuis le début de la conversation, d'après les copies que Claude Code garde d
 fichier. Tu y vois le diff de chaque fichier, tu peux **annuler un fichier** ou **revenir à
 avant un message**. Ces copies n'ont pas de format documenté : si Claude Code le change, le
 volet n'offre plus rien et `ccs doctor` le signale (ligne « Historique des fichiers »).
+
+## Release en un clic et page Projets
+
+La page **Projets** (réservée au super-admin) liste les dépôts de `~/Work/perso`, `~/Work/pro` et
+`~/Work/Mawena` : branche, fichiers modifiés, dernier tag, phase en cours, état du déploiement
+(paquet installé comparé au dernier tag) et filtres « À publier », « Non commités », « En retard ».
+Le bouton **Publier** ouvre un panneau : plan à blanc, version proposée d'après le CHANGELOG
+(modifiable), puis journal en direct. La release tourne dans un processus détaché : redémarrer
+`ccs-serveur` ne l'interrompt pas.
+
+En ligne de commande : `ccs release [<dossier>] [--version x.y.z] [--sec]` (`--sec` = à blanc).
+Étapes : vérifications, worktree détaché, CHANGELOG, tests, construction, fusion dans `main` et
+`develop`, tag poussé et vérifié, `gh release create`, dépôt APT, déploiement. Arrêt à la première
+erreur, rien n'est détruit. La recette d'un projet est `.ccs/release.toml` (clés `nom`, `version`,
+`tests`, `construire`, `fichiers`, `apt`, `deployer`) ; celle de CCS en est l'exemple.
 
 ## Page Git
 
