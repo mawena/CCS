@@ -46,3 +46,18 @@ version : `CHANGELOG.md` ; conceptions et plans : `docs/superpowers/`. Phases te
 
 ## Phase 108 : Codex, modèles du compte (2.21.1)
 - [x] Modèles et défaut lus dans le cache de la CLI Codex ; libellés « Codex » dans les chats Codex
+
+## Phase 109 : accueil réorganisé (2.22.0)
+- [x] Tuiles de synthèse en haut, bloc OpenAI et Codex dédié, clés du relais compactes, entretien côte à côte
+
+## Phase 110 : recherche globale
+- [ ] Une seule recherche (web, bureau, applis) dans les sessions, les fichiers des projets et les résultats des tâches, sur toutes les machines du réseau maillé
+- [ ] Résultats groupés par type et par machine, ouverture directe (session, fichier, tâche)
+
+## Phase 111 : journal commun des actions
+- [ ] Un journal unique (sans aucun secret) : bascules de comptes, synchronisations, commandes root, accès au coffre, tâches déléguées, avec leur résultat
+- [ ] Page « Journal » filtrable (type, machine, date) sur tous les clients ; `ccs journal` en ligne de commande
+
+## Phase 112 : première configuration guidée
+- [ ] Assistant au premier lancement : dépendances vérifiées (avec la commande qui corrige), compte Claude ou Codex connecté, machine ajoutée au réseau maillé, première session
+- [ ] Relançable depuis les Réglages ; reprend où il s'était arrêté

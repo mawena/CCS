@@ -1,3 +1,9 @@
+ccs (2.22.0) noble; urgency=medium
+
+  * Accueil web réorganisé : tuiles de synthèse, bloc OpenAI et Codex dédié.
+
+ -- Charles GAMLIGO <gamligocharles3@gmail.com>  Sat, 19 Dec 2026 12:00:00 +0000
+
 ccs (2.21.1) noble; urgency=medium
 
   * Codex : modèles réels du compte connecté ; libellés « Codex » dans les chats Codex.

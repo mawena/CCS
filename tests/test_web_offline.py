@@ -128,7 +128,7 @@ class WiringTest(unittest.TestCase):
 
     def test_service_worker_caches_offline_modules(self):
         sw = self.read("sw.js")
-        self.assertIn('"ccs-v74"', sw)
+        self.assertIn('"ccs-v75"', sw)
         self.assertIn('"/offline-store.js"', sw)
         self.assertIn('"/offline-view.js"', sw)
 
