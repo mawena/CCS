@@ -176,11 +176,11 @@ class EdgeVoiceTest(unittest.IsolatedAsyncioTestCase):
     async def test_edge_sans_cle(self):
         with self.fake_edge():
             st = await self.api.status(None, {})
-            r = await self.api.speak(None, {"text": "Bonjour"})
+            r = await self.api.speak(None, {"text": "Essai edge unique"})
         self.assertTrue(st["enough"])
         self.assertEqual(base64.b64decode(r["data"]), MP3)
 
     async def test_edge_en_panne_sans_cle(self):
         with self.fake_edge(ok=False), self.assertRaises(rpc.RpcError) as cm:
-            await self.api.speak(None, {"text": "Bonjour"})
+            await self.api.speak(None, {"text": "Panne de voix neuronale"})
         self.assertEqual(cm.exception.code, "echec")
