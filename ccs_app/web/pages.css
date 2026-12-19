@@ -61,7 +61,7 @@
 
 /* ---- communs ---- */
 .page-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.page-head h2 { margin: 0; flex: 1; }
+.page-head h2, .page-head h3 { margin: 0; flex: 1; }
 .section { display: grid; gap: var(--sp-3); }
 .section > h2 { margin: 0; }
 .seg { display: flex; gap: var(--sp-1); overflow-x: auto; padding-bottom: 2px; }
