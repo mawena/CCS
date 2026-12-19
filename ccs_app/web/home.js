@@ -1,10 +1,11 @@
-// Accueil : comptes Claude (jauges, rythme, prévision, statut lisible, détails repliables),
-// bascule avec confirmation, actualisation, pause, bilan de santé, tâches de nuit, ajout d'un
-// compte. Rafraîchi chaque minute.
+// Accueil, de haut en bas : en-tête (actualiser, synchroniser), tuiles de synthèse (compte Claude
+// actif, Codex, API OpenAI, connexions, bascule automatique avec pause), comptes Claude (jauges,
+// statut, détails repliables, bascule, ajout), OpenAI et Codex, relais par clés API Anthropic,
+// machines et connexions, entretien (bilan de santé, tâches de nuit). Rafraîchi chaque minute.
 import { session } from "./api.js";
 import { ago, clear, confirmSheet, el, errorState, toast } from "./dom.js";
 import { connectionsCard } from "./pages-connections.js";
-import { openaiCard } from "./pages-openai.js";
+import { dollars, openaiCard, tokens } from "./pages-openai.js";
 import { healthCard } from "./pages-health.js";
 import { tasksSection } from "./pages-tasks.js";
 import { busy } from "./pages-util.js";
@@ -28,37 +29,103 @@ function skeleton() {
     el("div", { class: "skeleton" }), el("div", { class: "skeleton" }));
 }
 
+// Tuile de synthèse : un clic mène au bloc détaillé. kind : ok | warn | error | "" (pastille d'état).
+function tile(label, target) {
+  const value = el("strong", { class: "kpi-value" }, "—");
+  const sub = el("span", { class: "kpi-sub" });
+  const node = el("button", { type: "button", class: "kpi", hidden: true,
+    onclick: () => target.scrollIntoView({ behavior: "smooth", block: "start" }) },
+  el("span", { class: "kpi-label" }, label), value, sub);
+  return { node, set(v, text, kind = "") {
+    node.hidden = false;
+    value.textContent = v;
+    sub.textContent = text || "";
+    node.dataset.kind = kind;
+    node.setAttribute("aria-label", `${label} : ${v}${text ? `, ${text}` : ""}. Voir le détail.`);
+  } };
+}
+
+function blockHead(title, hint, ...actions) {
+  return el("div", { class: "home-head" },
+    el("div", {}, el("h2", {}, title), hint ? el("p", { class: "subtle" }, hint) : null), ...actions);
+}
+
+const levelOf = (pct) => (pct >= 90 ? "error" : pct >= 70 ? "warn" : "ok");
+
 export function mountHome(root, api) {
   // synchro des connexions entre machines : réservée au super-administrateur (refusée par le serveur sinon)
   const superAdmin = session().then((s) => !!s?.admin).catch(() => false);
-  const status = el("div", { class: "card flat status-line" });
-  const accounts = el("section", { class: "accounts" });
-  const pauseBox = el("div", { class: "card flat pause-box" });
-  const addBox = el("section", { class: "card flat section" });
-  const apiBox = el("section", { class: "api-profiles" });
+  root.classList.add("home");
+  const heroSub = el("p", { class: "subtle" });
+  const heroActions = el("div", { class: "home-hero-actions" });
+  const hero = el("header", { class: "home-hero" },
+    el("div", { class: "grow" }, el("h1", {}, "Accueil"), heroSub), heroActions);
+  const accounts = el("div", { class: "accounts" });
+  const addBox = el("article", { class: "card flat account-add" });
+  const addTermBox = el("div");
+  const claudeBlock = el("section", { class: "home-block", "aria-label": "Comptes Claude" },
+    blockHead("Comptes Claude", "Abonnements Claude : utilisation de chaque compte, compte actif et bascule."),
+    accounts, addTermBox);
+  const apiBox = el("div", { class: "home-grid" });
+  const apiBlock = el("section", { class: "home-block", "aria-label": "Relais : clés API Anthropic" });
   const ctx = { home: "" };
   const opened = new Set();             // « Détails » ouverts, gardés d'un rafraîchissement à l'autre
   let runningChats = 0;
   let addTerm = null;
   const health = healthCard(api);
   const tasks = tasksSection(api, ctx);
-  const conns = connectionsCard(api, superAdmin);
-  const openai = openaiCard(api, superAdmin);
-  root.append(status, accounts, conns.node, openai.node, apiBox, pauseBox, health, tasks.node, addBox);
+
+  // tuiles de synthèse
+  const tClaude = tile("Claude", claudeBlock);
+  const oaTarget = el("span");
+  const tCodex = tile("Codex", oaTarget);
+  const tOpenai = tile("API OpenAI", oaTarget);
+  const connTarget = el("span");
+  const tConn = tile("Connexions", connTarget);
+  const pauseBox = el("div", { class: "kpi kpi-pause" });
+  const kpis = el("div", { class: "home-kpis", role: "region", "aria-label": "Synthèse" },
+    tClaude.node, tCodex.node, tOpenai.node, tConn.node, pauseBox);
+
+  const conns = connectionsCard(api, superAdmin, (b) => {
+    if (!b) { tConn.set("En attente", "premier relevé sous 3 min"); return; }
+    const alerts = b.alerts || [];
+    const n = alerts.filter((a) => a.level !== "info").length;
+    const machines = (b.machines || []).length;
+    const away = (b.unreachable || []).length;
+    tConn.set(n ? `${n} alerte${n > 1 ? "s" : ""}` : "En ordre",
+      `${machines} machine${machines > 1 ? "s" : ""}${away ? `, ${away} injoignable${away > 1 ? "s" : ""}` : ""} · ${ago(b.at)}`,
+      alerts.some((a) => a.level === "error") ? "error" : n ? "warn" : "ok");
+  });
+  const openai = openaiCard(api, superAdmin, (s) => {
+    const c = s.codex, a = s.api, b = s.budget;
+    const top = c.limits.reduce((m, l) => (l.used_pct ?? 0) > (m?.used_pct ?? -1) ? l : m, null);
+    tCodex.set(`${tokens(c.today.total)} jetons`,
+      top ? `aujourd'hui · limite ${top.name} : ${Math.round(top.used_pct ?? 0)} %` : "aujourd'hui",
+      top ? levelOf(top.used_pct ?? 0) : "");
+    if (!a.key) tOpenai.set("Pas de clé", "ajoute une clé d'administration", "");
+    else tOpenai.set(dollars(a.month), b.monthly ? `ce mois · ${Math.round(b.pct ?? 0)} % du budget de ${dollars(b.monthly)}` : "ce mois · sans budget",
+      a.error ? "error" : b.monthly ? (b.pct >= 100 ? "error" : b.pct >= 80 ? "warn" : "ok") : "");
+  });
+  openai.node.prepend(oaTarget);
+  conns.node.prepend(connTarget);
+  const care = el("section", { class: "home-block", "aria-label": "Entretien" },
+    blockHead("Entretien", "Bilan de santé de l'installation et tâches lancées la nuit."),
+    el("div", { class: "home-duo" }, health, tasks.node));
+  root.append(hero, kpis, claudeBlock, openai.node, apiBlock, conns.node, care);
   clear(accounts).append(skeleton());
-  clear(status).append(el("div", { class: "skeleton line" }));
+  clear(heroSub).append(el("span", { class: "skeleton line" }));
 
   const nameInput = el("input", { placeholder: "Nom du compte (ex. perso2)", pattern: "[A-Za-z0-9_-]{1,32}",
     autocapitalize: "off", "aria-label": "Nom du compte" });
   const addError = el("p", { class: "form-error", role: "alert" });
-  addBox.append(el("h2", {}, "Ajouter un compte Claude"),
-    el("p", { class: "subtle" }, "Lance « ccs add » dans un terminal : ouvre le lien de connexion sur ton téléphone ou ton PC, puis colle le code dans le terminal."),
+  addBox.append(el("h3", {}, "Ajouter un compte Claude"),
+    el("p", { class: "subtle" }, "Ouvre un terminal avec « ccs add » : ouvre le lien de connexion sur ton téléphone ou ton PC, puis colle le code dans le terminal."),
     el("div", { class: "row" }, nameInput, el("button", { class: "small", onclick: () => {
       addError.textContent = "";
       if (!/^[A-Za-z0-9_-]{1,32}$/.test(nameInput.value)) { addError.textContent = "Nom : lettres, chiffres, - et _ seulement."; return; }
       addTerm?.destroy(true);
       const holder = el("div", { class: "term-box" });
-      addBox.append(holder);
+      clear(addTermBox).append(holder);
       addTerm = new TerminalView(holder, api, { cwd: ctx.home, command: "ccs add", name: nameInput.value });
     } }, "Ouvrir le terminal")), addError);
 
@@ -121,20 +188,20 @@ export function mountHome(root, api) {
         s.configured ? `Clé enregistrée (${s.hint})${s.workspace ? `, espace ${s.workspace}` : ""}, payée au jeton.`
           : "Aucune clé : colle une clé créée sur la Console Anthropic.");
     keyInput.placeholder = s.configured ? `Nouvelle clé (laisser vide pour garder ${s.hint})` : "sk-ant-…";
+    const form = el("div", { class: "stack" }, keyInput, el("div", { class: "row" }, wsInput, save));
     return el("article", { class: "card account api-profile" },
       el("header", { class: "account-head" }, el("span", { class: "dot" }),
-        el("div", {}, el("h2", {}, s.label), el("div", { class: "subtle" }, "Profil sans session, payé au jeton")),
-        s.configured ? el("span", { class: "badge plan" }, "API") : null),
+        el("div", {}, el("h3", {}, s.label), el("div", { class: "subtle" }, "Sans session, payé au jeton")),
+        s.configured ? el("span", { class: "badge plan" }, "Prête") : el("span", { class: "badge" }, "À configurer")),
       status,
-      el("div", { class: "row" }, keyInput),
-      el("div", { class: "row" }, wsInput, save),
+      s.configured ? el("details", { class: "details" }, el("summary", {}, "Changer la clé ou l'espace de travail"), form) : form,
       el("div", { class: "account-actions" },
-        s.configured ? el("button", { onclick: async (e) => {
+        s.configured ? el("button", { class: "small", onclick: async (e) => {
           const r = await apiCall("apikey.test", { name }, e.currentTarget);
           if (r) toast(r.text, { kind: r.ok ? "success" : "error" });
         } }, "Tester la clé") : null,
-        el("a", { class: "button", href: s.console, target: "_blank", rel: "noopener" }, "Console"),
-        s.configured || name !== "api" ? el("button", { class: "danger", onclick: async (e) => {
+        el("a", { class: "button small flat", href: s.console, target: "_blank", rel: "noopener" }, "Console Anthropic"),
+        s.configured || name !== "api" ? el("button", { class: "small flat danger", onclick: async (e) => {
           if (!await confirmSheet({ title: `Supprimer « ${s.label} » ?`, danger: true, confirm: "Supprimer",
             body: "La clé est effacée de cette machine. Elle reste valide sur la Console." })) return;
           apiCall("apikey.remove", { name }, e.currentTarget, "Supprimé.");
@@ -143,15 +210,16 @@ export function mountHome(root, api) {
 
   function renderApi(r) {
     const profiles = r.profiles || [r];
-    clear(apiBox).append(...profiles.map(apiCard),
-      el("p", { class: "subtle" }, "Les clés API prennent le relais, dans l'ordre, quand tous les comptes sont à leur limite, et rendent la main dès qu'un compte se libère."),
-      el("div", { class: "account-actions" }, el("button", { onclick: (e) =>
-        apiCall("apikey.add", {}, e.currentTarget, "Profil ajouté : colle sa clé.") }, "Ajouter une clé API")));
+    clear(apiBox).append(...profiles.map(apiCard));
+    clear(apiBlock).append(blockHead("Relais : clés API Anthropic",
+      "Prennent le relais, dans l'ordre, quand tous les comptes Claude sont à leur limite, et rendent la main dès qu'un compte se libère.",
+      el("button", { class: "small", onclick: (e) => apiCall("apikey.add", {}, e.currentTarget, "Profil ajouté : colle sa clé.") }, "Ajouter une clé")),
+    apiBox);
   }
 
   async function loadApi() {
     try { renderApi(await api.call("apikey.state")); } catch (e) {
-      clear(apiBox).append(errorState(`API Anthropic indisponible : ${e.message}`, loadApi));
+      clear(apiBlock).append(blockHead("Relais : clés API Anthropic"), errorState(`API Anthropic indisponible : ${e.message}`, loadApi));
     }
   }
   loadApi();
@@ -177,8 +245,8 @@ export function mountHome(root, api) {
       card.append(d);
     }
     card.append(el("div", { class: "account-actions" },
-      c.active ? null : el("button", { onclick: (e) => switchTo(c, e.currentTarget) }, "Basculer sur ce compte"),
-      el("button", { class: "danger", onclick: (e) => removeAccount(c, e.currentTarget) }, "Supprimer")));
+      c.active ? null : el("button", { class: "small", onclick: (e) => switchTo(c, e.currentTarget) }, "Basculer sur ce compte"),
+      el("button", { class: "small flat danger", onclick: (e) => removeAccount(c, e.currentTarget) }, "Supprimer")));
     card.style.setProperty("--account", c.color);
     return card;
   }
@@ -213,7 +281,7 @@ export function mountHome(root, api) {
     let st, cards;
     try { [st, cards] = await Promise.all([api.call("accounts.state"), api.call("accounts.cards")]); } catch (e) {
       clear(accounts).append(errorState(`Comptes indisponibles : ${e.message}`, load));
-      clear(status);
+      clear(heroSub);
       return;
     }
     ctx.home = st.home;
@@ -221,26 +289,36 @@ export function mountHome(root, api) {
     openai.reload();
     runningChats = cards.running_chats || 0;
     const best = cards.best?.name ? `Meilleur compte : ${cards.best.name} (${cards.best.reason})` : "";
-    const decision = cards.auto_switch?.decision?.reason ? `Bascule automatique : ${cards.auto_switch.decision.reason}` : "";
-    const refresh = el("button", { class: "small flat", onclick: (e) => refreshAccounts(e.currentTarget) }, "Actualiser");
+    clear(heroSub).append([cards.updated_at ? `Mis à jour ${ago(cards.updated_at)}` : "", best].filter(Boolean).join(" · "));
+    const refresh = el("button", { class: "small", onclick: (e) => refreshAccounts(e.currentTarget) }, "Actualiser");
     const sync = el("button", { class: "small flat", title: "Recopier les connexions (Claude, fournisseurs, Codex) sur toutes les machines et reconnecter celles qui sont déconnectées", onclick: (e) => syncAccounts(e.currentTarget), hidden: true }, "Synchroniser les machines");
     superAdmin.then((ok) => { sync.hidden = !ok; });
-    clear(status).append(el("strong", {}, `Compte actif : ${st.active || "aucun"}`),
-      el("span", { class: "subtle" }, [best, decision, cards.updated_at ? `mis à jour ${ago(cards.updated_at)}` : ""].filter(Boolean).join(" · ")),
-      refresh, sync);
-    clear(accounts).append(...(cards.cards.length ? cards.cards.map(accountCard)
-      : [el("div", { class: "card flat empty" }, "Aucun compte enregistré : ajoute-en un plus bas.")]));
-    const select = el("select", { "aria-label": "Mettre en pause" },
+    clear(heroActions).append(sync, refresh);
+
+    const active = cards.cards.find((c) => c.active);
+    const peak = active?.main?.length ? Math.max(...active.main.map((g) => g.percent || 0)) : null;
+    tClaude.set(st.active || "Aucun compte",
+      active?.main?.length ? active.main.map((g) => `${g.label} ${Math.round(g.percent)} %`).join(" · ")
+        : st.active ? "compte actif" : "ajoute un compte ci-dessous",
+      st.active ? (peak == null ? "" : levelOf(peak)) : "warn");
+
+    clear(accounts).append(...cards.cards.map(accountCard), addBox);
+
+    const decision = cards.auto_switch?.decision?.reason || "";
+    const select = el("select", { "aria-label": "Durée de la pause" },
       ...(st.pause_choices || []).map(([value, label]) => el("option", { value }, label)));
-    clear(pauseBox).append(el("strong", {}, st.pause ? `En pause ${st.pause.label}` : "Bascule et orchestrateur actifs"),
+    pauseBox.dataset.kind = st.pause ? "warn" : "ok";
+    clear(pauseBox).append(el("span", { class: "kpi-label" }, "Bascule automatique"),
+      el("strong", { class: "kpi-value" }, st.pause ? "En pause" : "Active"),
+      el("span", { class: "kpi-sub", title: decision }, st.pause ? st.pause.label : (decision || "bascule et orchestrateur actifs")),
       st.pause
-        ? el("button", { class: "small", onclick: (e) => setPause("off", e.currentTarget, "Pause levée.") }, "Reprendre")
+        ? el("div", { class: "row" }, el("button", { class: "small", onclick: (e) => setPause("off", e.currentTarget, "Pause levée.") }, "Reprendre"))
         : el("div", { class: "row" }, select,
-          el("button", { class: "small", onclick: (e) => setPause(select.value, e.currentTarget, "Bascule et orchestrateur en pause.") }, "Mettre en pause")));
+          el("button", { class: "small", onclick: (e) => setPause(select.value, e.currentTarget, "Bascule et orchestrateur en pause.") }, "Pause")));
   }
 
   load();
   const timer = setInterval(() => { if (!document.hidden) load(); }, 60000);
   const off = api.on("reconnected", () => { load(); tasks.reload(); });
-  return () => { clearInterval(timer); off(); tasks.destroy(); addTerm?.destroy(false); };
+  return () => { clearInterval(timer); off(); tasks.destroy(); addTerm?.destroy(false); root.classList.remove("home"); };
 }

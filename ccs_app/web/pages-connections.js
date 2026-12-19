@@ -19,8 +19,12 @@ function days(ts) {
   return d < 0 ? "expirée" : d === 0 ? "expire aujourd'hui" : `expire dans ${d} j`;
 }
 
-export function connectionsCard(api, allowed) {
-  const node = el("section", { class: "card flat section conn-board", hidden: true, "aria-label": "Connexions des machines" });
+// onData(board) : appelé à chaque relevé (tuile de synthèse de l'accueil ; null = pas encore de relevé).
+export function connectionsCard(api, allowed, onData) {
+  const node = el("section", { class: "home-block conn-board", hidden: true, "aria-label": "Connexions des machines" });
+  const heading = (extra) => el("div", { class: "home-head" },
+    el("div", {}, el("h2", {}, "Machines et connexions"),
+      el("p", { class: "subtle" }, "Comptes Claude, Codex et clés présents sur chaque machine.")), extra);
 
   async function reload() {
     if (!(await allowed)) return;
@@ -28,9 +32,10 @@ export function connectionsCard(api, allowed) {
     try { res = await api.call("connections.board"); } catch { return; }
     const b = res.board;
     node.hidden = false;
+    onData?.(b || null);
     if (!b) {
-      clear(node).append(el("h2", {}, "Connexions"),
-        el("p", { class: "subtle" }, "Pas encore de relevé : il arrive avec la prochaine synchronisation des machines (3 min au plus)."));
+      clear(node).append(heading(null), el("div", { class: "card" },
+        el("p", { class: "subtle" }, "Pas encore de relevé : il arrive avec la prochaine synchronisation des machines (3 min au plus).")));
       return;
     }
     const keys = b.providers || [];
@@ -46,12 +51,10 @@ export function connectionsCard(api, allowed) {
         el("td", { colspan: String(2 + keys.length) }, dot("unreachable", u.why))));
     }
     const alerts = (b.alerts || []).map((a) => el("li", { class: `conn-alert ${a.level}` }, a.text));
-    clear(node).append(
-      el("div", { class: "conn-head" }, el("h2", {}, "Connexions"),
-        el("span", { class: "subtle" }, `relevé ${ago(b.at)}`)),
+    clear(node).append(heading(el("span", { class: "subtle" }, `relevé ${ago(b.at)}`)), el("div", { class: "card stack" },
       alerts.length ? el("ul", { class: "conn-alerts", role: "status" }, ...alerts)
         : el("p", { class: "conn-fine" }, "Toutes les connexions sont en ordre."),
-      el("div", { class: "conn-scroll" }, el("table", { class: "conn-table" }, el("thead", {}, head), el("tbody", {}, ...rows))));
+      el("div", { class: "conn-scroll" }, el("table", { class: "conn-table" }, el("thead", {}, head), el("tbody", {}, ...rows)))));
   }
 
   return { node, reload };

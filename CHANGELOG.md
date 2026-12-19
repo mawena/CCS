@@ -5,6 +5,14 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnage
 
 ## [Non publié]
 
+## [2.22.0] - 2026-12-19
+
+### Modifié
+
+- Accueil (web) réorganisé pour se lire d'un coup d'œil : en haut, cinq tuiles de synthèse (compte Claude actif, Codex, API OpenAI, connexions, bascule automatique avec sa pause) qui mènent chacune à leur bloc ; puis les comptes Claude (avec une tuile « Ajouter un compte »), OpenAI et Codex, les clés API Anthropic du relais, les machines et connexions, et l'entretien (bilan de santé et tâches de nuit côte à côte).
+- OpenAI et Codex : un bloc dédié juste sous les comptes Claude, en deux colonnes (abonnement Codex, API OpenAI à l'usage avec son budget), au lieu d'une carte perdue au milieu de la page.
+- Clés API du relais : profils compacts avec un badge « Prête » ou « À configurer » ; le formulaire se replie quand la clé existe.
+
 ## [2.21.1] - 2026-12-19
 
 ### Corrigé
