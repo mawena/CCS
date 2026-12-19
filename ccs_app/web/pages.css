@@ -756,3 +756,46 @@ button.kpi:hover { background: var(--card); border-color: var(--line-strong); bo
   .home-kpis:not(:has(.kpi[hidden])) { grid-template-columns: repeat(4, minmax(0, 1fr)) minmax(0, 1.5fr); }
   .kpi-pause .kpi-sub { -webkit-line-clamp: 1; }
 }
+
+/* ---- page Projets (charte Graphite : la couleur ne sert qu'aux états) ---- */
+.projets { display: grid; gap: var(--sp-3); }
+.projets-barre { display: flex; flex-wrap: wrap; gap: var(--sp-2); align-items: center; justify-content: space-between; }
+.projets-filtres { display: flex; flex-wrap: wrap; gap: var(--sp-1); }
+.projets-filtres button.actif { background: var(--surface-2); border-color: var(--line-strong); color: var(--fg); }
+.projets-n { font-variant-numeric: tabular-nums; color: var(--subtle); margin-left: 2px; }
+.projets-recherche { min-width: 220px; flex: 0 1 320px; }
+.projets-table { width: 100%; border-collapse: collapse; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+.projets-table th { text-align: left; font-size: var(--fs-xs); font-weight: 600; color: var(--subtle); text-transform: none; padding: var(--sp-2) var(--sp-3); background: var(--surface-2); border-bottom: 1px solid var(--line); }
+.projets-table td { padding: var(--sp-2) var(--sp-3); border-top: 1px solid var(--line); vertical-align: middle; }
+.projets-table tbody tr:first-child td { border-top: 0; }
+.projets-table tbody tr:hover { background: var(--surface-2); }
+.projets-phase { max-width: 36ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.projets-badges { display: flex; flex-wrap: wrap; gap: var(--sp-1); }
+.projets-action { text-align: right; white-space: nowrap; }
+.projets-panneau { width: min(640px, 100%); }
+.projets-champ { display: flex; align-items: center; gap: var(--sp-2); margin: var(--sp-2) 0; }
+.projets-version { width: 9em; font-family: var(--mono); }
+.projets-etapes { list-style: none; margin: var(--sp-2) 0; padding: 0; display: grid; gap: 2px; }
+.projets-etape { display: flex; gap: var(--sp-2); align-items: center; font-size: var(--fs-sm); color: var(--subtle); padding: 2px 0; }
+.projets-etape.cours { color: var(--fg); font-weight: 600; }
+.projets-etape.ok { color: var(--success); }
+.projets-etape.echec { color: var(--error); font-weight: 600; }
+.projets-alerte { color: var(--warning); display: flex; gap: var(--sp-1); align-items: center; margin: var(--sp-1) 0; }
+.projets-ok { color: var(--success); display: flex; gap: var(--sp-1); align-items: center; font-weight: 600; }
+.projets-journal { max-height: 38vh; overflow: auto; margin: var(--sp-2) 0; padding: var(--sp-2) var(--sp-3); background: var(--surface-2); border: 1px solid var(--line);
+  border-radius: var(--radius-sm); font-family: var(--mono); font-size: var(--fs-xs); white-space: pre-wrap; word-break: break-word; }
+/* téléphone : une carte par projet */
+@media (max-width: 760px) {
+  .projets-table, .projets-table tbody, .projets-table tr, .projets-table td { display: block; width: 100%; }
+  .projets-table { border: 0; background: transparent; }
+  .projets-table thead { display: none; }
+  .projets-table tr { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); margin-bottom: var(--sp-2); padding: var(--sp-2) 0; }
+  .projets-table td { border: 0; padding: var(--sp-1) var(--sp-3); display: flex; justify-content: space-between; gap: var(--sp-3); align-items: center; }
+  .projets-table td[data-label]::before { content: attr(data-label); color: var(--subtle); font-size: var(--fs-xs); flex: none; }
+  .projets-table td.projets-nom { display: block; font-size: var(--fs-md); }
+  .projets-table td.projets-nom::before { content: none; }
+  .projets-phase { max-width: none; white-space: normal; }
+  .projets-table td.projets-action { justify-content: flex-end; }
+  .projets-action button { min-height: 44px; }
+  .projets-recherche { flex: 1 1 100%; }
+}
