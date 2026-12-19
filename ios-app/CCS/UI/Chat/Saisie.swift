@@ -56,6 +56,8 @@ struct Saisie: View {
     @State private var fichiers = false
     @State private var options = false
     @State private var dictee = Dictee()
+    @State private var conversation = ConversationVocale()
+    @State private var vocalOuvert = false
     @FocusState private var focus: Bool
 
     var body: some View {
@@ -211,6 +213,18 @@ struct Saisie: View {
                 .padding(.bottom, 6)
                 Button {
                     dictee.abandonner()
+                    mc.vocal = conversation
+                    conversation.ouvrir(mc)
+                    vocalOuvert = true
+                } label: {
+                    Image(systemName: "waveform.circle")
+                        .font(.title3)
+                        .foregroundStyle(Color.accentCcs)
+                }
+                .accessibilityLabel("Conversation vocale")
+                .padding(.bottom, 6)
+                Button {
+                    dictee.abandonner()
                     mc.envoyer()
                 } label: {
                     Image(systemName: "arrow.up.circle.fill").font(.system(size: 32))
@@ -265,7 +279,10 @@ struct Saisie: View {
         }
         .padding(.top, 4)
         .background(.bar)
-        .onDisappear { dictee.abandonner() }
+        .onDisappear { dictee.abandonner(); conversation.terminer() }
+        .fullScreenCover(isPresented: $vocalOuvert, onDismiss: { conversation.terminer() }) {
+            EcranVocal(conversation: conversation, mc: mc)
+        }
         .onChange(of: choix) { _, nouveaux in
             guard !nouveaux.isEmpty else { return }
             choix = []

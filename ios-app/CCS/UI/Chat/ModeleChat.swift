@@ -366,8 +366,12 @@ final class ModeleChat {
             case .tourFini:
                 lireCout()
                 lireAvancement()
-                if direct, Prefs.lireReponses, case .tour(let ok, _, _, _, _, let interrompu, _) = ev, ok && !interrompu {
-                    lireDerniereReponse()
+                if direct, case .tour(let ok, _, _, _, _, let interrompu, _) = ev {
+                    if let v = vocal, v.actif {
+                        v.tourFini(reponse: ok && !interrompu ? derniereReponse() : nil)
+                    } else if Prefs.lireReponses, ok && !interrompu {
+                        lireDerniereReponse()
+                    }
                 }
             case .mesureContexte:
                 if let c = fil.contexte { verifierContexte(c) }
@@ -421,14 +425,20 @@ final class ModeleChat {
 
     /// Lit à voix haute la dernière réponse de Claude du tour (après le dernier message envoyé).
     private func lireDerniereReponse() {
-        for e in fil.fil.elements.reversed() {
-            if case .toi = e { return }
-            if case .claude(let m) = e, !m.texte.isEmpty {
-                Lecteur.partage.lire(m.cle, m.texte)
-                return
-            }
-        }
+        if let r = derniereReponse() { Lecteur.partage.lire(r.cle, r.texte) }
     }
+
+    /// Dernière réponse de Claude du tour (clé du message et texte), ou nil s'il n'a rien écrit.
+    private func derniereReponse() -> (cle: String, texte: String)? {
+        for e in fil.fil.elements.reversed() {
+            if case .toi = e { return nil }
+            if case .claude(let m) = e, !m.texte.isEmpty { return (m.cle, m.texte) }
+        }
+        return nil
+    }
+
+    /// Conversation vocale en cours (écran plein cadre), s'il y en a une.
+    @ObservationIgnored weak var vocal: ConversationVocale? = nil
 
     func voirAgent(_ id: String?) {
         agentVu = id
