@@ -97,6 +97,9 @@ DEFAULTS = {
     },
     "archive": {"enabled": True, "idle_days": 1, "max_age_days": 0},
     "sessions": {"idle_hours": 2},
+    # Ménage de la mémoire (`ccs menage`) : auto = le service arrête lui-même, toutes les 30 min,
+    # les processus oubliés (serveurs de dev, Gradle, navigateurs de test) ; hours = seuil d'inactivité.
+    "menage": {"auto": False, "hours": 2},
     # auto_compact : dans les chats, CCS envoie `/compact` tout seul au-delà du seuil.
     "context_alert": {"enabled": True, "threshold_tokens": 150000, "auto_compact": True},
     "budget": {"enabled": True, "alert_pcts": [80, 100]},
@@ -182,6 +185,7 @@ BOUNDS = {
     "archive.idle_days": (0, 3650),
     "archive.max_age_days": (0, 36500),
     "sessions.idle_hours": (0.01, 720),
+    "menage.hours": (0.5, 168),
     "context_alert.threshold_tokens": (1000, 10_000_000),
     "chat.idle_suspend_min": (0, 1440),
     "stuck_chat.minutes": (1, 1440),
