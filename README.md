@@ -771,6 +771,13 @@ Au bureau, le bouton micro n'apparaît que si `faster-whisper` et un outil
 d'enregistrement (`pw-record`, `parecord` ou `arecord`) sont présents ; rien ne
 quitte la machine.
 
+**Conversation vocale (web).** Le bouton « vagues » à côté du micro ouvre un écran plein cadre
+pour parler sans toucher au clavier : tu parles, le message part tout seul après 1,6 s de
+silence, la réponse est lue à voix haute puis l'écoute reprend. Appuie sur la bulle pendant la
+lecture pour couper la parole, sur « Couper le micro » pour faire une pause, sur « Terminer »
+(ou Échap) pour sortir. Même moteur que la dictée : navigateur compatible requis (Chrome, Edge,
+Safari). iPhone et Android : voir la feuille de route (phase 120).
+
 ## Commandes root sans terminal
 
 Claude (ou toi) lance une commande root par CCS, sans rester bloqué sur une invite de `sudo` :

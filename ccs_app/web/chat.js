@@ -26,6 +26,7 @@ import { shareConversation } from "./sessions-conv.js";
 import { GitPanel } from "./git.js";
 import { RoadmapPanel } from "./roadmap.js";
 import { openViewer } from "./viewer.js";
+import { ConversationVocale } from "./chat-vocal.js";
 import { autoRead, canDictate, canSpeak, dictate, dictationError, speak, speakingKey, stopSpeaking, unlockSpeech } from "./voice.js";
 
 // Paramètres de lancement de chaque conversation (modèle, effort, droits, fournisseur…), gardés
@@ -195,6 +196,7 @@ export class ChatView {
       () => openSavedSheet({ api: this.api, cwd: this.cwd, currentText: () => this.input.value, onInsert: (t) => this.insert(t) }));
     this.micBtn = canDictate() ? tool("Dicter", "Dicter", "mic", () => this.toggleDictation(), " mic") : null;
     this.micBtn?.setAttribute("aria-pressed", "false");
+    this.vocalBtn = canDictate() && canSpeak() ? tool("Conversation vocale", "Conversation vocale", "waves", () => this.startVocal(), " vocal-btn") : null;
     // Deux rangées seulement : le texte, puis une rangée unique (outils et options à gauche ;
     // contexte, aide et envoi à droite). Les options s'ouvrent au-dessus de la boîte.
     const keysHelp = el("button", { type: "button", class: "flat keys-help", "aria-label": "Raccourcis clavier", title: "Raccourcis clavier",
@@ -205,7 +207,7 @@ export class ChatView {
       el("div", { class: "composer-box" },
         this.thumbs, this.input,
         el("div", { class: "composer-tools composer-foot" },
-          el("div", { class: "tools-left" }, attach, saved, this.micBtn, el("span", { class: "tools-sep", "aria-hidden": "true" }), this.optBtn, this.fallbackBadge),
+          el("div", { class: "tools-left" }, attach, saved, this.micBtn, this.vocalBtn, el("span", { class: "tools-sep", "aria-hidden": "true" }), this.optBtn, this.fallbackBadge),
           el("div", { class: "tools-right" }, this.context, keysHelp, this.stopBtn, send))),
       this.fileInput);
     this.form.addEventListener("submit", (e) => { e.preventDefault(); this.send(); });
@@ -309,7 +311,7 @@ export class ChatView {
       sessionId: session, chatId: this.chatId || "", messages: snapshotMessages(this.thread) }).catch(() => {});
   }
 
-  destroy() { if (this.copyTimer) this.saveCopy(); this.dead = true; this.dropDictation?.(); if (this.speaking()) stopSpeaking(); clearTimeout(this.ctxTimer); clearTimeout(this.progressTimer); for (const off of this.offs) off(); for (const { panel } of this.panels.values()) panel.destroy?.(); this.node.remove(); }
+  destroy() { if (this.copyTimer) this.saveCopy(); this.dead = true; this.dropDictation?.(); this.vocal?.close(); if (this.speaking()) stopSpeaking(); clearTimeout(this.ctxTimer); clearTimeout(this.progressTimer); for (const off of this.offs) off(); for (const { panel } of this.panels.values()) panel.destroy?.(); this.node.remove(); }
 
   // ---- saisie -----------------------------------------------------------------------------
 
@@ -1538,13 +1540,16 @@ export class ChatView {
     this.node.classList.toggle("busy", state === "busy");
     this.working.hidden = !["busy", "starting"].includes(state);
     this.working.lastChild.textContent = state === "starting" ? "Démarrage…" : `${this.who()} travaille…`;
-    if (state === "busy" || state === "starting") { if (!this.wasBusy) this.lastReply = null; this.wasBusy = true; }
+    if (state === "permission") this.vocal?.permission();
+    if (state === "busy" || state === "starting") { if (!this.wasBusy) this.lastReply = null; this.wasBusy = true; this.vocal?.turnStart(); }
     else if (state === "idle" || state === "stopped") {
       const reply = this.wasBusy ? this.lastReply : null;
+      const turnDone = this.wasBusy;
       this.wasBusy = false;
       this.lastReply = null;
       // fin d'un tour suivi en direct : sa dernière réponse est lue si le réglage le demande
-      if (reply?.raw && autoRead() && !document.hidden && this.node.isConnected && this.node.offsetParent) this.readAloud(reply);
+      if (this.vocal) { if (turnDone) this.vocal.turnEnd(reply); }
+      else if (reply?.raw && autoRead() && !document.hidden && this.node.isConnected && this.node.offsetParent) this.readAloud(reply);
     }
   }
 
@@ -1558,6 +1563,13 @@ export class ChatView {
     const mark = (on) => { if (btn) { btn.classList.toggle("on", on); btn.title = btn.dataset.label = on ? "Arrêter" : "Lire"; } };
     if (!speak(msg.raw, { key: { chat: this, node: msg }, onEnd: () => mark(false) })) return;
     mark(true);
+  }
+
+  startVocal() {
+    if (this.vocal) return;
+    this.stopDictation?.();
+    this.vocal = new ConversationVocale(this, { onClose: () => { this.vocal = null; this.input.focus({ preventScroll: true }); } });
+    this.vocal.open();
   }
 
   toggleDictation() {
