@@ -5,6 +5,12 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnage
 
 ## [Non publié]
 
+## [2.23.1] - 2026-12-19
+
+### Corrigé
+
+- Chat Codex : chaque réponse s'affichait dans la première bulle au lieu d'une nouvelle (Codex numérote ses éléments « item_0 » à chaque tour, les clients les fusionnaient). Les identifiants sont désormais uniques par tour.
+
 ## [2.23.0] - 2026-12-19
 
 ### Ajouté

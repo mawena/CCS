@@ -222,3 +222,11 @@ class SessionTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_ids_de_reponse_uniques_d_un_tour_a_l_autre():
+    """Codex rend « item_0 » à chaque tour : les clients ne doivent pas fusionner les bulles."""
+    ligne = '{"type":"item.completed","item":{"id":"item_0","type":"agent_message","text":"ok"}}'
+    a = ce.Translator().line(ligne)[0]
+    b = ce.Translator().line(ligne)[0]
+    assert a.msg_id != b.msg_id
