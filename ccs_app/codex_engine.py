@@ -19,6 +19,7 @@ Différences avec Claude :
 
 import collections
 import json
+import uuid
 import logging
 import os
 import shutil
@@ -108,6 +109,9 @@ class Translator:
         self.model = model or ""
         self.rights = rights
         self.thread_id = None
+        # Codex numérote ses items « item_0 » à chaque tour : sans préfixe propre au tour, les clients
+        # (iPhone, web) prennent la réponse suivante pour la mise à jour de la première bulle.
+        self._tour = uuid.uuid4().hex[:8]
         self._text = {}        # id d'item agent_message → texte déjà transmis
         self._started = set()  # items outil déjà annoncés (ToolUse)
         self.last_usage = {}
@@ -145,7 +149,7 @@ class Translator:
         return []
 
     def _item(self, phase, item):
-        iid = str(item.get("id") or "")
+        iid = f"{self._tour}-{item.get('id') or ''}"
         kind = item.get("type") or item.get("item_type")
         if kind == "agent_message":
             text = str(item.get("text") or "")
