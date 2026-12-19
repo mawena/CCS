@@ -657,6 +657,18 @@ h2.job-cmd { font-size: 1em; white-space: normal; overflow-wrap: anywhere; }
 .sante-erreur .sante-ico { color: var(--error); }
 .sante-body { min-width: 0; display: grid; gap: 2px; }
 .sante-nom { font-weight: 500; }
+.menage { display: grid; gap: var(--sp-3); }
+.menage h3 { margin: 0; }
+.menage-body { display: grid; gap: var(--sp-3); }
+.menage-vide, .menage-bilan { margin: 0; }
+.menage-bilan { font-weight: 600; color: var(--warning); }
+.menage-tete { display: flex; gap: var(--sp-3); align-items: center; justify-content: space-between; flex-wrap: wrap; }
+.menage-list { list-style: none; margin: 0; padding: 0; display: grid; }
+.menage-row { display: flex; gap: var(--sp-3); align-items: center; justify-content: space-between; padding: var(--sp-3) 0; border-top: 1px solid var(--line); }
+.menage-row:first-child { border-top: 0; }
+.menage-info { min-width: 0; display: grid; gap: 2px; }
+.menage-nom { font-weight: 500; }
+.menage-row button { flex: none; min-height: 40px; }
 .sante-cmd { justify-self: start; max-width: 100%; overflow-wrap: anywhere; user-select: all; padding: 2px var(--sp-2); border-radius: var(--radius-sm); background: var(--surface-2); font-size: var(--fs-xs); }
 
 /* =========================================================================================

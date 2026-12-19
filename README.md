@@ -174,6 +174,28 @@ bandeau **Meilleur compte** de l'Accueil. Pendant la pause, l'en-tête de la fen
 `ccs status`, la section Planning de l'Accueil, l'icône et la ligne d'état de Claude Code la
 rappellent aussi.
 
+## Ménage de la mémoire
+
+`ccs menage` repère les processus oubliés par les sessions Claude et rend la RAM : serveurs de
+dev (vite, `npm run dev`, `python -m http.server`, uvicorn, flask), démons Gradle et Kotlin,
+navigateurs de test (Chromium de Playwright, `chrome --headless`), émulateurs Android, tests node.
+Un processus est « oublié » s'il tourne depuis plus de 2 h sans CPU notable, ou si la session
+qui l'a lancé est terminée (processus orphelin).
+
+```
+ccs menage              # liste : nom, PID, mémoire, âge, raison
+ccs menage --sec --arreter   # simule l'arrêt, sans rien toucher
+ccs menage --arreter    # arrête les oubliés (SIGTERM, puis SIGKILL après 10 s)
+ccs menage --tout       # montre aussi les processus repérés mais encore actifs
+```
+
+Jamais touchés : les processus d'un autre utilisateur (root compris), les services systemd
+(nginx, php-fpm, mysql, docker, libvirt, ccs-bridge, ccs-serveur…), sauf ce qui descend d'un
+processus `claude` ou `ccs`. Les arrêts sont notés dans `~/.local/state/ccs/menage.jsonl`.
+Réglage `menage.auto` (désactivé par défaut) : le service fait ce passage tout seul toutes les
+30 min ; `menage.hours` règle le seuil. La page **Réseau > Santé** liste les oubliés avec un
+bouton « Arrêter » par ligne et « Tout arrêter » (super-administrateur).
+
 ## Conseils
 
 En haut de l'onglet **Analyse**, et dans le terminal :

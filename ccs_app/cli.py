@@ -114,6 +114,11 @@ def cmd_openai(args):
     return openai_usage.command(list(args.args))
 
 
+def cmd_menage(args):
+    from . import menage
+    return menage.command(list(args.args))
+
+
 def cmd_quota(args):
     from . import quota_view
     return quota_view.command(list(args.args))
@@ -1488,6 +1493,7 @@ SELF_PARSED = (
      cmd_tache),
     ("budget", (), "budget hebdomadaire par projet", cmd_budget),
     ("openai", ("codex",), "usage Codex, dépenses de l'API OpenAI et budget mensuel", cmd_openai),
+    ("menage", ("ménage",), "libère la RAM : arrête les serveurs de dev, démons Gradle et navigateurs de test oubliés", cmd_menage),
     ("quota", (), "tableau de bord : comptes, alertes avant la limite, dépenses par projet", cmd_quota),
     ("sante", ("santé", "parc"), "santé du parc : disque, RAM, réseau maillé, machines, Modal, gh", cmd_sante),
     ("recap", ("fiche",), "fiche « où j'en étais » d'une conversation", cmd_fiche),

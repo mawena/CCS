@@ -27,6 +27,7 @@ RATE_LIMIT_PAUSE = timedelta(minutes=5)
 SESSION_NOTIFY_GAP_S = 120
 TASKS_WAKE_S = 30           # réveil tant qu'une tâche est en file, en cours ou en attente
 ARCHIVE_EVERY_S = 30 * 60   # un passage d'archive toutes les 30 min
+MENAGE_EVERY_S = 30 * 60    # ménage de la mémoire (si menage.auto) : au plus toutes les 30 min
 BUDGET_EVERY_S = 15 * 60    # alertes de budget : au plus toutes les 15 min
 ACCOUNTS_EVERY_S = 3 * 60   # synchro des connexions (Claude, fournisseurs, Codex) : toutes les 3 min
 ACCOUNTS_WATCH_S = 20       # une connexion qui change ici part vers les autres machines sous 20 s
@@ -112,6 +113,7 @@ class Daemon:
         self.last_archive = None
         self.last_accounts = None
         self.last_budget = None
+        self.last_menage = None
         self.jobs = {}              # nom -> fil de fond (jamais deux à la fois)
         self.jobs_lock = threading.Lock()
         self.tasks_active = False   # une tâche en file, en cours ou en attente
@@ -241,7 +243,17 @@ class Daemon:
         if self.last_accounts is None or ts - self.last_accounts >= ACCOUNTS_EVERY_S:
             if self._spawn("accounts", self._run_accounts):
                 self.last_accounts = ts
+        if settings["menage"]["auto"] and (
+                self.last_menage is None or ts - self.last_menage >= MENAGE_EVERY_S):
+            if self._spawn("menage", lambda: self._run_menage(settings)):
+                self.last_menage = ts
         self._morning_report(settings, now)
+
+    def _run_menage(self, settings):
+        from . import menage
+        for r in menage.passage_auto(settings):
+            log.info("ménage : %s (PID %s) %s, %s Mo rendus", r["nom"], r["pid"], r["resultat"],
+                     r["mem_ko"] // 1024)
 
     def watch_accounts(self, stop):
         """Fil de veille : un jeton renouvelé, une connexion, une clé ou une connexion Codex qui

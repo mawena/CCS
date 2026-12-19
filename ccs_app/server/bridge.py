@@ -93,6 +93,8 @@ class Bridge:
             "openai.usage": self.openai_usage,
             "openai.key": self.openai_key,
             "openai.budget": self.openai_budget,
+            "menage.list": self.menage_list,
+            "menage.stop": self.menage_stop,
             "pause.set": self.pause_set,
             "settings.get": self.settings_get,
             "settings.set": self.settings_set,
@@ -340,6 +342,23 @@ class Bridge:
         pas de SSH ici. `null` tant qu'aucune synchro complète n'a eu lieu."""
         from .. import connections_board
         return {"board": await asyncio.to_thread(connections_board.load)}
+
+    async def menage_list(self, _conn, params):
+        """Processus oubliés (serveurs de dev, Gradle, navigateurs de test…) et RAM qu'ils rendraient.
+        Réservé au super-admin (filtré par le serveur web)."""
+        from .. import menage
+        return await asyncio.to_thread(menage.resume)
+
+    async def menage_stop(self, _conn, params):
+        """Arrête les oubliés : ceux de `pids`, ou tous sans `pids`. Seuls les processus que le
+        ménage juge oubliés sont visés ; renvoie le résultat de chacun et l'état à jour."""
+        from .. import menage
+        pids = params.get("pids")
+        if pids is not None and (not isinstance(pids, list) or not all(
+                isinstance(p, int) and not isinstance(p, bool) for p in pids)):
+            raise rpc.RpcError("invalide", "Liste de PID invalide.")
+        res = await asyncio.to_thread(menage.stop, pids)
+        return {"arretes": res, **await asyncio.to_thread(menage.resume)}
 
     async def openai_usage(self, _conn, params):
         """Usage Codex, dépenses de l'API OpenAI et budget du mois. `refresh` relit OpenAI tout
