@@ -14,6 +14,15 @@
       "category": "developer",
       "versions": [
         {
+          "version": "2.26.0",
+          "buildVersion": "76",
+          "date": "2026-12-19",
+          "localizedDescription": "Voix naturelle (neuronale) pour la lecture des réponses ; conversation vocale mains libres.",
+          "downloadURL": "https://github.com/mawena/CCS/releases/download/v2.26.0/CCS-2.26.0.ipa",
+          "size": 3076455,
+          "minOSVersion": "17.0"
+        },
+        {
           "version": "2.21.1",
           "buildVersion": "70",
           "date": "2026-12-19",
