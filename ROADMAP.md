@@ -81,9 +81,9 @@ version : `CHANGELOG.md` ; conceptions et plans : `docs/superpowers/`. Phases te
 - [x] État de Vigie (disque, certificats, conteneurs, sauvegardes) sur l'accueil
 - [x] Sauvegarde de CCS (comptes et réglages, chiffrés) et restauration depuis l'accueil
 
-## Phase 118 : coûts complets et alertes SMS (en cours)
-- [ ] Tous les coûts du mois au même endroit : abonnements Claude et ChatGPT, Modal (3 comptes et limites), Codemagic, API
-- [ ] Alertes urgentes par SMS via Relais quand le téléphone n'a plus Internet
+## Phase 118 : coûts complets et alertes SMS
+- [x] Tous les coûts du mois au même endroit : abonnements Claude et ChatGPT, Modal (3 comptes et limites), Codemagic, API
+- [x] Alertes urgentes par SMS via Relais quand le téléphone n'a plus Internet
 
 ## Phase 119 : moteur local (Atelier)
 - [x] Modèle local d'Atelier en secours de Claude et Codex, et pour les petites tâches (message de commit, résumé)

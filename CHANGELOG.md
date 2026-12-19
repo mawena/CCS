@@ -13,6 +13,8 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnage
 - Accueil : courbe des 7 derniers jours dans les tuiles Claude (équivalent API), Codex (jetons) et API OpenAI (dépenses), avec le total de la semaine.
 - Accueil, section « Entretien » : santé du serveur relevée par Vigie (sondes en problème d'abord, tuile « Serveur » en tête de page) et sauvegardes chiffrées de CCS (comptes et réglages) à créer, restaurer après aperçu ou supprimer ; les 20 plus récentes sont gardées dans `~/.local/share/ccs/sauvegardes`.
 - Moteur local (Atelier, API compatible OpenAI) : `ccs local [etat|essai]`, section dans Santé (état, activation, adresse, modèle, essai) ; s'il est activé, il propose le message de commit de la page Git, ajoute un résumé à `ccs recap` et l'alerte « comptes presque épuisés » le signale en secours. Désactivé par défaut, clé dans `~/.config/ccs/moteur-local-cle` (600).
+- Page « Coûts » et `ccs couts` (super-admin) : total du mois et part de chaque poste — abonnements (avec taux de change), dépense Modal de chaque profil, API OpenAI, Codemagic et API Anthropic (saisis), et l'équivalent API de Claude Code à titre indicatif ; relevé en fond, gardé une heure.
+- Alertes urgentes par SMS via Relais (`ccs relais`, carte dans Coûts) : clé d'appli dans `~/.config/ccs/relais-cle.json` (600), une même alerte au plus toutes les 6 h et 5 SMS par heure ; rien n'est envoyé sans clé.
 
 ### Modifié
 
