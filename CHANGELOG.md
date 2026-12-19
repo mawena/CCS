@@ -5,6 +5,12 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnage
 
 ## [Non publié]
 
+## [2.25.0] - 2026-12-19
+
+### Ajouté
+
+- **Coffre central** : mode permanent (clé d'appareil) qui ouvre le coffre seul au démarrage, sans expiration, avec un bouton dans la version web. Quand un appareil donne le mot de passe sudo d'une machine, CCS le range dans le coffre (`root@<machine>`, même pour lp-work par le coffre distant) et ne le redemande plus. Le mot de passe déjà gardé est copié dans le coffre au démarrage.
+
 ## [2.24.0] - 2026-12-19
 
 ### Ajouté

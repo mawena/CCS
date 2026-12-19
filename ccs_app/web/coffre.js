@@ -299,7 +299,7 @@ export function mountCoffre(root, api) {
       return;
     }
     if (!alive || g !== gen) return;
-    status = { ...st, until: st?.ouvert ? deadline(st.expire_a, Date.now(), KEEP_MS) : 0 };
+    status = { ...st, until: st?.ouvert ? (st.permanent ? Infinity : deadline(st.expire_a, Date.now(), KEEP_MS)) : 0 };
     if (!st?.initialise) renderCreate();
     else if (!st.ouvert) renderClosed();
     else await renderOpen(g);
@@ -364,7 +364,7 @@ export function mountCoffre(root, api) {
     const left = el("span", { class: "coffre-left" });
     const upd = () => {
       const ms = status.until - Date.now();
-      left.textContent = ms > 0 ? `Ouvert, ${clock(ms)}` : "Ouvert";
+      left.textContent = status.permanent ? "Ouvert en permanence" : ms > 0 ? `Ouvert, ${clock(ms)}` : "Ouvert";
     };
     upd();
     ticker = setInterval(upd, 1000);
@@ -374,11 +374,23 @@ export function mountCoffre(root, api) {
         toast(errorText(e.code, e.message), { kind: "error" });
       } finally { closeBtn.disabled = false; }
     } }, svgIcon("lock"), "Fermer");
+    const permBtn = el("button", { type: "button", title: status.permanent
+      ? "Le coffre ne s'ouvrira plus seul : il faudra le mot de passe maître."
+      : "Le coffre s'ouvre seul au démarrage et reste ouvert : plus de mot de passe à donner, CCS range et réutilise les secrets (sudo des machines, sites…).",
+    onclick: async () => {
+      permBtn.disabled = true;
+      try {
+        const r = await withTimeout(api.call("coffre.permanent", { actif: !status.permanent }), CALL_MS);
+        if (r?.ok === false) toast(errorText(r.error), { kind: "error" });
+        else toast(status.permanent ? "Mode permanent retiré." : "Coffre gardé ouvert en permanence.");
+        refresh();
+      } catch (e) { toast(errorText(e.code, e.message), { kind: "error" }); } finally { permBtn.disabled = false; }
+    } }, svgIcon("lock"), status.permanent ? "Retirer le mode permanent" : "Garder ouvert en permanence");
     const tabs = el("div", { class: "seg coffre-tabs", role: "group", "aria-label": "Vue" },
       ...[["entrees", "Entrées"], ["journal", "Journal"]].map(([k, label]) =>
         el("button", { type: "button", "aria-pressed": String(tab === k), onclick: () => { if (tab !== k) { tab = k; refresh(); } } }, label)));
     const body = el("div", { class: "coffre-body" }, loading());
-    clear(wrap).append(head(left, closeBtn), tabs, body);
+    clear(wrap).append(head(left, closeBtn), permBtn, tabs, body);
     if (tab === "journal") await renderJournal(g, body);
     else await renderEntries(g, body);
   }

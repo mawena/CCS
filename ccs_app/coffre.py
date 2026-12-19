@@ -19,6 +19,7 @@ Le coffre ouvert vit dans le pont (`server/bridge_coffre.py`), qui répond sur l
 """
 
 import base64
+from pathlib import Path
 import getpass
 import hmac
 import json
@@ -76,6 +77,20 @@ def vault_path():
 
 def journal_path():
     return _state_dir() / "coffre.journal"
+
+
+def cle_appareil_path():
+    """Clé d'appareil (32 octets) qui déverrouille le coffre sans mot de passe (mode permanent).
+    Dans `~/.config/ccs`, à part du coffre (`~/.local/state/ccs`) : l'un sans l'autre ne révèle rien."""
+    return root_vault._xdg("XDG_CONFIG_HOME", ".config") / "ccs" / "coffre.key"
+
+
+def _aad_auto():
+    try:
+        mid = Path("/etc/machine-id").read_bytes().strip()
+    except OSError:
+        mid = b""
+    return b"ccs-coffre-auto-1|" + mid + b"|" + str(os.getuid()).encode()
 
 
 def initialise(path=None):
@@ -136,8 +151,10 @@ class Coffre:
     """Coffre déchiffré : clé et valeurs en `bytearray`, effacées par `fermer()`. Ne s'affiche
     jamais."""
 
-    def __init__(self, key, sel, n, entrees, path=None, clock=time.time):
+    def __init__(self, key, sel, n, entrees, path=None, clock=time.time, auto=None):
         self._key = key
+        self._cle_path = None             # clé d'appareil utilisée (None : emplacement par défaut)
+        self.auto = auto                  # {"nonce","data"} : clé du coffre chiffrée par la clé d'appareil
         self.sel = bytes(sel)
         self.n = n
         self._entrees = entrees           # nom -> dict (valeur : bytearray)
@@ -165,11 +182,8 @@ class Coffre:
         c.save()
         return c
 
-    @classmethod
-    def ouvrir(cls, maitre, path=None, clock=time.time):
-        """Coffre déchiffré ; CoffreError("absent"), ("maitre") ou ("illisible")."""
-        from cryptography.exceptions import InvalidTag
-        path = path or vault_path()
+    @staticmethod
+    def _lire_doc(path):
         raw = root_vault._read_private(path)
         if raw is None:
             raise CoffreError("absent", "Pas de coffre.")
@@ -179,11 +193,18 @@ class Coffre:
             n = int(doc["n"])
             nonce = base64.b64decode(doc["nonce"])
             data = base64.b64decode(doc["data"])
+            auto = doc.get("auto")
+            if auto is not None:
+                auto = {"nonce": str(auto["nonce"]), "data": str(auto["data"])}
             if doc.get("v") != VERSION:
                 raise ValueError("version")
         except (ValueError, KeyError, TypeError):
             raise CoffreError("illisible", "Coffre illisible.") from None
-        key = derive(maitre, sel, n)
+        return sel, n, nonce, data, auto
+
+    @classmethod
+    def _dechiffrer(cls, key, sel, n, nonce, data, auto, path, clock):
+        from cryptography.exceptions import InvalidTag
         try:
             from cryptography.hazmat.primitives.ciphers.aead import AESGCM
             plain = bytearray(AESGCM(bytes(key)).decrypt(nonce, data, _aad()))
@@ -197,7 +218,58 @@ class Coffre:
             raise CoffreError("illisible", "Coffre illisible.") from None
         finally:
             wipe(plain)
-        return cls(key, sel, n, entrees, path, clock)
+        return cls(key, sel, n, entrees, path, clock, auto)
+
+    @classmethod
+    def ouvrir(cls, maitre, path=None, clock=time.time):
+        """Coffre déchiffré ; CoffreError("absent"), ("maitre") ou ("illisible")."""
+        path = path or vault_path()
+        sel, n, nonce, data, auto = cls._lire_doc(path)
+        return cls._dechiffrer(derive(maitre, sel, n), sel, n, nonce, data, auto, path, clock)
+
+    @classmethod
+    def ouvrir_auto(cls, path=None, clock=time.time, cle_path=None):
+        """Ouvre avec la clé d'appareil, sans mot de passe. CoffreError("auto") si le mode
+        permanent n'est pas activé ou si la clé manque ou ne convient pas (autre machine)."""
+        from cryptography.exceptions import InvalidTag
+        from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+        path = path or vault_path()
+        sel, n, nonce, data, auto = cls._lire_doc(path)
+        dev = root_vault._read_private(cle_path or cle_appareil_path())
+        if auto is None or dev is None or len(dev) != 32:
+            raise CoffreError("auto", "Mode permanent non activé.")
+        try:
+            key = bytearray(AESGCM(dev).decrypt(base64.b64decode(auto["nonce"]),
+                                                base64.b64decode(auto["data"]), _aad_auto()))
+        except (InvalidTag, ValueError):
+            raise CoffreError("auto", "Clé d'appareil refusée.") from None
+        c = cls._dechiffrer(key, sel, n, nonce, data, auto, path, clock)
+        c._cle_path = cle_path
+        return c
+
+    @property
+    def permanent(self):
+        return self.auto is not None
+
+    def activer_permanent(self, cle_path=None):
+        """Range la clé du coffre, chiffrée par une clé d'appareil, pour qu'il s'ouvre seul."""
+        from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+        cle_path = cle_path or self._cle_path or cle_appareil_path()
+        self._cle_path = cle_path
+        dev = root_vault._read_private(cle_path)
+        if dev is None or len(dev) != 32:
+            dev = os.urandom(32)
+            root_vault._write_private(cle_path, dev)
+        nonce = os.urandom(NONCE_LEN)
+        data = AESGCM(dev).encrypt(nonce, bytes(self._key), _aad_auto())
+        self.auto = {"nonce": base64.b64encode(nonce).decode(), "data": base64.b64encode(data).decode()}
+        self.save()
+
+    def desactiver_permanent(self, cle_path=None):
+        """Retire la clé d'appareil : le coffre ne s'ouvre plus qu'avec le mot de passe maître."""
+        self.auto = None
+        self.save()
+        root_vault._effacer(cle_path or self._cle_path or cle_appareil_path())
 
     def verifie(self, maitre):
         """Vrai si `maitre` est le mot de passe maître de ce coffre."""
@@ -222,6 +294,8 @@ class Coffre:
             wipe(plain)
         doc = {"v": VERSION, "sel": base64.b64encode(self.sel).decode(), "n": self.n,
                "nonce": base64.b64encode(nonce).decode(), "data": base64.b64encode(data).decode()}
+        if self.auto is not None:
+            doc["auto"] = self.auto
         root_vault._write_private(self.path, json.dumps(doc).encode())
 
     def changer(self, nouveau, n=None):
@@ -232,7 +306,10 @@ class Coffre:
         key = derive(nouveau, sel, n)
         wipe(self._key)
         self._key, self.sel, self.n = key, sel, n
-        self.save()
+        if self.auto is not None:
+            self.activer_permanent()      # nouvelle clé du coffre : à ranger de nouveau
+        else:
+            self.save()
 
     # ---- entrées --------------------------------------------------------------------
 
@@ -601,6 +678,33 @@ def status_text(st):
     if isinstance(d, dict):
         lines.append(f"Demande en attente : {d.get('commande')} ({', '.join(d.get('noms') or [])})")
     return "\n".join(lines)
+
+
+def ajouter_distant(machine_id, nom, valeur, note=None, popen=subprocess.Popen, argv=None,
+                    timeout=30):
+    """Range une valeur (octets) dans le coffre de `machine_id` par SSH. Vrai si ajoutée."""
+    argv = argv or ssh_argv(machine_id)
+    proc = popen(argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+    timer = threading.Timer(timeout, proc.kill)
+    timer.start()
+    try:
+        msg = json.dumps({"op": "add", "nom": nom, "type": "motdepasse", "note": note,
+                          "valeur": bytes(valeur).decode("utf-8")}).encode("utf-8") + b"\n"
+        proc.stdin.write(msg)
+        proc.stdin.flush()
+        line = proc.stdout.readline(root_keeper.MAX_REQUEST)
+        return bool(line) and json.loads(line).get("ok") is True
+    finally:
+        timer.cancel()
+        for f in (proc.stdin, proc.stdout):
+            try:
+                f.close()
+            except OSError:
+                pass
+        try:
+            proc.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            proc.kill()
 
 
 def _read_value(stdin=None):

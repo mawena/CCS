@@ -138,6 +138,23 @@ def load(secret_cls):
         return None
 
 
+def _effacer(path):
+    """Écrase puis efface un fichier. Vrai s'il existait."""
+    try:
+        size = path.stat().st_size
+        with open(path, "r+b") as f:
+            f.write(b"\0" * size)
+            f.flush()
+            os.fsync(f.fileno())
+        path.unlink()
+        return True
+    except FileNotFoundError:
+        return False
+    except OSError as e:
+        log.warning("root : %s impossible à effacer (%s)", path.name, type(e).__name__)
+        return False
+
+
 def delete():
     """Efface le coffre et sa clé. Vrai s'il y avait quelque chose."""
     had = False

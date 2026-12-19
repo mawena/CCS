@@ -95,3 +95,11 @@ version : `CHANGELOG.md` ; conceptions et plans : `docs/superpowers/`. Phases te
 - [ ] Android : même boucle (`Lecteur.kt`, reconnaissance du téléphone)
 - [ ] Voix plus naturelle : lecture par phrases dès qu'elles arrivent (sans attendre la fin du tour) et voix ElevenLabs du pont
 - [ ] Bureau : conversation avec Whisper local
+
+## Phase 121 : coffre central, une seule demande de mot de passe (en cours)
+- [x] Mode permanent du coffre : clé d'appareil (`~/.config/ccs/coffre.key`) qui ouvre le coffre seul au démarrage, sans expiration ; `coffre.permanent {actif}` ; bouton dans la version web
+- [x] Un mot de passe root donné par un appareil (vérifié par sudo) est rangé dans le coffre (`root@<machine>`), local ou dans le coffre distant (`coffre.distant`, ex. lp-work → VPS) ; il n'est plus jamais redemandé
+- [x] Migration : le mot de passe déjà gardé dans `root.vault` est copié dans le coffre au démarrage
+- [ ] Applis iOS et Android : afficher « Ouvert en permanence » (`permanent`, `restant` nul) et le bouton du mode permanent
+- [ ] Secret quelconque (site web, jeton) : si l'entrée manque, demander la valeur aux appareils puis la ranger (`coffre.ask` de type valeur)
+- [ ] Après déploiement : activer le mode permanent sur le VPS, régler `coffre.distant` sur lp-work et vérifier
