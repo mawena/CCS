@@ -843,7 +843,7 @@ def command(argv, out=None):
             return openai_proxy.main(["stop" if argv[:1] == ["stop"] else "status"])
         if action in ("depenses", "dépenses", "costs"):
             from . import api_costs
-            api_costs.summary(int(argv[0]) if argv and argv[0].isdigit() else 1, out=out)
+            api_costs.summary(int(argv[0]) if argv and argv[0].isdecimal() else 1, out=out)
             return 0
         if action in ("chain", "chaine", "chaîne"):
             if argv[:1] in (["reset"], ["defaut"], ["défaut"]):

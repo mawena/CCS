@@ -18,7 +18,7 @@ OWN_WRITE_S = 2           # après un clic, les évènements du disque ne sont p
 
 
 def _version_key(version):
-    return tuple(int(n) for n in "".join(c if c.isdigit() else " " for c in version).split())
+    return tuple(int(n) for n in "".join(c if c.isdecimal() else " " for c in version).split())
 
 
 def latest_version(rm):

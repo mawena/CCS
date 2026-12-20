@@ -85,7 +85,7 @@ def session_ref(session):
 
 
 def _pid(text):
-    if not text.isdigit() or len(text) > 8:
+    if not text.isdecimal() or len(text) > 8:
         return None
     pid = int(text)
     return pid if 0 < pid <= PID_MAX else None
@@ -102,7 +102,7 @@ def parse_session_ref(ref):
         if pid is None or not SESSION_ID_RE.match(tail):
             return None, None
         return pid, tail
-    if ref.isdigit():
+    if ref.isdecimal():
         pid = _pid(ref)
         return (pid, None) if pid else (None, None)
     return (None, ref) if SESSION_ID_RE.match(ref) else (None, None)
