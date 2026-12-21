@@ -707,7 +707,7 @@ class QuestionCard(Gtk.Box):
     def answer_key(self, key):
         """1, 2, 3… choisissent dans la première question à choix unique sans réponse ; si
         toutes ont une réponse, la touche envoie."""
-        if self.answered or not key.isdigit():
+        if self.answered or not key.isdecimal():
             return False
         for (text, buttons, other, entry), (_t, _h, _o, multi) in zip(self.choices, self.items):
             if multi or any(btn.get_active() for btn, _l in buttons) or other.get_active():

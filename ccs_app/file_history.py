@@ -204,7 +204,7 @@ def _earliest(session_id, backup):
     if not name or "@v" not in name:
         return backup
     stem, _, ver = name.rpartition("@v")
-    if not ver.isdigit():
+    if not ver.isdecimal():
         return backup
     folder = _config_dir() / "file-history" / session_id
     for v in range(1, int(ver)):

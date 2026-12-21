@@ -94,7 +94,7 @@ def ordinal(value):
         n = value
     elif isinstance(value, str):
         word = fold(value).replace(" ", "")
-        n = int(word) if word.lstrip("-").isdigit() else ORDINALS.get(word)
+        n = int(word) if word.lstrip("-").isdecimal() else ORDINALS.get(word)
         if n is None:
             raise rpc.RpcError("invalide", f"Rang incompris : « {value} ».")
     else:
