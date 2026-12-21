@@ -94,7 +94,7 @@ def normalize_gpu(gpu):
     canon = next((g for g in GPUS if g.lower() == name.lower()), None)
     if canon is None:
         raise ModalError(f"Carte inconnue pour Modal : {name} (connues : {', '.join(GPUS)})")
-    if count and not (count.isdigit() and 1 <= int(count) <= 8):
+    if count and not (count.isdecimal() and 1 <= int(count) <= 8):
         raise ModalError(f"Nombre de cartes invalide : {count} (1 à 8)")
     return canon + (":" + count if count else "")
 

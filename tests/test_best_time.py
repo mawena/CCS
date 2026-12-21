@@ -208,3 +208,14 @@ class CommandTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ArgumentsTest(unittest.TestCase):
+    def test_minutes_impossibles_refusees(self):
+        self.assertIsNone(best_time.parse_hours("2h75"))
+        self.assertAlmostEqual(best_time.parse_hours("2h30"), 2.5)
+
+    def test_noms_de_l_aide_acceptes(self):
+        self.assertEqual(best_time._parse_args(["--duration", "4h", "--within=12h"]), (4.0, 12.0))
+        self.assertEqual(best_time._parse_args(["--duree", "4h"])[0], 4.0)
+        self.assertEqual(best_time._parse_args(["--duration"]), best_time.USAGE)

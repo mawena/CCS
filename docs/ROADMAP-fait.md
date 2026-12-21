@@ -1082,3 +1082,22 @@ Réglages ; les réponses de Claude affichent images, sons, vidéos et composant
 - [x] Phase 95 — Santé du parc dans la version web (sous-onglet Réseau › Santé, `sante.run`) (2.11.0)
 - [x] FreeModel parmi les IA gratuites de secours (2.12.0)
 - [x] Phase 96 — CCS pour Windows (`windows-app/`, Electron, construction GitHub Actions) (2.13.0)
+- [x] Phase 97 — Manuel : version simple (2 pages) et complète avec captures (34 pages), PDF joints à la release 2.13.0
+- [x] Phase 98 — Application Windows native (.NET 8 + WPF, `windows-native/`) : Accueil, Sessions, Réseau, Fichiers, charte Graphite, workflow `windows-natif.yml` (2.14.0, 2.14.1)
+- [x] Phase 99 — Machines partagées : privées à leur propriétaire, ouvertes à un compte par le super-administrateur (2.15.0)
+- [x] Phase 100 — Connexions universelles : reconnexion automatique, clés et connexion Codex synchronisées entre les machines (2.16.0)
+- [x] Phase 102 — Panneau « Travaux » : arbre conversation → sous-agents, état, durée, coût, en direct (2.18.0)
+- [x] Phase 103 — Secours automatique Claude → Codex avec le contexte, retour sur Claude avec le résumé (2.18.0)
+- [x] Phase 104 — Tableau des connexions machines × fournisseurs, alerte avant expiration (2.19.0)
+- [x] Phase 105 — Coûts OpenAI et Codex, budget mensuel avec alerte (2.19.0)
+- [x] Phase 106 — Windows natif : compilation validée par la CI, notifications toast, rendu markdown (2.20.0)
+- [x] Phase 107 — Heure sous chaque bulle du chat, sur toutes les versions (2.21.0)
+- [x] Phase 108 — Codex : modèles et défaut lus dans le cache de la CLI, libellés « Codex » (2.21.1)
+- [x] Phase 109 — Accueil réorganisé : tuiles de synthèse, bloc OpenAI et Codex, clés du relais compactes (2.22.0)
+- [x] Phase 113 — Outillage de release : `make version V=x.y.z`, cache hors ligne nommé d'après l'empreinte des fichiers web
+- [x] Phase 114 — Accueil : courbe des 7 derniers jours dans les tuiles (la requête unique `home.summary` est abandonnée : l'accueil répond déjà en moins de 40 ms)
+- [x] Phase 115 — Release d'un projet en un clic et page « Projets »
+- [x] Phase 116 — Ménage de la mémoire : ce qu'une session a laissé tourner est repéré et arrêté proprement
+- [x] Phase 117 — Santé du VPS (Vigie) et sauvegarde chiffrée de CCS dans « Entretien »
+- [x] Phase 118 — Tous les coûts du mois au même endroit, alertes urgentes par SMS via Relais
+- [x] Phase 119 — Moteur local (Atelier) en secours de Claude et Codex, et pour les petites tâches

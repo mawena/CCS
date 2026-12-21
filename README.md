@@ -1994,6 +1994,7 @@ bash ; hors bibliothèques GTK, seul `python3-markdown-it` (rendu Markdown) est 
 |---|---|
 | `bin/ccs`, `bin/claude-accounts` | commande `ccs` (bash) : profils et bascule ; lanceur Python de `ccs_app` |
 | `ccs_app/` | service, prévisions, alertes, pause, conversations, conseils, journal, raccourcis, tâches, archive, sauvegarde, budgets… |
+| `ccs_app/cli.py`, `cli_audio.py` | analyseur de la ligne de commande et ses commandes ; les commandes volumineuses sortent peu à peu dans leur propre module (`cli_audio.py` : `ccs audio`) |
 | `ccs_app/chat_protocol.py` | protocole stream-json de Claude Code : lignes de `claude` en événements, messages à lui écrire (sans GTK) |
 | `ccs_app/chat_engine.py` | moteur du chat : processus `claude`, états, autorisations, veille, `--resume` (sans GTK) |
 | `ccs_app/chat_options.py` | modèle, effort, ultracode, droits d'un chat (sans GTK) |

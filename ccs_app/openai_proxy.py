@@ -606,7 +606,7 @@ def users(port_, proc="/proc", me=None):
         return None
     count = 0
     for entry in entries:
-        if not entry.isdigit() or int(entry) == me:
+        if not entry.isdecimal() or int(entry) == me:
             continue
         try:
             with open(os.path.join(proc, entry, "cmdline"), "rb") as f:

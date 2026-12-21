@@ -277,11 +277,11 @@ button.on, button[aria-pressed="true"] { background: var(--surface-2); color: va
 .deep-search { display: flex; justify-content: flex-start; align-items: center; gap: 6px; width: 100%; text-align: left; margin: var(--sp-1) 0 2px;
   min-height: 36px; padding: 0 var(--sp-3); font-size: var(--fs-xs); color: var(--subtle); border: 0; background: transparent; border-radius: var(--radius-pill); }
 .deep-search:hover { color: var(--fg); background: var(--surface-2); }
-.search-all { max-width: 900px; margin: 0 auto; padding: var(--sp-5) var(--sp-4); }
+.search-all { padding: var(--sp-5) var(--sp-4); }
 .search-form input { width: 100%; min-height: 48px; border-radius: var(--radius-pill); padding: 0 var(--sp-5); background: var(--surface);
   box-shadow: var(--shadow-sm); font-size: var(--fs-md); }
 .search-note { margin: var(--sp-3) 0; font-size: var(--fs-sm); color: var(--fg-muted); }
-.search-results { display: grid; gap: var(--sp-3); grid-template-columns: minmax(0, 1fr); }
+.search-results { display: grid; gap: var(--sp-3); grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr)); align-items: start; }
 .search-result { padding: var(--sp-4); display: grid; gap: var(--sp-1); border: 0; border-radius: var(--radius-lg); background: var(--surface); box-shadow: var(--shadow); }
 .search-title, .search-hit { display: block; width: 100%; text-align: left; padding: var(--sp-2); border-radius: var(--radius-sm);
   white-space: normal; overflow-wrap: anywhere; border: 0; background: transparent; min-height: 44px; }

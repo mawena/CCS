@@ -34,7 +34,7 @@ def names():
 
 def _rank(name):
     tail = name.rpartition("-")[2]
-    return (int(tail) if tail.isdigit() else 999, name)
+    return (int(tail) if tail.isdecimal() else 999, name)
 
 
 def _is_api(name, p):
