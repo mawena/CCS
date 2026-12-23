@@ -5,6 +5,10 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnage
 
 ## [Non publié]
 
+### Ajouté
+
+- **Archiver une session** (interface web) : menu de l'onglet (« Archiver l'onglet ») ou bouton dans « En cours ». L'onglet disparaît de la barre, mais le chat reste ouvert (Claude continue) ; il est retrouvé dans la section repliable « Archivées (n) », où « Désarchiver » ou un simple clic le remet en place. Choix gardé par navigateur, comme l'ordre manuel.
+
 ## [2.26.0] - 2026-12-19
 
 ### Ajouté
