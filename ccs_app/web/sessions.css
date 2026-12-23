@@ -330,3 +330,11 @@ button.on, button[aria-pressed="true"] { background: var(--surface-2); color: va
 .offline-composer textarea:focus { outline: none; border-color: var(--line-strong); box-shadow: var(--focus); }
 .offline-composer button { min-width: 44px; min-height: 44px; border-radius: var(--radius); }
 @media (prefers-reduced-motion: reduce) { .offline-item, .offline-composer textarea { transition: none; } }
+
+/* Sessions archivées : onglet masqué, chat ouvert */
+.sessions .tab.archived { display: none; }
+.archived-list { margin-top: var(--sp-2); }
+.archived-list > summary { cursor: pointer; padding: var(--sp-2) 0; font-size: var(--fs-xs); font-weight: 600; text-transform: uppercase;
+  letter-spacing: 0.06em; color: var(--subtle); }
+.archived-list > summary:hover { color: var(--fg); }
+.archived-list .item.run { opacity: 0.85; }

@@ -4,6 +4,7 @@
 
 const MODE_KEY = "ccs-sessions-tri";
 const ORDER_KEY = "ccs-sessions-ordre";
+const ARCHIVE_KEY = "ccs-sessions-archivees";
 const ORDER_MAX = 200;              // clés gardées au plus (les plus anciennes s'en vont)
 
 export const MODES = [
@@ -95,4 +96,26 @@ export function move(entries, id, { target = null, after = false, delta = 0 } = 
   setMode("manuel");
   remember(list);
   return list;
+}
+
+// ---- sessions archivées : onglet masqué, chat toujours ouvert --------------------------------------
+// Le choix est gardé dans le navigateur, par les mêmes clés que l'ordre (une session neuve garde
+// sa place d'archivée quand sa conversation arrive).
+
+function loadArchived() {
+  try {
+    const v = JSON.parse(localStorage.getItem(ARCHIVE_KEY) || "[]");
+    return Array.isArray(v) ? v.filter((k) => typeof k === "string") : [];
+  } catch { return []; }
+}
+
+export function isArchived(id, t) {
+  const kept = new Set(loadArchived());
+  return keysOf(id, t).some((k) => kept.has(k));
+}
+
+export function setArchived(id, t, on) {
+  const mine = new Set(keysOf(id, t));
+  const rest = loadArchived().filter((k) => !mine.has(k));
+  localStorage.setItem(ARCHIVE_KEY, JSON.stringify((on ? [...rest, ...mine] : rest).slice(-ORDER_MAX)));
 }

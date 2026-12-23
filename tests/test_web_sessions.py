@@ -170,6 +170,22 @@ class SessionsWebTest(unittest.TestCase):
                           'console.log(ids(m), ids(o.sortEntries(later)));')
         self.assertEqual(out, "c,a,b c,a,b")
 
+    def test_archive_store_by_session_keys(self):
+        """Archiver garde le choix par les clés de la session (chat et conversation) ; désarchiver l'efface."""
+        out = self.run_js(self.ORDER_JS + 'const t = { sessionId: "s1" };'
+                          'const a = o.isArchived("c1", t);'
+                          'o.setArchived("c1", t, true);'
+                          'const b = o.isArchived("c1", t), c = o.isArchived("c9", t), d = o.isArchived("c2", {});'
+                          'o.setArchived("c1", t, false);'
+                          'console.log(a, b, c, d, o.isArchived("c1", t));')
+        self.assertEqual(out, "false true true false false")
+
+    def test_sessions_page_uses_archive(self):
+        text = source("sessions.js")
+        for needle in ("archiveTab(id, !t.archived)", "visibleKeys()", "Archivées (", "isArchived(chatId, rec)"):
+            self.assertIn(needle, text)
+        self.assertIn(".tab.archived", source("sessions.css"))
+
     def test_sessions_page_uses_order(self):
         text = source("sessions.js")
         self.assertIn("sortEntries([...tabs])", text)

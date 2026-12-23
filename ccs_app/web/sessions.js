@@ -15,7 +15,7 @@ import { describe, knownMachines, machineInitials, machineName, otherMachines } 
 import { RootWatch } from "./root.js";
 import { progressView } from "./progress.js";
 import { newSession } from "./sessions-new.js";
-import { getMode, MODES, move, setMode, sortEntries } from "./sessions-order.js";
+import { getMode, isArchived, MODES, move, setArchived, setMode, sortEntries } from "./sessions-order.js";
 import { HANDOFF } from "./search-all.js";
 import { COLORS, markItems, markSigns, sortPinned } from "./project-marks.js";
 import { canonMachine, isOpen, loadTree, parseProject, projectSub, roots, saveTree, splitKey, tabKey } from "./sessions-tree.js";
@@ -129,8 +129,10 @@ export function mountSessions(root, api, ctx = {}) {
     // un onglet hors de la vue partagée prend la place du volet courant
     if (pair && chatId && !pair.includes(chatId)) pair[Math.max(0, pair.indexOf(current))] = chatId;
     if (pair && (!tabs.has(pair[0]) || !tabs.has(pair[1]) || pair[0] === pair[1])) pair = null;
+    const shown = tabs.get(chatId);
+    if (shown?.archived) { shown.archived = false; setArchived(chatId, shown, false); shown.tab.classList.remove("archived"); }
     current = chatId;
-    if (tabs.has(chatId)) tabs.get(chatId).shownAt = Date.now();
+    if (shown) shown.shownAt = Date.now();
     const both = Boolean(pair && chatId);
     for (const [id, t] of tabs) {
       const side = both ? pair.indexOf(id) : -1;
@@ -315,7 +317,26 @@ export function mountSessions(root, api, ctx = {}) {
     const mate = pair?.includes(id) ? pair.find((k) => k !== id) : null;
     if (mate) pair = null;
     if (mate && current === id) show(mate);
-    else if (current === id || !current || mate) show(current === id ? (tabs.size ? [...tabs.keys()].pop() : null) : current);
+    else if (current === id || !current || mate) show(current === id ? (visibleKeys().pop() || null) : current);
+  }
+
+  const visibleKeys = () => [...tabs].filter(([, t]) => !t.archived).map(([k]) => k);
+
+  // Archiver : l'onglet disparaît de la barre et de « En cours », mais le chat reste ouvert (Claude
+  // continue) ; il est dans « Archivées ». L'ouvrir, ou « Désarchiver », le remet en place.
+  function archiveTab(id, on = true) {
+    const t = tabs.get(id);
+    if (!t || Boolean(t.archived) === on) return;
+    t.archived = on;
+    setArchived(id, t, on);
+    t.tab.classList.toggle("archived", on);
+    if (on) {
+      const mate = pair?.includes(id) ? pair.find((k) => k !== id) : null;
+      if (mate) pair = null;
+      if (current === id) show(mate || visibleKeys().pop() || null);
+      else renderRunning();
+      toast("Session archivée : elle reste ouverte, dans « Archivées ».", { action: { label: "Annuler", run: () => archiveTab(id, false) } });
+    } else renderRunning();
   }
 
   async function closeOthers(id) {
@@ -369,6 +390,7 @@ export function mountSessions(root, api, ctx = {}) {
       null,
       { label: "Monter", disabled: at <= 0, run: () => { move(order, id, { delta: -1 }); renderRunning(); } },
       { label: "Descendre", disabled: at < 0 || at >= order.length - 1, run: () => { move(order, id, { delta: 1 }); renderRunning(); } },
+      { label: t.archived ? "Désarchiver" : "Archiver l'onglet", run: () => archiveTab(id, !t.archived) },
       null,
       { label: "Nouveau chat dans ce projet", disabled: !ok, run: () => askNewSession(t.m, t.cwd) },
       { label: "Terminal dans ce projet", disabled: !ok, run: () => openTerm(t.conn, t.cwd) },
@@ -406,6 +428,7 @@ export function mountSessions(root, api, ctx = {}) {
     tabBar.append(tab);
     const rec = { tab, label, closeBtn, view, holder, term: isTerm, cwd, title: title || base(cwd), state: isTerm ? "term" : (meta.state || "starting"), activeAt: Date.now(),
       sessionId: meta.session_id || null, path: typeof history === "string" ? history : null, m: c.id, rid, conn: c };
+    if (isArchived(chatId, rec)) { rec.archived = true; tab.classList.add("archived"); }
     tabs.set(chatId, rec);
     splitBtn.disabled = !pair && tabs.size < 2;
     attach(c.id);
@@ -503,6 +526,7 @@ export function mountSessions(root, api, ctx = {}) {
   const usd = (v) => `${v < 0.01 ? v.toFixed(3) : v.toFixed(2)} $`;
 
   // Avancement annoncé par Claude (`ccs chat avancement`) ou tiré de sa liste de tâches.
+  let archivedOpen = false;
   function renderRunning() {
     clear(running);
     running.hidden = !tabs.size;
@@ -518,17 +542,27 @@ export function mountSessions(root, api, ctx = {}) {
     const order = ordered();
     // la barre d'onglets suit le même ordre (et Ctrl+Page préc./suiv. aussi)
     if (order.some(([, t], i) => tabBar.children[i] !== t.tab)) for (const [, t] of order) tabBar.append(t.tab);
-    for (const [id, t] of order) {
+    const row = ([id, t]) => {
       const [label, tone] = t.term ? ["terminal", "term"] : STATES[t.state] || ["", "stopped"];
-      running.append(el("div", { class: `item run${id === current ? " active" : ""}`, oncontextmenu: (e) => tabMenu(e, id), ...dragProps(id, "y") },
+      return el("div", { class: `item run${id === current ? " active" : ""}`, oncontextmenu: (e) => tabMenu(e, id), ...dragProps(id, "y") },
         el("button", { class: "run-main", onclick: () => { show(id, { push: true }); if (t.term) t.view.resize(); } },
           el("span", { class: `dot ${tone}`, "aria-hidden": "true" }),
           el("span", { class: "grow run-text" }, el("strong", {}, (t.term ? "▸ " : "") + t.title),
             el("span", { class: "subtle" }, t.m !== P ? machineBadge(t.m, "run-machine") : null,
               `${label} · ${base(t.cwd) || ""}${t.cost ? ` · ${usd(t.cost)}` : ""}`),
             progressView(t.progress))),
+        el("button", { class: "flat run-close run-archive", "aria-label": `${t.archived ? "Désarchiver" : "Archiver"} ${t.title}`,
+          title: t.archived ? "Désarchiver" : "Archiver (le chat reste ouvert)", onclick: () => archiveTab(id, !t.archived) }, svgIcon("archive", { size: 16 })),
         el("button", { class: "flat run-close", "aria-label": `Fermer ${t.title}`, title: "Fermer",
-          onclick: () => closeTab(id) }, svgIcon("x", { size: 16 }))));
+          onclick: () => closeTab(id) }, svgIcon("x", { size: 16 })));
+    };
+    for (const e of order) if (!e[1].archived) running.append(row(e));
+    const kept = order.filter(([, t]) => t.archived);
+    if (kept.length) {
+      const box = el("details", { class: "archived-list", open: archivedOpen },
+        el("summary", {}, `Archivées (${kept.length})`), ...kept.map(row));
+      box.addEventListener("toggle", () => { archivedOpen = box.open; });
+      running.append(box);
     }
   }
 
@@ -864,7 +898,7 @@ export function mountSessions(root, api, ctx = {}) {
     }
     if (await goTo(asked)) return;
     const keep = tabs.has(asked) ? asked : sessionStorage.getItem("ccs-chat");
-    show(tabs.has(keep) ? keep : (matchMedia("(max-width: 719px)").matches ? null : [...tabs.keys()][0] || null));
+    show(tabs.has(keep) ? keep : (matchMedia("(max-width: 719px)").matches ? null : visibleKeys()[0] || null));
   }
 
   let timer;
@@ -888,7 +922,7 @@ export function mountSessions(root, api, ctx = {}) {
     e.preventDefault();
     e.stopPropagation();
     if (document.querySelector("dialog[open], .ctx-menu")) return;
-    const order = [...tabBar.children].map((n) => [...tabs].find(([, t]) => t.tab === n)?.[0]).filter(Boolean);
+    const order = [...tabBar.children].map((n) => [...tabs].find(([, t]) => t.tab === n)?.[0]).filter((k) => k && (!tabs.get(k).archived || k === current));
     if (order.length < 2) return;
     const i = order.indexOf(current);
     const next = order[(i < 0 ? 0 : i + (e.key === "PageDown" ? 1 : -1) + order.length) % order.length];
