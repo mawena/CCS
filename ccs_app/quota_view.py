@@ -87,7 +87,7 @@ def command(args, accounts=None, projects_dir=None, now=None, out=None):
     args = list(args or [])
     days = 7
     if args:
-        if len(args) > 1 or not args[0].isdigit() or not 1 <= int(args[0]) <= 90:
+        if len(args) > 1 or not args[0].isdecimal() or not 1 <= int(args[0]) <= 90:
             out(USAGE)
             return 2
         days = int(args[0])

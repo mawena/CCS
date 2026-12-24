@@ -40,11 +40,11 @@ def parse_version(text):
     t = t.split("+", 1)[0]
     main, dash, pre = t.partition("-")
     parts = main.split(".")
-    if len(parts) != 3 or not all(p.isdigit() for p in parts):
+    if len(parts) != 3 or not all(p.isdecimal() for p in parts):
         return None
     if dash and (not pre or any(not x for x in pre.split("."))):
         return None
-    ids = tuple(int(x) if x.isdigit() else x for x in pre.split(".")) if pre else ()
+    ids = tuple(int(x) if x.isdecimal() else x for x in pre.split(".")) if pre else ()
     return tuple(int(p) for p in parts), ids
 
 

@@ -175,37 +175,41 @@ retente comme après une coupure. Les notifications suivent la machine choisie.
 
 ## Construire
 
-Le VPS n'a pas le SDK Android : on construit sur `lp-work` (SDK `~/Android`, JDK 17), depuis ce
-dossier. `local.properties` (ignoré par git) est créé par la commande :
+On construit sur `lp-home` (JDK 17 dans `~/opt/jdk17`, SDK dans `~/Android/Sdk`, exports dans
+`~/.profile`), depuis ce dossier. `local.properties` (ignoré par git) est créé par la commande :
 
 ```sh
-ccs remote run --machine lp-work --tool sh --fetch app/build/reports/tests -- sh -c \
-  'export JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64; echo "sdk.dir=$HOME/Android" > local.properties; ./gradlew testDebugUnitTest'
-ccs remote run --machine lp-work --tool sh --fetch app/build/outputs/apk -- sh -c \
-  'export JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64; echo "sdk.dir=$HOME/Android" > local.properties; ./gradlew assembleRelease'
+ccs remote run --machine lp-home --fetch app/build/outputs/apk/release -- bash -lc \
+  'echo "sdk.dir=$HOME/Android/Sdk" > local.properties; nice -n 10 ./gradlew --no-daemon testReleaseUnitTest assembleRelease'
 ```
 
 L'APK arrive dans `app/build/outputs/apk/release/app-release.apk`. L'émulateur de Termux vient de
 JitPack (`https://jitpack.io`, limité au groupe `com.github.termux.termux-app`). Gradle est bridé
 (`gradle.properties` : 2 Go, compilateur Kotlin dans le même processus) pour ne pas réveiller
-Gagarine sur lp-work.
+la surveillance de la mémoire.
 
 **Version** : `versionName` et `versionCode` dans `app/build.gradle.kts` ; le `versionCode` doit
 toujours augmenter (33 aujourd'hui pour 0.29.0 ; l'appli Flutter 0.26.1 avait 27).
 
 ## Signature
 
-La version de publication est signée avec la **clé de débogage** de la machine qui construit
-(`~/.android/debug.keystore` de `lp-work`), comme l'ancienne appli : il faut toujours construire
-sur `lp-work` pour installer une mise à jour par-dessus.
+La version de publication doit être signée avec la clé de débogage d'origine, celle de
+l'application déjà installée (empreinte SHA-256 `4FDC76…81F5`), sinon la mise à jour ne s'installe
+pas par-dessus. Après une construction sur `lp-home`, on re-signe sur le VPS, où se trouve cette clé :
+
+```sh
+~/Android/Sdk/build-tools/36.0.0/zipalign -p 4 app-release.apk app-aligne.apk
+~/Android/Sdk/build-tools/36.0.0/apksigner sign --ks ~/.android/ccs.keystore \
+  --ks-key-alias androiddebugkey app-aligne.apk
+```
 
 ## Installer sur le téléphone
 
-Depuis `lp-work` (débogage sans fil activé sur le téléphone) :
+Par le réseau maillé (débogage sans fil activé sur le téléphone) :
 
 ```sh
-adb connect 10.228.2.44:5555
-adb -s 10.228.2.44:5555 install -r app-release.apk
+adb connect 100.64.0.3:5555
+adb -s 100.64.0.3:5555 install -r app-aligne.apk
 ```
 
 ## Structure

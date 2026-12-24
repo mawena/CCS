@@ -293,6 +293,8 @@ def parse_hours(text):
     if not m:
         return None
     n = float(m.group(1))
+    if m.group(2) and int(m.group(2)) > 59:
+        return None                       # « 2h75 » n'existe pas
     if t.endswith(("m", "min")):
         return n / 60
     return n + (int(m.group(2)) / 60 if m.group(2) else 0)
@@ -306,6 +308,7 @@ def _parse_args(args):
     while i < len(args):
         a = args[i]
         name, eq, val = a.partition("=")
+        name = {"--duration": "--duree", "--within": "--sur"}.get(name, name)   # noms de l'aide
         if name not in ("--duree", "--sur"):
             return USAGE
         if not eq:

@@ -819,7 +819,7 @@ ccs coffre ajouter root@vps --type root          # la valeur est demandée, jama
 ccs coffre ajouter facebook --type identifiants --identifiant moi@exemple.org
 ccs coffre lister                                # noms, types, derniers usages (jamais les valeurs)
 ccs coffre lancer --env MDP=facebook -- ./script.sh   # le secret entre dans l'environnement
-ccs coffre lancer --stdin root@lp-work -- ssh lp-work sudo -S true
+ccs coffre lancer --stdin root@lp-home -- ssh lp-home sudo -S true
 ccs coffre journal                               # qui a utilisé quoi, quand
 ccs coffre fermer
 ```
@@ -833,7 +833,8 @@ ccs coffre fermer
   de passe root n'est plus demandé.
 - **Coffre d'une autre machine** (réseau maillé) : `ccs coffre lancer --depuis vps …` prend les
   secrets dans le coffre ouvert du VPS, par SSH. Réglage `coffre.distant` (par exemple `vps` sur
-  lp-work) : `ccs root` y cherche `root@<machine>` quand le coffre local ne l'a pas.
+  lp-home) : `ccs root` y cherche `root@<machine>` quand le coffre local ne l'a pas. La valeur
+  `lp-work` est ignorée.
 - **Connexion à un site** dans le navigateur de test : `ccs coffre remplir facebook --cdp 9222`
   remplit l'identifiant et le mot de passe de l'onglet ouvert (Chrome lancé avec
   `--remote-debugging-port=9222`) ; la valeur est tapée, jamais injectée dans du script.
@@ -1418,7 +1419,7 @@ demande l'état au serveur CCS comme le web) :
 
 ```bash
 ccs network                 # appareils et chemin de chaque liaison
-ccs network ping lp-work  # chemin et latence réels
+ccs network ping lp-home  # chemin et latence réels
 ccs network key --name pc-x  # clé jetable et lignes d'inscription (sur le VPS)
 ccs network server         # appareils connus du serveur
 ```
@@ -1451,11 +1452,11 @@ Protocole : [`docs/audio.md`](docs/audio.md).
   ±10 s, volume.
 
 ```bash
-ccs audio players lp-work      # lecteurs d'un appareil (sans nom : ce PC)
-ccs audio control --device lp-work vlc toggle   # ou : seek -10, volume 40, next, prev
+ccs audio players lp-home      # lecteurs d'un appareil (sans nom : ce PC)
+ccs audio control --device lp-home vlc toggle   # ou : seek -10, volume 40, next, prev
 ccs audio list                    # appareils annoncés et flux en cours
 ccs audio send here iphone       # le son de ce PC vers l'iPhone
-ccs audio send pixel lp-work   # télécommande : du Pixel vers lp-work
+ccs audio send pixel lp-home   # télécommande : du Pixel vers lp-home
 ccs audio stop                   # arrête les flux de ce PC (ou : ccs audio stop a3)
 ccs audio receive                  # sans le service : au premier plan, pour essayer
 ccs audio status                   # diagnostic : outils, serveur de son, sorties, service
@@ -1464,7 +1465,7 @@ ccs audio disable
 
 **Clavier et souris à distance** : un téléphone, le web ou un autre PC du réseau maillé tape et
 pilote la souris d'un PC Linux (service `ccs-entree`, uinput ; accès donné à l'utilisateur connecté) :
-`ccs input enable`, `ccs input send lp-work --text "bonjour" --key Enter`, `ccs input status`.
+`ccs input enable`, `ccs input send lp-home --text "bonjour" --key Enter`, `ccs input status`.
 Protocole : [`docs/entree.md`](docs/entree.md).
 
 ## Chat riche
@@ -1511,45 +1512,48 @@ boutons de **choix** pour la suite (voir [Chat riche](#chat-riche)).
 
 - C'est un chat Claude dédié (dossier `~/.local/share/ccs/market/`, avec son `CLAUDE.md`) : l'option
   ouvre la session dans ce dossier, sur tous les appareils. Claude y lance `ccs market …`.
-- Les requêtes vers Facebook sortent **toujours par lp-work**, par le réseau maillé : `ssh -D`
-  vers 100.64.0.2, adresse de sortie vérifiée avant chaque recherche (jamais celle du VPS), puis un
-  Chrome sans interface du VPS (navigateurs de Playwright) branché sur ce tunnel. **Pas de repli** :
-  si lp-work ne répond pas, Market le dit et n'envoie rien.
+- Les requêtes vers Facebook partent **du VPS**, avec son adresse IP, par un Chrome sans interface
+  (navigateurs de Playwright). Aucune autre machine ni tunnel SSH n'intervient.
 - Rythme humain (6 à 8 s par page, peu de pages par question), images bloquées, Chrome fermé après
   chaque commande. Messenger n'est jamais lu.
 - Compte Facebook personnel. La lecture automatique est contraire aux conditions de Facebook.
 
-**Première fois** : `ccs market login` (sur le VPS). Google Chrome s'ouvre sur l'écran de lp-work
-(profil dédié) ; connecte-toi à Facebook : les cookies sont exportés et gardés dans
-`~/.config/ccs/market/session.json` (600, jamais affichés), puis ce Chrome se referme. À refaire si
-Market dit que la session a expiré.
+**Première fois** : connecte-toi à Facebook dans le Firefox web du VPS
+(<https://bureau.mawena.cloud>, projet Bureau, protégé par Portier), puis lance `ccs market login`
+sur le VPS. CCS lit les cookies Facebook du profil Firefox (`cookies.sqlite`) et les garde dans
+`~/.config/ccs/market/session.json` (600, jamais affichés). À refaire si Market dit que la session
+a expiré. Une ancienne session venue d'une autre machine est refusée : relance `ccs market login`.
+Le VPS ayant une IP de centre de données, Facebook peut demander une vérification d'identité.
 
 ```bash
-ccs market status                                   # session, Chrome, tunnel et adresse de sortie
+ccs market status                                   # session et Chrome
 ccs market search "routeur wireguard" --max 30000   # prix | titre | ville | lien
 ccs market seller https://www.facebook.com/marketplace/profile/100058059515617/
 ccs market item https://www.facebook.com/marketplace/item/2421778705023492/
 ```
 
 Réglages facultatifs dans `~/.config/ccs/market/config.json` (ville par défaut, chemin de Chrome,
-pauses, limites).
+profils Firefox `firefox_profiles`, pauses, limites).
 
 ## Calcul réparti : lancer un travail sur une autre machine
 
 Avec [Ricochet](https://github.com/mawena/Ricochet) (0.3.0 ou plus), CCS se sert des autres
-machines : un build Flutter part sur le PC de bureau quand Flutter n'est pas sur le VPS, une
+machines : un build Flutter part sur un PC quand Flutter n'est pas sur le VPS, une
 longue suite de tests tourne ailleurs pendant que le VPS reste tranquille.
 
 ```sh
 ccs remote machines                       # machines en ligne, charge, outils trouvés
 ccs remote run -- flutter build apk    # la machine qui a flutter, la moins chargée
-ccs remote run --machine lp-work --fetch build/app/outputs -- flutter build apk
+ccs remote run --machine lp-home --fetch build/app/outputs -- flutter build apk
 ```
 
 `ccs remote run`, depuis le dossier du projet :
 
 1. choisit la machine : `--machine`, sinon celle qui a l'outil (le premier mot de la commande,
    ou `--outil`), la moins chargée d'abord ;
+   `lp-work` n'est jamais choisie automatiquement (`--machine lp-work` reste possible ;
+   `auto = true` dans son `[machines.lp-work]` de `machines.toml` la réintègre, `auto = false`
+   exclut de même une autre machine) ;
 2. y copie le projet avec `rsync` (seuls les fichiers changés repartent ; ce que git ignore et
    `.git` restent ici, sauf `--inclure <chemin>` et `--avec-git`) dans
    `~/.cache/ccs-distant/<projet>` ;
@@ -1560,7 +1564,7 @@ ccs remote run --machine lp-work --fetch build/app/outputs -- flutter build apk
 **Par le réseau maillé d'abord** : si la machine est en ligne dans le réseau maillé (voir
 « Réseau » plus haut), SSH va directement à son adresse 100.64.x, par le réseau local quand les
 deux machines y sont ensemble ; sinon le tunnel Ricochet sert comme avant. Nom cherché dans le
-réseau : `reseau = "lp-work"` dans `[machines.<id>]` de `machines.toml` (`reseau = false` pour
+réseau : `reseau = "lp-home"` dans `[machines.<id>]` de `machines.toml` (`reseau = false` pour
 toujours passer par Ricochet), puis l'identifiant de la machine. `ccs remote machines` affiche
 le chemin pris.
 
@@ -1657,7 +1661,7 @@ empreinte dans `jeton_operateur_sha256` de `/etc/ricochet/serveur.toml`).
   `distant.toml` avec `utilisateur` et `limite`, renommé et lu tout seul)
 
 ```toml
-[machines.lp-work]
+[machines.lp-home]
 user = "charles"
 port = 22
 limit = 3         # travaux à la fois sur cette machine (1 à 8, 2 par défaut)
@@ -1683,9 +1687,9 @@ dans Analyse (barres empilées, bascule Abonnement / API, totaux par projet) et 
 en lecture seule** d'une conversation (menu de la conversation, 1 h, 24 h ou 7 jours, feuille de
 partage du système ; liste et révocation dans Réglages → Liens de partage).
 
-L'APK est joint à chaque release GitHub (`ccs-<version>.apk`). Pour le construire (SDK Android
-sur `lp-work`) : voir [android-app/README.md](android-app/README.md). Il est signé avec la clé
-de débogage de `lp-work` : construire toujours là pour installer les mises à jour par-dessus.
+L'APK est joint à chaque release GitHub (`ccs-<version>.apk`). Pour le construire : voir
+[android-app/README.md](android-app/README.md). Une mise à jour ne s'installe par-dessus
+l'application en place que si elle est signée avec la même clé.
 
 ## Application iPhone
 
@@ -1858,7 +1862,7 @@ make deb                  # construit dist/ccs_<version>_all.deb
 | `ccs audio list` / `send <source> <sortie>` / `stop [flux\|appareil]` / `receive` / `status` / `enable [--name n]` / `disable` | Son partagé sur le réseau maillé : appareils, envois, service `ccs-audio` de ce PC |
 | `ccs remote machines [--fast]` | Calcul réparti : machines du réseau Ricochet, charge et outils (`--fast` : sans les interroger) |
 | `ccs remote run [--machine m] [--tool o] [--fetch chemin] [--include chemin] [--with-git] [--when night\|HH:MM] [--detach] -- <commande>` | Lance la commande sur une autre machine : envoi du projet, sortie en direct, fichiers produits rapportés |
-| `ccs market search "<mots>" [--min N] [--max N] [--city lome]` / `seller <lien>` / `item <lien>` / `status` / `login` | Market : annonces de Facebook Marketplace au Togo (toujours par lp-work), vendeur, détails d'une annonce, état, connexion (une fois) ; `--json` |
+| `ccs market search "<mots>" [--min N] [--max N] [--city lome]` / `seller <lien>` / `item <lien>` / `status` / `login` | Market : annonces de Facebook Marketplace au Togo (depuis le VPS), vendeur, détails d'une annonce, état, connexion (une fois) ; `--json` |
 | `ccs chat clear` | Dans un chat de CCS (lancé par Claude) : vide la conversation (`/clear`) à la fin du tour en cours |
 | `ccs app` | Application graphique |
 
@@ -1994,6 +1998,7 @@ bash ; hors bibliothèques GTK, seul `python3-markdown-it` (rendu Markdown) est 
 |---|---|
 | `bin/ccs`, `bin/claude-accounts` | commande `ccs` (bash) : profils et bascule ; lanceur Python de `ccs_app` |
 | `ccs_app/` | service, prévisions, alertes, pause, conversations, conseils, journal, raccourcis, tâches, archive, sauvegarde, budgets… |
+| `ccs_app/cli.py`, `cli_audio.py` | analyseur de la ligne de commande et ses commandes ; les commandes volumineuses sortent peu à peu dans leur propre module (`cli_audio.py` : `ccs audio`) |
 | `ccs_app/chat_protocol.py` | protocole stream-json de Claude Code : lignes de `claude` en événements, messages à lui écrire (sans GTK) |
 | `ccs_app/chat_engine.py` | moteur du chat : processus `claude`, états, autorisations, veille, `--resume` (sans GTK) |
 | `ccs_app/chat_options.py` | modèle, effort, ultracode, droits d'un chat (sans GTK) |

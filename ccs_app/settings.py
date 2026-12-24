@@ -137,7 +137,7 @@ DEFAULTS = {
     # 43 caractères ; vide tant qu'aucun appareil n'a été appairé).
     "jarvis": {"machine": "lp-home", "port": 7341, "fingerprint": ""},
     # Coffre d'une autre machine (id `ccs remote machines`) qui répond aux demandes root d'ici
-    # quand le coffre local n'a pas le mot de passe (vide : aucun).
+    # quand le coffre local n'a pas le mot de passe (vide : aucun ; lp-work compte comme vide).
     "coffre": {"distant": ""},
     # Coûts du mois (`ccs couts`) : abonnements fixes [{"nom", "montant", "devise"}], Codemagic et
     # API Anthropic saisis à la main (en $, 0 = rien), taux de change vers le dollar.

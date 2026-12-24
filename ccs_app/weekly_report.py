@@ -249,7 +249,7 @@ def _shares(data, limit):
 
 
 def _alert_label(kind):
-    if kind.startswith("session") and kind[len("session"):].isdigit():
+    if kind.startswith("session") and kind[len("session"):].isdecimal():
         return f"session à {kind[len('session'):]} %"
     return ALERT_LABELS.get(kind, kind)
 

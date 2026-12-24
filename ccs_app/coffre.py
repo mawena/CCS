@@ -861,7 +861,7 @@ def run_remplir(args, req=request, ensure=ensure_bridge, fetch_fn=fetch, page_fn
     except ValueError as e:
         print(f"ccs coffre remplir : {e}\n{USAGE}", file=sys.stderr)
         return 2
-    if len(rest) != 1 or not NOM_RE.fullmatch(rest[0]) or not (opts["cdp"] or "").isdigit():
+    if len(rest) != 1 or not NOM_RE.fullmatch(rest[0]) or not (opts["cdp"] or "").isdecimal():
         print(f"ccs coffre remplir : NOM et --cdp PORT attendus\n{USAGE}", file=sys.stderr)
         return 2
     nom, port = rest[0], int(opts["cdp"])

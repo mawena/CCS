@@ -613,7 +613,7 @@ def pick_players(players, text=None):
                          "`ccs audio players`).")
     if t in ALL_PLAYERS:
         return list(players)
-    if t.isdigit():
+    if t.isdecimal():
         i = int(t)
         if 1 <= i <= len(players):
             return [players[i - 1]]

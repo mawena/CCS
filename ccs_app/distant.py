@@ -12,7 +12,7 @@ reste est du `ssh` et du `rsync` ordinaires. `ccs remote run -- <commande>` :
 
 Réglages : `~/.config/ricochet/client.toml` (adresse du relais et jeton des tunnels, lu aussi par
 `ricochet-agent tunnel`) et, si besoin, `~/.config/ccs/machines.toml` (`[machines.<id>]` : `user`,
-`port` SSH et `limit` de commandes simultanées ; `~/.config` suit `XDG_CONFIG_HOME`). Avant la
+`port` SSH, `limit` de commandes simultanées et `auto` (choix automatique) ; `~/.config` suit `XDG_CONFIG_HOME`). Avant la
 1.0.0 : `distant.toml` avec `utilisateur` et `limite`, renommé tout seul et encore lu.
 """
 
@@ -169,6 +169,17 @@ def same_machine(a, b):
     return a == b or (a is not None and b is not None and canonical(a) == canonical(b))
 
 
+# Machines jamais choisies d'office (`--machine` les prend toujours) : lp-work n'est plus utilisée
+# par CCS depuis le 24/12/2026. `auto = true|false` de `[machines.<id>]` l'emporte.
+HORS_CHOIX_AUTO = {"lp-work"}
+
+
+def auto_choice(machine_id, overrides):
+    """La machine peut être choisie sans avoir été demandée."""
+    auto = (overrides.get(machine_id) or {}).get("auto")
+    return auto if isinstance(auto, bool) else canonical(machine_id) not in HORS_CHOIX_AUTO
+
+
 class Overrides(dict):
     """Réglages par machine, lus aussi sous l'ancien ou le nouveau nom de la machine."""
 
@@ -188,8 +199,8 @@ class Overrides(dict):
 
 
 def load_overrides():
-    """Réglages par machine : `[machines.<id>]` avec `user`, `port` et `limit` (anciennes clés
-    françaises converties)."""
+    """Réglages par machine : `[machines.<id>]` avec `user`, `port`, `limit` et `auto`
+    (anciennes clés françaises converties)."""
     try:
         data = tomllib.loads(overrides_path().read_text(encoding="utf-8"))
     except FileNotFoundError:
@@ -486,6 +497,10 @@ def eligible(machines, overrides, tool=None, wanted=None, run=None, now=time.tim
     for m in sorted(machines, key=lambda m: m.score):
         if m.local:
             why.append(f"{m.id} : c'est cette machine")
+            continue
+        if not auto_choice(m.id, overrides):
+            why.append(f"{m.id} : hors du choix automatique (--machine {m.id}, ou auto = true "
+                       "dans machines.toml)")
             continue
         if not m.online:
             why.append(f"{m.id} : hors ligne")
