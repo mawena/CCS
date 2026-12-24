@@ -19,6 +19,7 @@ Protocole détaillé : `docs/jarvis.md`.
 
 import asyncio
 import difflib
+import json
 import logging
 import os
 import re
@@ -132,6 +133,33 @@ def _describe(s):
     return f"{s.get('name')} ({where})" if where else str(s.get("name"))
 
 
+def last_answer(path, tail=512 * 1024):
+    """Texte du dernier message de Claude dans un journal `.jsonl` (lu par la fin), ou « »."""
+    if not path:
+        return ""
+    try:
+        with open(path, "rb") as f:
+            size = f.seek(0, os.SEEK_END)
+            f.seek(max(0, size - tail))
+            lines = f.read().splitlines()
+    except OSError:
+        return ""
+    for line in reversed(lines):
+        try:
+            entry = json.loads(line)
+        except ValueError:
+            continue                    # première ligne coupée, ou écriture en cours
+        if not isinstance(entry, dict) or entry.get("type") != "assistant" or entry.get("isSidechain"):
+            continue
+        content = (entry.get("message") or {}).get("content")
+        if isinstance(content, list):
+            text = "\n".join(b["text"] for b in content if isinstance(b, dict)
+                             and b.get("type") == "text" and isinstance(b.get("text"), str))
+            if text.strip():
+                return text[-8000:]
+    return ""
+
+
 class PilotApi:
     def __init__(self, bridge, machines=None, chats=None, list_terminal=None, terminate=None,
                  timeout=REMOTE_TIMEOUT):
@@ -145,6 +173,7 @@ class PilotApi:
             "jarvis.state": self.state, "jarvis.sessions": self.sessions,
             "jarvis.subagents": self.subagents, "jarvis.stop_subagent": self.stop_subagent,
             "jarvis.stop_session": self.stop_session, "jarvis.start_session": self.start_session,
+            "jarvis.last": self.last, "jarvis.message": self.message,
             "jarvis.local": self.local, "jarvis.projects": self.projects})
 
     # ---- cette machine ---------------------------------------------------------------------
@@ -416,6 +445,35 @@ class PilotApi:
         s = await self._target_session(params)
         items = s.pop("subagents")
         return {"session": s, "subagents": items}
+
+    def _ident(self, s):
+        return {k: s.get(k) for k in ("name", "chat_id", "machine", "state", "state_label")}
+
+    async def last(self, _conn, params):
+        """Dernière réponse de Claude dans une session (texte seul), pour la lire à voix haute."""
+        s = await self._target_session(params)
+        if s.get("local_machine"):
+            text = await asyncio.to_thread(last_answer, transcript_of(s["cwd"], s["session_id"]))
+        else:
+            exact = {"chat_id": s["chat_id"]} if s["chat_id"] else {"pid": s["pid"]}
+            text = (await self._call(s["machine"], "jarvis.last", local=True, **exact)).get("text", "")
+        return dict(self._ident(s), text=text)
+
+    async def message(self, conn, params):
+        """Envoie un message à un chat ouvert (une session de terminal n'en reçoit pas)."""
+        text = params.get("text")
+        if not isinstance(text, str) or not text.strip():
+            raise rpc.RpcError("invalide", "Message manquant.")
+        s = await self._target_session(params)
+        if not s["chat_id"]:
+            raise rpc.RpcError("invalide", f"{s['name']} tourne dans un terminal : impossible de lui écrire.")
+        if s.get("local_machine"):
+            res = await self.chats.send(conn, {"chat_id": s["chat_id"], "text": text})
+            if not res.get("ok"):
+                raise rpc.RpcError("interne", f"Message refusé par la session {s['name']}.")
+        else:
+            await self._call(s["machine"], "jarvis.message", local=True, chat_id=s["chat_id"], text=text)
+        return self._ident(s)
 
     # ---- actions ---------------------------------------------------------------------------
 

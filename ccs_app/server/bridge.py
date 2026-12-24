@@ -302,7 +302,7 @@ class Bridge:
         """Événements de cette machine encore envoyés à une connexion relayée vers une autre :
         seulement ce qui reste traité ici (`keeps_local`). Les autres (`root.*`, `chat.tags`)
         viennent de la machine relayée ; sinon le web les montrerait deux fois."""
-        return event in ("notice", "audio", "input")
+        return event in ("notice", "audio", "input", "jarvis.annonce")
 
     async def broadcast(self, event, data):
         for conn in list(self.clients):

@@ -128,8 +128,8 @@ Période de 24 heures, 7, 30 ou 90 jours, avec les gros consommateurs. Dépenses
 par jour, bascule **Abonnement** / **API**. La page Quota en dépend.
 
 ### Jarvis
-Parler à l'assistant vocal Jarvis. Appairage une fois par navigateur (adresse `jarvis://pair?…`
-donnée par `jarvis pair`), puis maintiens le bouton pour parler, ou appuie brièvement (fin au silence).
+Ouvre l'assistant vocal, qui a sa propre page. Coche « Écouter Hey Jarvis » pour l'appeler sans
+toucher l'écran.
 
 ### Coffre et Réglages
 - **Coffre** : coffre-fort de secrets (détails : à vérifier dans le README).

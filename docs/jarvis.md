@@ -139,6 +139,17 @@ arrêtée."}`. Un chat est fermé (sa conversation reste enregistrée et peut ê
 session de terminal reçoit SIGTERM. Pour confirmer, renvoyer de préférence la cible exacte :
 `session` = `target.chat_id` (un identifiant de chat est reconnu) et `machine` = `target.machine`.
 
+### `jarvis.last` et `jarvis.message` — lire et écrire à une session
+
+`jarvis.last {"session": "GliGli"}` → `{"name", "chat_id", "machine", "state", "state_label", "text"}` :
+le texte de la dernière réponse de Claude (8 000 caractères au plus). `jarvis.message {"session":
+"GliGli", "text": "Continue"}` l'envoie à un chat ouvert ; une session de terminal est refusée.
+
+### `jarvis.announce` — prévenir les appareils
+
+`{"id", "titre", "texte"}` : diffuse l'événement `jarvis.annonce` aux appareils connectés (rappel,
+travail terminé).
+
 ### `jarvis.start_session` — lancer une session
 
 Paramètres : `project` (nom approché ou chemin), `machine` (facultatif), `message` (facultatif :

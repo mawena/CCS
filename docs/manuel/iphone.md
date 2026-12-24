@@ -82,9 +82,8 @@ L'appli parle au serveur en direct (WebSocket). Elle a besoin du réseau.
 - **Vocal** : le bouton micro dicte ton message en français (il s'arrête après 2 secondes de
   silence et n'envoie rien). « Lire », dans le menu d'une réponse, la dit à voix haute. Le réglage
   « Lire les réponses à voix haute » est dans Réglages, Voix.
-- **Parler à Jarvis** : Plus, puis Parler à Jarvis. L'appairage se fait une fois, avec le QR code de
-  la commande `jarvis pair`. Ensuite, maintiens le bouton pour parler, ou touche une fois. Un
-  raccourci Siri, Raccourcis ou bouton Action existe aussi.
+- **Parler à Jarvis** : Plus, puis Parler à Jarvis (ou le raccourci du même nom) : ouvre l'assistant
+  vocal dans Safari.
 - **Fichiers** : lecture colorée, édition, envoi, téléchargement. La barre du haut choisit le
   serveur ou un PC (grisé s'il est hors ligne).
 - **Git** : dans l'écran d'un projet. État, diff, commit, journal, pull et push.

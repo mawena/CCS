@@ -124,7 +124,7 @@ struct EcranPrincipal: View {
             await modele.coffre.lireEtat()
             await modele.rafraichirMachines()
         }
-        // raccourci « Parler à Jarvis », ccs://jarvis, QR code d'appairage : Plus → Jarvis
+        // raccourci « Parler à Jarvis », ccs://jarvis : Plus → Jarvis
         .onChange(of: DemandeJarvis.partage.compteur, initial: true) { _, _ in
             guard DemandeJarvis.partage.prendreOuverture() else { return }
             onglet = .plus
@@ -280,7 +280,7 @@ struct EcranPlus: View {
                     Label("Parler à Jarvis", systemImage: "waveform")
                 }
             } footer: {
-                Text("Jarvis, l'assistant vocal de la maison, joint par le serveur CCS et le relais Ricochet. Aussi dans Raccourcis : « Parler à Jarvis ».")
+                Text("Jarvis, l'assistant vocal. Aussi dans Raccourcis : « Parler à Jarvis ».")
             }
             Section {
                 NavigationLink(value: Destination.reglages) {

@@ -131,6 +131,7 @@ class MainActivity : ComponentActivity() {
         (application as CcsAppli).depot.client.reessayer()
         // Service de fond (notifications) : lancé d'ici, au premier plan, comme Android l'exige.
         ServiceVeille.appliquer(this)
+        com.mawena.ccs.jarvis.ServiceJarvis.appliquer(this)
         (application as CcsAppli).depot.root.premierPlan(true)
     }
 
@@ -141,13 +142,8 @@ class MainActivity : ComponentActivity() {
 
     /** Notification touchée, raccourci d'appli ou partage depuis une autre appli. */
     private fun recevoir(i: Intent?) {
-        // ccs://jarvis : écran Jarvis en écoute ; jarvis://pair?… : QR code de « jarvis pair » scanné
+        // ccs://jarvis : écran Jarvis en écoute
         val lien = i?.data?.takeIf { i.action == Intent.ACTION_VIEW }
-        if (lien?.scheme == "jarvis") {
-            (application as CcsAppli).depot.jarvis.adresseRecue.value = lien.toString()
-            modele.demande.value = DemandeAppli.Jarvis
-            return
-        }
         if (lien?.scheme == "ccs" && lien.host == "jarvis") {
             ouvrirJarvis()
             return
@@ -171,6 +167,7 @@ class MainActivity : ComponentActivity() {
                 )
             }
             RACCOURCI_JARVIS -> ouvrirJarvis()
+            OUVRIR_JARVIS -> modele.demande.value = DemandeAppli.Jarvis
             // la fenêtre du mot de passe s'affiche d'elle-même au premier plan : relire l'état du pont
             Notifs.ACTION_ROOT, Intent.ACTION_VIEW -> {
                 val d = (application as CcsAppli).depot
@@ -215,6 +212,8 @@ class MainActivity : ComponentActivity() {
     companion object {
         const val RACCOURCI_SESSIONS = "com.mawena.ccs.action.SESSIONS"
         const val RACCOURCI_NOUVEAU = "com.mawena.ccs.action.NOUVEAU_CHAT"
+        /** Notification de Jarvis touchée : l'écran, sans se mettre à écouter. */
+        const val OUVRIR_JARVIS = "com.mawena.ccs.action.OUVRIR_JARVIS"
         const val RACCOURCI_JARVIS = "com.mawena.ccs.action.JARVIS"
     }
 }

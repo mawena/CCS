@@ -132,10 +132,8 @@ DEFAULTS = {
     # minutes est signalé (bureau, téléphone, fil) ; action « nudge » : il reçoit aussi une fois
     # « Continue. ». Les chats qui attendent une permission, une réponse ou un quota ne comptent pas.
     "stuck_chat": {"enabled": True, "minutes": 15, "action": "notify"},
-    # Oreilles de Jarvis (relais de la version web, `server/bridge_jarvis.py`) : machine du relais
-    # Ricochet où tourne le cerveau, son port, et l'empreinte de son certificat (base64url,
-    # 43 caractères ; vide tant qu'aucun appareil n'a été appairé).
-    "jarvis": {"machine": "lp-home", "port": 7341, "fingerprint": ""},
+    # Jarvis (assistant vocal, `server/bridge_jarvis.py`) : sa page et la socket de son service.
+    "jarvis": {"url": "https://jarvis.mawena.cloud", "socket": "/run/jarvis/jarvis.sock"},
     # Coffre d'une autre machine (id `ccs remote machines`) qui répond aux demandes root d'ici
     # quand le coffre local n'a pas le mot de passe (vide : aucun ; lp-work compte comme vide).
     "coffre": {"distant": ""},
@@ -199,12 +197,11 @@ BOUNDS = {
     "chat.idle_suspend_min": (0, 1440),
     "stuck_chat.minutes": (1, 1440),
     "git.fetch_minutes": (0, 1440),
-    "jarvis.port": (1, 65535),
 }
 INTEGERS = {"alerts.weekly_report_hour", "alerts.monthly_report_hour", "advisor.weeks",
             "advisor.max_accounts", "tasks.max_attempts", "archive.idle_days",
             "archive.max_age_days", "context_alert.threshold_tokens",
-            "chat.idle_suspend_min", "stuck_chat.minutes", "git.fetch_minutes", "jarvis.port"}
+            "chat.idle_suspend_min", "stuck_chat.minutes", "git.fetch_minutes"}
 CHOICES = {
     "phone.mode": tuple(m for m, _ in phone.MODES),
     # Mode de Claude Code, ou mot des droits de `ccs task` (converti à la lecture).
@@ -220,7 +217,6 @@ OLD_VALUES = {"appearance.color_scheme": {"clair": "light", "sombre": "dark"}}
 _COLOR = re.compile(r"^#[0-9a-fA-F]{6}$")
 _HHMM = re.compile(r"^(\d{1,2}):(\d{2})$")
 _MACHINE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
-_FINGERPRINT = re.compile(r"^([A-Za-z0-9_-]{43})?$")
 
 
 def _is_number(v):
@@ -267,12 +263,12 @@ def _valid(path, v, default):
         return isinstance(v, str) and bool(re.fullmatch(r"https?://[^\s/]+(/\S*)?", v)) and len(v) <= 300
     if path == "moteur_local.modele":
         return isinstance(v, str) and bool(re.fullmatch(r"[\w.:/@-]{1,100}", v))
-    if path == "jarvis.machine":
-        return isinstance(v, str) and bool(_MACHINE.match(v))
+    if path == "jarvis.url":
+        return isinstance(v, str) and len(v) <= 300 and bool(re.fullmatch(r"https://[^\s/@]+(/\S*)?", v))
+    if path == "jarvis.socket":
+        return isinstance(v, str) and len(v) <= 100 and v.startswith("/")
     if path == "coffre.distant":
         return isinstance(v, str) and (v == "" or bool(_MACHINE.match(v)))
-    if path == "jarvis.fingerprint":
-        return isinstance(v, str) and bool(_FINGERPRINT.match(v))
     if path == "relais.url":
         return isinstance(v, str) and re.fullmatch(r"https?://[^\s/]+(/\S*)?", v) is not None
     if path == "relais.numero":
