@@ -14,6 +14,15 @@
       "category": "developer",
       "versions": [
         {
+          "version": "2.28.0",
+          "buildVersion": "78",
+          "date": "2026-12-24",
+          "localizedDescription": "Jarvis : la nouvelle page de conversation vocale s'ouvre dans Safari ; ancienne oreille retirée.",
+          "downloadURL": "https://github.com/mawena/CCS/releases/download/v2.28.0/CCS-2.28.0.ipa",
+          "size": 3015742,
+          "minOSVersion": "17.0"
+        },
+        {
           "version": "2.26.0",
           "buildVersion": "76",
           "date": "2026-12-19",
