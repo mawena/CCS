@@ -5,6 +5,8 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnage
 
 ## [Non publié]
 
+## [2.27.0] - 2026-12-24
+
 ### Modifié
 
 - **CCS n'utilise plus lp-work** : `ccs remote` ne la choisit plus toute seule (`--machine lp-work` reste possible, `auto = true` dans `machines.toml` la réintègre) et `coffre.distant` qui la viserait est ignoré.
