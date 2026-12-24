@@ -5,6 +5,19 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnage
 
 ## [Non publié]
 
+## [2.29.0] - 2026-12-25
+
+### Ajouté
+
+- **Jarvis en entier dans l'onglet Jarvis** de la version web, au lieu d'un lien. Il reste ouvert quand on change d'onglet : la conversation, la radio et « Hey Jarvis » continuent. Réglage `jarvis` de `web.json` : seul site que la version web peut afficher dans un cadre.
+- **Suivi des sessions en direct** pour Jarvis (`jarvis.watch`, événement `jarvis.event`) : état, question ou autorisation en attente, tour fini, sous-agents. Jamais le texte de Claude.
+- Pont : `jarvis.answer` (répondre à une question, autoriser ou refuser, sur toutes les machines), `jarvis.interrupt` (interrompre sans fermer), `jarvis.agent` (étapes d'un sous-agent) ; les sessions portent leurs demandes en attente et leur avancement.
+- Android : radio en direct demandée à Jarvis, écran éteint compris ; une musique demandée s'ouvre dans l'appli de musique du téléphone.
+
+### Corrigé
+
+- Un identifiant de session déjà fermée ne peut plus désigner une autre session au nom proche.
+
 ## [2.28.0] - 2026-12-24
 
 ### Ajouté

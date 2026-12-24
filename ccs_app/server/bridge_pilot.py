@@ -12,6 +12,10 @@ ignorés) sur le titre, le nom de session ou le dossier du projet ; « le premie
 de lancement. Actions destructrices (`jarvis.stop_subagent`, `jarvis.stop_session`) : sans
 `confirme: true`, rien n'est fait et la réponse décrit la cible résolue et la question à poser.
 
+Suivi en direct (`jarvis.watch`) : la connexion reçoit un événement `jarvis.event` à chaque
+changement utile d'un chat de cette machine (état, demande en attente, tour fini, sous-agent). Elle
+n'est pas attachée aux chats : ils se ferment et se mettent en veille comme d'habitude.
+
 Une action sur une autre machine y est renvoyée avec la cible exacte (`chat_id`, `tool_id`,
 `pid`, `cwd`) et `local: true` : la machine visée agit chez elle, sans chercher plus loin.
 Protocole détaillé : `docs/jarvis.md`.
@@ -26,8 +30,9 @@ import re
 import socket
 import unicodedata
 
-from .. import distant, distant_jobs, project_list, sessions, subagents
-from . import rpc
+from .. import avancement, chat_engine, distant, distant_jobs, project_list, sessions, subagents
+from .. import chat_protocol as proto
+from . import events, rpc
 from .bridge_chat import journal_title, transcript_of
 
 log = logging.getLogger("ccs.bridge.pilot")
@@ -38,6 +43,8 @@ STATES = {"starting": "working", "busy": "working", "permission": "waiting", "wa
           "idle": "idle", "suspended": "suspended", "stopped": "stopped"}
 STATE_LABELS = {"working": "au travail", "waiting": "attend une réponse", "idle": "au repos",
                 "suspended": "en veille", "stopped": "arrêtée"}
+CHAT_ID = re.compile(r"c[0-9a-f]{1,32}-[0-9]{1,9}")
+MAX_DETAIL = 4000            # demande d'autorisation montrée au plus (au-delà : `truncated`)
 JOB_LABELS = distant_jobs.LABELS
 SMALL_WORDS = {"la", "le", "les", "l", "un", "une", "session", "sessions", "projet", "projets",
                "conversation", "chat", "de", "du", "des", "d", "sur", "machine", "pc", "the"}
@@ -119,8 +126,40 @@ def _confirmed(params):
 
 def _subagent_view(item):
     keep = ("index", "active_index", "description", "type", "state", "background", "started",
-            "ended", "summary", "tool_id", "task_id")
+            "ended", "summary", "tool_id", "task_id", "steps", "last")
     return {k: item.get(k) for k in keep}
+
+
+def pending_view(req):
+    """Demande en attente (autorisation ou questions de Claude), en clair pour un humain."""
+    data = req.input if isinstance(req.input, dict) else {}
+    out = {"request_id": req.request_id, "tool": req.tool_name, "subagent": bool(req.agent_id)}
+    if req.tool_name == proto.QUESTION_TOOL:
+        out["questions"] = [
+            {"question": q["question"], "multiple": q.get("multiSelect") is True,
+             "options": [o["label"] for o in q.get("options") or ()
+                         if isinstance(o, dict) and isinstance(o.get("label"), str)]}
+            for q in data.get("questions") or () if isinstance(q, dict) and isinstance(q.get("question"), str)]
+        return out
+    detail = next((data[k] for k in ("command", "file_path", "path", "url", "plan", "query", "prompt")
+                   if isinstance(data.get(k), str) and data[k].strip()), None)
+    if detail is None:
+        detail = json.dumps(data, ensure_ascii=False) if data else req.description
+    out["label"] = req.display_name or req.tool_name
+    out["detail"] = detail[:MAX_DETAIL]
+    out["truncated"] = len(detail) > MAX_DETAIL
+    return out
+
+
+def log_lines(evs, limit=20):
+    """Journal d'un sous-agent en quelques lignes : ses étapes et ce qu'il écrit."""
+    out = []
+    for ev in evs:
+        if ev.get("type") == "AssistantText" and str(ev.get("text") or "").strip():
+            out.append(ev["text"].strip()[:1500])
+        elif ev.get("type") == "ToolUse":
+            out.append("→ " + subagents.step_label(ev.get("name"), ev.get("input")))
+    return out[-limit:]
 
 
 def _session_labels(s):
@@ -169,7 +208,14 @@ class PilotApi:
         self._list_terminal = list_terminal or sessions.list_sessions
         self._terminate = terminate or sessions.terminate
         self.timeout = timeout
+        self.watchers = set()               # connexions qui suivent les sessions en direct
+        self._agents_seen = {}              # chat_id → {tool_id: état} au dernier événement
+        if chats is not None:
+            chats.event_hooks.append(self._on_chat_event)
+        bridge.close_hooks.append(self.watchers.discard)
         bridge.add_handlers({
+            "jarvis.watch": self.watch, "jarvis.answer": self.answer,
+            "jarvis.interrupt": self.interrupt, "jarvis.agent": self.agent,
             "jarvis.state": self.state, "jarvis.sessions": self.sessions,
             "jarvis.subagents": self.subagents, "jarvis.stop_subagent": self.stop_subagent,
             "jarvis.stop_session": self.stop_session, "jarvis.start_session": self.start_session,
@@ -200,7 +246,10 @@ class PilotApi:
             out.append(self._session("chat", chat_id=chat.chat_id, pid=engine.pid, session_id=sid,
                                      title=title, label=names.get(sid, ""), cwd=chat.cwd,
                                      raw_state=engine.state, started=chat.opened_at,
-                                     items=items, devices=len(chat.conns)))
+                                     items=items, devices=len(chat.conns),
+                                     pending=[pending_view(r) for r in
+                                              list((getattr(engine, "_perms", None) or {}).values())],
+                                     progress=avancement.read(path)))
         for t in terminal:
             if t.session_id in seen_ids or t.pid in seen_pids:
                 continue
@@ -220,7 +269,7 @@ class PilotApi:
 
     @staticmethod
     def _session(kind, *, chat_id, pid, session_id, title, label, cwd, raw_state, started, items,
-                 devices, proc_start=None):
+                 devices, proc_start=None, pending=(), progress=None):
         state = STATES.get(raw_state, "idle")
         project = os.path.basename(os.path.normpath(cwd)) if cwd else ""
         label = "" if label and str(label).isdigit() else (label or "")
@@ -228,7 +277,7 @@ class PilotApi:
                 "session_id": session_id or "", "name": title or label or project or "?",
                 "title": title, "label": label, "project": project, "cwd": cwd,
                 "state": state, "state_label": STATE_LABELS[state], "started": started,
-                "devices": devices, "subagents": [_subagent_view(i) for i in items],
+                "devices": devices, "pending": list(pending), "progress": progress, "subagents": [_subagent_view(i) for i in items],
                 "subagents_running": sum(1 for i in items if i["state"] == "running"),
                 "subagents_stoppable": kind == "chat"}
 
@@ -258,6 +307,44 @@ class PilotApi:
     async def projects(self, _conn, _params):
         """Projets connus de cette machine (`{name, cwd}`), pour `jarvis.start_session`."""
         return {"projects": await asyncio.to_thread(self._local_projects)}
+
+    # ---- suivi en direct ---------------------------------------------------------------------
+
+    async def watch(self, conn, params):
+        """Abonne la connexion aux événements `jarvis.event` (`actif: false` : désabonne)."""
+        if params.get("actif") is False:
+            self.watchers.discard(conn)
+        else:
+            self.watchers.add(conn)
+        return {"watching": conn in self.watchers}
+
+    def _on_chat_event(self, chat, ev):
+        """Événement d'un chat, réduit à ce qui change la vue de Jarvis (rien pour le texte)."""
+        if not self.watchers:
+            self._agents_seen.clear()
+            return
+        out = []
+        if isinstance(ev, chat_engine.StateChanged):
+            out.append({"kind": "state", "state": STATES.get(ev.state, "idle")})
+            if ev.state == "stopped":
+                self._agents_seen.pop(chat.chat_id, None)
+        elif isinstance(ev, proto.PermissionRequest):
+            out.append({"kind": "pending", "pending": pending_view(ev)})
+        elif isinstance(ev, events.PermissionSettled):
+            out.append({"kind": "settled", "request_id": ev.request_id, "decision": ev.decision})
+        elif isinstance(ev, proto.TurnResult):
+            out.append({"kind": "turn", "ok": ev.ok, "limit": ev.is_limit, "interrupted": ev.interrupted})
+        elif isinstance(ev, (proto.ToolUse, proto.ToolResult, proto.TaskNotice, proto.Unknown)):
+            seen = self._agents_seen.get(chat.chat_id, {})
+            now = {i["tool_id"]: i for i in chat.agents.items()}
+            self._agents_seen[chat.chat_id] = {k: i["state"] for k, i in now.items()}
+            out += [{"kind": "subagent", "tool_id": k, "description": i["description"], "state": i["state"]}
+                    for k, i in now.items() if seen.get(k) != i["state"]]
+        for item in out:
+            data = {"chat_id": chat.chat_id, "project": os.path.basename(os.path.normpath(chat.cwd)), **item}
+            for conn in list(self.watchers):
+                if not conn.closed:
+                    asyncio.ensure_future(conn.push("jarvis.event", data))
 
     # ---- le réseau -------------------------------------------------------------------------
 
@@ -376,6 +463,8 @@ class PilotApi:
             return hit
         if not isinstance(wanted, str):
             raise rpc.RpcError("invalide", "Session invalide.")
+        if CHAT_ID.fullmatch(wanted):       # identifiant : lui seul (« …-1 » n'est pas « …-12 »)
+            found = [s for s in found if s["chat_id"] == wanted]
         hits = best(wanted, found, _session_labels)
         if not hits:
             names = ", ".join(_describe(s) for s in found) or "aucune"
@@ -474,6 +563,70 @@ class PilotApi:
         else:
             await self._call(s["machine"], "jarvis.message", local=True, chat_id=s["chat_id"], text=text)
         return self._ident(s)
+
+    async def _chat_action(self, params, method, act, **sent):
+        """Session de chat visée, puis `act(chat)` ici ou `method` renvoyée à sa machine."""
+        s = await self._target_session(params)
+        if not s["chat_id"]:
+            raise rpc.RpcError("refuse", f"{s['name']} tourne dans un terminal : CCS ne peut pas la piloter.")
+        if not s.get("local_machine"):
+            res = await self._call(s["machine"], method, local=True, chat_id=s["chat_id"], **sent)
+            return dict(res, **self._ident(s))
+        chat = self.chats.chats.get(s["chat_id"]) if self.chats else None
+        if chat is None:
+            raise rpc.RpcError("introuvable", "Session fermée entre-temps.")
+        return dict(await act(chat) or {}, **self._ident(s))
+
+    async def answer(self, conn, params):
+        """Répond à la demande `request_id` : `decision` (`allow` ou `deny`, avec `message`) pour une
+        autorisation, `answers` ({question: réponse}) pour des questions. Jamais « toujours »."""
+        rid, decision, answers = params.get("request_id"), params.get("decision"), params.get("answers")
+        if not isinstance(rid, str) or (decision not in ("allow", "deny")) == (not isinstance(answers, dict)):
+            raise rpc.RpcError("invalide", "Réponse invalide (decision : allow ou deny, ou answers).")
+        message = str(params.get("message") or "")
+
+        async def act(chat):
+            req = (getattr(chat.engine, "_perms", None) or {}).get(rid)
+            if req is None:
+                raise rpc.RpcError("introuvable", "Cette demande n'attend plus de réponse.")
+            if decision is None:
+                if req.tool_name != proto.QUESTION_TOOL:
+                    raise rpc.RpcError("invalide", "Cette demande est une autorisation, pas une question.")
+                await self.chats.questions(conn, {"chat_id": chat.chat_id, "request_id": rid, "answers": answers})
+            else:
+                await self.chats.answer(conn, {"chat_id": chat.chat_id, "request_id": rid,
+                                               "decision": decision, "message": message})
+            return {"done": True}
+        sent = {"answers": answers} if decision is None else {"decision": decision, "message": message}
+        return await self._chat_action(params, "jarvis.answer", act, request_id=rid, **sent)
+
+    async def interrupt(self, _conn, params):
+        """Interrompt le tour en cours sans fermer la session (touche Échap)."""
+        async def act(chat):
+            if not await asyncio.to_thread(chat.engine.interrupt):
+                raise rpc.RpcError("invalide", "Cette session ne travaille pas.")
+            return {"done": True}
+        return await self._chat_action(params, "jarvis.interrupt", act)
+
+    async def agent(self, conn, params):
+        """Ce que fait un sous-agent (`index` ou `tool_id`, en cours ou fini) : dernières étapes."""
+        s = await self._target_session(params)
+        items = s["subagents"]
+        if params.get("tool_id"):
+            hit = next((a for a in items if a["tool_id"] == params["tool_id"]), None)
+        else:
+            running = [a for a in items if a["state"] == "running"]
+            hit = pick(running or items, ordinal(params.get("index")) or -1)
+        if hit is None:
+            raise rpc.RpcError("introuvable", f"Pas de sous-agent correspondant dans {s['name']}.")
+        lines = []
+        if s["chat_id"] and s.get("local_machine"):
+            res = await self.chats.agent_log(conn, {"chat_id": s["chat_id"], "tool_id": hit["tool_id"]})
+            lines = log_lines(res["events"])
+        elif s["chat_id"]:
+            return dict(await self._call(s["machine"], "jarvis.agent", local=True, chat_id=s["chat_id"],
+                                         tool_id=hit["tool_id"]), **self._ident(s))
+        return dict(self._ident(s), subagent=hit, log=lines)
 
     # ---- actions ---------------------------------------------------------------------------
 

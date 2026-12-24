@@ -182,8 +182,8 @@ details.details > div { display: grid; gap: 8px; padding-bottom: 6px; }
 }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .settings-wrap { display: grid; gap: var(--sp-5); width: 100%; margin: 0; min-width: 0; }
-/* Réseau, Son et Jarvis : toute la largeur de la vue, comme les autres onglets (pas de colonne centrée). */
-.settings-wrap.net-page, .settings-wrap.jarvis-page { max-width: none; }
+/* Réseau et Son : toute la largeur de la vue, comme les autres onglets (pas de colonne centrée). */
+.settings-wrap.net-page { max-width: none; }
 .theme-choice { display: flex; gap: 6px; }
 .theme-choice button { flex: 1; }
 .theme-choice button[aria-pressed="true"] { background: var(--surface-2); color: var(--fg); border-color: var(--line-strong); }
@@ -332,9 +332,11 @@ h2.job-cmd { font-size: 1em; white-space: normal; overflow-wrap: anywhere; }
   .net-hero-top { flex-wrap: wrap; }
   .net-grid { grid-template-columns: 1fr; }
 }
-/* ---- Jarvis (#/jarvis) : bouton vers sa page, exemples ---- */
-.jarvis-examples { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); }
-.jarvis-examples p { margin: 0; }
+/* ---- Jarvis (#/jarvis) : sa page entière, dans un cadre à la taille de la vue ---- */
+.jarvis-hote { display: flex; flex-direction: column; height: calc(100dvh - var(--top-h) - var(--nav-space) - var(--root-bar-h, 0px)); }
+.jarvis-hote[hidden], .jarvis-secours[hidden] { display: none; }
+.jarvis-cadre { flex: 1; width: 100%; min-height: 0; border: 0; color-scheme: inherit; }
+.jarvis-secours { margin: var(--sp-4); }
 
 /* Calcul réparti dans les fiches de l'onglet Réseau */
 .net-compute { display: grid; gap: 6px; padding-top: 8px; border-top: 1px dashed var(--line); min-width: 0; }

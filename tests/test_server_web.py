@@ -510,7 +510,7 @@ class ClientIpTest(unittest.TestCase):
 
     def test_config_defaults(self):
         cfg = web.load_config(path="/nulle/part.json")
-        self.assertEqual(cfg, {"listen": "127.0.0.1:8420", "origin": "https://ccs.mawena.cloud"})
+        self.assertEqual(cfg, {"listen": "127.0.0.1:8420", "origin": "https://ccs.mawena.cloud", "jarvis": "https://jarvis.mawena.cloud"})
 
 
 if __name__ == "__main__":

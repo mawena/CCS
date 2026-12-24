@@ -145,6 +145,29 @@ session de terminal reçoit SIGTERM. Pour confirmer, renvoyer de préférence la
 le texte de la dernière réponse de Claude (8 000 caractères au plus). `jarvis.message {"session":
 "GliGli", "text": "Continue"}` l'envoie à un chat ouvert ; une session de terminal est refusée.
 
+### `jarvis.watch` — suivre les sessions en direct
+
+`{}` (ou `{"actif": false}` pour arrêter) → `{"watching": true}`. La connexion reçoit ensuite
+l'événement `jarvis.event` à chaque changement d'un chat **de cette machine** : `{"chat_id",
+"project", "kind", …}` avec `kind` = `state` (`state`), `pending` (`pending` : la demande),
+`settled` (`request_id`, `decision`), `turn` (`ok`, `limit`, `interrupted`) ou `subagent`
+(`tool_id`, `description`, `state`). Le texte de Claude n'est jamais envoyé. Pour les autres
+machines, relire `jarvis.sessions`.
+
+### `jarvis.answer` — répondre à Claude
+
+Chaque session porte ses demandes en attente (`pending`) : une autorisation `{"request_id", "tool",
+"label", "detail", "truncated"}` ou des questions `{"request_id", "questions": [{"question",
+"options", "multiple"}]}`. Réponse : `{"session", "request_id", "decision": "allow" | "deny",
+"message"?}` ou `{"session", "request_id", "answers": {"<question>": "<libellé ou texte>"}}`.
+« Toujours autoriser » n'existe pas ici. L'appelant fait confirmer une autorisation à l'écran.
+
+### `jarvis.interrupt` et `jarvis.agent`
+
+`jarvis.interrupt {"session"}` interrompt le tour en cours sans fermer la session.
+`jarvis.agent {"session", "index" | "tool_id"}` → `{"subagent", "log": ["→ Read · app.py", …]}` : les
+dernières étapes d'un sous-agent.
+
 ### `jarvis.announce` — prévenir les appareils
 
 `{"id", "titre", "texte"}` : diffuse l'événement `jarvis.annonce` aux appareils connectés (rappel,
