@@ -42,13 +42,6 @@ enum Coffre {
     static func ecrire(_ identifiants: Identifiants?) { Trousseau.ecrire("identifiants", identifiants) }
 }
 
-/// Appairage de l'oreille de Jarvis (identifiant d'oreille, jeton, empreinte du cerveau), à part.
-enum CoffreJarvis {
-    static func lire() -> AppairageJarvis? { return Trousseau.lire("jarvis") }
-
-    static func ecrire(_ appairage: AppairageJarvis?) { Trousseau.ecrire("jarvis", appairage) }
-}
-
 /// Valeurs JSON dans le trousseau, une par compte, propres à ce téléphone (non synchronisées).
 enum Trousseau {
     private static let service = "com.mawena.ccs"

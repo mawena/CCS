@@ -605,7 +605,7 @@ Six onglets en haut, comme la version web : **Accueil** (comptes, derniers évé
 planning et file de tâches), **Sessions**, **Réseau** (sous-onglets Réseau : appareils du réseau
 maillé, machines, travaux distants, secours Ricochet ; Santé, les mêmes vérifications que `ccs sante` ; Son ; Clavier et Souris pour piloter un PC
 Linux qui fait tourner `ccs-entree`), **Fichiers** (arbre d'un dossier et éditeur), **Jarvis**
-(ouvre la page Jarvis du serveur CCS dans le navigateur) et **Analyse** (analyse et historique) ;
+(ouvre l'assistant vocal dans le navigateur) et **Analyse** (analyse et historique) ;
 **Réglages** est dans le menu ☰. Raccourcis : Ctrl+1 à Ctrl+6 pour les onglets,
 Ctrl+virgule pour les réglages. Le thème suit le système (ou clair, sombre au
 choix) et chaque compte a **sa couleur**, reprise sur les cartes, les jauges, les
@@ -1347,41 +1347,22 @@ du calcul réparti. Si le PC ne répond pas, un bandeau donne la raison et le we
 
 ### Parler à Jarvis
 
-La page **Jarvis** (🎙) de la version web parle à [Jarvis](https://github.com/mawena/Jarvis),
-l'assistant vocal de la maison, d'où qu'on soit : le pont du serveur ouvre le tunnel Ricochet
-vers la machine du cerveau (`lp-home`, port 7341 par défaut) et relaie le son.
+[Jarvis](https://github.com/mawena/Jarvis) est l'assistant vocal du serveur : il répond de vive
+voix, lit les sessions, confie un travail à Claude et annonce sa fin, écrit à une session, gère
+rappels et minuteurs.
 
-1. Sur la machine de Jarvis : le port 7341 autorisé dans le `[tunnel]` de l'agent Ricochet,
-   puis `jarvis pair`.
-2. Dans la page Jarvis : colle l'adresse `jarvis://pair?…` affichée (ou le code et l'empreinte),
-   puis **Appairer**. Le jeton reste dans ce navigateur ; l'empreinte est gardée sur le serveur.
-3. **Parler à Jarvis** : maintiens le bouton pendant que tu parles, ou touche-le une fois
-   (l'écoute s'arrête quand tu te tais). La réponse s'affiche et la voix de Jarvis est jouée.
+- **Android** : Plus → **Parler à Jarvis**. « Écouter Hey Jarvis » le garde à l'écoute, même écran
+  éteint : le mot est reconnu sur le téléphone, rien n'est envoyé avant. Android demande de rouvrir
+  l'appli une fois après un redémarrage du téléphone. Processeur 64 bits (arm64) pour « Hey Jarvis ».
+- **Web, bureau, iPhone** : le bouton ouvre la page de Jarvis (réglage `jarvis.url`).
+- Une action qui arrête quelque chose attend toujours le bouton **Confirmer** (écran ou
+  notification, téléphone déverrouillé).
 
-Machine et port du cerveau : « Où est le cerveau de Jarvis ? » en bas de la page (réglages
-`jarvis.machine` et `jarvis.port`). Retirer un appareil : `jarvis unpair <nom>` sur la machine
-de Jarvis.
-
-Dans les applis **Android** et **iPhone** : Plus → **Parler à Jarvis** (même bouton, même
-relais, jeton de l'appli). L'appareil photo du téléphone ouvre directement CCS sur le QR code de
-`jarvis pair` (lien `jarvis://pair?…`) ; un raccourci « Parler à Jarvis » (raccourci d'appli
-Android, App Intent sur iPhone) ouvre l'écran déjà en écoute.
-
-Dans l'appli du **bureau** : menu principal → **Parler à Jarvis…** ouvre cette page web sur le
-premier serveur CCS appairé (le micro passe par le navigateur).
-
-Pour une autre oreille : WebSocket `wss://<serveur>/api/jarvis/oreille?fp=<empreinte>`
-avec la session CCS ou `Authorization: Bearer <jeton d'application>`. Le premier message
-(`pair` ou `hello` du protocole des oreilles de Jarvis) doit partir dès l'ouverture ; tout est
-ensuite relayé tel quel dans les deux sens (texte JSON, trames de son binaires `0x01` + phrase
-u32 + PCM 16 kHz i16, 16 000 échantillons au plus par trame). Une oreille « bouton » envoie
-`wake` avec `score: 2.0`, `level_db: 0`, `muted: false`, le son, puis `listen_end`. Jarvis
-injoignable : message `{"type": "relay_error", "message": …}` puis fermeture 4011.
-
-Jarvis peut aussi piloter tout le réseau CCS (sessions et sous-agents de toutes les machines,
-arrêt avec confirmation, lancement d'une session, machines et travaux) par les méthodes
-`jarvis.state`, `jarvis.sessions`, `jarvis.subagents`, `jarvis.stop_subagent`,
-`jarvis.stop_session` et `jarvis.start_session` du pont : voir [docs/jarvis.md](docs/jarvis.md).
+L'appli passe par le pont (`jarvis.live`), qui joint le service de Jarvis de la même machine par sa
+socket Unix (`jarvis.socket`) ; la voix, elle, va directement au modèle avec un jeton éphémère.
+Méthodes du pont dont Jarvis se sert : [docs/jarvis.md](docs/jarvis.md). Les modèles du mot d'éveil
+viennent d'[openWakeWord](https://github.com/dscripka/openWakeWord) (CC BY-NC-SA 4.0, usage non
+commercial).
 
 ### Limites à connaître
 

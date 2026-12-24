@@ -2,3 +2,5 @@
 -dontwarn org.bouncycastle.**
 -dontwarn org.conscrypt.**
 -dontwarn org.openjsse.**
+# ONNX Runtime : classes créées et lues par sa bibliothèque native.
+-keep class ai.onnxruntime.** { *; }

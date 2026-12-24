@@ -117,10 +117,9 @@ Terminaux, Parler à Jarvis, Réglages, Coffre-fort (d'après le CHANGELOG).
 - Lecture automatique des réponses : Réglages > Vocal (désactivée par défaut).
 
 ### Parler à Jarvis
-Plus > Parler à Jarvis. Premier usage : appairage en scannant le QR code de `jarvis pair`
-(lien `jarvis://pair?…`), ou en collant l'adresse, ou en saisissant code et empreinte. Puis
-maintiens le bouton pour parler (fin au relâché), ou touche une fois (fin au silence). La
-permission du micro est demandée au premier appui.
+Plus > Parler à Jarvis : touche le bouton rond et parle. « Écouter Hey Jarvis » le garde à
+l'écoute même écran éteint (une notification le montre ; « Ne plus écouter » l'arrête). Après un
+redémarrage du téléphone, ouvre CCS une fois. Pour arrêter une session, touche « Confirmer ».
 
 ### Notifications
 - Fin de tour, autorisation demandée, question de Claude. **Autoriser** et **Refuser** se font

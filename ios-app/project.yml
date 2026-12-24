@@ -5,8 +5,8 @@ options:
     iOS: "17.0"
 settings:
   base:
-    MARKETING_VERSION: "2.27.0"
-    CURRENT_PROJECT_VERSION: "77"
+    MARKETING_VERSION: "2.28.0"
+    CURRENT_PROJECT_VERSION: "78"
     SWIFT_VERSION: "5.9"
 packages:
   # émulateur de terminal (VT100/xterm) du terminal intégré
@@ -42,8 +42,8 @@ targets:
         # son partagé : la sortie audio continue de jouer appli en arrière-plan
         UIBackgroundModes: [audio]
         NSLocalNetworkUsageDescription: "CCS reçoit en direct le son des autres appareils du réseau maillé pour le jouer sur cet iPhone."
-        # dictée dans la saisie du chat (micro + reconnaissance vocale fr-FR), bouton « Parler à Jarvis »
-        NSMicrophoneUsageDescription: "CCS utilise le micro pour dicter tes messages à Claude et pour parler à Jarvis."
+        # dictée dans la saisie du chat (micro + reconnaissance vocale fr-FR)
+        NSMicrophoneUsageDescription: "CCS utilise le micro pour dicter tes messages à Claude."
         NSSpeechRecognitionUsageDescription: "CCS transcrit ta voix en texte dans la saisie du chat ; rien n'est envoyé sans que tu touches « Envoyer »."
         # « Ouvrir dans CCS » depuis la feuille de partage d'iOS (fichiers de tout type)
         LSSupportsOpeningDocumentsInPlace: false
@@ -53,11 +53,10 @@ targets:
             LSHandlerRank: Alternate
             LSItemContentTypes: [public.data, public.content, public.item]
         # ccs://partager?texte=… (raccourci « Partager vers CCS » pour le texte et les liens),
-        # ccs://jarvis (écran Jarvis en écoute), ccs://sessions (toucher du widget : onglet Sessions),
-        # jarvis://pair?… (QR code de « jarvis pair »)
+        # ccs://jarvis (assistant vocal), ccs://sessions (toucher du widget : onglet Sessions)
         CFBundleURLTypes:
           - CFBundleURLName: com.mawena.ccs
-            CFBundleURLSchemes: [ccs, jarvis]
+            CFBundleURLSchemes: [ccs]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.mawena.ccs

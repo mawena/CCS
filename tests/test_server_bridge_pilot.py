@@ -5,6 +5,7 @@ Deux ponts dans le même processus : « vps » (celui où Jarvis est branché) e
 machine), joint par un faux lien qui appelle directement ses méthodes (le vrai lien ssh est
 couvert par `test_server_bridge_machines`)."""
 
+import json
 import os
 import shutil
 import tempfile
@@ -328,6 +329,37 @@ class PilotTest(unittest.IsolatedAsyncioTestCase):
             res = await self.call("jarvis.start_session", project="CCS", message="Fais le point")
         self.assertTrue(res["sent"])
         self.assertEqual(sent[0]["text"], "Fais le point")
+
+    async def test_last_answer_and_message_on_another_machine(self):
+        with mock.patch.object(bridge_pilot, "last_answer", return_value="Tests verts."):
+            res = await self.call("jarvis.last", session="GliGli")
+        self.assertEqual((res["text"], res["machine"]), ("Tests verts.", "pc"))
+        sent = []
+
+        async def fake_send(_conn, params):
+            sent.append(params)
+            return {"ok": True}
+        with mock.patch.object(self.far_hub, "send", fake_send):
+            res = await self.call("jarvis.message", session="GliGli", text="Continue")
+        self.assertEqual(sent, [{"chat_id": res["chat_id"], "text": "Continue"}])
+        with self.assertRaises(rpc.RpcError):
+            await self.call("jarvis.message", session="GliGli", text=" ")
+
+
+class LastAnswerTest(unittest.TestCase):
+    def test_last_text_of_the_main_thread(self):
+        def said(text, side=False):
+            return {"type": "assistant", "isSidechain": side,
+                    "message": {"content": [{"type": "text", "text": text}]}}
+        lines = [said("Ancien"), said("Bon"), {"type": "user", "message": {"content": "ok"}},
+                 said("sous-agent", True),
+                 {"type": "assistant", "message": {"content": [{"type": "tool_use", "name": "Bash"}]}}]
+        with tempfile.NamedTemporaryFile("w", suffix=".jsonl") as f:
+            f.write("\n".join(map(json.dumps, lines)) + '\n{"type": "assis')
+            f.flush()
+            self.assertEqual(bridge_pilot.last_answer(f.name), "Bon")
+        self.assertEqual(bridge_pilot.last_answer("/nulle/part"), "")
+        self.assertEqual(bridge_pilot.last_answer(None), "")
 
 
 class WordsTest(unittest.TestCase):

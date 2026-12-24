@@ -15,8 +15,8 @@ android {
         minSdk = 26
         targetSdk = 36
         // Toujours croissant (l'appli Flutter 0.26.1 avait le numéro 27).
-        versionCode = 82
-        versionName = "2.27.0"
+        versionCode = 83
+        versionName = "2.28.0"
     }
 
     // Clé d'origine (celle de l'appli déjà installée), fournie par Codemagic dans CCS_KEYSTORE ;
@@ -54,6 +54,8 @@ android {
 
     packaging {
         resources.excludes += setOf("/META-INF/{AL2.0,LGPL2.1}", "/META-INF/versions/9/previous-compilation-data.bin")
+        // « Hey Jarvis » : 64 bits seulement (tous les téléphones récents), l'APK reste léger
+        jniLibs.excludes += setOf("lib/x86/libonnxruntime*", "lib/x86_64/libonnxruntime*", "lib/armeabi-v7a/libonnxruntime*")
     }
 
     testOptions {
@@ -81,10 +83,12 @@ dependencies {
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.okhttp)
+    implementation(libs.onnxruntime.android)
     implementation(libs.termux.terminal.emulator)
     implementation(libs.termux.terminal.view)
     debugImplementation(libs.compose.ui.tooling)
 
+    testImplementation(libs.onnxruntime.jvm)          // mêmes classes, avec la bibliothèque de l'ordinateur
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.okhttp.mockwebserver)

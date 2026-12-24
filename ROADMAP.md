@@ -46,3 +46,9 @@ version : `CHANGELOG.md` ; conceptions et plans : `docs/superpowers/`. Phases te
 - [x] Coffre : `coffre.distant` ne doit plus viser lp-work (phase 121)
 - [x] Retirer lp-work des machines par défaut (`ccs remote`, installation après release, adb/Impactor) et mettre README et docs à jour
 - [ ] Première connexion par Charles (`ccs market login`) puis une recherche d'essai (vérification d'identité possible)
+
+## Phase 123 : Jarvis dans les applis (2.28.0) (en cours)
+- [x] Pont : relais vers le nouveau Jarvis, annonces, dernière réponse et message d'une session ; ancienne oreille retirée
+- [x] Android : conversation en direct, « Hey Jarvis » écran éteint, notifications et confirmations
+- [x] Web, bureau, iPhone : le bouton ouvre la page de Jarvis
+- [ ] Essai réel sur le Pixel (réaction au mot d'éveil, écho, batterie sur une journée)

@@ -19,7 +19,7 @@ sealed interface DemandeAppli {
     data class OuvrirChat(val dest: DestChat) : DemandeAppli
     data object Sessions : DemandeAppli
     data object NouveauChat : DemandeAppli
-    /** Écran « Parler à Jarvis » (raccourci, `ccs://jarvis`, QR code `jarvis://pair?…`). */
+    /** Écran « Parler à Jarvis » (raccourci, `ccs://jarvis`, notification). */
     data object Jarvis : DemandeAppli
     /** Écran « Son partagé » (notification d'un flux de son). */
     data object Son : DemandeAppli

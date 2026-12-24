@@ -5,6 +5,22 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnage
 
 ## [Non publié]
 
+## [2.28.0] - 2026-12-24
+
+### Ajouté
+
+- **Jarvis sur Android** : conversation de vive voix dans l'appli (Plus → Parler à Jarvis) et **« Hey Jarvis » écran éteint**. Le mot est reconnu sur le téléphone, rien n'est envoyé avant. Une action qui arrête quelque chose se confirme à l'écran ou dans la notification.
+- **Annonces de Jarvis** : rappels et travaux de Claude terminés arrivent sur les appareils connectés (`jarvis.annonce`).
+- Pont : `jarvis.last` (dernière réponse d'une session), `jarvis.message` (écrire à une session), `jarvis.live`, `jarvis.page`, `jarvis.announce` ; réglages `jarvis.url` et `jarvis.socket`.
+
+### Modifié
+
+- **« Parler à Jarvis »** (web, bureau, iPhone) ouvre la page du nouvel assistant.
+
+### Retiré
+
+- L'oreille de l'ancien Jarvis, dont le cerveau tournait sur un PC : appairage, `/api/jarvis/oreille`, `jarvis.open`, `jarvis.send`, `jarvis.close`, `jarvis.settings`, `jarvis.configure`, réglages `jarvis.machine`, `jarvis.port` et `jarvis.fingerprint`.
+
 ## [2.27.0] - 2026-12-24
 
 ### Modifié

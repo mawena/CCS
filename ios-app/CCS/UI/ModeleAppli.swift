@@ -16,8 +16,6 @@ final class ModeleAppli {
     let root: GardienRoot
     /// Coffre-fort de secrets (`coffre.*`) : état, entrées, demande d'ouverture au premier plan.
     let coffre: GardienCoffre
-    /// Oreille « bouton » de Jarvis (Plus → Jarvis, raccourci « Parler à Jarvis »).
-    let jarvis: OreilleJarvis
     /// Appareil ouvert dans l'onglet Fichiers et sa connexion à part (autre que la machine pilotée).
     let fichiers: ConnexionFichiers
     /// Son partagé sur le réseau maillé : annonce, réception, envoi (écran Plus → Son).
@@ -62,7 +60,6 @@ final class ModeleAppli {
         veille = Veille(client: c)
         root = GardienRoot(client: c, dire: { m in av.dire(m) })
         coffre = GardienCoffre(client: c, dire: { m in av.dire(m) })
-        jarvis = OreilleJarvis()
         fichiers = ConnexionFichiers(principal: c)
         son = SonPartage(client: c, dire: { m in av.dire(m) })
         let a = Prefs.adresse
@@ -80,7 +77,6 @@ final class ModeleAppli {
             self?.ouvrirSon = true
             self?.son.demanderDiffusion()
         }
-        jarvis.identifiants = { [weak self] in self?.identifiants }
         fichiers.identifiants = { [weak self] in self?.identifiants }
         if let i = identifiants { demarrer(i) }
     }
@@ -213,7 +209,6 @@ final class ModeleAppli {
         veille.arreter()
         root.vider()
         coffre.vider()
-        jarvis.fermer()
         fichiers.oublier()
         son.arreter()
     }
