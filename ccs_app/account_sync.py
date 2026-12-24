@@ -397,7 +397,9 @@ def runners(only=None):
     for m in machines:
         if m.local or (only and m.id not in only):
             continue
-        if not m.online:
+        if not only and not distant.auto_choice(m.id, overrides):
+            skipped.append((m.id, "écartée de CCS"))
+        elif not m.online:
             skipped.append((m.id, "hors ligne"))
         elif distant.ssh_port(m, overrides) is None:
             skipped.append((m.id, "pas de SSH"))

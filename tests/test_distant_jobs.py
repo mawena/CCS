@@ -35,6 +35,10 @@ class JobsCase(DistantCase):
         tz = mock.patch.dict(os.environ, {"TZ": "UTC"})
         tz.start()
         self.addCleanup(tz.stop)
+        # Places et file d'attente testées avec lp-work, hors du choix automatique d'origine.
+        auto = mock.patch.object(distant, "HORS_CHOIX_AUTO", set())
+        auto.start()
+        self.addCleanup(auto.stop)
         self.procs = []
         self.addCleanup(self._kill)
 
