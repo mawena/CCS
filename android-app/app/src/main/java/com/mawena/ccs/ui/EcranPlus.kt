@@ -65,7 +65,7 @@ fun EcranPlus(
         )
         ListItem(
             headlineContent = { Text("Parler à Jarvis") },
-            supportingContent = { Text("L'assistant vocal de la maison, par le serveur CCS et le relais Ricochet") },
+            supportingContent = { Text("Assistant vocal : sessions, travaux, rappels, « Hey Jarvis » écran éteint") },
             leadingContent = { Icon(Icons.Filled.GraphicEq, null) },
             modifier = Modifier.clickable(onClick = ouvrirJarvis),
         )

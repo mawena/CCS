@@ -1,3 +1,9 @@
+ccs (2.28.0) noble; urgency=medium
+
+  * Jarvis dans l'appli Android, « Hey Jarvis » écran éteint, annonces
+
+ -- Charles GAMLIGO <gamligocharles3@gmail.com>  Thu, 24 Dec 2026 22:30:00 +0000
+
 ccs (2.27.0) noble; urgency=medium
 
   * CCS sans lp-work, Market depuis le VPS, archivage de session

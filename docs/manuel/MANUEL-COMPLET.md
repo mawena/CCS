@@ -190,8 +190,8 @@ Période de 24 heures, 7, 30 ou 90 jours, avec les gros consommateurs. Dépenses
 par jour, bascule **Abonnement** / **API**. La page Quota en dépend.
 
 ### Jarvis
-Parler à l'assistant vocal Jarvis. Appairage une fois par navigateur (adresse `jarvis://pair?…`
-donnée par `jarvis pair`), puis maintiens le bouton pour parler, ou appuie brièvement (fin au silence).
+Ouvre l'assistant vocal, qui a sa propre page. Coche « Écouter Hey Jarvis » pour l'appeler sans
+toucher l'écran.
 
 ### Coffre et Réglages
 - **Coffre** : coffre-fort de secrets (détails : à vérifier dans le README).
@@ -865,10 +865,9 @@ Terminaux, Parler à Jarvis, Réglages, Coffre-fort (d'après le CHANGELOG).
 - Lecture automatique des réponses : Réglages > Vocal (désactivée par défaut).
 
 ### Parler à Jarvis
-Plus > Parler à Jarvis. Premier usage : appairage en scannant le QR code de `jarvis pair`
-(lien `jarvis://pair?…`), ou en collant l'adresse, ou en saisissant code et empreinte. Puis
-maintiens le bouton pour parler (fin au relâché), ou touche une fois (fin au silence). La
-permission du micro est demandée au premier appui.
+Plus > Parler à Jarvis : touche le bouton rond et parle. « Écouter Hey Jarvis » le garde à
+l'écoute même écran éteint (une notification le montre ; « Ne plus écouter » l'arrête). Après un
+redémarrage du téléphone, ouvre CCS une fois. Pour arrêter une session, touche « Confirmer ».
 
 ### Notifications
 - Fin de tour, autorisation demandée, question de Claude. **Autoriser** et **Refuser** se font
@@ -1006,9 +1005,8 @@ L'appli parle au serveur en direct (WebSocket). Elle a besoin du réseau.
 - **Vocal** : le bouton micro dicte ton message en français (il s'arrête après 2 secondes de
   silence et n'envoie rien). « Lire », dans le menu d'une réponse, la dit à voix haute. Le réglage
   « Lire les réponses à voix haute » est dans Réglages, Voix.
-- **Parler à Jarvis** : Plus, puis Parler à Jarvis. L'appairage se fait une fois, avec le QR code de
-  la commande `jarvis pair`. Ensuite, maintiens le bouton pour parler, ou touche une fois. Un
-  raccourci Siri, Raccourcis ou bouton Action existe aussi.
+- **Parler à Jarvis** : Plus, puis Parler à Jarvis (ou le raccourci du même nom) : ouvre l'assistant
+  vocal dans Safari.
 - **Fichiers** : lecture colorée, édition, envoi, téléchargement. La barre du haut choisit le
   serveur ou un PC (grisé s'il est hors ligne).
 - **Git** : dans l'écran d'un projet. État, diff, commit, journal, pull et push.

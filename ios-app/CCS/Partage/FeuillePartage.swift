@@ -156,13 +156,9 @@ extension ModeleAppli {
             ouvrirCoffre = true
             return
         }
-        // ccs://jarvis : écran Jarvis en écoute ; jarvis://pair?… : QR code d'appairage scanné
+        // ccs://jarvis : assistant vocal
         if u.scheme?.lowercased() == "ccs", u.host?.lowercased() == "jarvis" {
             DemandeJarvis.partage.demanderEcoute()
-            return
-        }
-        if u.scheme?.lowercased() == "jarvis" {
-            DemandeJarvis.partage.demanderAppairage(u.absoluteString)
             return
         }
         if u.isFileURL {

@@ -22,13 +22,8 @@ serveur (par défaut https://ccs.mawena.cloud) : WebSocket `/api/ws?protocol=1` 
   silence ; le texte s'ajoute sans être envoyé) ; « Lire » dans le menu d'une réponse de Claude
   (voix française, markdown retiré) ; réglage « Lire les réponses à voix haute » (Réglages → Voix).
 - **Parler à Jarvis** (Plus → Parler à Jarvis, raccourci « Parler à Jarvis » de l'appli
-  Raccourcis / Siri / bouton Action, lien `ccs://jarvis`) : l'assistant vocal de la maison, par le
-  relais du serveur CCS (`/api/jarvis/oreille`, même jeton que l'appli). Appairage une fois :
-  scanner le QR code de `jarvis pair` avec l'appareil photo (lien `jarvis://pair?…`, qui ouvre
-  CCS), coller l'adresse, ou saisir code et empreinte ; jeton et identifiant d'oreille dans le
-  trousseau. Puis un bouton : maintenir pour parler (fin au relâché), ou toucher une fois (fin au
-  silence) ; micro `AVAudioEngine` rééchantillonné en 16 kHz, texte et voix de la réponse,
-  écoute relancée seule si Jarvis pose une question. Le raccourci ouvre l'écran déjà en écoute.
+  Raccourcis / Siri / bouton Action, lien `ccs://jarvis`) : ouvre la page de l'assistant vocal
+  dans Safari (adresse donnée par le serveur CCS, `jarvis.page`).
 - **Fichiers** et **Git** : navigation, lecture colorée (Git dans l'écran d'un projet, plus d'onglet Git en bas), édition, envoi et téléchargement ;
   état, diff, indexation par morceau, commit, journal, pull/push. L'onglet Fichiers parcourt
   tous les appareils : barre défilante « Serveur CCS » puis chaque PC de `machines.list`
@@ -126,7 +121,7 @@ ios-app/
 │   ├── Notif/            veille des chats et notifications locales
 │   ├── Terminal/         sessions SwiftTerm, liste et écran des terminaux
 │   ├── Partage/          feuille « Partager vers CCS »
-│   ├── Jarvis/           oreille de Jarvis : lien du relais, micro et voix, écran, raccourci (App Intent)
+│   ├── Jarvis/           ouverture de l'assistant vocal, raccourci (App Intent)
 │   └── UI/               écrans SwiftUI (accueil, sessions, chat, fichiers, git, réglages…)
 └── CCSTests/             tests XCTest de la logique
 ```

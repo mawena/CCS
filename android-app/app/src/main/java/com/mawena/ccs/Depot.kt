@@ -41,11 +41,8 @@ class Depot(context: Context) {
     /** Son partagé sur le réseau maillé (phase 42) : annonce, lecture et envoi. */
     val son = com.mawena.ccs.son.SonPartage(context.applicationContext, client, portee)
 
-    /** Oreille « bouton » de Jarvis (Plus → Parler à Jarvis, raccourci d'appli). */
-    val jarvis = com.mawena.ccs.jarvis.OreilleJarvis(
-        http, com.mawena.ccs.donnees.CoffreJarvis(prefs, ChiffreurKeystore("ccs-jarvis")),
-        identifiants = { coffre.lire()?.takeIf { it.serveur == adresse.lire() } },
-    )
+    /** Assistant vocal (Plus → Parler à Jarvis, « Hey Jarvis », raccourci d'appli). */
+    val jarvis = com.mawena.ccs.jarvis.AssistantJarvis(context.applicationContext, http, client, prefs)
 
     /** Ce qu'un partage Android remet à un chat (chat → saisie et images), pris par son écran. */
     val remises = kotlinx.coroutines.flow.MutableStateFlow<Map<String, Remise>>(emptyMap())
