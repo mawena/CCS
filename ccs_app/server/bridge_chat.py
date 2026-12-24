@@ -218,6 +218,7 @@ class ChatHub:
         self._closing = False        # close_all : plus rien n'est écrit
         self._limited = False        # un chat attend la levée d'une limite : le pont reste ouvert
         self._watch = None           # tâche qui suit les sous-agents de fond
+        self.event_hooks = []       # fonctions (chat, événement) appelées à chaque événement (Jarvis)
         self.alert_sender = self._send_alert   # avis d'un chat bloqué (remplacé dans les tests)
         bridge.busy_checks.append(self.busy)
         bridge.tick_hooks.append(self.limits_pass)
@@ -284,6 +285,11 @@ class ChatHub:
         for conn in list(chat.conns):
             if not conn.closed:
                 asyncio.ensure_future(conn.push("chat.event", {"chat_id": chat.chat_id, **item}))
+        for hook in self.event_hooks:
+            try:
+                hook(chat, ev)
+            except Exception:
+                log.exception("suivi d'un événement de chat")
         note = self._auto_compact(chat, ev, cfg, auto)
         if note:
             self._record(chat, events.Notice(*note))

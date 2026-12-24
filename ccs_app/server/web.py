@@ -45,10 +45,11 @@ def service_worker_source(root: Path = WEB_DIR) -> str:
         src = (root / "sw.js").read_text(encoding="utf-8")
         _sw_cache[key] = SW_CACHE_LINE.sub(f'const CACHE = "ccs-{web_fingerprint(root)}";', src, count=1)
     return _sw_cache[key]
-DEFAULT_CONFIG = {"listen": "127.0.0.1:8420", "origin": "https://ccs.mawena.cloud"}
+DEFAULT_CONFIG = {"listen": "127.0.0.1:8420", "origin": "https://ccs.mawena.cloud",
+                  "jarvis": "https://jarvis.mawena.cloud"}     # onglet Jarvis : seul site affiché dans un cadre
 # img-src et media-src https : images et lecteurs du chat riche ; blob: pour les fichiers locaux
 # lus par l'explorateur (docs/chat-riche.md) ; frame-src blob: pour les PDF de la visionneuse.
-CSP = ("default-src 'self'; img-src 'self' data: blob: https:; media-src 'self' blob: https:; frame-src 'self' blob:; style-src 'self' 'unsafe-inline'; script-src 'self'; "
+CSP = ("default-src 'self'; img-src 'self' data: blob: https:; media-src 'self' blob: https:; frame-src 'self' blob:{cadre}; style-src 'self' 'unsafe-inline'; script-src 'self'; "
        "connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
 # page publique d'un lien de partage : ni script, ni image, ni connexion, ni cadre
 SHARE_CSP = ("default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; "
@@ -79,6 +80,11 @@ def load_config(path=None):
     except (OSError, ValueError, AttributeError):
         pass
     return cfg
+
+
+def _cadre(adresse):
+    """Source `frame-src` de l'onglet Jarvis : une origine https et rien d'autre, sinon aucune."""
+    return f" {adresse}" if re.fullmatch(r"https://[a-z0-9.-]+(:\d+)?", adresse or "") else ""
 
 
 def client_ip(remote, headers):
@@ -131,6 +137,7 @@ class BridgeConnector:
 def make_app(auth, bridges, config):
     allowed = {config["origin"], f"http://{config['listen']}"}
     app = web.Application(client_max_size=rpc.MAX_LINE)
+    csp = CSP.format(cadre=_cadre(config.get("jarvis")))
     open_ws = {}             # jeton (session ou application) → {WebSocket: signal d'arrêt}
     portier_cfg = config.get("portier") or portier.DISABLED
 
@@ -153,7 +160,7 @@ def make_app(auth, bridges, config):
             response.headers["X-Robots-Tag"] = "noindex, nofollow"
             response.headers["Cache-Control"] = "no-store"
             return
-        response.headers["Content-Security-Policy"] = CSP
+        response.headers["Content-Security-Policy"] = csp
         if isinstance(response, web.FileResponse):
             # fichiers de l'interface : revalidés à chaque chargement (ETag, Last-Modified → 304)
             response.headers.setdefault("Cache-Control", "no-cache")

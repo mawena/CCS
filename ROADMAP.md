@@ -47,8 +47,11 @@ version : `CHANGELOG.md` ; conceptions et plans : `docs/superpowers/`. Phases te
 - [x] Retirer lp-work des machines par défaut (`ccs remote`, installation après release, adb/Impactor) et mettre README et docs à jour
 - [ ] Première connexion par Charles (`ccs market login`) puis une recherche d'essai (vérification d'identité possible)
 
-## Phase 123 : Jarvis dans les applis (2.28.0) (en cours)
+## Phase 123 : Jarvis dans les applis (2.28.0, 2.29.0) (en cours)
 - [x] Pont : relais vers le nouveau Jarvis, annonces, dernière réponse et message d'une session ; ancienne oreille retirée
 - [x] Android : conversation en direct, « Hey Jarvis » écran éteint, notifications et confirmations
-- [x] Web, bureau, iPhone : le bouton ouvre la page de Jarvis
+- [x] Bureau, iPhone : le bouton ouvre la page de Jarvis
+- [x] Web : Jarvis en entier dans l'onglet, vivant d'un onglet à l'autre (2.29.0)
+- [x] Suivi en direct, réponses aux questions et autorisations, interruption, étapes des sous-agents (2.29.0)
+- [x] Android : radio demandée à Jarvis, commandes multimédias (2.29.0)
 - [ ] Essai réel sur le Pixel (réaction au mot d'éveil, écho, batterie sur une journée)

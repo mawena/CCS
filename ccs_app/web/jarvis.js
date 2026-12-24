@@ -1,30 +1,47 @@
-// Page « Jarvis » (#/jarvis) : ouvre l'assistant vocal, qui a sa propre page (micro, « Hey Jarvis »,
-// voix en direct). Son adresse vient des réglages du serveur CCS (`jarvis.page`).
+// Onglet « Jarvis » (#/jarvis) : la page de l'assistant vocal, en entier, dans un cadre. Une fois
+// ouverte elle reste vivante quand on change d'onglet : la conversation et « Hey Jarvis » continuent.
+// Son adresse vient des réglages (`jarvis.page`) ; la CSP du serveur n'admet que celle de `web.json`.
 import { el } from "./dom.js";
-import { svgIcon } from "./icons.js";
 
-const EXEMPLES = [
-  ["Sessions", "« Qu'est-ce qui tourne en ce moment ? », « Que répond Claude sur GliGli ? »"],
-  ["Travaux", "« Demande à Claude de vérifier les tests de CCS » : Jarvis annonce la fin du travail."],
-  ["Rappels", "« Rappelle-moi de sortir les pâtes dans dix minutes », « Réveille-moi demain à 7 heures »"],
-  ["Questions", "« Quel temps fait-il à Lomé ? », « Retiens que je préfère les réponses courtes »"],
-];
+const ATTENTE_MS = 12000;
+let hote = null;                // { bloc, cadre, adresse, pret }
+
+addEventListener("message", (e) => {
+  if (!hote || e.source !== hote.cadre.contentWindow || e.origin !== new URL(hote.adresse).origin) return;
+  if (e.data?.jarvis === "pret") { hote.pret = true; clearTimeout(hote.delai); hote.secours.hidden = true; }
+});
+
+function ouvrir(parent, adresse) {
+  hote?.bloc.remove();
+  const cadre = el("iframe", { class: "jarvis-cadre", title: "Jarvis",
+    allow: "microphone; autoplay; screen-wake-lock; clipboard-write" });
+  const secours = el("div", { class: "card flat stack jarvis-secours", role: "alert" },
+    el("p", {}, "Jarvis ne s'affiche pas ici : la connexion à mawena.cloud a peut-être expiré."),
+    el("div", { class: "row" },
+      el("a", { class: "button primary", href: adresse, target: "_blank", rel: "noopener" }, "Ouvrir Jarvis et se connecter"),
+      el("button", { type: "button", onclick: () => ouvrir(parent, adresse) }, "Réessayer")));
+  secours.hidden = true;
+  const bloc = el("section", { class: "jarvis-hote", "aria-label": "Jarvis" }, secours, cadre);
+  hote = { bloc, cadre, adresse, secours, pret: false };
+  hote.delai = setTimeout(() => { secours.hidden = false; }, ATTENTE_MS);
+  cadre.src = adresse;
+  parent.append(bloc);
+}
 
 export function mountJarvis(root, api) {
   const error = el("p", { class: "form-error", role: "alert" });
-  const open = el("a", { class: "button primary jarvis-open", target: "_blank", rel: "noopener", "aria-disabled": "true" },
-    svgIcon("mic", { size: 18 }), " Parler à Jarvis");
-  root.append(el("div", { class: "settings-wrap jarvis-page stack" },
-    el("section", { class: "card flat stack" },
-      el("h2", {}, "Jarvis"),
-      el("p", { class: "subtle" }, "L'assistant vocal répond de vive voix et connaît tes sessions. Coche « Écouter Hey Jarvis » "
-        + "sur sa page pour l'appeler sans toucher l'écran."),
-      el("div", { class: "row" }, open), error),
-    el("div", { class: "jarvis-examples" }, EXEMPLES.map(([titre, texte]) =>
-      el("section", { class: "card flat" }, el("h3", {}, titre), el("p", { class: "subtle" }, texte))))));
+  root.append(error);
+  let parti = false;
+  const montrer = (oui) => {
+    root.hidden = oui;
+    if (hote) hote.bloc.hidden = !oui;
+  };
+  if (hote?.pret) montrer(true);
   api.call("jarvis.page").then(({ url }) => {
+    if (parti) return;
     if (!/^https:\/\//.test(url)) throw new Error("Adresse de Jarvis invalide (réglage jarvis.url).");
-    open.href = url;
-    open.removeAttribute("aria-disabled");
-  }).catch((e) => { error.textContent = e.message; });
+    if (!hote || hote.adresse !== url || !hote.pret) ouvrir(root.parentElement, url);
+    montrer(true);
+  }).catch((e) => { if (!parti && !hote) error.textContent = e.message; });
+  return () => { parti = true; montrer(false); };
 }

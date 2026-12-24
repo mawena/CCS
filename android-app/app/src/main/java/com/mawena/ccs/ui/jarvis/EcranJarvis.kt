@@ -94,6 +94,7 @@ fun EcranJarvis(modele: ModeleAppli, retour: () -> Unit) {
     val veille by jarvis.veille.collectAsStateWithLifecycle()
     val journal by jarvis.journal.collectAsStateWithLifecycle()
     val confirmations by jarvis.confirmations.collectAsStateWithLifecycle()
+    val radio by jarvis.radio.collectAsStateWithLifecycle()
     val demande by jarvis.demandeEcoute.collectAsStateWithLifecycle()
     var texte by remember { mutableStateOf("") }
     var suite by remember { mutableStateOf<(() -> Unit)?>(null) }
@@ -139,6 +140,14 @@ fun EcranJarvis(modele: ModeleAppli, retour: () -> Unit) {
             Switch(veille, onCheckedChange = null)
         }
         Journal(journal, Modifier.weight(1f))
+        radio?.let { r ->
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("Radio : ${r.titre}", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, maxLines = 1)
+                TextButton(onClick = jarvis::arreterRadio) { Text("Arrêter") }
+            }
+        }
         for (c in confirmations) Surface(
             Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
             shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.errorContainer,
