@@ -4,16 +4,16 @@ Le chat Market est une session Claude ouverte dans un dossier dédié (`~/.local
 voir `workspace()`), par l'option « Market » de la feuille « Nouvelle session » ; Claude y appelle les commandes `ccs market search|seller|item|status|login`
 (`market_cli`), qui pilotent ici un Chrome sans interface.
 
-Chemin des requêtes : **toujours par lp-work, par le réseau maillé**. Chaque commande ouvre
-`ssh -D 127.0.0.1:<port> -N lp-work` (adresse 100.64.0.2), vérifie que l'adresse de sortie vue
-par Internet n'est pas celle du VPS, puis lance Chrome avec `--proxy-server=socks5://…`. Pas de
-repli direct : si lp-work ne répond pas, rien n'est envoyé à Facebook (`TunnelError`).
+Chemin des requêtes : **directement depuis le VPS** (lp-work n'est plus utilisé depuis le
+24/12/2026). Facebook voit donc une adresse de centre de données et peut demander une
+vérification d'identité.
 
-Session Facebook : le compte personnel de Charles. `login` ouvre Google Chrome sur l'écran de
-lp-work (profil dédié, port de débogage local), attend la connexion, puis exporte les cookies
-par CDP (ceux de Chrome Linux sont chiffrés par le trousseau : copier le profil ne marche pas).
-Ils sont gardés dans `~/.config/ccs/market/session.json` (600), jamais affichés ni journalisés,
-puis réinjectés à chaque commande (`Network.setCookies`) et remis à jour à la fin.
+Session Facebook : le compte personnel de Charles. Il se connecte lui-même dans le Firefox web
+du VPS (projet Bureau, https://bureau.mawena.cloud, derrière Portier) ; `login` lit ensuite les
+seuls cookies de Facebook du profil Firefox (`cookies.sqlite`, non chiffré). Ils sont gardés dans
+`~/.config/ccs/market/session.json` (600), jamais affichés ni journalisés, puis réinjectés dans un
+Chrome sans interface à chaque commande (`Network.setCookies`) et remis à jour à la fin. Une
+session obtenue ailleurs (ancienne connexion par lp-work) n'est jamais rejouée.
 
 Vie privée : la liste des discussions Messenger est elle aussi un `div[role="dialog"]` ; on ne
 prend jamais « le premier dialogue » (`choose_dialog`), on ne lit ni ne garde rien de Messenger.
@@ -31,7 +31,7 @@ import random
 import re
 import shutil
 import socket
-import ssl
+import sqlite3
 import struct
 import subprocess
 import tempfile
@@ -44,14 +44,9 @@ from . import core
 
 FB = "https://www.facebook.com"
 DEFAULTS = {
-    "host": "lp-work",                 # hôte ssh de lp-work
-    "hostname": "100.64.0.2",            # son adresse dans le réseau maillé
-    "host_key_alias": "ricochet-pc-bureau",
-    "vps_ip": "84.46.246.202",           # adresse publique du VPS : jamais vue par Facebook
     "city": "lome",                      # ville de la recherche Marketplace
     "chrome": "",                        # Chrome du VPS (vide : navigateurs de Playwright)
-    "remote_chrome": "google-chrome",    # Chrome de lp-work (connexion)
-    "remote_port": 9222,
+    "firefox_profile": "",             # motif du profil Firefox (vide : celui de Bureau)
     "page_delay": [6.0, 8.0],            # pause après une page (s)
     "scroll_delay": [1.5, 3.0],          # pause entre deux défilements (s)
     "search_rounds": 4,                  # défilements au plus pour une recherche
@@ -63,18 +58,18 @@ DEFAULTS = {
     # sable de Chrome ne démarre pas (comme Playwright, on s'en passe ; true si un profil existe)
     "sandbox": False,
 }
-IP_SERVICES = (("api.ipify.org", "/"), ("ifconfig.me", "/ip"))
 BLOCKED = ["*.jpg*", "*.jpeg*", "*.png*", "*.webp*", "*.gif*", "*.mp4*", "*.m4a*",
            "*scontent*.fbcdn.net/*", "*video*.fbcdn.net/*"]
 LOGIN_WAIT_S = 600
+BUREAU_URL = "https://bureau.mawena.cloud"
+# profils du Firefox de Bureau (conteneur linuxserver : /config est le HOME)
+FIREFOX_PROFILES = ("~/Work/perso/Bureau/donnees/firefox/.config/mozilla/firefox/*",
+                    "~/Work/perso/Bureau/donnees/firefox/.mozilla/firefox/*")
+ORIGIN = "vps"                          # seules les sessions ouvertes depuis le VPS sont rejouées
 
 
 class MarketError(Exception):
     """Erreur montrée telle quelle (message en français, sans secret)."""
-
-
-class TunnelError(MarketError):
-    pass
 
 
 class SessionError(MarketError):
@@ -114,7 +109,7 @@ def save_session(cookies, user_agent, path=None):
     path.parent.mkdir(parents=True, exist_ok=True)
     os.chmod(path.parent, 0o700)
     keep = ("name", "value", "domain", "path", "expires", "httpOnly", "secure", "sameSite")
-    data = {"user_agent": user_agent or "", "saved_at": int(time.time()),
+    data = {"origin": ORIGIN, "user_agent": user_agent or "", "saved_at": int(time.time()),
             "cookies": [{k: c[k] for k in keep if k in c} for c in cookies if _facebook_cookie(c)]}
     tmp = path.with_name(path.name + ".tmp")
     fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
@@ -127,6 +122,8 @@ def save_session(cookies, user_agent, path=None):
 
 def load_session(path=None):
     data = core.load_json(path or session_path())
+    if data.get("origin") != ORIGIN:
+        return None
     return data if isinstance(data.get("cookies"), list) else None
 
 
@@ -142,156 +139,8 @@ def require_session():
     s = load_session()
     if not s or not logged_in(s["cookies"]):
         raise SessionError("Pas de session Facebook (ou session expirée) : lance `ccs market login` "
-                           "et connecte-toi dans le Chrome qui s'ouvre sur lp-work.")
+                           f"après t'être connecté à Facebook sur {BUREAU_URL}.")
     return s
-
-
-# ---------------------------------------------------------------- ssh vers lp-work
-
-def ssh_base(cfg):
-    opts = {"HostName": cfg["hostname"], "HostKeyAlias": cfg["host_key_alias"],
-            "BatchMode": "yes", "ConnectTimeout": "10", "ExitOnForwardFailure": "yes",
-            "ServerAliveInterval": "15", "ControlMaster": "no", "ControlPath": "none",
-            "LogLevel": "ERROR"}
-    return ["ssh", *[x for k, v in opts.items() for x in ("-o", f"{k}={v}")]]
-
-
-def free_port():
-    with socket.socket() as s:
-        s.bind(("127.0.0.1", 0))
-        return s.getsockname()[1]
-
-
-def _port_open(port):
-    try:
-        with socket.create_connection(("127.0.0.1", port), timeout=1):
-            return True
-    except OSError:
-        return False
-
-
-def is_this_machine(addr):
-    """Vrai si `addr` est une adresse de cette machine (on tourne sur lp-work lui-même)."""
-    try:
-        with socket.socket(socket.AF_INET6 if ":" in addr else socket.AF_INET) as s:
-            s.bind((addr, 0))
-            return True
-    except OSError:
-        return False
-
-
-class Tunnel:
-    """`ssh -D` (SOCKS) ou `ssh -L` vers lp-work, fermé à la sortie du bloc `with`."""
-
-    def __init__(self, cfg, forward=None, popen=subprocess.Popen, timeout=20):
-        self.cfg = cfg
-        self.port = free_port()
-        self.forward = forward             # None : SOCKS (-D) ; port distant : -L
-        self.popen = popen
-        self.timeout = timeout
-        self.proc = None
-
-    def argv(self):
-        spec = (["-D", f"127.0.0.1:{self.port}"] if self.forward is None
-                else ["-L", f"127.0.0.1:{self.port}:127.0.0.1:{self.forward}"])
-        return [*ssh_base(self.cfg), *spec, "-N", self.cfg["host"]]
-
-    def __enter__(self):
-        self.proc = self.popen(self.argv(), stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                               stderr=subprocess.DEVNULL, start_new_session=True)
-        end = time.monotonic() + self.timeout
-        while time.monotonic() < end:
-            if self.proc.poll() is not None:
-                break
-            if _port_open(self.port):
-                return self
-            time.sleep(0.3)
-        self.close()
-        raise TunnelError(f"lp-work ne répond pas par le réseau maillé ({self.cfg['hostname']}) : "
-                          "rien n'a été envoyé à Facebook. Vérifie que lp-work est allumé et "
-                          "que Tailscale y tourne (`tailscale ping lp-work`), puis réessaie.")
-
-    def close(self):
-        if self.proc is not None and self.proc.poll() is None:
-            self.proc.terminate()
-            try:
-                self.proc.wait(5)
-            except subprocess.TimeoutExpired:
-                self.proc.kill()
-                self.proc.wait(5)
-        self.proc = None
-
-    def __exit__(self, *_):
-        self.close()
-
-
-def _http_get(sock, host, path):
-    ctx = ssl.create_default_context()
-    with ctx.wrap_socket(sock, server_hostname=host) as s:
-        s.sendall(f"GET {path} HTTP/1.1\r\nHost: {host}\r\nUser-Agent: curl/8.5.0\r\n"
-                  "Accept: text/plain\r\nConnection: close\r\n\r\n".encode())
-        data = b""
-        while len(data) < 65536:
-            chunk = s.recv(4096)
-            if not chunk:
-                break
-            data += chunk
-    head, _, body = data.partition(b"\r\n\r\n")
-    if b" 200 " not in head.split(b"\r\n", 1)[0]:
-        raise OSError("réponse inattendue")
-    return body.decode("ascii", "replace").strip()
-
-
-def socks_connect(port, host, dport=443, timeout=15):
-    """Connexion TCP à `host:dport` par le SOCKS5 local (nom résolu par lp-work)."""
-    s = socket.create_connection(("127.0.0.1", port), timeout=timeout)
-    try:
-        s.sendall(b"\x05\x01\x00")
-        if s.recv(2) != b"\x05\x00":
-            raise OSError("SOCKS refusé")
-        name = host.encode()
-        s.sendall(b"\x05\x01\x00\x03" + bytes([len(name)]) + name + struct.pack(">H", dport))
-        rep = s.recv(4)
-        if len(rep) < 4 or rep[1] != 0:
-            raise OSError("SOCKS : connexion refusée")
-        skip = {1: 4, 4: 16}.get(rep[3])
-        skip = skip if skip is not None else s.recv(1)[0]
-        s.recv(skip + 2)
-        return s
-    except Exception:
-        s.close()
-        raise
-
-
-_IP = re.compile(r"^[0-9a-fA-F.:]{3,45}$")
-
-
-def public_ip(port=None, services=IP_SERVICES):
-    """Adresse publique vue d'Internet : par le SOCKS `port`, ou en direct (None). None si
-    aucun service ne répond."""
-    for host, path in services:
-        try:
-            sock = socks_connect(port, host) if port else socket.create_connection((host, 443), timeout=10)
-            ip = _http_get(sock, host, path)
-            if _IP.match(ip):
-                return ip
-        except OSError:
-            continue
-    return None
-
-
-def check_exit(port, cfg, lookup=public_ip):
-    """L'adresse de sortie du tunnel doit être celle de lp-work : ni celle du VPS, ni
-    inconnue. Renvoie l'adresse vue."""
-    seen = lookup(port)
-    if not seen:
-        raise TunnelError("Impossible de vérifier l'adresse de sortie par lp-work : rien n'a été "
-                          "envoyé à Facebook.")
-    direct = lookup(None)
-    if seen in {cfg["vps_ip"], direct}:
-        raise TunnelError(f"La sortie par le tunnel donne l'adresse du VPS ({seen}), pas celle de "
-                          "lp-work : rien n'a été envoyé à Facebook.")
-    return seen
 
 
 # ---------------------------------------------------------------- WebSocket et CDP
@@ -411,7 +260,7 @@ def http_json(port, path, timeout=5):
 
 def find_chrome(cfg=None, home=None):
     """Chrome sans interface : réglage `chrome`, sinon navigateurs de Playwright (le plus
-    récent, la version « headless shell » d'abord), sinon chromium / google-chrome du système."""
+    récent, le Chromium complet d'abord : moins repérable), sinon chromium / google-chrome du système."""
     cfg = cfg or config()
     if cfg.get("chrome"):
         return cfg["chrome"] if os.access(cfg["chrome"], os.X_OK) else None
@@ -420,8 +269,8 @@ def find_chrome(cfg=None, home=None):
     def ver(p):
         m = re.search(r"-(\d+)/", p)
         return int(m.group(1)) if m else 0
-    for pattern in ("chromium_headless_shell-*/chrome-headless-shell-*/chrome-headless-shell",
-                    "chromium-*/chrome-linux*/chrome"):
+    for pattern in ("chromium-*/chrome-linux*/chrome",
+                    "chromium_headless_shell-*/chrome-headless-shell-*/chrome-headless-shell"):
         found = sorted(glob.glob(str(base / pattern)), key=ver, reverse=True)
         found = [p for p in found if os.access(p, os.X_OK)]
         if found:
@@ -432,12 +281,20 @@ def find_chrome(cfg=None, home=None):
     return None
 
 
-def chrome_argv(binary, profile, proxy_port, user_agent, sandbox=False):
+def user_agent_for(binary, run_cmd=subprocess.run):
+    """User-Agent d'un Chrome Linux ordinaire, à la version de `binary` (sans « Headless »)."""
+    try:
+        out = run_cmd([binary, "--version"], capture_output=True, text=True, timeout=15).stdout
+    except (OSError, subprocess.SubprocessError):
+        return ""
+    m = re.search(r"\b(\d+)\.\d+\.\d+", out or "")
+    return (f"Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) "
+            f"Chrome/{m.group(1)}.0.0.0 Safari/537.36") if m else ""
+
+
+def chrome_argv(binary, profile, user_agent, sandbox=False):
     argv = [binary, f"--user-data-dir={profile}", "--remote-debugging-port=0",
             "--remote-debugging-address=127.0.0.1",
-            f"--proxy-server=socks5://127.0.0.1:{proxy_port}",
-            # rien ne se résout ni ne sort en dehors du proxy (pas de fuite DNS par le VPS)
-            "--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1",
             "--blink-settings=imagesEnabled=false", "--disable-blink-features=AutomationControlled",
             "--no-first-run", "--no-default-browser-check", "--disable-gpu", "--disable-dev-shm-usage",
             "--disable-extensions", "--disable-background-networking", "--disable-sync",
@@ -455,8 +312,8 @@ def chrome_argv(binary, profile, proxy_port, user_agent, sandbox=False):
 class Browser:
     """Chrome sans interface, profil jetable, fermé (et profil effacé) à la sortie du `with`."""
 
-    def __init__(self, cfg, proxy_port, user_agent, popen=subprocess.Popen, timeout=30):
-        self.cfg, self.proxy_port, self.user_agent = cfg, proxy_port, user_agent
+    def __init__(self, cfg, popen=subprocess.Popen, timeout=30):
+        self.cfg = cfg
         self.popen, self.timeout = popen, timeout
         self.proc = self.profile = self.cdp = None
 
@@ -467,7 +324,7 @@ class Browser:
                               "~/.cache/ms-playwright, ou réglage « chrome » de "
                               "~/.config/ccs/market/config.json).")
         self.profile = tempfile.mkdtemp(prefix="ccs-market-")
-        self.proc = self.popen(chrome_argv(binary, self.profile, self.proxy_port, self.user_agent,
+        self.proc = self.popen(chrome_argv(binary, self.profile, user_agent_for(binary),
                                            self.cfg.get("sandbox", False)),
                                stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                                stderr=subprocess.DEVNULL, start_new_session=True)
@@ -787,7 +644,8 @@ class Facebook:
         state = self.cdp.evaluate(JS_STATE) or state
         if is_login(state):
             raise SessionError("Facebook demande de se reconnecter (session expirée ou point de "
-                               "contrôle) : lance `ccs market login` puis repose la question.")
+                               f"contrôle) : ouvre {BUREAU_URL}, reconnecte-toi ou fais la vérification "
+                               "demandée, puis lance `ccs market login`.")
         return state
 
     def cookies(self):
@@ -832,26 +690,22 @@ class Facebook:
 
 # ---------------------------------------------------------------- commandes
 
-def run(action, cfg=None, tunnel=Tunnel, browser=Browser, exit_check=check_exit, log=None):
-    """Tunnel → vérification de la sortie → Chrome → `action(Facebook)` → cookies remis à jour.
-    Tout est fermé à la fin, quoi qu'il arrive."""
+def run(action, cfg=None, browser=Browser):
+    """Chrome → `action(Facebook)` → cookies remis à jour. Chrome est fermé à la fin, quoi qu'il
+    arrive. Sans session ouverte depuis le VPS, rien n'est envoyé à Facebook."""
     cfg = cfg or config()
     session = require_session()
-    with tunnel(cfg) as t:
-        ip = exit_check(t.port, cfg)
-        if log:
-            log(f"Sortie par lp-work ({ip}).")
-        with browser(cfg, t.port, session.get("user_agent")) as cdp:
-            fb = Facebook(cdp, cfg)
-            fb.setup(session)
-            result = action(fb)
-            try:
-                fresh = fb.cookies()
-                if logged_in(fresh):
-                    save_session(fresh, session.get("user_agent"))
-            except (MarketError, OSError):
-                pass
-            return result
+    with browser(cfg) as cdp:
+        fb = Facebook(cdp, cfg)
+        fb.setup(session)
+        result = action(fb)
+        try:
+            fresh = fb.cookies()
+            if logged_in(fresh):
+                save_session(fresh, "")
+        except (MarketError, OSError):
+            pass
+        return result
 
 
 def fmt_price(card):
@@ -878,111 +732,99 @@ def format_item(it):
     return "\n".join(out)
 
 
-def status(cfg=None, tunnel=Tunnel, lookup=public_ip):
-    """État lisible : session, Chrome, tunnel par lp-work et adresse de sortie."""
+def status(cfg=None):
+    """État lisible : session, Chrome, profil Firefox. N'envoie rien à Facebook."""
     cfg = cfg or config()
     lines = []
     s = load_session()
-    if s and logged_in(s["cookies"]):
+    ok = bool(s and logged_in(s["cookies"]))
+    if ok:
         when = time.strftime("%d/%m/%Y %H:%M", time.localtime(s.get("saved_at") or 0))
         lines.append(f"Session Facebook : présente (mise à jour le {when}).")
     else:
         lines.append("Session Facebook : absente ou expirée → `ccs market login`.")
     chrome = find_chrome(cfg)
     lines.append(f"Chrome : {chrome or 'introuvable'}")
-    ok = bool(chrome and s and logged_in(s["cookies"]))
-    try:
-        with tunnel(cfg) as t:
-            ip = check_exit(t.port, cfg, lookup)
-        lines.append(f"Tunnel par lp-work ({cfg['hostname']}) : ouvert, sortie {ip}.")
-    except TunnelError as e:
-        lines.append(f"Tunnel par lp-work : {e}")
-        ok = False
-    return ok, "\n".join(lines)
+    found = firefox_cookie_files(cfg)
+    lines.append(f"Firefox de Bureau ({BUREAU_URL}) : "
+                 + ("profil trouvé." if found else "profil introuvable."))
+    return bool(ok and chrome), "\n".join(lines)
 
 
-LOGIN_SCRIPT = r"""
-uid=$(id -u); export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$uid}"
-eval "$(systemctl --user show-environment 2>/dev/null | grep -E '^(DISPLAY|WAYLAND_DISPLAY|XAUTHORITY|DBUS_SESSION_BUS_ADDRESS)=' | sed 's/^/export /')"
-if [ -z "$DISPLAY$WAYLAND_DISPLAY" ]; then
-  [ -S "$XDG_RUNTIME_DIR/wayland-0" ] && export WAYLAND_DISPLAY=wayland-0
-  [ -e /tmp/.X11-unix/X0 ] && export DISPLAY=:0
-fi
-[ -n "$DISPLAY$WAYLAND_DISPLAY" ] || { echo PAS_DE_SESSION; exit 3; }
-command -v "$CHROME" >/dev/null || { echo PAS_DE_CHROME; exit 4; }
-nohup "$CHROME" --user-data-dir="$HOME/.config/ccs-market-chrome" --remote-debugging-port="$PORT" \
-  --remote-debugging-address=127.0.0.1 --no-first-run --no-default-browser-check --new-window \
-  "https://www.facebook.com/login/" >/dev/null 2>&1 &
-echo OK
-"""
+# ---------------------------------------------------------------- connexion (Firefox de Bureau)
+
+def firefox_cookie_files(cfg):
+    """`cookies.sqlite` des profils Firefox, le plus récemment modifié d'abord."""
+    patterns = [cfg["firefox_profile"]] if cfg.get("firefox_profile") else FIREFOX_PROFILES
+    found = [Path(d) / "cookies.sqlite" for pat in patterns
+             for d in glob.glob(os.path.expanduser(pat))]
+
+    def mtime(f):
+        return max((p.stat().st_mtime for p in (f, f.with_name(f.name + "-wal")) if p.exists()),
+                   default=0)
+    return sorted((f for f in found if f.is_file()), key=mtime, reverse=True)
 
 
-def login(cfg=None, wait_s=LOGIN_WAIT_S, out=print, run_cmd=subprocess.run, tunnel=Tunnel,
-          connect=None, sleep=time.sleep):
-    """Ouvre Chrome sur l'écran de lp-work (profil dédié), attend la connexion de Charles,
-    exporte les cookies par CDP (tunnel `ssh -L`), les garde en 600 puis referme ce Chrome."""
-    cfg = cfg or config()
-    if is_this_machine(cfg["hostname"]):
-        raise MarketError("`ccs market login` se lance depuis le VPS (ou le chat web), pas sur "
-                          "lp-work : c'est le VPS qui garde la session Facebook. Chrome "
-                          "s'ouvrira quand même ici, sur ton écran.")
-    script = f"CHROME={cfg['remote_chrome']!s}; PORT={int(cfg['remote_port'])}\n" + LOGIN_SCRIPT
-    try:
-        r = run_cmd([*ssh_base(cfg), cfg["host"], "bash", "-s"], input=script, text=True,
-                    capture_output=True, timeout=40)
-    except subprocess.TimeoutExpired:
-        r = None
-    if r is None or r.returncode == 255:
-        raise TunnelError(f"lp-work ne répond pas par le réseau maillé ({cfg['hostname']}).")
-    said = (r.stdout or "").strip()
-    if "PAS_DE_SESSION" in said:
-        raise MarketError("Pas de session graphique ouverte sur lp-work : ouvre ta session, "
-                          "puis relance `ccs market login`.")
-    if "PAS_DE_CHROME" in said:
-        raise MarketError(f"{cfg['remote_chrome']} n'est pas installé sur lp-work.")
-    if "OK" not in said:
-        raise MarketError("Chrome ne s'est pas lancé sur lp-work.")
-    out("Chrome est ouvert sur l'écran de lp-work : connecte-toi à Facebook "
-        f"(j'attends {wait_s // 60} min au plus).")
-    connect = connect or _connect_browser
-    with tunnel(cfg, forward=int(cfg["remote_port"])) as t:
-        cdp, version = None, None
-        for _ in range(60):
-            try:
-                cdp, version = connect(t.port)
-                break
-            except (OSError, ValueError, MarketError):
-                sleep(1)
-        if cdp is None:
-            raise MarketError("Impossible de joindre le Chrome de lp-work (port de débogage).")
+def read_firefox_cookies(path):
+    """Cookies de Facebook (hors conteneurs) au format CDP. La base est lue sur une copie privée,
+    effacée aussitôt : Firefox la tient ouverte."""
+    with tempfile.TemporaryDirectory(prefix="ccs-market-ff-") as tmp:
+        for suffix in ("", "-wal"):
+            src = Path(f"{path}{suffix}")
+            if src.exists():
+                shutil.copyfile(src, Path(tmp) / f"cookies.sqlite{suffix}")
+        db = sqlite3.connect(Path(tmp) / "cookies.sqlite")
         try:
-            end = time.monotonic() + wait_s
-            while True:
-                cookies = cdp.call("Storage.getCookies").get("cookies", [])
-                if logged_in(cookies):
-                    break
-                if time.monotonic() > end:
-                    raise SessionError("Pas de connexion à Facebook dans le temps imparti : relance "
-                                       "`ccs market login` quand tu es devant lp-work.")
-                sleep(5)
-            n = save_session(cookies, version.get("User-Agent", ""))
-            try:
-                cdp.call("Browser.close")
-            except (MarketError, OSError):
-                pass
+            rows = db.execute(
+                "SELECT name, value, host, path, expiry, isSecure, isHttpOnly, sameSite "
+                "FROM moz_cookies WHERE originAttributes = '' "
+                "AND (host = 'facebook.com' OR host LIKE '%.facebook.com')").fetchall()
         finally:
+            db.close()
+    out = []
+    for name, value, host, cpath, expiry, secure, http_only, same_site in rows:
+        c = {"name": name, "value": value, "domain": host, "path": cpath,
+             # Firefox récent : échéance en millisecondes
+             "expires": expiry // 1000 if expiry > 10**11 else expiry,
+             "secure": bool(secure), "httpOnly": bool(http_only)}
+        if same_site in (0, 1, 2) and (same_site or secure):
+            c["sameSite"] = ("None", "Lax", "Strict")[same_site]
+        out.append(c)
+    return out
+
+
+def login(cfg=None, wait_s=LOGIN_WAIT_S, out=print, sleep=time.sleep, clock=time.monotonic):
+    """Attend que Charles soit connecté à Facebook dans le Firefox de Bureau, puis garde les
+    cookies (600). Charles saisit lui-même son mot de passe : CCS ne lit que les cookies."""
+    cfg = cfg or config()
+    if not firefox_cookie_files(cfg):
+        raise MarketError("Profil Firefox de Bureau introuvable : `ccs market login` se lance sur "
+                          "le VPS (conteneur démarré : `docker compose up -d` dans "
+                          "~/Work/perso/Bureau). Autre profil : réglage « firefox_profile » de "
+                          "~/.config/ccs/market/config.json.")
+    end, told, unreadable = clock() + wait_s, False, ""
+    while True:
+        for f in firefox_cookie_files(cfg):
             try:
-                cdp.close()
-            except OSError:
-                pass
-    out(f"Connecté : session gardée ({n} cookies, fichier privé). Chrome de lp-work refermé.")
-    return n
-
-
-def _connect_browser(port):
-    version = http_json(port, "/json/version")
-    u = urllib.parse.urlsplit(version["webSocketDebuggerUrl"])
-    return Cdp(WebSocket(f"ws://127.0.0.1:{port}{u.path}", timeout=30)), version
+                cookies = read_firefox_cookies(f)
+            except (OSError, sqlite3.Error) as e:
+                unreadable = type(e).__name__   # base en cours d'écriture : on réessaie
+                continue
+            if logged_in(cookies):
+                n = save_session(cookies, "")
+                out(f"Connecté : session gardée ({n} cookies, fichier privé). Ne te déconnecte "
+                    "pas de Facebook dans Firefox (la session serait annulée). Si Facebook la "
+                    "refuse, reconnecte-toi dans Firefox puis relance.")
+                return n
+        if clock() >= end:
+            raise SessionError("Pas de connexion à Facebook dans le temps imparti : connecte-toi "
+                               f"sur {BUREAU_URL} puis relance `ccs market login`."
+                               + (f" Base des cookies illisible ({unreadable})." if unreadable else ""))
+        if not told:
+            out(f"Ouvre {BUREAU_URL}, va sur https://www.facebook.com/login et connecte-toi "
+                f"(j'attends {wait_s // 60} min au plus).")
+            told = True
+        sleep(5)
 
 
 # ---------------------------------------------------------------- chat Market
@@ -1000,13 +842,14 @@ Marketplace au Togo et tu réponds **dans ce chat seulement** (pas de surveillan
 - `ccs market seller <lien ou numéro>` : toutes les annonces d'un vendeur (boutique).
 - `ccs market item <lien>` : détails d'une annonce (état, description, vendeur). Seulement pour
   les meilleures candidates (5 au plus).
-- `ccs market status` : session Facebook, Chrome, tunnel par lp-work.
+- `ccs market status` : session Facebook, Chrome, profil Firefox (rien n'est envoyé à Facebook).
 - Ajoute `--json` pour une sortie JSON.
 - WebSearch / WebFetch : vérifier les caractéristiques des modèles (compatibilité, version
   matérielle, avis), jamais pour Facebook.
 
 Chaque commande prend du temps (rythme humain, quelques secondes par page) : n'en lance qu'une à
-la fois et évite les pages inutiles.
+la fois. Facebook voit l'adresse du VPS (centre de données) : ouvre **peu de pages** (une
+quinzaine au plus par question) et ne relance pas une commande qui a échoué.
 
 ## Réponse
 1. Un **classement** (meilleur rapport qualité-prix d'abord) : prix en CFA, titre, lieu, **lien
@@ -1031,10 +874,15 @@ classement (5 annonces au plus) dans un bloc `cartes`, puis ton avis en texte co
   `{"type":"choix","titre":"Et ensuite ?","options":["Détails du premier","Chercher moins cher","Autre ville"]}`.
 
 ## Règles
-- Si une commande dit que **lp-work ne répond pas**, dis-le simplement et arrête : rien ne
-  doit passer par un autre chemin.
-- Si la **session Facebook a expiré**, dis à Charles de lancer `ccs market login` (Chrome s'ouvre
-  sur l'écran de lp-work, il s'y connecte) ; tu peux la lancer toi-même s'il te le demande.
+- Si la **session Facebook manque ou a expiré** (ou point de contrôle), n'insiste pas : donne à
+  Charles ces étapes et attends sa réponse.
+  1. Ouvrir https://bureau.mawena.cloud (mot de passe et double facteur Portier).
+  2. Dans Firefox, aller sur https://www.facebook.com/login et se connecter lui-même (ne lui
+     demande jamais son mot de passe) ; « rester connecté », faire la vérification si demandée.
+  3. Te dire que c'est fait, sans se déconnecter de Facebook.
+  Puis lance `ccs market login`, qui reprend seulement les cookies de Facebook. Avant la toute
+  première connexion, préviens-le : Facebook verra une adresse de centre de données et peut
+  demander une vérification d'identité.
 - Ne lis jamais Messenger, ne contacte aucun vendeur, ne publie rien.
 - Conversation trop longue : `ccs chat clear` à la fin d'une réponse quand Charles change de sujet.
 """

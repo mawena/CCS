@@ -287,12 +287,15 @@ Market : recherche sur Facebook Marketplace au Togo, surtout appelée par Claude
 une session ouverte avec l'option « Market » de la nouvelle session (dossier \fI~/.local/share/ccs/market/\fR). \fBsearch\fR
 liste les annonces d'une recherche (\fIprix | titre | ville | lien\fR ; ville par
 défaut \fBlome\fR), \fBseller\fR toutes les annonces d'un vendeur, \fBitem\fR les
-détails d'une annonce (état, description, vendeur). Les requêtes sortent toujours
-par lp-work (\fBssh \-D\fR par le réseau maillé, adresse de sortie vérifiée), dans
-un Chrome sans interface fermé après chaque commande ; sans lp-work, rien n'est
-envoyé. \fBlogin\fR ouvre Chrome sur l'écran de lp-work, attend la connexion à
-Facebook et garde les cookies dans \fI~/.config/ccs/market/session.json\fR (600).
-\fBstatus\fR : session, Chrome, tunnel. Anciens noms : \fBchercher\fR, \fBvendeur\fR,
+détails d'une annonce (état, description, vendeur). Les requêtes partent du VPS,
+avec son adresse IP, par un Chrome sans interface fermé après chaque commande.
+\fBlogin\fR : se connecter d'abord à Facebook dans le Firefox web du VPS
+(https://bureau.mawena.cloud) ; la commande lit les cookies Facebook du profil
+Firefox (\fIcookies.sqlite\fR) et les garde dans
+\fI~/.config/ccs/market/session.json\fR (600). Une ancienne session venue d'une
+autre machine est refusée. Facebook peut demander une vérification d'identité.
+Réglage facultatif \fBfirefox_profiles\fR dans \fI~/.config/ccs/market/config.json\fR.
+\fBstatus\fR : session, Chrome. Anciens noms : \fBchercher\fR, \fBvendeur\fR,
 \fBannonce\fR, \fBetat\fR, \fBconnexion\fR.
 .TP
 .B ccs phone \fR[\fBtest\fR]
@@ -332,7 +335,9 @@ Machines du réseau Ricochet : en ligne ou non, charge, outils installés.
 .TP
 .B ccs remote run \fR[\fB\-\-machine \fInom\fR] [\fB\-\-tool \fIoutil\fR] [\fB\-\-fetch \fIchemin\fR] \fB\-\-\fR \fIcommande\fR
 Envoie le projet sur une autre machine (tunnel SSH de Ricochet, rsync), y lance la commande
-et rapporte les fichiers demandés.
+et rapporte les fichiers demandés. Sans \fB\-\-machine\fR, \fBlp\-work\fR n'est jamais
+choisie (\fBauto = true\fR dans \fImachines.toml\fR la réintègre, \fBauto = false\fR
+exclut une autre machine).
 .TP
 .B ccs tui \fR[\fB\-\-server \fInom\fR]
 CCS en plein écran dans le terminal (projets et sessions, chat, feuille de route, comptes
@@ -392,7 +397,7 @@ Raccourcis clavier de CCS dans les réglages de GNOME (dconf), écrits par
 \fBccs raccourcis\fR.
 .SH CODE DE RETOUR
 .B ccs market
-renvoie 2 si lp-work ne répond pas (rien n'est envoyé à Facebook), 3 si la
+renvoie 3 si la
 session Facebook est absente ou expirée, 1 pour une autre erreur.
 .B ccs doctor
 renvoie 0 si toutes les vérifications sont bonnes, 1 s'il y a au moins un

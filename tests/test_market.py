@@ -1,5 +1,5 @@
 """Market (phase 45) : lecture des cartes et des annonces sur fixtures, choix de la fenêtre du
-vendeur (jamais Messenger), défilement simulé, refus net sans tunnel par lp-work, session en
+vendeur (jamais Messenger), défilement simulé, connexion reprise du profil Firefox, session en
 600, client WebSocket et CDP (faux Chrome), dossier du chat et commandes `ccs market`."""
 
 import argparse
@@ -9,6 +9,7 @@ import io
 import json
 import os
 import socket
+import sqlite3
 import stat
 import struct
 import tempfile
@@ -173,97 +174,6 @@ class SessionTest(Env):
         self.assertIn("ccs market login", str(e.exception))
 
 
-class FakeProc:
-    def __init__(self, alive=True):
-        self.code = None if alive else 255
-        self.terminated = False
-
-    def poll(self):
-        return self.code
-
-    def terminate(self):
-        self.terminated = True
-        self.code = -15
-
-    def kill(self):
-        self.code = -9
-
-    def wait(self, _t=None):
-        return self.code
-
-
-class TunnelTest(Env):
-    def test_argv(self):
-        t = market.Tunnel(self.cfg)
-        argv = t.argv()
-        self.assertEqual(argv[0], "ssh")
-        for opt in ("HostName=100.64.0.2", "HostKeyAlias=ricochet-pc-bureau", "BatchMode=yes",
-                    "ExitOnForwardFailure=yes"):
-            self.assertIn(opt, argv)
-        self.assertEqual(argv[-4:], ["-D", f"127.0.0.1:{t.port}", "-N", "lp-work"])
-        t2 = market.Tunnel(self.cfg, forward=9222)
-        self.assertIn(f"127.0.0.1:{t2.port}:127.0.0.1:9222", t2.argv())
-
-    def test_refuses_when_pc_bureau_is_down(self):
-        procs = []
-
-        def popen(argv, **_kw):
-            procs.append(FakeProc(alive=False))       # ssh échoue aussitôt
-            return procs[-1]
-        with self.assertRaises(market.TunnelError) as e:
-            with market.Tunnel(self.cfg, popen=popen):
-                pass
-        self.assertIn("rien n'a été envoyé à Facebook", str(e.exception))
-
-    def test_run_sends_nothing_without_tunnel(self):
-        market.save_session(COOKIES, "UA")
-        browser = mock.Mock(side_effect=AssertionError("Chrome ne doit pas démarrer"))
-
-        class DeadTunnel:
-            def __init__(self, cfg):
-                pass
-
-            def __enter__(self):
-                raise market.TunnelError("lp-work ne répond pas : rien n'a été envoyé à Facebook.")
-
-            def __exit__(self, *_):
-                pass
-        with self.assertRaises(market.TunnelError):
-            market.run(lambda fb: None, self.cfg, tunnel=DeadTunnel, browser=browser)
-        browser.assert_not_called()
-
-    def test_exit_must_not_be_the_vps(self):
-        ok = market.check_exit(1, self.cfg, lookup=lambda p: "156.38.73.89" if p else "84.46.246.202")
-        self.assertEqual(ok, "156.38.73.89")
-        for seen, direct in (("84.46.246.202", None), ("5.6.7.8", "5.6.7.8"), (None, "1.2.3.4")):
-            with self.assertRaises(market.TunnelError):
-                market.check_exit(1, self.cfg, lookup=lambda p, s=seen, d=direct: s if p else d)
-
-    def test_socks_client(self):
-        # Faux serveur SOCKS5 : vérifie la poignée de main et le nom de domaine transmis.
-        srv = socket.socket()
-        srv.bind(("127.0.0.1", 0))
-        srv.listen(1)
-        seen = {}
-
-        def serve():
-            c, _ = srv.accept()
-            seen["hello"] = c.recv(3)
-            c.sendall(b"\x05\x00")
-            head = c.recv(5)
-            seen["host"] = c.recv(head[4]).decode()
-            seen["port"] = struct.unpack(">H", c.recv(2))[0]
-            c.sendall(b"\x05\x00\x00\x01" + bytes(4) + b"\x00\x00")
-            c.close()
-        th = threading.Thread(target=serve)
-        th.start()
-        s = market.socks_connect(srv.getsockname()[1], "api.ipify.org")
-        s.close()
-        th.join(5)
-        srv.close()
-        self.assertEqual(seen, {"hello": b"\x05\x01\x00", "host": "api.ipify.org", "port": 443})
-
-
 class WsServer:
     """Faux point CDP : WebSocket côté serveur, répond `{"id", "result": {"echo": method}}`."""
 
@@ -409,24 +319,14 @@ class FacebookTest(Env):
         self.assertIn("ccs market login", str(e.exception))
 
     def test_run_refreshes_cookies(self):
-        market.save_session(COOKIES[:2], "UA lp-work")
+        market.save_session(COOKIES[:2], "")
         url = market.item_url("2421778705023492")
         cdp = FakeCdp({url: {"item": {"text": "T\n1 000 CFA", "seller_url": ""}}})
         seen = {}
 
-        class T:
-            def __init__(self, cfg):
-                self.port = 4242
-
-            def __enter__(self):
-                return self
-
-            def __exit__(self, *_):
-                seen["tunnel_closed"] = True
-
         class B:
-            def __init__(self, cfg, port, ua):
-                seen["browser"] = (port, ua)
+            def __init__(self, cfg):
+                pass
 
             def __enter__(self):
                 return cdp
@@ -434,12 +334,21 @@ class FacebookTest(Env):
             def __exit__(self, *_):
                 seen["browser_closed"] = True
         with mock.patch.object(market.time, "sleep"):
-            it = market.run(lambda fb: fb.item(url), self.cfg, tunnel=T, browser=B,
-                            exit_check=lambda port, cfg: "156.38.73.89")
+            it = market.run(lambda fb: fb.item(url), self.cfg, browser=B)
         self.assertEqual(it["title"], "T")
-        self.assertEqual(seen, {"browser": (4242, "UA lp-work"), "tunnel_closed": True,
-                                "browser_closed": True})
+        self.assertEqual(seen, {"browser_closed": True})
         self.assertEqual(stat.S_IMODE(market.session_path().stat().st_mode), 0o600)
+
+    def test_run_refuses_session_from_elsewhere(self):
+        market.save_session(COOKIES, "UA")
+        path = market.session_path()
+        data = json.loads(path.read_text())
+        del data["origin"]                       # ancienne session, venue de lp-work
+        path.write_text(json.dumps(data))
+        browser = mock.Mock(side_effect=AssertionError("Chrome ne doit pas démarrer"))
+        with self.assertRaises(market.SessionError):
+            market.run(lambda fb: None, self.cfg, browser=browser)
+        browser.assert_not_called()
 
 
 class ChromeTest(Env):
@@ -455,73 +364,62 @@ class ChromeTest(Env):
         self.assertIn("1248", found)
 
     def test_argv(self):
-        argv = market.chrome_argv("/x/chrome-headless-shell", "/tmp/p", 4242, "UA")
-        self.assertIn("--proxy-server=socks5://127.0.0.1:4242", argv)
+        argv = market.chrome_argv("/x/chrome-headless-shell", "/tmp/p", "UA")
+        self.assertFalse(any(a.startswith(("--proxy", "--host-resolver")) for a in argv))
         self.assertIn("--blink-settings=imagesEnabled=false", argv)
         self.assertIn("--user-agent=UA", argv)
         self.assertIn("--no-sandbox", argv)
-        self.assertTrue(any(a.startswith("--host-resolver-rules=MAP * ~NOTFOUND") for a in argv))
         self.assertNotIn("--headless=new", argv)
-        self.assertIn("--headless=new", market.chrome_argv("/usr/bin/chromium", "/p", 1, ""))
+        self.assertIn("--headless=new", market.chrome_argv("/usr/bin/chromium", "/p", ""))
 
 
 class LoginTest(Env):
-    def test_login_exports_cookies(self):
-        class Proc:
-            returncode, stdout = 0, "OK\n"
+    def profile(self, rows):
+        d = Path(self.tmp) / "ff" / "x.default"
+        d.mkdir(parents=True)
+        db = sqlite3.connect(d / "cookies.sqlite")
+        db.execute("CREATE TABLE moz_cookies (name, value, host, path, expiry, isSecure, "
+                   "isHttpOnly, sameSite, originAttributes)")
+        db.executemany("INSERT INTO moz_cookies VALUES (?,?,?,?,?,?,?,?,?)", rows)
+        db.commit()
+        db.close()
+        self.cfg["firefox_profile"] = f"{self.tmp}/ff/*"
 
-        class T:
-            def __init__(self, cfg, forward=None):
-                self.port = 5555
-                assert forward == 9222
-
-            def __enter__(self):
-                return self
-
-            def __exit__(self, *_):
-                pass
-        answers = [{"cookies": COOKIES[:1]}, {"cookies": COOKIES}]
-        cdp = mock.Mock()
-        cdp.call.side_effect = lambda m, p=None: answers.pop(0) if m == "Storage.getCookies" else {}
+    def test_login_reads_facebook_cookies_only(self):
+        later = 4_000_000_000
+        self.profile([("c_user", "123", ".facebook.com", "/", later * 1000, 1, 0, 0, ""),
+                      ("xs", "secret", ".facebook.com", "/", later, 1, 1, 256, ""),
+                      ("xs", "autre", ".facebook.com", "/", later, 1, 1, 0, "^userContextId=1"),
+                      ("sid", "x", ".evilfacebook.com", "/", later, 1, 1, 0, "")])
         out = []
-        ran = {}
+        self.assertEqual(market.login(self.cfg, out=out.append), 2)
+        cookies = {c["name"]: c for c in market.load_session()["cookies"]}
+        self.assertEqual(cookies["c_user"]["expires"], later)          # millisecondes converties
+        self.assertEqual(cookies["c_user"]["sameSite"], "None")
+        self.assertEqual(cookies["xs"]["value"], "secret")
+        self.assertNotIn("sameSite", cookies["xs"])
+        self.assertFalse(any("secret" in line for line in out))        # aucun cookie affiché
 
-        def run_cmd(argv, **kw):
-            ran["argv"], ran["input"] = argv, kw["input"]
-            return Proc()
-        n = market.login(self.cfg, out=out.append, run_cmd=run_cmd, tunnel=T,
-                         connect=lambda port: (cdp, {"User-Agent": "Mozilla/5.0 Chrome/142"}), sleep=lambda s: None)
-        self.assertEqual(n, 2)
-        self.assertEqual(ran["argv"][-3:], ["lp-work", "bash", "-s"])
-        self.assertIn("--remote-debugging-address=127.0.0.1", ran["input"])
-        self.assertEqual(market.load_session()["user_agent"], "Mozilla/5.0 Chrome/142")
-        self.assertIn(mock.call("Browser.close"), cdp.call.call_args_list)
-        self.assertFalse(any("secret" in line for line in out))       # aucun cookie affiché
+    def test_login_times_out(self):
+        self.profile([])
+        ticks = iter(range(0, 10_000, 200))
+        with self.assertRaises(market.SessionError):
+            market.login(self.cfg, out=lambda s: None, sleep=lambda s: None,
+                         clock=lambda: next(ticks))
+        self.assertIsNone(market.load_session())
 
-    def test_login_without_graphical_session(self):
-        class Proc:
-            returncode, stdout = 3, "PAS_DE_SESSION\n"
+    def test_login_without_profile(self):
+        self.cfg["firefox_profile"] = f"{self.tmp}/absent/*"
         with self.assertRaises(market.MarketError) as e:
-            market.login(self.cfg, out=lambda s: None, run_cmd=lambda *a, **k: Proc())
-        self.assertIn("session graphique", str(e.exception))
+            market.login(self.cfg, out=lambda s: None)
+        self.assertIn("VPS", str(e.exception))
 
-    def test_login_pc_bureau_down(self):
+    def test_user_agent(self):
         class Proc:
-            returncode, stdout = 255, ""
-        with self.assertRaises(market.TunnelError):
-            market.login(self.cfg, out=lambda s: None, run_cmd=lambda *a, **k: Proc())
-
-    def test_login_on_pc_bureau_itself(self):
-        cfg = dict(self.cfg, hostname="127.0.0.1")          # adresse de cette machine
-        ran = []
-        with self.assertRaises(market.MarketError) as e:
-            market.login(cfg, out=lambda s: None, run_cmd=lambda *a, **k: ran.append(a))
-        self.assertIn("depuis le VPS", str(e.exception))
-        self.assertEqual(ran, [])                           # aucun ssh vers soi-même
-
-    def test_is_this_machine(self):
-        self.assertTrue(market.is_this_machine("127.0.0.1"))
-        self.assertFalse(market.is_this_machine("192.0.2.7"))
+            stdout = "Google Chrome for Testing 160.0.8195.19\n"
+        ua = market.user_agent_for("/x/chrome", run_cmd=lambda *a, **k: Proc())
+        self.assertIn("Chrome/160.0.0.0", ua)
+        self.assertNotIn("Headless", ua)
 
 
 class WorkspaceTest(Env):
@@ -540,27 +438,26 @@ class WorkspaceTest(Env):
 class CliTest(Env):
     def test_commands_and_codes(self):
         fake = mock.Mock(wraps=market)
-        fake.MarketError, fake.TunnelError, fake.SessionError = (market.MarketError, market.TunnelError,
-                                                                 market.SessionError)
+        fake.MarketError, fake.SessionError = market.MarketError, market.SessionError
         args = argparse.Namespace(action="search", query="routeur", city=None, min=None, max=None,
                                   limit=None, json=False)
         cards = [market.parse_card(c["href"], c["text"]) for c in CARDS[:2]]
-        fake.run = lambda action, log=None: action(mock.Mock(search=lambda *a: cards))
+        fake.run = lambda action: action(mock.Mock(search=lambda *a: cards))
         out = io.StringIO()
         with redirect_stdout(out):
             self.assertEqual(market_cli.cmd_market(args, fake), 0)
         self.assertIn("22 000 CFA | Cudy AC1200", out.getvalue())
 
         def down(*_a, **_k):
-            raise market.TunnelError("lp-work ne répond pas")
+            raise market.SessionError("pas de session")
         fake.run = down
         err = io.StringIO()
         with redirect_stderr(err):
-            self.assertEqual(market_cli.cmd_market(args, fake), 2)
-        self.assertIn("lp-work", err.getvalue())
+            self.assertEqual(market_cli.cmd_market(args, fake), 3)
+        self.assertIn("pas de session", err.getvalue())
         args.action = "chercher"                                     # ancien nom français
         with redirect_stderr(io.StringIO()):
-            self.assertEqual(market_cli.cmd_market(args, fake), 2)
+            self.assertEqual(market_cli.cmd_market(args, fake), 3)
 
     def test_parser(self):
         parser = argparse.ArgumentParser()

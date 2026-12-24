@@ -207,7 +207,8 @@ class TestChoice(DistantCase):
 
     def test_machine_with_the_tool_then_least_loaded(self):
         run = FakeRun()
-        m, _ = distant.choose(self.machines(), {}, tool="flutter", run=run)
+        allowed = distant.Overrides({"lp-work": {"auto": True}})
+        m, _ = distant.choose(self.machines(), allowed, tool="flutter", run=run)
         self.assertEqual(m.id, "lp-work", "seule machine avec flutter, malgré sa charge")
         m, _ = distant.choose(self.machines(), {}, tool=None, run=run)
         self.assertEqual(m.id, "portable", "la moins chargée par cœur, hors cette machine")
@@ -217,7 +218,8 @@ class TestChoice(DistantCase):
     def test_refusals_say_why(self):
         run = FakeRun(tools={"portable": "CCS_PATH=/usr/bin\n"})
         with self.assertRaises(distant.DistantError) as ctx:
-            distant.choose(self.machines(), {}, tool="flutter", run=run)
+            distant.choose(self.machines(), distant.Overrides({"lp-work": {"auto": True}}),
+                           tool="flutter", run=run)
         text = str(ctx.exception)
         for part in ("avec flutter", "portable : pas de flutter", "lp-work : SSH refusé", "vieux : hors ligne",
                      "srv-mawena-cloud : c'est cette machine"):
@@ -226,6 +228,27 @@ class TestChoice(DistantCase):
             distant.choose(self.machines(), {}, wanted="x", run=run)
         with self.assertRaisesRegex(distant.DistantError, "éteinte"):
             distant.choose(self.machines(), {}, wanted="vieux", run=run)
+
+    def test_lp_work_never_chosen_without_being_asked(self):
+        run = FakeRun()
+        with self.assertRaises(distant.DistantError) as ctx:
+            distant.choose(self.machines(), {}, tool="flutter", run=run)
+        self.assertIn("lp-work : hors du choix automatique", str(ctx.exception))
+        self.assertFalse([c for c in run.calls if c[-2].endswith("lp-work")], "pas même sondée")
+        for wanted in ("lp-work", "pc-bureau"):
+            m, _ = distant.choose(self.machines(), {}, wanted=wanted, run=run)
+            self.assertEqual(m.id, "lp-work")
+        self.assertFalse(distant.auto_choice("pc-bureau", {}))
+
+    def test_auto_setting_overrides_the_default(self):
+        write(distant.overrides_path(), "[machines.pc-bureau]\nauto = true\n"
+                                        "[machines.portable]\nauto = false\n")
+        over = distant.load_overrides()
+        run = FakeRun()
+        found = [m.id for m, _ in distant.eligible(self.machines(), over, run=run)]
+        self.assertEqual(found, ["lp-work"])
+        m, _ = distant.choose(self.machines(), over, wanted="portable", run=run)
+        self.assertEqual(m.id, "portable")
 
     def test_wanted_tool(self):
         self.assertEqual(distant.wanted_tool(["flutter", "build", "apk"]), "flutter")
