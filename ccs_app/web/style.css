@@ -814,7 +814,8 @@ dialog.sheet input[type="text"] { width: 100%; }
 
 /* ---- toasts, carte de confirmation, chargement et états vides (dom.js) ---- */
 .toasts {
-  position: fixed; left: 50%; transform: translateX(-50%); bottom: 16px; z-index: 50;
+  /* en haut à droite : en bas, les avis couvraient la zone de saisie et ses boutons */
+  position: fixed; top: calc(64px + var(--root-bar-h, 0px)); right: 16px; z-index: 50;
   display: grid; gap: var(--sp-2); width: min(440px, calc(100vw - 24px)); pointer-events: none;
 }
 .toast {
@@ -824,12 +825,13 @@ dialog.sheet input[type="text"] { width: 100%; }
   animation: toast-in var(--dur) var(--ease);
 }
 /* popover : annule les styles du navigateur (ancrage plein écran, marge, bordure, fond) */
-.toasts[popover] { top: auto; right: auto; height: auto; margin: 0; padding: 0; border: 0; background: transparent; color: inherit; overflow: visible; }
+.toasts[popover] { bottom: auto; left: auto; height: auto; margin: 0; padding: 0; border: 0; background: transparent; color: inherit; overflow: visible; }
 .toast.error { border-left-color: var(--error); }
 .toast.success { border-left-color: var(--success); }
 .toast button { color: var(--fg-muted); min-height: 36px; }
 .toast.leaving { opacity: 0; transition: opacity var(--dur) var(--ease); }
-@keyframes toast-in { from { opacity: 0; transform: translateY(6px); } }
+.toast > .grow { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; overflow-wrap: anywhere; }
+@keyframes toast-in { from { opacity: 0; transform: translateY(-6px); } }
 dialog.sheet {
   border: 1px solid var(--line); border-radius: var(--radius-lg); padding: var(--sp-5); width: min(460px, calc(100vw - 24px));
   background: var(--surface); color: var(--fg); box-shadow: var(--shadow-lg);
@@ -901,8 +903,8 @@ body.side-collapsed .nav-badge { top: 4px; right: 2px; transform: none; }
   body.chat-mode .sidebar, body.chat-mode .nav { display: none; }
   body.chat-mode .view[data-view="sessions"] { padding-bottom: 0; }
   body.chat-mode .sessions { height: calc(100dvh - var(--root-bar-h, 0px)); padding-top: env(safe-area-inset-top); }
-  .toasts { bottom: calc(var(--nav-space) + 4px); }
-  body.chat-mode .toasts { bottom: 90px; }
+  /* sous l'en-tête, sur toute la largeur */
+  .toasts { top: calc(env(safe-area-inset-top) + 60px + var(--root-bar-h, 0px)); right: 12px; width: calc(100vw - 24px); }
 }
 
 /* Une grille d'une seule colonne ne s'élargit jamais au-delà de son conteneur : sans cela, une

@@ -5,9 +5,12 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnage
 
 ## [Non publié]
 
+## [2.27.0] - 2026-12-24
+
 ### Modifié
 
-- **CCS n'utilise plus lp-work** : `ccs remote` ne la choisit plus toute seule (`--machine lp-work` reste possible, `auto = true` dans `machines.toml` la réintègre) et `coffre.distant` qui la viserait est ignoré.
+- **Avis de la version web** (« a lancé en root », erreurs…) : affichés en haut à droite (sous l'en-tête au téléphone) au lieu de couvrir la zone de saisie, et limités à 3 lignes (texte complet au survol).
+- **CCS n'utilise plus lp-work** : `ccs remote` ne la choisit plus toute seule (`--machine lp-work` reste possible, `auto = true` dans `machines.toml` la réintègre), `coffre.distant` qui la viserait est ignoré et la synchronisation des comptes ne la contacte plus.
 - **Market** : plus de tunnel par lp-work, les requêtes partent du VPS. `ccs market login` reprend les seuls cookies Facebook du Firefox de https://bureau.mawena.cloud (tu t'y connectes toi-même). Les anciennes sessions ne sont plus rejouées : il faut relancer `ccs market login`. Facebook voit une adresse de centre de données et peut demander une vérification d'identité.
 
 ### Ajouté

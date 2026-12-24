@@ -110,10 +110,10 @@ function showToasts(parent, host = document.getElementById("toasts")) {
   try { host.showPopover(); } catch { /* hors du document */ }
 }
 
-// Message bref en bas de l'écran, effacé seul (4 s, 8 s pour une erreur). `action` :
+// Message bref en haut de l'écran (à droite sur ordinateur), effacé seul (4 s, 8 s pour une erreur). `action` :
 // { label, run } ajoute un bouton (« Réessayer », « Annuler »…). Renvoie la fonction qui le ferme.
 export function toast(text, { kind = "info", action = null, timeout = null } = {}) {
-  const node = el("div", { class: `toast ${kind}` }, el("span", { class: "grow" }, text));
+  const node = el("div", { class: `toast ${kind}` }, el("span", { class: "grow", title: typeof text === "string" ? text : null }, text));
   let closed = false;
   const close = () => {
     if (closed) return;

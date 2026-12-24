@@ -68,6 +68,13 @@ def opener(payload=API):
     return open_
 
 
+def allow_all_machines(case):
+    """Envoi et exécution testés avec lp-work, hors du choix automatique d'origine."""
+    p = mock.patch.object(distant, "HORS_CHOIX_AUTO", set())
+    p.start()
+    case.addCleanup(p.stop)
+
+
 class DistantCase(HomeTestCase):
     def setUp(self):
         super().setUp()
@@ -258,6 +265,10 @@ class TestChoice(DistantCase):
 
 
 class TestLaunch(DistantCase):
+    def setUp(self):
+        super().setUp()
+        allow_all_machines(self)
+
     def launch(self, run, command, **kw):
         said = []
         code = distant.launch(command, run=run, say=said.append, opener=opener(),
@@ -323,6 +334,10 @@ class TestLaunch(DistantCase):
 
 class TestRemoteGuard(DistantCase):
     """Le garde distant, joué par un vrai bash comme le ferait sshd."""
+
+    def setUp(self):
+        super().setUp()
+        allow_all_machines(self)
 
     def start(self, line, tmp):
         work = Path(tmp) / "projet"

@@ -5,6 +5,7 @@ import subprocess
 import tempfile
 import time
 import unittest
+from unittest import mock
 from pathlib import Path
 
 from ccs_app import account_sync
@@ -169,6 +170,18 @@ class AccountSyncTest(unittest.TestCase):
         self.assertTrue(any("fichier(s) de connexion" in l for l in account_sync.describe(res)))
         again = account_sync.sync(runners_fn=self.calls, files_fn=files)
         self.assertFalse(any(again["recu"].values()))
+
+    def test_lp_work_is_left_out_unless_named(self):
+        from ccs_app import distant
+        machines = [distant.Machine(id="lp-work", online=True), distant.Machine(id="lp-home", online=True)]
+        with mock.patch.dict(os.environ, {"CCS_NO_ACCOUNT_SYNC": ""}), \
+                mock.patch.object(distant, "load_overrides", return_value=distant.Overrides()), \
+                mock.patch.object(distant, "list_machines", return_value=machines), \
+                mock.patch.object(distant, "ssh_port", return_value=22):
+            calls, skipped = account_sync.runners()
+            self.assertEqual(set(calls), {"ici", "lp-home"})
+            self.assertEqual(skipped, [("lp-work", "écartée de CCS")])
+            self.assertIn("lp-work", account_sync.runners(only=["lp-work"])[0])
 
     def test_unreachable_machine_is_skipped(self):
         def broken(action, data=None, timeout=30):
