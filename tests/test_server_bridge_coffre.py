@@ -327,6 +327,11 @@ class CoffreBridgeTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(await c.call("root.answer", id=ask["id"], password=GOOD), {"ok": True})
         (await task).wipe()
 
+    async def test_root_remote_coffre_lp_work_counts_as_empty(self):
+        for name in ("lp-work", "pc-bureau"):
+            _b, api, _c = await self.make_bridge(name, distant=name)
+            self.assertIsNone(api._coffre_distant(), name)
+
     async def test_second_bridge_relays(self):
         _b1, api1, c1 = await self.make_bridge("a")
         _b2, api2, c2 = await self.make_bridge("b")

@@ -37,7 +37,7 @@ import secrets
 import threading
 import time
 
-from .. import coffre, phone, phone_reply, root_keeper, settings
+from .. import coffre, distant, phone, phone_reply, root_keeper, settings
 from . import rpc
 
 log = logging.getLogger("ccs.coffre")
@@ -687,7 +687,8 @@ class CoffreApi:
         return self._answer_root_distant(rid, machine, data.get("command"))
 
     def _coffre_distant(self):
-        """Machine dont le coffre répond pour root ici (réglage `coffre.distant`), ou None."""
+        """Machine dont le coffre répond pour root ici (réglage `coffre.distant`), ou None.
+        lp-work, que CCS n'utilise plus, compte comme vide."""
         try:
             m = ((self._load_settings() or {}).get("coffre") or {}).get("distant")
         except Exception:  # noqa: BLE001 — réglages illisibles : pas de coffre distant
@@ -695,6 +696,8 @@ class CoffreApi:
         if not isinstance(m, str) or not m.strip():
             return None
         m = m.strip()
+        if distant.same_machine(m, "lp-work"):
+            return None
         return None if m in (root_keeper.machine_name(), self.root.keeper.machine) else m
 
     async def _answer_root_distant(self, rid, machine, command):

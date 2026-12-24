@@ -37,11 +37,12 @@ version : `CHANGELOG.md` ; conceptions et plans : `docs/superpowers/`. Phases te
 - [x] Migration : le mot de passe déjà gardé dans `root.vault` est copié dans le coffre au démarrage
 - [ ] Applis iOS et Android : afficher « Ouvert en permanence » (`permanent`, `restant` nul) et le bouton du mode permanent
 - [ ] Secret quelconque (site web, jeton) : si l'entrée manque, demander la valeur aux appareils puis la ranger (`coffre.ask` de type valeur)
-- [ ] Après déploiement : activer le mode permanent sur le VPS, régler `coffre.distant` sur lp-work et vérifier
+- [ ] Après déploiement : activer le mode permanent sur le VPS, vérifier (lp-work abandonné, phase 122)
 
-## Phase 122 : CCS sans lp-work, Market depuis le VPS (à faire)
-- [ ] Décision de Charles (24/12/2026) : CCS n'utilise plus lp-work (ni `pc-bureau`)
-- [ ] Market : retirer le tunnel `ssh -D lp-work` ; décider d'où sortent les requêtes Facebook et où se fait la connexion (Chrome/Firefox du VPS, p. ex. le projet Bureau, `bureau.mawena.cloud`) ; attention : Facebook voit une IP de datacenter, prévoir la vérification d'identité
-- [ ] `ccs market login` : connexion depuis le VPS, cookies toujours dans `~/.config/ccs/market/session.json`
-- [ ] Coffre : `coffre.distant` ne doit plus viser lp-work (phase 121)
-- [ ] Retirer lp-work des machines par défaut (`ccs remote`, installation après release, adb/Impactor) et mettre README et docs à jour
+## Phase 122 : CCS sans lp-work, Market depuis le VPS (en cours)
+- [x] Décision de Charles (24/12/2026) : CCS n'utilise plus lp-work (ni `pc-bureau`)
+- [x] Market : retirer le tunnel `ssh -D lp-work` ; requêtes depuis le VPS, connexion dans le Firefox de `bureau.mawena.cloud` (projet Bureau)
+- [x] `ccs market login` : connexion depuis le VPS, cookies toujours dans `~/.config/ccs/market/session.json`
+- [x] Coffre : `coffre.distant` ne doit plus viser lp-work (phase 121)
+- [x] Retirer lp-work des machines par défaut (`ccs remote`, installation après release, adb/Impactor) et mettre README et docs à jour
+- [ ] Première connexion par Charles (`ccs market login`) puis une recherche d'essai (vérification d'identité possible)

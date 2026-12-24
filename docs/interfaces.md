@@ -405,7 +405,7 @@ sont lues et converties. Anciens noms : `projects.json` → `project-accounts.js
 | `$STORE/serveurs.json` (0600) | liste de `{name, url, user, token}` ; deviendra `servers.json` (voir § 6) |
 | `$CONFIG/ccs/machines.toml` | `[machines.<id>]` : `user`, `port`, `limit` (anciennes clés `utilisateur`, `limite` lues) |
 | `$CONFIG/ricochet/client.toml` (0600, partagé avec Ricochet) | `relais`, `jeton` (clés de Ricochet, gardées) |
-| `$CONFIG/ccs/market/config.json` | Market : `host`, `hostname`, `host_key_alias`, `vps_ip`, `city`, `chrome`, `sandbox`, `remote_chrome`, `remote_port`, `page_delay`, `scroll_delay`, `search_rounds`, `search_limit`, `seller_limit`, `seller_rounds`, `patience` (tous facultatifs) |
+| `$CONFIG/ccs/market/config.json` | Market : `city`, `chrome`, `sandbox`, `firefox_profiles`, `page_delay`, `scroll_delay`, `search_rounds`, `search_limit`, `seller_limit`, `seller_rounds`, `patience` (tous facultatifs) |
 | `/etc/ccs/web.json` (serveur) | `listen`, `origin`, `portier {enabled, users, url, logout}` (anciennes clés `actif`, `utilisateurs`, `deconnexion` lues) |
 
 ### 4.2 Clés de `settings.json` (`ccs_app/settings.py`)
@@ -437,7 +437,7 @@ sont lues et converties. Anciens noms : `projects.json` → `project-accounts.js
 | Emplacement | Contenu |
 |---|---|
 | `$STORE/<profil>/oauth.json`, `account.json`, `usage.json` | jeton OAuth, compte, dernier usage |
-| `$CONFIG/ccs/market/session.json` (0600, dossier 0700) | Market : cookies Facebook et User-Agent du Chrome de lp-work (`ccs market login`), jamais affichés |
+| `$CONFIG/ccs/market/session.json` (0600, dossier 0700) | Market : cookies Facebook lus dans le Firefox web du VPS (`ccs market login`) et User-Agent, jamais affichés |
 | `$DATA/ccs/market/` | dossier du chat Market : `CLAUDE.md`, `.claude/settings.json` |
 | `$STORE/state.json`, `daemon.pid`, `history.db` | état du service, historique d'usage |
 | `$STORE/pause.json`, `quiet.json`, `quiet-held.json` | pause, ne pas déranger, notifications retenues |

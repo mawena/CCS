@@ -28,8 +28,8 @@ def add_parser(sub, command, sub_action):
     v.add_argument("--limit", type=int, help="annonces au plus (défaut : 600)")
     i = action("item", "détails d'une annonce : état, description, vendeur")
     i.add_argument("url")
-    action("status", "session Facebook, Chrome, tunnel par lp-work")
-    action("login", "connexion à Facebook dans Chrome, sur l'écran de lp-work (une fois)")
+    action("status", "session Facebook, Chrome, profil Firefox")
+    action("login", "reprendre la session Facebook ouverte dans le Firefox de bureau.mawena.cloud")
     for p in (s, v, i):
         p.add_argument("--json", action="store_true", help="sortie JSON")
     mk.set_defaults(func=cmd_market)
@@ -53,10 +53,10 @@ def cmd_market(args, market=None):
             market.login()
             return 0
         if action == "search":
-            cards = market.run(lambda fb: fb.search(args.query, args.city, args.min, args.max, args.limit), log=err)
+            cards = market.run(lambda fb: fb.search(args.query, args.city, args.min, args.max, args.limit))
             return _print_cards(cards, args.json, "Aucune annonce pour cette recherche.")
         if action == "seller":
-            res = market.run(lambda fb: fb.seller(args.url, args.limit), log=err)
+            res = market.run(lambda fb: fb.seller(args.url, args.limit))
             if args.json:
                 print(json.dumps({**res, "items": [dataclasses.asdict(c) for c in res["items"]]},
                                  ensure_ascii=False))
@@ -64,12 +64,12 @@ def cmd_market(args, market=None):
             print(f"Vendeur : {res['name'] or '?'} ({res['url']}) : {len(res['items'])} annonces")
             return _print_cards(res["items"], False, "Aucune annonce chez ce vendeur.")
         if action == "item":
-            it = market.run(lambda fb: fb.item(args.url), log=err)
+            it = market.run(lambda fb: fb.item(args.url))
             print(json.dumps(it, ensure_ascii=False) if args.json else market.format_item(it))
             return 0
     except market.MarketError as e:
         err(str(e))
-        return 2 if isinstance(e, market.TunnelError) else 3 if isinstance(e, market.SessionError) else 1
+        return 3 if isinstance(e, market.SessionError) else 1
     except KeyboardInterrupt:
         err("Interrompu.")
         return 130

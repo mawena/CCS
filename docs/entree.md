@@ -12,30 +12,30 @@ l'oublie **90 s** après sa dernière annonce.
 
 ```json
 → {"method": "input.announce", "params": {
-     "device": "lp-work",           // nom sur le réseau maillé (lettres, chiffres, . _ -)
-     "label": "PC du bureau",       // nom affiché (facultatif, 60 caractères au plus)
+     "device": "lp-home",           // nom sur le réseau maillé (lettres, chiffres, . _ -)
+     "label": "PC de la maison",       // nom affiché (facultatif, 60 caractères au plus)
      "system": "linux",             // linux | macos | windows | autre
      "keyboard": true, "mouse": true}}
 ← {"ok": true, "every": 30, "forget_after": 90}
 
-→ {"method": "input.forget", "params": {"device": "lp-work"}}     // retrait immédiat (arrêt)
+→ {"method": "input.forget", "params": {"device": "lp-home"}}     // retrait immédiat (arrêt)
 ← {"ok": true}
 
 → {"method": "input.list"}
-← {"devices": [{"device": "lp-work", "label": "PC du bureau", "system": "linux",
+← {"devices": [{"device": "lp-home", "label": "PC du bureau", "system": "linux",
                 "keyboard": true, "mouse": true, "age": 12.4}]}   // triés par nom affiché
 ```
 
 ## 2. Envoi
 
 ```json
-→ {"method": "input.send", "params": {"target": "lp-work", "events": [ … ]}}
+→ {"method": "input.send", "params": {"target": "lp-home", "events": [ … ]}}
 ← {"ok": true}
 ```
 
 Au plus **200 événements** par envoi ; chaque champ est validé (erreur `invalide` sinon). Cible
 non annoncée : erreur `introuvable`. Le pont pousse alors à tous les clients l'événement
-`input` `{"target": "lp-work", "events": [ …événements nettoyés… ]}` : seul le PC `target`
+`input` `{"target": "lp-home", "events": [ …événements nettoyés… ]}` : seul le PC `target`
 l'applique. Les `input.*` sont toujours traités sur le serveur, jamais relayés.
 
 ## 3. Événements
@@ -75,8 +75,8 @@ sudo usermod -aG input $USER     # sans session locale seulement, puis nouvelle 
 ccs input enable                 # service ccs-entree (systemctl --user)
 ccs input status                 # accès à /dev/uinput, disposition, réseau, service
 ccs input list                   # PC annoncés
-ccs input send lp-work --text "bonjour" --key Enter
-ccs input send lp-work --key t --mods ctrl,shift
+ccs input send lp-home --text "bonjour" --key Enter
+ccs input send lp-home --key t --mods ctrl,shift
 journalctl --user -u ccs-entree  # journal de l'agent
 ```
 

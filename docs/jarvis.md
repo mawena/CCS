@@ -70,7 +70,7 @@ Une **session** :
 
 ```json
 {
-  "machine": "pc", "machine_name": "lp-work", "local_machine": false,
+  "machine": "pc", "machine_name": "lp-home", "local_machine": false,
   "kind": "chat", "chat_id": "c1a2b3-4", "pid": 4242, "proc_start": null, "session_id": "…",
   "name": "GliGli", "title": "GliGli", "label": "", "project": "GliGli", "cwd": "/home/…/GliGli",
   "state": "working", "state_label": "au travail", "started": 1763900000.0, "devices": 1,
@@ -113,11 +113,11 @@ Sans `confirme: true`, **rien n'est fait** :
 
 ```json
 {"done": false, "confirm_needed": true, "action": "stop_subagent",
- "target": {"machine": "pc", "machine_name": "lp-work", "session": "GliGli", "kind": "chat",
+ "target": {"machine": "pc", "machine_name": "lp-home", "session": "GliGli", "kind": "chat",
             "chat_id": "…", "pid": 4242, "project": "GliGli", "state": "working",
             "subagent": {"active_index": 1, "index": 2, "description": "Lire le code",
                          "type": "Explore", "tool_id": "toolu_…", "task_id": "a1b2…"}},
- "question": "Arrêter le sous-agent 1 « Lire le code » de la session GliGli sur lp-work ?"}
+ "question": "Arrêter le sous-agent 1 « Lire le code » de la session GliGli sur lp-home ?"}
 ```
 
 Jarvis pose `question` à voix haute ; sur un « oui », il renvoie **le même appel avec
@@ -133,7 +133,7 @@ Session de terminal → `refuse` (seule toute la session peut être arrêtée).
 Paramètres : `session`, `machine` (facultatif), `confirme`.
 
 Sans confirmation : `{"done": false, "confirm_needed": true, "action": "stop_session", "target":
-{…}, "question": "Arrêter la session GliGli sur lp-work (au travail, avec 2 sous-agent(s) en
+{…}, "question": "Arrêter la session GliGli sur lp-home (au travail, avec 2 sous-agent(s) en
 cours) ?"}`. Avec `confirme: true` : `{"done": true, "target": {…}, "message": "Session GliGli
 arrêtée."}`. Un chat est fermé (sa conversation reste enregistrée et peut être reprise) ; une
 session de terminal reçoit SIGTERM. Pour confirmer, renvoyer de préférence la cible exacte :
@@ -151,7 +151,7 @@ Un chemin sans `machine` vise le serveur. Réponse :
 
 ```json
 {"done": true, "chat_id": "c…-5", "cwd": "/home/…/GliGli", "project": "GliGli", "sent": true,
- "machine": "pc", "machine_name": "lp-work"}
+ "machine": "pc", "machine_name": "lp-home"}
 ```
 
 La session apparaît aussitôt dans le web et les applis (Jarvis n'en suit pas le fil).
@@ -165,7 +165,7 @@ avec `local: true` et une cible exacte (`chat_id`, `pid`, `tool_id`, `cwd`).
 ## Exemple : « tue le premier sous-agent de la session GliGli »
 
 1. `jarvis.stop_subagent {"session": "GliGli", "index": 1}` → `question`.
-2. Jarvis : « Arrêter le sous-agent 1 « Lire le code » de la session GliGli sur lp-work ? » —
+2. Jarvis : « Arrêter le sous-agent 1 « Lire le code » de la session GliGli sur lp-home ? » —
    « Oui. »
 3. `jarvis.stop_subagent {"session": "GliGli", "machine": "pc", "tool_id": "toolu_…",
    "confirme": true}` → `done: true` ; Jarvis lit `message`.

@@ -788,8 +788,8 @@ la release 2.13.0 porte un APK, à vérifier sur la page des releases.
 
 Mise à jour : télécharge le nouvel APK et installe-le par-dessus. L'identifiant est le même
 (`com.mawena.ccs`) et ta connexion est gardée. Cela marche seulement si l'APK est signé avec la
-même clé que celui déjà installé. Il est signé avec la clé de débogage de la machine qui le
-construit (`lp-work`). Si Android refuse la mise à jour, voir le dépannage.
+même clé que celui déjà installé. Il est signé avec la clé de débogage d'origine de l'application.
+Si Android refuse la mise à jour, voir le dépannage.
 
 Cette appli remplace l'ancienne coquille Flutter (vue web) et s'installe par-dessus.
 
