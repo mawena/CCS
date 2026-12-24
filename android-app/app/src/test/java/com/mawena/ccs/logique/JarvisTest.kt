@@ -65,6 +65,17 @@ class JarvisTest {
 
     /** Les vrais modèles, sur une voix de synthèse : reconnu une fois, et jamais dans le silence. */
     @Test
+    fun ordresDeLaRadio() {
+        fun o(args: String, nom: String = "controler_media") = Jarvis.ordreRadio(MessageLive.Outil("1", nom, objet(args)))
+        assertEquals(OrdreRadio.Pause, o("""{"commande":"pause"}"""))
+        assertEquals(OrdreRadio.Volume(30), o("""{"commande":"volume","valeur":"30 %"}"""))
+        assertEquals(null, o("""{"commande":"pause","appareil":"pixel"}"""))
+        assertEquals(null, o("""{"commande":"volume","valeur":"+10"}"""))
+        assertEquals(null, o("""{"commande":"suivant"}"""))
+        assertEquals(null, o("""{"commande":"pause"}""", "afficher"))
+    }
+
+    @Test
     fun motDEveil() {
         val octets = javaClass.getResourceAsStream("/hey-jarvis.pcm")!!.readBytes()
         val son = ShortArray(octets.size / 2).also { ByteBuffer.wrap(octets).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer().get(it) }

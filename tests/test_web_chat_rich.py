@@ -192,6 +192,9 @@ out = { zip: [zip.getAttribute("href"), zip.dataset.path, zip.classList.contains
         self.assertIn("img-src 'self' data: blob: https:", web.CSP)
         self.assertIn("media-src 'self' blob: https:", web.CSP)
         self.assertIn("frame-src 'self' blob:", web.CSP)
+        self.assertEqual(web._cadre("https://jarvis.exemple.fr"), " https://jarvis.exemple.fr")
+        for bad in (None, "", "http://x.fr", "https://x.fr; script-src *", "https://x.fr/page"):
+            self.assertEqual(web._cadre(bad), "")
         self.assertNotIn("innerHTML", (WEB / "chat-rich.js").read_text(encoding="utf-8"))
 
 

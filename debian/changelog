@@ -1,3 +1,9 @@
+ccs (2.29.0) noble; urgency=medium
+
+  * Jarvis en entier dans l'onglet Jarvis ; suivi des sessions en direct et réponses par Jarvis.
+
+ -- Charles GAMLIGO <gamligocharles3@gmail.com>  Fri, 25 Dec 2026 00:43:46 +0100
+
 ccs (2.28.0) noble; urgency=medium
 
   * Jarvis dans l'appli Android, « Hey Jarvis » écran éteint, annonces

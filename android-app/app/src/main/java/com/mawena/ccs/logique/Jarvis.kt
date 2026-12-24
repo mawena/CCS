@@ -20,6 +20,14 @@ data class AnnonceJarvis(val id: String, val titre: String, val texte: String)
 /** Action à approuver à l'écran (arrêt d'une session) : jamais lancée par la seule voix. */
 data class ConfirmationJarvis(val id: String, val question: String)
 
+/** Ordre donné à la radio jouée par l'appli elle-même : il ne part pas au serveur. */
+sealed interface OrdreRadio {
+    data object Lecture : OrdreRadio
+    data object Pause : OrdreRadio
+    data object Arret : OrdreRadio
+    data class Volume(val pourcent: Int) : OrdreRadio
+}
+
 /** Un message du modèle vocal, réduit à ce que l'appli en fait. */
 sealed interface MessageLive {
     data object Pret : MessageLive
@@ -89,6 +97,20 @@ object Jarvis {
             })
         })
     }.toString()
+
+    /** L'outil vise-t-il la radio de l'appli (aucun appareil ni lecteur nommé) ? Sinon null. */
+    fun ordreRadio(o: MessageLive.Outil): OrdreRadio? {
+        if (o.nom != "controler_media") return null
+        if (!o.args["appareil"].texte().isNullOrBlank() || !o.args["lecteur"].texte().isNullOrBlank()) return null
+        return when (o.args["commande"].texte()?.trim()?.lowercase()) {
+            "lecture" -> OrdreRadio.Lecture
+            "pause" -> OrdreRadio.Pause
+            "arreter" -> OrdreRadio.Arret
+            "volume" -> o.args["valeur"].texte()?.trim()?.removeSuffix("%")?.trim()
+                ?.takeIf { it.firstOrNull()?.isDigit() == true }?.toFloatOrNull()?.let { OrdreRadio.Volume(it.toInt().coerceIn(0, 100)) }
+            else -> null
+        }
+    }
 
     fun erreurOutil(message: String): JsonObject = buildJsonObject { put("erreur", message) }
 

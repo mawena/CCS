@@ -1,12 +1,15 @@
 package com.mawena.ccs.jarvis
 
 import android.Manifest
+import android.app.SearchManager
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.media.AudioAttributes
 import android.media.AudioFocusRequest
 import android.media.AudioManager
 import android.media.ToneGenerator
+import android.provider.MediaStore
 import android.util.Log
 import androidx.core.content.ContextCompat
 import com.mawena.ccs.donnees.Preferences
@@ -14,6 +17,7 @@ import com.mawena.ccs.logique.AnnonceJarvis
 import com.mawena.ccs.logique.ConfirmationJarvis
 import com.mawena.ccs.logique.Jarvis
 import com.mawena.ccs.logique.MessageLive
+import com.mawena.ccs.logique.OrdreRadio
 import com.mawena.ccs.reseau.CcsClient
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -78,6 +82,9 @@ class AssistantJarvis(
     val journal: StateFlow<List<Ligne>> = _journal.asStateFlow()
     private val _confirmations = MutableStateFlow<List<ConfirmationJarvis>>(emptyList())
     val confirmations: StateFlow<List<ConfirmationJarvis>> = _confirmations.asStateFlow()
+    private val _radio = MutableStateFlow<RadioJarvis?>(null)
+    /** Radio jouée par l'appli à la demande de Jarvis. */
+    val radio: StateFlow<RadioJarvis?> = _radio.asStateFlow()
     private val _niveau = MutableStateFlow(0f)
     val niveau: StateFlow<Float> = _niveau.asStateFlow()
     private val _veille = MutableStateFlow(false)
@@ -130,6 +137,7 @@ class AssistantJarvis(
         portee.launch {
             client.evenements("jarvis.annonce").collect { o -> Jarvis.lireAnnonce(o)?.let { recevoirAnnonce(it) } }
         }
+        portee.launch { _etat.collect { _radio.value?.baisser(enCours) } }
     }
 
     val enCours: Boolean get() = _etat.value != Etat.Arret && _etat.value != Etat.Veille
@@ -361,6 +369,7 @@ class AssistantJarvis(
     /** Déconnexion de l'appli. */
     fun fermer() {
         if (enCours) terminer()
+        arreterRadio()
         aDire.clear()
         poignee = null
         avance = null
@@ -415,9 +424,12 @@ class AssistantJarvis(
         actions++
         portee.launch {
             var reponse = Jarvis.erreurOutil("Aucune action pendant une annonce.")
-            if (annonce == null) try {
+            val ordre = _radio.value?.let { Jarvis.ordreRadio(o) }
+            if (ordre != null) reponse = obeir(ordre)
+            else if (annonce == null) try {
                 val r = appeler("outil", buildJsonObject { put("nom", o.nom); put("args", o.args) })
                 (r["carte"] as? JsonObject)?.let { ajouter(Genre.Carte, it.chaine("texte"), it.chaine("titre"), it.chaine("lien")) }
+                (r["media"] as? JsonObject)?.let { jouer(it) }
                 (r["confirmation"] as? JsonObject)?.let { demander(ConfirmationJarvis(it.chaine("id"), it.chaine("question"))) }
                 (r["reponse"] as? JsonObject)?.let { reponse = it }
             } catch (e: kotlinx.coroutines.CancellationException) {
@@ -431,6 +443,44 @@ class AssistantJarvis(
             activite = maintenant()
             synchronized(verrou) { lien?.ws?.send(Jarvis.reponseOutil(o.id, o.nom, reponse)) }
         }
+    }
+
+    // ── musique ──
+
+    /** `radio` : jouée ici ; `recherche` : confiée à l'appli de musique du téléphone. */
+    private fun jouer(m: JsonObject) {
+        if (m.chaine("genre") == "radio") {
+            arreterRadio()
+            _radio.value = try {
+                RadioJarvis(ctx, m.chaine("url"), m.chaine("titre")) { _radio.value = null; noter("La radio s'est arrêtée.") }
+                    .also { it.baisser(enCours) }
+            } catch (_: Exception) {
+                noter("Cette radio ne se lit pas ici.")
+                null
+            }
+        } else runCatching {
+            // écran éteint, Android peut l'ignorer : le lien de la carte reste là
+            ctx.startActivity(
+                Intent(MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH).putExtra(SearchManager.QUERY, m.chaine("texte"))
+                    .putExtra(MediaStore.EXTRA_MEDIA_FOCUS, "vnd.android.cursor.item/*").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            )
+        }.onFailure { Log.w(TAG, "musique : ${it.message}") }
+    }
+
+    private fun obeir(o: OrdreRadio): JsonObject {
+        val r = _radio.value ?: return Jarvis.erreurOutil("Aucune radio en cours.")
+        when (o) {
+            OrdreRadio.Lecture -> r.jouer(true)
+            OrdreRadio.Pause -> r.jouer(false)
+            OrdreRadio.Arret -> arreterRadio()
+            is OrdreRadio.Volume -> r.volume(o.pourcent)
+        }
+        return buildJsonObject { put("fait", true); put("lecteur", r.titre) }
+    }
+
+    fun arreterRadio() {
+        _radio.value?.fermer()
+        _radio.value = null
     }
 
     private fun demander(c: ConfirmationJarvis) {

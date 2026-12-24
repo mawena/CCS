@@ -5,6 +5,7 @@ Deux ponts dans le même processus : « vps » (celui où Jarvis est branché) e
 machine), joint par un faux lien qui appelle directement ses méthodes (le vrai lien ssh est
 couvert par `test_server_bridge_machines`)."""
 
+import asyncio
 import json
 import os
 import shutil
@@ -344,6 +345,68 @@ class PilotTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(sent, [{"chat_id": res["chat_id"], "text": "Continue"}])
         with self.assertRaises(rpc.RpcError):
             await self.call("jarvis.message", session="GliGli", text=" ")
+
+
+    async def test_watch_pushes_useful_changes_only(self):
+        from ccs_app import chat_engine, chat_protocol as proto
+        conn, chat = FakeConn(), next(iter(self.near_hub.chats.values()))
+        self.near_hub._record(chat, chat_engine.StateChanged("idle"))
+        await self.near.handlers()["jarvis.watch"](conn, {})
+        for ev in (proto.AssistantText("m", "secret"), tool_use("t9", "Explorer"),
+                   proto.ToolUse("x", "Bash", {}), chat_engine.StateChanged("permission"),
+                   proto.PermissionRequest("r1", "Bash", "Bash", {"command": "ls"}),
+                   proto.TaskNotice("t9", "completed")):
+            self.near_hub._record(chat, ev)
+        await asyncio.sleep(0)
+        sent = [d for name, d in conn.pushed if name == "jarvis.event"]
+        self.assertEqual([(d["kind"], d.get("state")) for d in sent],
+                         [("subagent", "running"), ("state", "waiting"), ("pending", None), ("subagent", "done")])
+        self.assertEqual(sent[2]["pending"]["detail"], "ls")
+        self.assertNotIn(conn, chat.conns)
+        for hook in self.near.close_hooks:
+            hook(conn)
+        self.assertEqual(self.near_hub.event_hooks[0].__self__.watchers, set())
+
+    async def test_answer_on_another_machine(self):
+        from ccs_app import chat_protocol as proto
+        done = []
+        self.far_engine.state = "permission"
+        self.far_engine._perms = {
+            "r1": proto.PermissionRequest("r1", "Bash", "Bash", {"command": "make"}),
+            "q1": proto.PermissionRequest("q1", "AskUserQuestion", "", {"questions": [
+                {"question": "Lequel ?", "options": [{"label": "A"}, {"label": "B"}]}]})}
+        self.far_engine.answer = lambda *a: done.append(a)
+        self.far_engine.answer_questions = lambda *a: done.append(a)
+        s = next(s for s in (await self.call("jarvis.sessions"))["sessions"] if s["project"] == "GliGli")
+        self.assertEqual(s["pending"][1]["questions"],
+                         [{"question": "Lequel ?", "multiple": False, "options": ["A", "B"]}])
+        await self.call("jarvis.answer", session="GliGli", request_id="r1", decision="deny", message="non")
+        await self.call("jarvis.answer", session="GliGli", request_id="q1", answers={"Lequel ?": "B"})
+        self.assertEqual(done, [("r1", "deny", "non"), ("q1", {"Lequel ?": "B"})])
+        for bad in ({"request_id": "r1", "decision": "always"}, {"request_id": "r1"},
+                    {"request_id": "r1", "answers": {}}, {"request_id": "zz", "decision": "allow"},
+                    {"request_id": "r1", "decision": "allow", "answers": {}}):
+            with self.assertRaises(rpc.RpcError):
+                await self.call("jarvis.answer", session="GliGli", **bad)
+        self.assertEqual(len(done), 2)
+
+    async def test_closed_chat_id_never_hits_another_session(self):
+        self.add_chat(self.near_hub, "cab-12", self.home / "Work" / "Sonde", FakeEngine("idle", "s-2", 9))
+        self.assertEqual((await self.call("jarvis.last", session="cab-12"))["chat_id"], "cab-12")
+        with self.assertRaises(rpc.RpcError):
+            await self.call("jarvis.stop_session", session="cab-1", confirme=True)
+
+    async def test_interrupt_and_agent_log(self):
+        self.far_engine.interrupt = lambda: self.far_engine.state == "busy"
+        self.assertTrue((await self.call("jarvis.interrupt", session="GliGli"))["done"])
+        self.far_engine.state = "idle"
+        with self.assertRaises(rpc.RpcError):
+            await self.call("jarvis.interrupt", session="GliGli")
+        r = await self.call("jarvis.agent", session="GliGli", index=1)
+        self.assertEqual((r["subagent"]["description"], r["log"]), ("Lire le code", []))
+        self.assertEqual(bridge_pilot.log_lines([
+            {"type": "ToolUse", "name": "Read", "input": {"file_path": "/a/b.py"}},
+            {"type": "ToolResult"}, {"type": "AssistantText", "text": " Vu. "}]), ["→ Read · b.py", "Vu."])
 
 
 class LastAnswerTest(unittest.TestCase):

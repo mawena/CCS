@@ -1354,7 +1354,12 @@ rappels et minuteurs.
 - **Android** : Plus → **Parler à Jarvis**. « Écouter Hey Jarvis » le garde à l'écoute, même écran
   éteint : le mot est reconnu sur le téléphone, rien n'est envoyé avant. Android demande de rouvrir
   l'appli une fois après un redémarrage du téléphone. Processeur 64 bits (arm64) pour « Hey Jarvis ».
-- **Web, bureau, iPhone** : le bouton ouvre la page de Jarvis (réglage `jarvis.url`).
+- **Web** : Jarvis s'affiche en entier dans l'onglet et y reste ouvert quand on change d'onglet (« Hey Jarvis »
+  continue). Il faut être connecté à Portier ; nginx doit permettre le micro à ce cadre
+  (`Permissions-Policy: microphone=(self "https://jarvis…")`). Autre adresse : clé `jarvis` de `web.json`.
+- **Bureau, iPhone** : le bouton ouvre la page de Jarvis (réglage `jarvis.url`).
+- Jarvis suit les sessions en direct, répond aux questions de Claude, interrompt, pilote la musique du téléphone
+  (accès aux notifications, Plus → Son) et joue des radios.
 - Une action qui arrête quelque chose attend toujours le bouton **Confirmer** (écran ou
   notification, téléphone déverrouillé).
 
