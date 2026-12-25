@@ -33,7 +33,7 @@ import sys
 import threading
 import time
 
-from . import root_keeper, root_vault
+from . import action_log, root_keeper, root_vault
 
 log = logging.getLogger("ccs.coffre")
 
@@ -420,6 +420,11 @@ def journaliser(nom, action, commande=None, source=None, at=None, path=None):
         root_vault._write_private(path, b"\n".join(lines[-JOURNAL_MAX:]) + b"\n")
     except OSError as e:
         log.warning("coffre : journal impossible à écrire (%s)", type(e).__name__)
+    # journal commun : le nom de l'entrée, jamais sa valeur
+    action_log.record("coffre", action, "échec" if action == "echec" else
+                      "refusé" if action == "refuse" else "fait", name=nom, command=commande,
+                      detail=source, at=entry["at"],
+                      path_=path.parent / "actions.jsonl")
     return entry
 
 

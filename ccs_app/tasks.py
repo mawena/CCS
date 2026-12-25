@@ -27,7 +27,7 @@ from contextlib import contextmanager
 from dataclasses import asdict, dataclass, field, fields
 from datetime import datetime, timedelta, timezone
 
-from . import core
+from . import action_log, core
 from .forecast import TRANSIENT_ERRORS
 
 FILE_VERSION = 1
@@ -333,7 +333,13 @@ def add(message, cwd=None, model=None, rights=DEFAULT_RIGHTS, when="quota", now=
                     extra=dict(extra or {}), provider=provider, repeat=repeat)
         tasks.append(task)
         _write(tasks, nxt + 1)
+    _log(task, "ajoutée")
     return task
+
+
+def _log(task, result):
+    """Journal commun : le numéro et le dossier de la tâche, jamais son message."""
+    action_log.record("tache", f"tâche {task.id}", result, name=os.path.basename(task.cwd) or task.cwd)
 
 
 def update(task_id, **changes):
@@ -364,6 +370,7 @@ def cancel(task_id, now=None):
         from . import task_runner
         task_runner.stop(task)
     now = now or datetime.now(timezone.utc)
+    _log(task, "annulée")
     return update(task.id, state=CANCELLED, finished=now.timestamp(), pid=None, note="annulée")
 
 
@@ -587,6 +594,7 @@ def _end(task, state, now, tz=None, **changes):
     """Fin d'un passage (finie ou échouée) : la tâche est close, sauf si elle se répète ; elle
     repart alors en file à sa prochaine occurrence, le passage gardé dans `extra["last_run"]`.
     Renvoie l'alerte de fin (ou None si la tâche n'existe plus)."""
+    _log(task, "réussie" if state == DONE else "échec")
     if not task.repeat:
         t = update(task.id, state=state, finished=now.timestamp(), **changes)
         return finished_alert(t) if t else None

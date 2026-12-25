@@ -1217,7 +1217,7 @@ def cmd_distant(args):
 def cmd_sync(args):
     """Connexions (comptes Claude, clés des fournisseurs, Codex) : les plus récentes sur toutes les machines."""
     from . import account_sync
-    res = account_sync.sync(only=args.machine or None)
+    res = account_sync.sync(only=args.machine or None, manual=not args.quiet)
     if not args.quiet:
         print("\n".join(account_sync.describe(res)))
     return 0
@@ -1262,6 +1262,25 @@ def cmd_journal(args):
         return 1
     print(text, file=sys.stdout if code == 0 else sys.stderr)
     return code
+
+
+def cmd_actions(args):
+    """`ccs journal` : le journal commun des actions (les bascules détaillées : `ccs log`)."""
+    from . import action_log
+    since = None
+    if args.depuis:
+        try:
+            since = action_log.parse_since(args.depuis)
+        except ValueError:
+            print(f"Moment inconnu : « {args.depuis} » (exemples : 2h, 7d, 2026-12-24).", file=sys.stderr)
+            return 2
+    entries = action_log.read(types={args.type} if args.type else None, machine=args.machine,
+                              since=since, limit=max(1, args.limit))
+    if not entries:
+        print("Aucune action au journal" + (" avec ces filtres." if args.type or args.machine or since else "."))
+    for e in reversed(entries):          # la plus récente en bas, près de l'invite
+        print(action_log.line(e))
+    return 0
 
 
 def cmd_projet(args):
@@ -1554,7 +1573,14 @@ def build_parser():
     bt.add_argument("--within", dest="sur", metavar="24h", help="horizon cherché (24 h par défaut)")
     _old_option(bt, "--sur", dest="sur")
     bt.set_defaults(func=cmd_moment)
-    jo = _command(sub, "log", "journal des bascules, avec leur raison", old=["journal"])
+    ac = _command(sub, "journal", "journal des actions : bascules, synchros, root, coffre, tâches")
+    ac.add_argument("--type", choices=("compte", "synchro", "root", "coffre", "tache"))
+    ac.add_argument("--machine", help="machine visée par l'action")
+    ac.add_argument("--since", dest="depuis", metavar="MOMENT", help="2h, 7d ou AAAA-MM-JJ")
+    _old_option(ac, "--depuis", dest="depuis")
+    ac.add_argument("--limit", type=int, default=100, metavar="N", help="N dernières actions (100)")
+    ac.set_defaults(func=cmd_actions)
+    jo = _command(sub, "log", "journal des bascules, avec leur raison")
     period = jo.add_mutually_exclusive_group()
     period.add_argument("--days", dest="jours", type=int, default=7, metavar="N", help="N derniers jours (7 par défaut)")
     _old_option(period, "--jours", dest="jours", type=int)
