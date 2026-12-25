@@ -14,7 +14,7 @@ Compte présélectionné : celui du projet du dossier choisi (`project_accounts`
 pendant une pause de CCS ou si le projet ne propose plus la bascule ; sinon le compte
 actif. Un compte choisi à la main n'est plus changé par un changement de dossier.
 
-Option « Market (Marketplace Facebook) » : la session s'ouvre dans le dossier du chat Market
+Option « Market (Facebook, CoinAfrique, boutiques de Lomé) » : la session s'ouvre dans le dossier du chat Market
 (`market.workspace()`, avec son CLAUDE.md et les droits des outils du marché) au lieu d'un projet.
 """
 
@@ -85,7 +85,7 @@ class NewSessionDialog(Adw.Dialog):
         self.folder_row.add_suffix(choose)
         where.add(self.folder_row)
         self.market_dir = None
-        self.market_row = Adw.SwitchRow(title="Market (Marketplace Facebook)",
+        self.market_row = Adw.SwitchRow(title="Market (Facebook, CoinAfrique, boutiques de Lomé)",
                                         subtitle="Session dans le dossier du chat Market, au lieu d'un projet")
         self.market_row.connect("notify::active", self.on_market)
         where.add(self.market_row)

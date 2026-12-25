@@ -14,7 +14,7 @@ CCS est un **poste de travail complet autour de Claude Code** :
   en une commande, usage de tous les comptes d'un coup d'œil, bascule automatique avant
   la coupure, **orchestrateur** des fenêtres de 5 h.
 - **Des outils autour** : assistant vocal Jarvis, Market (recherche sur Facebook
-  Marketplace au Togo).
+  Marketplace, CoinAfrique et les boutiques en ligne de Lomé).
 
 ```sh
 ccs save perso        # enregistre le compte connecté
@@ -1489,12 +1489,12 @@ Les réponses peuvent aussi contenir :
 Claude en est averti à chaque lancement. Formats et limites : [docs/chat-riche.md](docs/chat-riche.md).
 Les applis iOS et Android ne les rendent pas encore.
 
-## Market : Facebook Marketplace au Togo
+## Market : acheter à Lomé (Facebook, CoinAfrique, boutiques)
 
-Option **Market (Marketplace Facebook)** de la nouvelle session (web et bureau ; il n'y a plus
+Option **Market (Facebook, CoinAfrique, boutiques de Lomé)** de la nouvelle session (web et bureau ; il n'y a plus
 d'onglet Market) : un chat où l'on pose une question — « le routeur le moins cher
 compatible WireGuard à Lomé » — ou colle le lien d'un vendeur. Market cherche sur Facebook
-Marketplace au Togo et répond **dans le chat** par un classement au meilleur rapport qualité-prix :
+Marketplace et sur les sites de Lomé, et répond **dans le chat** par un classement au meilleur rapport qualité-prix :
 prix en CFA, lien de l'annonce, raisons (caractéristiques vérifiées sur le web), alternatives
 écartées. Pas de surveillance ni d'alerte : seulement la réponse.
 Le classement s'affiche en **cartes** (titre, prix, lieu, lien, photo si connue) suivies de
@@ -1502,6 +1502,26 @@ boutons de **choix** pour la suite (voir [Chat riche](#chat-riche)).
 
 - C'est un chat Claude dédié (dossier `~/.local/share/ccs/market/`, avec son `CLAUDE.md`) : l'option
   ouvre la session dans ce dossier, sur tous les appareils. Claude y lance `ccs market …`.
+- **Sites interrogés en même temps** (`--site` pour en choisir) :
+
+  | Site | Clé | Ce qu'on y trouve |
+  |---|---|---|
+  | Facebook Marketplace | `facebook` | annonces et boutiques de vendeurs (compte Facebook requis) |
+  | [CoinAfrique](https://tg.coinafrique.com) | `coinafrique` | petites annonces, le plus fourni après Facebook |
+  | [Assigamé](https://www.assigame.com) | `assigame` | petites annonces |
+  | [Togo Goo](https://tggoo.tg) | `togogoo` | petites annonces |
+  | [Assivito](https://www.assivito.com) | `assivito` | boutique généraliste |
+  | [Achetia](https://achetia.com) | `achetia` | électroménager, télés, motos, vente à crédit |
+  | [Nicelia](https://nicelia.com) | `nicelia` | boutique généraliste |
+  | [LKM Boutique](https://www.lkmboutique.store) | `lkm` | téléphones, jeux, pièces détachées |
+  | [Shop Blokode](https://shop.blokode.com) | `blokode` | informatique, téléphonie, maison |
+
+  Un site en panne, ou Facebook déconnecté, n'empêche pas les autres de répondre. Les sites qui
+  bloquent les robots (Togo Papel, Loozap, Jumia, Afribaba) ne sont pas interrogés. Ajouter un
+  site : une classe dans `ccs_app/market_sites.py`.
+- Les autres sites sont lus sans compte ni navigateur, une à trois pages par question. Le
+  `robots.txt` de CoinAfrique déconseille sa page de recherche aux robots : CCS ne l'ouvre que pour
+  une question posée, jamais en boucle.
 - Les requêtes vers Facebook partent **du VPS**, avec son adresse IP, par un Chrome sans interface
   (navigateurs de Playwright). Aucune autre machine ni tunnel SSH n'intervient.
 - Rythme humain (6 à 8 s par page, peu de pages par question), images bloquées, Chrome fermé après
@@ -1509,7 +1529,7 @@ boutons de **choix** pour la suite (voir [Chat riche](#chat-riche)).
 - Compte Facebook personnel. La lecture automatique est contraire aux conditions de Facebook.
 
 **Première fois** : connecte-toi à Facebook dans le Firefox web du VPS
-(<https://bureau.mawena.cloud>, projet Bureau, protégé par Portier), puis lance `ccs market login`
+(<https://navi.mawena.cloud>, projet Navi, protégé par Portier), puis lance `ccs market login`
 sur le VPS. CCS lit les cookies Facebook du profil Firefox (`cookies.sqlite`) et les garde dans
 `~/.config/ccs/market/session.json` (600, jamais affichés). À refaire si Market dit que la session
 a expiré. Une ancienne session venue d'une autre machine est refusée : relance `ccs market login`.
@@ -1517,9 +1537,10 @@ Le VPS ayant une IP de centre de données, Facebook peut demander une vérificat
 
 ```bash
 ccs market status                                   # session et Chrome
-ccs market search "routeur wireguard" --max 30000   # prix | titre | ville | lien
+ccs market search "routeur wireguard" --max 30000   # partout ; prix | titre | ville | lien
+ccs market search "iphone 13" --site coinafrique,assigame
 ccs market seller https://www.facebook.com/marketplace/profile/100058059515617/
-ccs market item https://www.facebook.com/marketplace/item/2421778705023492/
+ccs market item https://www.facebook.com/marketplace/item/2421778705023492/   # ou un lien des autres sites
 ```
 
 Réglages facultatifs dans `~/.config/ccs/market/config.json` (ville par défaut, chemin de Chrome,
@@ -1852,7 +1873,7 @@ make deb                  # construit dist/ccs_<version>_all.deb
 | `ccs audio list` / `send <source> <sortie>` / `stop [flux\|appareil]` / `receive` / `status` / `enable [--name n]` / `disable` | Son partagé sur le réseau maillé : appareils, envois, service `ccs-audio` de ce PC |
 | `ccs remote machines [--fast]` | Calcul réparti : machines du réseau Ricochet, charge et outils (`--fast` : sans les interroger) |
 | `ccs remote run [--machine m] [--tool o] [--fetch chemin] [--include chemin] [--with-git] [--when night\|HH:MM] [--detach] -- <commande>` | Lance la commande sur une autre machine : envoi du projet, sortie en direct, fichiers produits rapportés |
-| `ccs market search "<mots>" [--min N] [--max N] [--city lome]` / `seller <lien>` / `item <lien>` / `status` / `login` | Market : annonces de Facebook Marketplace au Togo (depuis le VPS), vendeur, détails d'une annonce, état, connexion (une fois) ; `--json` |
+| `ccs market search "<mots>" [--min N] [--max N] [--city lome] [--site s1,s2]` / `seller <lien>` / `item <lien>` / `status` / `login` | Market : annonces de Facebook Marketplace et des sites de Lomé, vendeur Facebook, détails d'une annonce, état, connexion (une fois) ; `--json` |
 | `ccs chat clear` | Dans un chat de CCS (lancé par Claude) : vide la conversation (`/clear`) à la fin du tour en cours |
 | `ccs app` | Application graphique |
 

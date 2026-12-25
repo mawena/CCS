@@ -5,6 +5,18 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnage
 
 ## [Non publié]
 
+## [2.31.0] - 2026-12-25
+
+### Ajouté
+
+- **Market cherche sur tous les sites de Lomé** en même temps que Facebook : CoinAfrique, Assigamé, Togo Goo, Assivito, Achetia, Nicelia, LKM Boutique et Shop Blokode. Annonces rangées par site, `--site` pour en choisir, `ccs market item` lit un lien de n'importe lequel. Un site en panne ou Facebook déconnecté n'empêche pas les autres de répondre.
+
+### Corrigé
+
+- **Market : les boutiques des vendeurs Facebook se lisent de nouveau** : Facebook ne charge plus leurs annonces qu'après défilement.
+- Market : lieu, vendeur et description d'une annonce Facebook, mal lus depuis le changement de ses libellés ; le prix d'une annonce suggérée n'est plus pris pour celui de l'annonce ; une annonce vide est signalée.
+- Market : la connexion à Facebook se fait dans le Firefox de Navi (Bureau est retiré).
+
 ## [2.30.0] - 2026-12-25
 
 ### Ajouté

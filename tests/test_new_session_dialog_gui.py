@@ -128,7 +128,7 @@ class NewSessionLikeWebTest(HomeTestCase):
         from ccs_app import market
         got = []
         d = self.make(on_ok=lambda spec: got.append(spec.cwd), on_term=lambda cwd: None)
-        self.assertEqual(d.market_row.get_title(), "Market (Marketplace Facebook)")
+        self.assertEqual(d.market_row.get_title(), "Market (Facebook, CoinAfrique, boutiques de Lomé)")
         d.market_row.set_active(True)
         ws = market.workspace_dir()
         self.assertTrue((ws / "CLAUDE.md").is_file())
