@@ -5,6 +5,12 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnage
 
 ## [Non publié]
 
+### Ajouté
+
+- **Installer `ccs-desktop` suffit pour relier un PC au réseau maillé.** Le nouveau paquet apporte l'application de bureau et le client du réseau. Au premier lancement, CCS affiche un QR code : un téléphone déjà connecté à CCS le scanne, compare le code et touche « Ajouter ». Aucune clé d'entrée n'est dans le paquet, et un PC déjà relié à un autre réseau Tailscale n'est jamais modifié.
+- **Paramètres du bureau → Réseau maillé** : interrupteur pour relier ce PC ou couper la liaison. Couper garde l'inscription : aucun nouvel accord au retour.
+- `ccs network join` et `ccs network leave` : la même chose en ligne de commande, avec le QR code dans le terminal.
+
 ## [2.31.0] - 2026-12-25
 
 ### Ajouté

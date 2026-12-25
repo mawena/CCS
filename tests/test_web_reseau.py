@@ -105,6 +105,29 @@ stop();
         self.assertTrue(out["line"])
         self.assertEqual(out["selected"], ["false", "true", "false"])
 
+    def test_approve_link(self):
+        out = run(r"""
+const I = await import("./reseau-inscrire.js");
+const calls = [];
+const api = { call: async (m, p) => { calls.push([m, p.key]); return { name: "lp-neuf" }; } };
+const cle = "hskey-authreq-abcDEF1234";
+const refus = I.proposerInscription(api, cle);
+await settle();
+const text = document.body.textContent;
+[...document.querySelectorAll("button")].find((b) => b.textContent === "Annuler").click();
+const non = await refus;
+const accord = I.proposerInscription(api, cle);
+await settle();
+[...document.querySelectorAll("button")].find((b) => b.textContent === "Ajouter").click();
+const oui = await accord;
+const mauvais = await I.proposerInscription(api, "<b>x</b>");
+out = { code: I.codeCourt(cle), shown: text.includes("CDEF-1234"), non, oui, mauvais, calls };
+""")
+        self.assertEqual(out["code"], "CDEF-1234")          # même règle que mesh_join.short_code
+        self.assertTrue(out["shown"])
+        self.assertEqual((out["non"], out["oui"], out["mauvais"]), (False, True, False))
+        self.assertEqual(out["calls"], [["network.register", "hskey-authreq-abcDEF1234"]])
+
 
 if __name__ == "__main__":
     unittest.main()

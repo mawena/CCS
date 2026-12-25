@@ -1399,15 +1399,28 @@ demande l'état au serveur CCS comme le web) :
 - une fiche par appareil : adresse, adresses publiées (locales, publiques, IPv6), trafic, ping
   réel (chemin et latence), renommer, retirer ; la machine de calcul Ricochet s'y rattache ;
 - « Ajouter un appareil » :
+  - **PC de bureau, le plus simple** : `curl -fsSL https://apt.mawena.cloud/installer.sh | sudo sh -s -- ccs-desktop`,
+    puis ouvrir CCS et scanner le QR code (voir plus bas) ;
   - **PC Linux** : une ligne à coller, avec une clé jetable valable 15 min (ou le lien Ricochet,
     si le jeton opérateur est enregistré) ;
   - **Android et iPhone** : l'appli Tailscale avec le serveur personnalisé
     `https://network.mawena.cloud`, puis la clé `hskey-authreq-…` affichée, à valider dans
     l'onglet.
 
+**Relier un PC avec `ccs-desktop`** : ce paquet installe l'application de bureau et le client
+`tailscale`, et autorise l'utilisateur qui l'installe à le piloter. À l'ouverture, CCS demande
+l'inscription et affiche « Autoriser » : le QR code ouvre CCS sur un téléphone déjà connecté, qui
+compare le code court puis valide. Le paquet étant public, il ne contient aucune clé : sans cet
+accord, un PC n'entre pas dans le réseau. **Paramètres → Réseau maillé** relie ce PC ou coupe la
+liaison (l'inscription est gardée). Un PC déjà relié à un autre réseau Tailscale n'est pas modifié.
+Pour lancer aussi des travaux sur ce PC depuis les autres (`ccs remote`), il faut la ligne « PC Linux »,
+qui installe en plus SSH et la clé du serveur.
+
 **En ligne de commande** :
 
 ```bash
+ccs network join            # relier cette machine (lien et QR code à valider)
+ccs network leave           # couper la liaison sans désinscrire la machine
 ccs network                 # appareils et chemin de chaque liaison
 ccs network ping lp-home  # chemin et latence réels
 ccs network key --name pc-x  # clé jetable et lignes d'inscription (sur le VPS)
@@ -1764,10 +1777,11 @@ l'ancienne source `ccs.sources`. L'ancien dépôt reste en ligne jusqu'à mai 20
 
 ### Les paquets
 
-CCS se découpe en quatre paquets : `ccs` (commandes, service, `ccs tui`), `ccs-bureau`
+CCS se découpe en cinq paquets : `ccs` (commandes, service, `ccs tui`), `ccs-bureau`
 (l'application GTK, recommandée par `ccs`), `ccs-serveur` (la version web et l'accès à
-distance, voir [CCS sur un serveur](#ccs-sur-un-serveur-vps)) et `ccs-all`, qui installe les
-trois. Sur un poste de bureau, `sudo apt install ccs-all` suffit ; sur un serveur,
+distance, voir [CCS sur un serveur](#ccs-sur-un-serveur-vps)), `ccs-desktop` (`ccs-bureau`
+et le réseau maillé) et `ccs-all`, qui installe `ccs`, `ccs-bureau` et `ccs-serveur`. Sur un poste
+de bureau, `sudo apt install ccs-desktop` suffit ; sur un serveur,
 `sudo apt install --no-install-recommends ccs-serveur`.
 
 ### Après la première installation

@@ -63,3 +63,15 @@ version : `CHANGELOG.md` ; conceptions et plans : `docs/superpowers/`. Phases te
 - [x] Recherche en même temps sur Facebook, CoinAfrique, Assigamé, Togo Goo, Assivito, Achetia, Nicelia, LKM Boutique et Shop Blokode
 - [x] Boutiques des vendeurs Facebook de nouveau lisibles (annonces chargées au défilement)
 - Écartés : Togo Papel, Loozap, Jumia, Afribaba (robots bloqués) ; Expat (aucune annonce au Togo) ; Coind'Occasion, Faitchap, ReferenciaShop (hors service) ; DCN, Togolese Shop, KaiiDEM, Computer Pro (résultats illisibles sans leur API privée) ; O-Market (à l'abandon)
+
+## Phase 125 : relier un PC en installant `ccs-desktop` (2.32.0) (terminée)
+- [x] Paquet `ccs-desktop` : application de bureau et client du réseau maillé, sans aucune clé d'entrée
+- [x] Accord donné par un appareil déjà connecté (QR code, code court à comparer), essayé contre le vrai serveur
+- [x] Paramètres → Réseau maillé : relier ou couper ; `ccs network join` / `leave`
+
+## Phase 126 : alerte bonnes affaires et comparateur du Market (en cours)
+- [ ] Recherches enregistrées, relancées à rythme très bas (accord de Charles du 25/12/2026 : Facebook compris, CoinAfrique exclu), notification des nouveautés et des baisses de prix
+- [ ] Comparateur : photo, prix, état et lien côte à côte, doublons entre sites regroupés
+
+## Phase 127 : brief du matin par Jarvis
+- [ ] Rendez-vous, mails importants et sessions terminées dans la nuit (agenda à relier par Charles)
