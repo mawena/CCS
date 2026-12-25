@@ -618,6 +618,9 @@ h2.job-cmd { font-size: 1em; white-space: normal; overflow-wrap: anywhere; }
 .coffre-ask-head { display: flex; align-items: flex-start; gap: var(--sp-3); min-width: 0; }
 .coffre-ask-icon { flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: var(--radius-pill); background: var(--surface-2); color: var(--fg); }
 .coffre-ask-title { margin: 0; font-size: var(--fs-md, 1rem); font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; }
+.coffre-ask-detail { margin: 0; overflow-wrap: anywhere; }
+.coffre-ask-cmd { display: block; padding: var(--sp-3); border-radius: var(--radius-pill); background: var(--surface-2); font-size: .85rem; overflow-wrap: anywhere; max-height: 8em; overflow: auto; }
+.coffre-sheet input { width: 100%; }
 .coffre-sheet .root-error[hidden] { display: none; }
 .coffre-sheet input[type="password"] { min-height: 44px; }
 @media (min-width: 720px) {

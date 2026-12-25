@@ -6,7 +6,7 @@ const SHELL = ["/", "/style.css", "/chat.css", "/sessions.css", "/pages.css", "/
   "/app.js", "/api.js", "/dom.js", "/login.js", "/views.js", "/home.js", "/sessions.js", "/chat.js", "/offline-store.js", "/offline-view.js",
   "/files.js", "/files-manage.js", "/viewer.js", "/chat-gallery.js", "/files-thumbs.js", "/search-all.js", "/project-marks.js", "/quota.js", "/quota-badge.js", "/files-browser.js", "/roadmap.js", "/terminal.js", "/analysis.js", "/analysis-costs.js", "/settings.js", "/git.js",
   "/chat-changes.js", "/chat-complete.js", "/chat-context.js", "/chat-diff.js", "/chat-history.js", "/chat-links.js", "/chat-rich.js", "/chat-message.js", "/chat-quote.js", "/chat-saved.js", "/chat-tags.js", "/chat-works.js",
-  "/chat-search.js", "/voice.js", "/chat-vocal.js",
+  "/chat-search.js", "/voice.js", "/chat-vocal.js", "/phrases.js",
   "/project.js", "/install.js", "/machines.js", "/sessions-conv.js", "/sessions-new.js", "/sessions-manage.js", "/sessions-order.js", "/progress.js", "/sessions-tree.js",
   "/pages-util.js", "/pages-health.js", "/pages-entretien.js", "/pages-connections.js",
   "/pages-openai.js", "/pages-couts.js", "/pages-tasks.js", "/pages-phone.js", "/pages-fallback.js", "/chat-templates.js", "/calcul.js", "/reseau.js", "/reseau-onglets.js", "/reseau-inscrire.js", "/market.js", "/sante.js", "/moteur-local.js", "/son.js",

@@ -151,6 +151,47 @@ watch.stop();
         self.assertFalse(out["queued"])
         self.assertTrue(out["expired"])
 
+    def test_valeur_demandee(self):
+        out = run(r"""
+const [api, ws] = conn();
+const watch = new coffre.CoffreWatch(api, { now, tick: 1e9 }).start();
+ws.reply(ws.last("coffre.status").id, { initialise: true, ouvert: true, demande: null });
+await settle();
+ws.push("coffre.ask", { id: "v1", type: "valeur", nom: "site", noms: ["site"], commande: "curl ex.org",
+  source: "cli:lp-home", entree: "jeton", note: "", expires_at: sec(300000) });
+const d = dlg();
+const champ = () => dlg().querySelectorAll("input").find((i) => i.getAttribute("name") === "valeur");
+out = { title: d.querySelector("h2").textContent, cmd: d.querySelector(".coffre-ask-cmd").textContent, detail: d.querySelector(".coffre-ask-detail").textContent,
+  type: champ().getAttribute("type") };
+champ().value = "secret-pour-site";
+// une autre demande arrive : ce qui était tapé n'est pas repris
+ws.push("coffre.ask", { id: "v2", type: "valeur", nom: "autre", noms: ["autre"], commande: "y", source: "cli",
+  entree: "motdepasse", expires_at: sec(300000) });
+out.vide = champ().value;
+champ().value = "secret-autre";
+dlg().querySelector("button.primary").click();
+out.cleared = champ().value;
+const f = ws.last("coffre.fournir");
+out.sent = f.params;
+ws.reply(f.id, { ok: true });
+await settle();
+out.closed = !dlg();
+out.toasts = toasts();
+out.leak = leak("secret");
+watch.stop();
+""")
+        self.assertEqual(out["title"], "Valeur de « site » demandée")
+        self.assertEqual(out["cmd"], "curl ex.org")
+        self.assertIn("venue de lp-home", out["detail"])
+        self.assertIn("(Jeton)", out["detail"])
+        self.assertEqual(out["type"], "password")
+        self.assertEqual(out["vide"], "")
+        self.assertEqual(out["cleared"], "")
+        self.assertEqual(out["sent"], {"id": "v2", "valeur": "secret-autre", "identifiant": ""})
+        self.assertTrue(out["closed"])
+        self.assertIn("Rangé dans le coffre.", out["toasts"][-1])
+        self.assertFalse(out["leak"])
+
     def test_create_and_open_page(self):
         out = run(r"""
 const [api, ws] = conn();

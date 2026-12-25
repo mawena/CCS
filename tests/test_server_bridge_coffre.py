@@ -252,6 +252,82 @@ class CoffreBridgeTest(unittest.IsolatedAsyncioTestCase):
             api.gardien.fermer()
             self.assertFalse(await api.gardien.ouvrir_auto())
 
+    async def test_valeur_absente_demandee_puis_rangee(self):
+        _b, api, c = await self.make_bridge("a")
+        await c.call("coffre.creer", maitre=MAITRE)
+        with self.assertLogs("ccs", level=logging.DEBUG) as logs:
+            task = asyncio.ensure_future(asyncio.to_thread(
+                coffre.fetch, ["site"], "curl ex.org", "cli", 10, demander=True, type_="jeton"))
+            ask = (await self.wait_for(c, "coffre.ask"))[0]
+            self.assertEqual((ask["type"], ask["nom"], ask["noms"], ask["commande"], ask["source"],
+                              ask["entree"]), ("valeur", "site", ["site"], "curl ex.org", "cli", "jeton"))
+            self.assertEqual((await c.call("coffre.status"))["demande"], ask)
+            self.assertEqual(self.sent[-1].data.decode(), "Valeur de « site » demandée par : curl ex.org")
+            self.assertEqual(await c.call("coffre.fournir", id="autre", valeur=SECRET),
+                             {"ok": False, "error": "introuvable"})
+            self.assertEqual(await c.call("coffre.fournir", id=ask["id"], valeur=""),
+                             {"ok": False, "error": "valeur"})
+            self.assertEqual(await c.call("coffre.fournir", id=ask["id"], valeur=SECRET,
+                                          identifiant="moi"), {"ok": True})
+            vals, code = await task
+            self.assertEqual((bytes(vals["site"]), code), (SECRET.encode(), None))
+            self.assertEqual((await self.wait_for(c, "coffre.resolved"))[-1], {"id": ask["id"], "ok": True})
+            entree = (await c.call("coffre.lister"))["entrees"][0]
+            self.assertEqual((entree["type"], entree["identifiant"]), ("jeton", "moi"))
+            # rangée : plus jamais redemandée
+            vals, _ = await self.fetch(["site"], "curl ex.org")
+            self.assertEqual(bytes(vals["site"]), SECRET.encode())
+            self.assertEqual(len([1 for e, _d in c.got if e == "coffre.ask"]), 1)
+            j = (await c.call("coffre.journal", limite=50))["journal"]
+        text = "\n".join(logs.output) + repr(c.got) + repr(j) + repr([r.data for r in self.sent])
+        text += repr([r.headers for r in self.sent])
+        self.assertNotIn(SECRET, text)
+        self.assertFalse(api.gardien.busy())
+
+    async def test_valeur_refusee_delai_et_fermeture(self):
+        _b, api, c = await self.make_bridge("a", show_content=False)
+        await c.call("coffre.creer", maitre=MAITRE)
+        ask_fetch = lambda nom: asyncio.ensure_future(asyncio.to_thread(
+            coffre.fetch, [nom], "x", "cli", 10, demander=True))
+        task = ask_fetch("a1")
+        ask = (await self.wait_for(c, "coffre.ask"))[-1]
+        self.assertEqual(self.sent[-1].data.decode(), "Une commande demande un secret")
+        self.assertEqual(await c.call("coffre.refuser", id=ask["id"]), {"ok": True})
+        self.assertEqual(await task, (None, "refuse"))
+        task = ask_fetch("a2")
+        await self.wait_for(c, "coffre.ask", 2)
+        await c.call("coffre.fermer")                       # fermé pendant la demande
+        self.assertEqual(await task, (None, "refuse"))
+        self.assertFalse(api.gardien.busy())
+        api.gardien.ask_timeout = 0.1
+        await c.call("coffre.ouvrir", maitre=MAITRE)
+        self.assertEqual(await ask_fetch("a3"), (None, "refuse"))
+        self.assertFalse(api.gardien.busy())
+        self.assertNotIn("a3", api.gardien.coffre)
+        # sans `demander`, et pour un mot de passe root : rien n'est demandé
+        avant = len([1 for e, _d in c.got if e == "coffre.ask"])
+        self.assertEqual(await self.fetch(["a4"], "x"), (None, "inconnu"))
+        self.assertEqual(await ask_fetch("root@vps"), (None, "inconnu"))
+        self.assertEqual(len([1 for e, _d in c.got if e == "coffre.ask"]), avant)
+
+    async def test_demander_range_sans_rendre_la_valeur(self):
+        _b, _api, c = await self.make_bridge("a")
+        await c.call("coffre.creer", maitre=MAITRE)
+        await c.call("coffre.fermer")
+        op = lambda: asyncio.ensure_future(asyncio.to_thread(
+            coffre.request, "demander", 10, nom="wifi", type="motdepasse",
+            commande="ccs coffre demander wifi", source="cli", note="box du salon"))
+        task = op()
+        ask = (await self.wait_for(c, "coffre.ask"))[-1]        # d'abord l'ouverture
+        self.assertNotIn("type", ask)
+        await c.call("coffre.ouvrir", maitre=MAITRE, id=ask["id"])
+        ask = (await self.wait_for(c, "coffre.ask", 2))[-1]     # puis la valeur
+        self.assertEqual((ask["type"], ask["note"]), ("valeur", "box du salon"))
+        await c.call("coffre.fournir", id=ask["id"], valeur=SECRET)
+        res = await task
+        self.assertEqual(res, {"ok": True, "existe": False})
+        self.assertEqual(await op(), {"ok": True, "existe": True})
+
     async def test_root_answered_from_coffre(self):
         _b, api, c = await self.make_bridge("a", with_root=True)
         await c.call("coffre.creer", maitre=MAITRE)

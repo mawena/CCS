@@ -4,8 +4,8 @@ import SwiftUI
 
 /**
  * Conversation vocale façon ChatGPT : on parle, le message part quand on se tait (arrêt de la
- * dictée après ~2 s de silence), la réponse est lue à voix haute, puis l'écoute reprend toute
- * seule. Réutilise `Dictee` (reconnaissance d'iOS) et `Lecteur` (voix française d'iOS).
+ * dictée après ~2 s de silence), la réponse est lue à voix haute au fil de son écriture, puis
+ * l'écoute reprend toute seule une fois le tour fini et tout lu. Réutilise `Dictee` (reconnaissance d'iOS) et `Lecteur` (voix française d'iOS).
  */
 @MainActor
 @Observable
@@ -23,6 +23,18 @@ final class ConversationVocale {
     /// Numéro de l'étape en cours : les attentes d'une étape précédente sont ignorées.
     @ObservationIgnored private var tour = 0
 
+    // Ce qui concerne le tour en cours.
+    @ObservationIgnored private var phrases = PhrasesEnFlux()
+    @ObservationIgnored private var flux = 0              // numéro de la file de lecture
+    @ObservationIgnored private var fluxOuvert = false
+    @ObservationIgnored private var lu = false            // au moins une phrase est partie à la lecture
+    @ObservationIgnored private var fini = false          // le tour est fini, la file se vide
+    @ObservationIgnored private var coupe = false         // parole coupée : le reste n'est pas lu
+
+    private var attendReponse: Bool {
+        return actif && !coupe && !fini && (phase == .reflexion || phase == .parole)
+    }
+
     func ouvrir(_ m: ModeleChat) {
         modele = m
         actif = true
@@ -34,8 +46,8 @@ final class ConversationVocale {
         actif = false
         tour += 1
         dictee.abandonner()
-        Lecteur.partage.arreter()
         phase = .pause
+        Lecteur.partage.arreter()
     }
 
     // MARK: écoute et envoi
@@ -46,6 +58,11 @@ final class ConversationVocale {
         tour += 1
         let n = tour
         entendu = ""
+        phrases = PhrasesEnFlux()
+        fluxOuvert = false
+        lu = false
+        fini = false
+        coupe = false
         phase = .ecoute
         dictee.surFin = { [weak self] in self?.ecouteFinie(n) }
         dictee.basculer(depuis: "", ecrire: { [weak self] t in
@@ -89,27 +106,59 @@ final class ConversationVocale {
 
     // MARK: réponse
 
-    /// Fin d'un tour : lire la réponse puis réécouter ; sans réponse (outils seuls, arrêt), réécouter.
-    func tourFini(reponse: (cle: String, texte: String)?) {
-        guard actif, phase == .reflexion else { return }
-        guard let r = reponse else { ecouter(); return }
-        tour += 1
-        let n = tour
-        phase = .parole
-        Lecteur.partage.lire(r.cle, r.texte)
-        Task { @MainActor [weak self] in
-            while Lecteur.partage.enCours != nil {
-                try? await Task.sleep(nanoseconds: 300_000_000)
-                guard let s = self, s.tour == n else { return }
-            }
-            guard let s = self, s.tour == n, s.actif else { return }
-            s.ecouter()
+    /// Un morceau de la réponse qui s'écrit.
+    func morceau(_ msgId: String, _ delta: String) {
+        if attendReponse { dire(phrases.morceau(msgId, delta)) }
+    }
+
+    /// Le texte entier d'un message de la réponse.
+    func complet(_ msgId: String, _ texte: String) {
+        if attendReponse { dire(phrases.complet(msgId, texte)) }
+    }
+
+    private func dire(_ liste: [String]) {
+        guard !liste.isEmpty else { return }
+        lu = true
+        if !fluxOuvert {
+            flux += 1
+            let n = flux
+            Lecteur.partage.ouvrirFlux("vocal-\(n)") { [weak self] s in self?.signal(n, s) }
+            fluxOuvert = true
         }
+        Lecteur.partage.ajouterFlux(liste)
+    }
+
+    private func signal(_ n: Int, _ s: Lecteur.SignalFlux) {
+        guard n == flux, actif, phase != .pause, phase != .ecoute else { return }
+        switch s {
+        case .parle: phase = .parole
+        case .attend: phase = .reflexion
+        case .fini:
+            fluxOuvert = false
+            // Le micro ne se rouvre que si le tour est fini lui aussi.
+            if fini { ecouter() } else { coupe = true; phase = .reflexion }
+        }
+    }
+
+    /// Fin d'un tour : finir de lire puis réécouter ; sans réponse (outils seuls, arrêt), réécouter.
+    func tourFini(reponse: (cle: String, texte: String)?) {
+        guard actif, phase == .reflexion || phase == .parole, !fini else { return }
+        if coupe { ecouter(); return }
+        guard let r = reponse else {
+            fini = true
+            if fluxOuvert { Lecteur.partage.arreter() } else { ecouter() }
+            return
+        }
+        // rien reçu au fil de l'eau (rattachement…) : la réponse entière
+        dire(lu ? phrases.reste() : phrases.complet(r.cle, r.texte))
+        fini = true
+        if fluxOuvert { Lecteur.partage.terminerFlux() } else { ecouter() }
     }
 
     // MARK: gestes
 
-    /// Appui sur la bulle : couper la parole de CCS (l'écoute reprend), ou reprendre après une pause.
+    /// Appui sur la bulle : couper la parole de CCS (l'écoute reprend une fois le tour fini), ou
+    /// reprendre après une pause.
     func toucher() {
         switch phase {
         case .parole: Lecteur.partage.arreter()
@@ -122,8 +171,8 @@ final class ConversationVocale {
         if phase == .pause { ecouter(); return }
         tour += 1
         dictee.abandonner()
-        Lecteur.partage.arreter()
         phase = .pause
+        Lecteur.partage.arreter()
     }
 }
 
