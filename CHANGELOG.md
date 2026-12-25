@@ -5,6 +5,12 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnage
 
 ## [Non publié]
 
+## [2.34.1] - 2026-12-25
+
+### Corrigé
+
+- **Comptes d'un nouveau PC** : au premier démarrage, deux processus de CCS pouvaient créer chacun leur secret, et le PC restait affiché « attend ton accord » alors qu'il recevait les comptes. Le secret est créé une seule fois, et une demande qui ne revient plus est oubliée au bout de 2 minutes.
+
 ## [2.34.0] - 2026-12-25
 
 ### Ajouté
