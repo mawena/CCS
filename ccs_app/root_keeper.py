@@ -41,6 +41,8 @@ import threading
 import time
 from pathlib import Path
 
+from . import action_log
+
 log = logging.getLogger("ccs.root")
 
 KEEP_S = 3600            # durée de vie du mot de passe gardé (absolue)
@@ -205,7 +207,8 @@ class Keeper:
     `root.resolved`, `root.used`, `root.forgotten`) ; elles peuvent rendre une coroutine."""
 
     def __init__(self, machine=None, clock=time.time, verify=verify_password, keep_s=KEEP_S,
-                 ask_timeout=ASK_TIMEOUT_S, max_tries=MAX_TRIES, vault=None):
+                 ask_timeout=ASK_TIMEOUT_S, max_tries=MAX_TRIES, vault=None, journal=None):
+        self.journal = journal            # `action_log.record` (le pont) ; None : rien n'est noté
         self.machine = machine or machine_name()
         if machine is None:
             # Le nom Ricochet est cherché à part (appel réseau) ; le nom d'hôte sert en attendant.
@@ -241,6 +244,10 @@ class Keeper:
         return self.vault is not None
 
     # ---- événements -------------------------------------------------------------------
+
+    def _log(self, action, result, command):
+        if self.journal is not None:
+            self.journal("root", action, result, command=command, machine=self.machine)
 
     def _emit(self, event, data):
         for fn in list(self.listeners):
@@ -335,6 +342,7 @@ class Keeper:
                        loop.create_future())
         req.timer = loop.call_later(self.ask_timeout, self._timeout, req)
         self._request = req
+        self._log("demande", "en attente", command)
         log.info("root : demande %s envoyée aux appareils", req.id)
         self._emit("root.ask", self._ask_data(req))
         return req
@@ -348,6 +356,7 @@ class Keeper:
         if self._request is not req:
             return
         self._request = None
+        self._log("demande", "accordée" if ok else "refusée", req.command)
         if req.timer is not None:
             req.timer.cancel()
         if not req.future.done():
@@ -355,6 +364,7 @@ class Keeper:
         self._emit("root.resolved", {"id": req.id, "ok": ok})
 
     def _used(self, command):
+        self._log("mot de passe gardé", "accordée", command)
         self._emit("root.used", {"machine": self.machine, "command": command, "at": self.clock()})
 
     async def ask(self, command):
@@ -859,7 +869,7 @@ def status_text(st):
     return "\n".join(lines)
 
 
-def run_root(cmd, ensure=ensure_keeper, call=subprocess.call):
+def run_root(cmd, ensure=ensure_keeper, call=subprocess.call, journal=action_log.record):
     """`ccs root -- <commande>` : `sudo -k -A`, le mot de passe venant du gardien (`-k` : sudo
     le redemande à chaque fois, chaque commande passe donc par le gardien et est signalée)."""
     askpass = askpass_path()
@@ -871,12 +881,15 @@ def run_root(cmd, ensure=ensure_keeper, call=subprocess.call):
         return 1
     env = dict(os.environ, SUDO_ASKPASS=askpass, CCS_ROOT_COMMAND=shlex.join(cmd))
     try:
-        return call(["sudo", "-k", "-A", "--", *cmd], env=env)
+        code = call(["sudo", "-k", "-A", "--", *cmd], env=env)
     except KeyboardInterrupt:
-        return 130
+        code = 130
     except OSError:
         print("ccs root : sudo introuvable", file=sys.stderr)
-        return 127
+        code = 127
+    journal("root", "résultat", "réussie" if code == 0 else f"échec (code {code})",
+            command=shlex.join(cmd))
+    return code
 
 
 def command(argv, ensure=ensure_keeper, call=subprocess.call, req=request):

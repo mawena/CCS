@@ -25,6 +25,7 @@ log = logging.getLogger("ccs.bridge.machines")
 MACHINE_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
 HELLO_TIMEOUT = 45
 CHATS_TIMEOUT = 20      # par machine, pour la vue « toutes les machines »
+ASK_TIMEOUT = 25        # par machine, recherche et journal (ssh compris)
 
 # Exécuté sur l'autre machine (python3 suffit, quelle que soit la version de CCS installée).
 REMOTE = r'''
@@ -123,6 +124,8 @@ class MachinesApi:
         bridge.add_handlers({
             "machines.list": self.list, "machines.attach": self.attach,
             "machines.chats": self.chats,
+            "machines.search": self.search, "machines.search_task": self.search_task,
+            "machines.journal": self.journal,
             "machines.jobs": self.jobs, "machines.stop": self.stop, "machines.log": self.log,
             "machines.start": self.start, "machines.settings": self.settings,
             "machines.configure": self.configure, "machines.limit": self.limit,
@@ -266,6 +269,9 @@ class MachinesApi:
         link = Link(mid, proc, client)
         try:
             remote = await asyncio.wait_for(client.call("hello", protocol=protocol.PROTOCOL), timeout)
+        except asyncio.CancelledError:        # délai global dépassé : ne pas laisser ssh derrière
+            await link.close()
+            raise
         except (rpc.RpcError, asyncio.TimeoutError, ConnectionError) as e:
             why = await self._why(proc) or (str(e) if isinstance(e, rpc.RpcError) else "délai dépassé")
             await link.close()
@@ -303,6 +309,53 @@ class MachinesApi:
                     await link.close()
             return out
         return {"machines": list(await asyncio.gather(*(one(m) for m in far)))}
+
+    async def _ask(self, params, method, args, old=None):
+        """`method` sur la machine `params["machine"]` (« » : ce serveur), en `ASK_TIMEOUT`
+        secondes au plus : une machine lente ou éteinte ne retient que sa propre réponse.
+        `old(client)` : repli pour un CCS distant qui ne connaît pas la méthode."""
+        mid = params.get("machine") or ""
+        if not mid:
+            return await self.bridge._handlers[method](None, args)
+        if not isinstance(mid, str) or not MACHINE_ID.match(mid):
+            raise rpc.RpcError("invalide", "Machine invalide.")
+
+        async def work():
+            _machine, link, _remote = await self.connect(mid, ASK_TIMEOUT)
+            try:
+                try:
+                    return await link.client.call(method, **args)
+                except rpc.RpcError as e:
+                    if e.code != "introuvable" or not e.message.startswith("Méthode inconnue"):
+                        raise
+                    if old is None:
+                        raise rpc.RpcError("introuvable", f"CCS est à mettre à jour sur {mid}.") from None
+                    return await old(link.client)
+            finally:
+                await link.close()
+        try:
+            return await asyncio.wait_for(work(), ASK_TIMEOUT)
+        except asyncio.TimeoutError:
+            raise rpc.RpcError("delai", f"{mid} n'a pas répondu en {ASK_TIMEOUT} s.") from None
+        except (ConnectionError, OSError):
+            raise rpc.RpcError("introuvable", f"{mid} : liaison coupée.") from None
+
+    async def search(self, _conn, params):
+        """Recherche globale sur une machine ; la page en lance une par machine, en parallèle."""
+        args = {"query": params.get("query")}
+
+        async def old(client):                # CCS d'avant la recherche globale : conversations seules
+            r = await client.call("conversations.search_all", **args)
+            return {"conversations": r.get("results") or [], "files": [], "tasks": [],
+                    "partial": {"conversations": bool(r.get("partial"))}, "old": True}
+        return await self._ask(params, "search.local", args, old)
+
+    async def search_task(self, _conn, params):
+        return await self._ask(params, "search.task", {"kind": params.get("kind"), "id": params.get("id")})
+
+    async def journal(self, _conn, params):
+        args = {k: params[k] for k in ("type", "since", "until", "limit") if params.get(k)}
+        return await self._ask(params, "journal.list", args)
 
     async def attach(self, conn, params):
         mid = params.get("machine")

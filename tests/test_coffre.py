@@ -189,6 +189,28 @@ class CommandTest(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("fermé", err)
 
+    def test_demander(self):
+        self.replies = {"demander": {"ok": True, "existe": False}}
+        code, out, _ = self.run_cmd(["demander", "wifi", "--note", "box"])
+        self.assertEqual(code, 0)
+        self.assertIn("rangée", out)
+        op, champs = self.calls[-1]
+        self.assertEqual((op, champs["nom"], champs["type"], champs["note"]),
+                         ("demander", "wifi", "motdepasse", "box"))
+        self.assertNotIn("valeur", champs)
+        self.assertIn("ccs coffre demander wifi", champs["commande"])
+        self.replies = {"demander": {"ok": False, "error": "refuse"}}
+        code, _, err = self.run_cmd(["demander", "wifi"])
+        self.assertEqual(code, 1)
+        self.assertIn("refusée", err)
+        for argv in (["demander"], ["demander", "a", "valeur"], ["demander", "root@vps"]):
+            self.assertEqual(self.run_cmd(argv)[0], 2)
+
+    def test_etat_permanent(self):
+        self.assertEqual(coffre.status_text({"initialise": True, "ouvert": True, "permanent": True,
+                                             "restant": None, "nb": 3}),
+                         "Coffre ouvert en permanence : 3 entrées.")
+
     def test_sans_pont(self):
         def down(op, **_):
             raise FileNotFoundError("x")
@@ -220,7 +242,7 @@ class CommandTest(unittest.TestCase):
     def test_lancer(self):
         got = {}
 
-        def fetch(noms, commande):
+        def fetch(noms, commande, **kw):
             got["noms"], got["commande"] = noms, commande
             return {"api": bytearray(b"tok"), "pw": bytearray(b"mdp")}, None
         code, _, _ = self.run_cmd(["lancer", "--env", "TOKEN=api", "--stdin", "pw", "--",
@@ -234,26 +256,26 @@ class CommandTest(unittest.TestCase):
 
     def test_lancer_refus_et_erreurs(self):
         code, _, err = self.run_cmd(["lancer", "--env", "T=api", "--", "true"],
-                                    fetch_fn=lambda n, c: (None, "refuse"))
+                                    fetch_fn=lambda n, c, **kw: (None, "refuse"))
         self.assertEqual(code, 1)
         self.assertIn("refusée", err)
         self.assertEqual(self.procs, [])
         for argv in (["lancer", "--", "true"], ["lancer", "--env", "T=api"],
                      ["lancer", "--env", "1T=api", "--", "true"], ["lancer", "--zz", "a", "--", "x"]):
-            self.assertEqual(self.run_cmd(argv, fetch_fn=lambda n, c: self.fail("fetch"))[0], 2)
+            self.assertEqual(self.run_cmd(argv, fetch_fn=lambda n, c, **kw: self.fail("fetch"))[0], 2)
 
         def missing(cmd, env=None, stdin=None):
             raise FileNotFoundError(cmd[0])
         vals = {"api": bytearray(b"tok")}
         code, _, _ = self.run_cmd(["lancer", "--env", "T=api", "--", "absente"],
-                                  fetch_fn=lambda n, c: (vals, None), popen=missing)
+                                  fetch_fn=lambda n, c, **kw: (vals, None), popen=missing)
         self.assertEqual(code, 127)
         self.assertEqual(bytes(vals["api"]), bytes(3))   # effacée
 
     def test_lancer_depuis(self):
         got = {}
 
-        def fetch_d(machine, noms, commande, source):
+        def fetch_d(machine, noms, commande, source, **kw):
             got.update(machine=machine, noms=noms, source=source)
             return {"api": bytearray(b"tok")}, None
         code, _, _ = self.run_cmd(["lancer", "--depuis", "vps", "--env", "T=api", "--", "env"],
@@ -293,7 +315,7 @@ class CommandTest(unittest.TestCase):
         cdp = FakeCdp({"#u", coffre.CHAMP_MOTDEPASSE})
         got = {}
 
-        def fetch(noms, commande):
+        def fetch(noms, commande, **kw):
             got["commande"] = commande
             return {"site": secret}, None
         code, out, err = self.run_cmd(
@@ -309,7 +331,7 @@ class CommandTest(unittest.TestCase):
         # Pas de champ de mot de passe : échec
         cdp2 = FakeCdp(set())
         code, _, err = self.run_cmd(["remplir", "site", "--cdp", "9222"],
-                                    fetch_fn=lambda n, c: ({"site": bytearray(b"x")}, None),
+                                    fetch_fn=lambda n, c, **kw: ({"site": bytearray(b"x")}, None),
                                     page_fn=lambda port, onglet: (cdp2, "u"))
         self.assertEqual(code, 1)
         self.assertIn("aucun champ", err)

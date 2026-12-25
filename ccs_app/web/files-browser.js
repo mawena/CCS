@@ -133,6 +133,16 @@ export function mountFiles(container, api, ctx) {
     state.panel?.thumbs?.reset();                 // adresses blob: des vignettes rendues
     state.panel = new FilesPanel(clear(holder), state.api, clean,
       { extra, grid, enter: (rel) => go(`${clean.replace(/\/$/, "")}/${rel}`) });
+    openWanted(clean);
+  }
+
+  // Fichier choisi dans la recherche globale : son dossier de projet est ouvert, puis lui.
+  function openWanted(folder) {
+    let want = null;
+    try { want = JSON.parse(sessionStorage.getItem("ccs-ouvrir-fichier") || "null"); } catch { /* illisible */ }
+    if (!want || want.root !== folder || typeof want.rel !== "string") return;
+    sessionStorage.removeItem("ccs-ouvrir-fichier");
+    state.panel.open(want.rel, { line: want.line });
   }
 
   // Ouvre un appareil (nouvelle connexion s'il change), puis le dossier demandé.

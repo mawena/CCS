@@ -9,15 +9,17 @@ version : `CHANGELOG.md` ; conceptions et plans : `docs/superpowers/`. Phases te
 - [x] Connexion Codex (`~/.codex/auth.json`) partagée entre les machines (2.16.0)
 - [ ] Connexion au compte Team « MawenaLand » (code d'appareil à autoriser dans l'espace de travail, ou `codex login` dans un navigateur)
 - [x] Codex comme moteur de chat : fournisseur « codex » (`codex_engine.py`, `codex exec --json`), dans tous les clients
-- [ ] Historique d'un fil Codex relu depuis `~/.codex/sessions` (après redémarrage du pont) ; fils Codex dans la liste des sessions
+- [x] Historique d'un fil Codex relu depuis `~/.codex/sessions` (après redémarrage du pont) ; fils Codex dans la liste des sessions (2.33.0)
 
-## Phase 110 : recherche globale
-- [ ] Une seule recherche (web, bureau, applis) dans les sessions, les fichiers des projets et les résultats des tâches, sur toutes les machines du réseau maillé
-- [ ] Résultats groupés par type et par machine, ouverture directe (session, fichier, tâche)
+## Phase 110 : recherche globale (2.33.0) (en cours)
+- [x] Web : une seule recherche dans les sessions, les fichiers des projets et les résultats des tâches, sur toutes les machines du réseau maillé
+- [x] Web : résultats groupés par type et par machine, ouverture directe (session, fichier, tâche)
+- [ ] iPhone, Android et bureau : la même recherche (aujourd'hui, conversations seulement)
 
-## Phase 111 : journal commun des actions
-- [ ] Un journal unique (sans aucun secret) : bascules de comptes, synchronisations, commandes root, accès au coffre, tâches déléguées, avec leur résultat
-- [ ] Page « Journal » filtrable (type, machine, date) sur tous les clients ; `ccs journal` en ligne de commande
+## Phase 111 : journal commun des actions (2.33.0) (en cours)
+- [x] Un journal unique (sans aucun secret) : bascules de comptes, synchronisations, commandes root, accès au coffre, tâches déléguées, avec leur résultat
+- [x] Page « Journal » filtrable (type, machine, date) sur le web ; `ccs journal` en ligne de commande
+- [ ] Page « Journal » sur iPhone, Android et bureau
 
 ## Phase 112 : première configuration guidée
 - [ ] Assistant au premier lancement : dépendances vérifiées (avec la commande qui corrige), compte Claude ou Codex connecté, machine ajoutée au réseau maillé, première session
@@ -28,15 +30,15 @@ version : `CHANGELOG.md` ; conceptions et plans : `docs/superpowers/`. Phases te
 - [x] iPhone : même boucle avec la reconnaissance et la voix d'iOS (`Dictee.swift`, `Lecteur.swift`), écran dédié (à vérifier sur l'appareil)
 - [x] Android : même boucle (`Lecteur.kt`, reconnaissance du téléphone) (APK compilé sur Kaggle ; à essayer sur le Pixel)
 - [x] Voix neuronale gratuite du pont (edge-tts), lecture phrase par phrase sur le web et l'iPhone
-- [ ] Lire les phrases dès qu'elles arrivent, sans attendre la fin du tour
+- [x] Lire les phrases dès qu'elles arrivent, sans attendre la fin du tour (2.33.0)
 - [ ] Bureau : conversation avec Whisper local
 
 ## Phase 121 : coffre central, une seule demande de mot de passe (en cours)
 - [x] Mode permanent du coffre : clé d'appareil (`~/.config/ccs/coffre.key`) qui ouvre le coffre seul au démarrage, sans expiration ; `coffre.permanent {actif}` ; bouton dans la version web
 - [x] Un mot de passe root donné par un appareil (vérifié par sudo) est rangé dans le coffre (`root@<machine>`), local ou dans le coffre distant (`coffre.distant`, ex. lp-work → VPS) ; il n'est plus jamais redemandé
 - [x] Migration : le mot de passe déjà gardé dans `root.vault` est copié dans le coffre au démarrage
-- [ ] Applis iOS et Android : afficher « Ouvert en permanence » (`permanent`, `restant` nul) et le bouton du mode permanent
-- [ ] Secret quelconque (site web, jeton) : si l'entrée manque, demander la valeur aux appareils puis la ranger (`coffre.ask` de type valeur)
+- [x] Applis iOS et Android : afficher « Ouvert en permanence » (`permanent`, `restant` nul) et le bouton du mode permanent
+- [x] Secret quelconque (site web, jeton) : si l'entrée manque, demander la valeur aux appareils puis la ranger (`coffre.ask` de type valeur)
 - [ ] Après déploiement : activer le mode permanent sur le VPS, vérifier (lp-work abandonné, phase 122)
 
 ## Phase 122 : CCS sans lp-work, Market depuis le VPS (terminée)
@@ -69,9 +71,9 @@ version : `CHANGELOG.md` ; conceptions et plans : `docs/superpowers/`. Phases te
 - [x] Accord donné par un appareil déjà connecté (QR code, code court à comparer), essayé contre le vrai serveur
 - [x] Paramètres → Réseau maillé : relier ou couper ; `ccs network join` / `leave`
 
-## Phase 126 : alerte bonnes affaires et comparateur du Market (en cours)
-- [ ] Recherches enregistrées, relancées à rythme très bas (accord de Charles du 25/12/2026 : Facebook compris, CoinAfrique exclu), notification des nouveautés et des baisses de prix
-- [ ] Comparateur : photo, prix, état et lien côte à côte, doublons entre sites regroupés
+## Phase 126 : alerte bonnes affaires et comparateur du Market (2.33.0) (terminée)
+- [x] Recherches enregistrées, relancées à rythme très bas (accord de Charles du 25/12/2026 : Facebook compris, CoinAfrique exclu), notification des nouveautés et des baisses de prix
+- [x] Comparateur : photo, prix, état et lien côte à côte, doublons entre sites regroupés
 
 ## Phase 127 : brief du matin par Jarvis
 - [ ] Rendez-vous, mails importants et sessions terminées dans la nuit (agenda à relier par Charles)

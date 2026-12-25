@@ -154,6 +154,87 @@ export function speak(markdown, { key = null, onEnd = null } = {}) {
   return true;
 }
 
+// ── Lecture d'une réponse qui s'écrit ──────────────────────────────────────────────────────
+// File de phrases lues dans l'ordre, au fur et à mesure qu'elles arrivent. `onStart` : on parle ;
+// `onIdle` : file vide, la suite n'est pas encore là ; `onEnd` : après `finish()` une fois tout
+// lu, ou tout de suite si la lecture est coupée (`stopSpeaking`). Rend null sans aucune voix.
+export function speakStream({ onStart = null, onIdle = null, onEnd = null } = {}) {
+  let neural = Boolean(bridge && player && neuralOk !== false);
+  if (!neural && !canSpeak()) return null;
+  stopSpeaking();
+  const me = { key: null, onEnd, stopped: false };
+  reading = me;
+  const queue = [];
+  let done = false, playing = false, next = null, wake = null, spoke = false;
+
+  // Le prochain morceau : les phrases déjà là sont regroupées, leur son préparé d'avance.
+  const prepare = () => {
+    if (!queue.length) return null;
+    let text = queue.shift();
+    while (queue.length && text.length + queue[0].length < 300) text += ` ${queue.shift()}`;
+    const item = { text, url: null };
+    if (neural) { item.url = fetchAudio(text); item.url.catch(() => {}); }
+    return item;
+  };
+  const sayOne = (text) => new Promise((resolve) => {
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = LANG;
+    const voice = frenchVoice();
+    if (voice) u.voice = voice;
+    u.onend = u.onerror = () => resolve();
+    me.cancel = resolve;
+    synth.speak(u);
+  });
+  const run = async () => {
+    for (;;) {
+      const item = next || prepare();
+      next = null;
+      if (!item) {
+        if (done) break;
+        if (spoke) onIdle?.();
+        await new Promise((resolve) => { wake = me.cancel = resolve; });
+        wake = null;
+        if (me.stopped) return;
+        continue;
+      }
+      playing = spoke = true;
+      onStart?.();
+      let url = null;
+      if (neural && item.url) {
+        try {
+          url = await item.url;
+          if (me.stopped) return;
+          next = prepare();
+          await playUrl(url, me);
+          neuralOk = true;
+        } catch {
+          if (me.stopped) return;
+          // voix neuronale indisponible : la suite est lue par celle du système
+          if (neuralOk === null) neuralOk = false;
+          neural = false;
+          if (canSpeak()) await sayOne(item.text);
+        } finally {
+          if (url) URL.revokeObjectURL(url);
+        }
+      } else if (canSpeak()) await sayOne(item.text);
+      playing = false;
+      if (me.stopped) return;
+    }
+    finish(me);
+  };
+  run();
+  return {
+    add(list) {
+      if (me.stopped || !list.length) return;
+      queue.push(...list);
+      if (playing && !next) next = prepare();
+      wake?.();
+    },
+    finish() { done = true; wake?.(); },
+    resume() { done = false; },
+  };
+}
+
 // Safari (iPhone) ne lit qu'après un geste de l'utilisateur : une phrase vide au moment d'envoyer
 // débloque la lecture automatique de la réponse qui viendra plus tard (synthèse et lecteur audio).
 export function unlockSpeech() {

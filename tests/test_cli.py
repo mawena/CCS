@@ -596,29 +596,41 @@ class JournalCliTest(HomeTestCase):
         store.close()
 
     def test_default_is_seven_days(self):
-        code, out = run("journal")
+        code, out = run("log")
         self.assertEqual(code, 0)
         self.assertIn("pro → perso", out)
         self.assertIn("depuis l'icône", out)
         self.assertNotIn("perso → pro", out)
 
     def test_days_and_everything(self):
-        self.assertIn("perso → pro", run("journal", "--jours", "30")[1])
-        out = run("journal", "--tout")[1]
+        self.assertIn("perso → pro", run("log", "--jours", "30")[1])
+        out = run("log", "--tout")[1]
         self.assertIn("perso → pro", out)
         self.assertIn("Début du suivi", out)
 
     def test_invalid_usage_exit_2(self):
         err = io.StringIO()
         with mock.patch("sys.stderr", err):
-            code, out = run("journal", "--jours", "0")
+            code, out = run("log", "--jours", "0")
         self.assertEqual((code, out), (2, ""))
         self.assertIn("usage : ccs log [--days N | --all]", err.getvalue())
         for argv in (("--jours", "3", "--tout"), ("--jours", "x")):
             with self.subTest(argv=argv), mock.patch("sys.stderr", io.StringIO()), \
                     self.assertRaises(SystemExit) as e:
-                run("journal", *argv)
+                run("log", *argv)
             self.assertEqual(e.exception.code, 2)
+
+    def test_common_journal_and_filters(self):
+        from ccs_app import action_log
+        action_log.record("root", "résultat", "réussie", command="apt update", machine="pc")
+        out = run("journal", "--type", "root", "--machine", "PC", "--since", "1h")[1]
+        self.assertIn("apt update", out)
+        self.assertNotIn("Bascule de compte", out)
+        # les bascules écrites dans l'historique y sont recopiées, avec leur date
+        self.assertIn("pro → perso", run("journal", "--type", "compte", "--depuis", "2h")[1])
+        self.assertIn("Aucune action", run("journal", "--type", "coffre")[1])
+        with mock.patch("sys.stderr", io.StringIO()):
+            self.assertEqual(run("journal", "--since", "hier")[0], 2)
 
 
 class ProjetCliTest(HomeTestCase):
@@ -1004,7 +1016,7 @@ class NomsDesCommandesTest(HomeTestCase):
         "titre": "title", "apercu": "preview", "aperçu": "preview", "exporter": "export",
         "analyse": "analyze", "stats": "analyze", "integrate": "integration", "conseil": "advisor",
         "formule": "advisor", "semaine": "week", "mois": "month", "moment": "best-time",
-        "journal": "log", "bilan": "doctor", "maj": "update", "mise-a-jour": "update",
+        "bilan": "doctor", "maj": "update", "mise-a-jour": "update",
         "projet": "project", "raccourcis": "shortcuts", "serveur": "server", "silence": "quiet",
         "gui": "app", "appli": "app", "distant": "remote", "reseau": "network",
     }
@@ -1047,7 +1059,7 @@ class NomsDesCommandesTest(HomeTestCase):
         p = cli.build_parser()
         self.assertEqual(p.parse_args(["analyse", "--jours", "3"]).days, 3)
         self.assertEqual(p.parse_args(["analyze", "--days", "3"]).days, 3)
-        self.assertEqual(p.parse_args(["journal", "--days", "4"]).jours, 4)
+        self.assertEqual(p.parse_args(["log", "--days", "4"]).jours, 4)
         self.assertEqual(p.parse_args(["mois", "--precedente", "2"]).precedent, 2)
         self.assertEqual(p.parse_args(["semaine", "--precedent", "2"]).precedente, 2)
         a = p.parse_args(["conversations", "--projet", "App", "--limite", "5", "--tous"])

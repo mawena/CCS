@@ -347,7 +347,15 @@ final class ModeleChat {
         guard let brut = item["event"], case .objet = brut else { return }
         let ev = EvChat.lire(brut)
         let numero = item.entier("seq")
+        let nouveau = numero <= 0 || numero > fil.seq       // pas un événement déjà vu
         let effets = fil.recevoir(numero, ev, ts: item.double("ts"))
+        if nouveau, let v = vocal, v.actif {                 // conversation vocale : lire au fil de l'eau
+            switch ev {
+            case .delta(let msgId, let texte, nil): v.morceau(msgId, texte)
+            case .texte(let msgId, let texte, nil): v.complet(msgId, texte)
+            default: break
+            }
+        }
         if case .etiquettesChangees(let sid, let msgId, let entree) = ev, sid == fil.sessionId {
             appliquerEtiquette(msgId, entree)
         }

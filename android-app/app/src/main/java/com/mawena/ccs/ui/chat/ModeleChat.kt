@@ -368,7 +368,13 @@ class ModeleChat(private val depot: Depot, private val dest: DestChat) : ViewMod
     private fun traiter(item: JsonObject, direct: Boolean = false) {
         val ev = (item["event"] as? JsonObject)?.let(EvChat::lire) ?: return
         val numero = (item["seq"] as? JsonPrimitive)?.longOrNull ?: 0L
+        val nouveau = numero <= 0L || numero > fil.seq          // pas un événement déjà vu
         val effets = fil.recevoir(numero, ev, (item["ts"] as? JsonPrimitive)?.doubleOrNull)
+        val vocale = vocal
+        if (nouveau && vocale != null && vocale.actif) {        // conversation vocale : lire au fil de l'eau
+            if (ev is EvChat.Delta && ev.parentId == null) vocale.morceau(ev.msgId, ev.texte)
+            if (ev is EvChat.Texte && ev.parentId == null) vocale.complet(ev.msgId, ev.texte)
+        }
         if (ev is EvChat.EtiquettesChangees && ev.sessionId == fil.sessionId) appliquerEtiquette(ev.msgId, ev.entree)
         if (ev is EvChat.Statut && fil.droitsAnnonces != null) {
             _reglages.value = _reglages.value.let { it.copy(options = it.options.copy(rights = fil.droitsAnnonces!!)) }

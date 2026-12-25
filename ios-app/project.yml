@@ -5,8 +5,8 @@ options:
     iOS: "17.0"
 settings:
   base:
-    MARKETING_VERSION: "2.32.0"
-    CURRENT_PROJECT_VERSION: "81"
+    MARKETING_VERSION: "2.33.0"
+    CURRENT_PROJECT_VERSION: "82"
     SWIFT_VERSION: "5.9"
 packages:
   # émulateur de terminal (VT100/xterm) du terminal intégré

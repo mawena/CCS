@@ -97,7 +97,7 @@ class GardienCoffre(private val client: CcsClient, private val portee: Coroutine
             if (ev is EvCoffre.Ferme) n.sansListes() else n
         }
         avis?.let(::dire)
-        if ((ev is EvCoffre.Ouvert || ev is EvCoffre.Change || ev is EvCoffre.Utilise) && visible) {
+        if ((ev is EvCoffre.Ouvert || ev is EvCoffre.OuvertPermanent || ev is EvCoffre.Change || ev is EvCoffre.Utilise) && visible) {
             portee.launch { lireListes() }
         }
         armer()
@@ -183,27 +183,44 @@ class GardienCoffre(private val client: CcsClient, private val portee: Coroutine
     /** Ouvre le coffre pour la demande en cours ; l'erreur s'affiche dans la feuille. */
     suspend fun ouvrirDemande(maitre: String) {
         val d = _etat.value.suivi.demande ?: return
+        if (d.nom != null) return
         if (maitre.isEmpty()) {
             _etat.update { it.copy(erreurEnvoi = "Saisis le mot de passe maître.", idErreur = d.id) }
             return
         }
+        repondre(d.id, "coffre.ouvrir", buildJsonObject { put("maitre", maitre); put("id", d.id) }, "Coffre ouvert.")
+    }
+
+    /** Donne la valeur d'une entrée absente ; le champ a déjà été vidé. */
+    suspend fun fournir(valeur: String, identifiant: String) {
+        val d = _etat.value.suivi.demande ?: return
+        if (d.nom == null || valeur.isEmpty()) return
+        val params = buildJsonObject {
+            put("id", d.id)
+            put("valeur", valeur)
+            identifiant.trim().takeIf { it.isNotEmpty() }?.let { put("identifiant", it) }
+        }
+        repondre(d.id, "coffre.fournir", params, "Rangé dans le coffre.")
+    }
+
+    private suspend fun repondre(id: String, methode: String, params: JsonObject, reussite: String) {
         _etat.update { it.copy(envoi = true, erreurEnvoi = null, idErreur = null) }
         try {
-            val r = appelSecret("coffre.ouvrir", buildJsonObject { put("maitre", maitre); put("id", d.id) }, DELAI_LONG_MS)
+            val r = appelSecret(methode, params, DELAI_LONG_MS)
             val err = erreurDe(r)
             if (err == null) {
-                _etat.update { it.copy(envoi = false, suivi = it.suivi.retirer(d.id)) }
-                dire("Coffre ouvert.")
+                _etat.update { it.copy(envoi = false, suivi = it.suivi.retirer(id)) }
+                dire(reussite)
                 rafraichir()
-            } else noterErreur(d.id, CoffreFort.texteErreur(err))
+            } else noterErreur(id, CoffreFort.texteErreur(err))
         } catch (e: RpcException) {
             if (e.code == "introuvable") {
-                _etat.update { it.copy(envoi = false, suivi = it.suivi.retirer(d.id)) }
+                _etat.update { it.copy(envoi = false, suivi = it.suivi.retirer(id)) }
                 dire(CoffreFort.texteErreur(e.code))
-            } else noterErreur(d.id, CoffreFort.texteErreur(e.code, e.message))
+            } else noterErreur(id, CoffreFort.texteErreur(e.code, e.message))
         } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) { _etat.update { it.copy(envoi = false) }; throw e }
-            noterErreur(d.id, e.message ?: "Action impossible.")
+            noterErreur(id, e.message ?: "Action impossible.")
         }
         armer()
     }
@@ -218,6 +235,12 @@ class GardienCoffre(private val client: CcsClient, private val portee: Coroutine
         armer()
         runCatching { client.appeler("coffre.refuser", buildJsonObject { put("id", id) }, DELAI_MS) }
     }
+
+    /** Active ou retire le mode permanent (coffre ouvert). */
+    suspend fun permanent(actif: Boolean): String? =
+        action(if (actif) "Coffre gardé ouvert en permanence." else "Mode permanent retiré.") {
+            client.appeler("coffre.permanent", buildJsonObject { put("actif", actif) }, DELAI_LONG_MS)
+        }
 
     suspend fun fermer(): String? = action("Coffre fermé.") {
         client.appeler("coffre.fermer", JsonObject(emptyMap()), DELAI_MS).also {

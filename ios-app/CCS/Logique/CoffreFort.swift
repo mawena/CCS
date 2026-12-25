@@ -45,6 +45,8 @@ enum CoffreFort {
         case "revele": return "Révélé"
         case "refuse": return "Refusé"
         case "echec": return "Échec"
+        case "permanent": return "Mode permanent"
+        case "temporaire": return "Mode temporaire"
         default: return a
         }
     }
@@ -74,6 +76,7 @@ enum CoffreFort {
         case "introuvable": return "Demande expirée ou déjà réglée."
         case "existe": return "Une entrée porte déjà ce nom."
         case "nom": return "Nom invalide (lettres, chiffres, @ . _ -, 64 au plus)."
+        case "valeur": return "Valeur vide ou trop longue."
         case "delai": return "Pas de réponse du serveur."
         case "hors_ligne": return "Connexion perdue : réessaie une fois reconnecté."
         default:
@@ -120,13 +123,23 @@ enum CoffreFort {
     }
 }
 
-/// Demande d'ouverture `coffre.ask {id, noms, commande, expires_at}` (ou `demande` de `coffre.status`).
+/**
+ * Demande `coffre.ask {id, noms, commande, expires_at}` (ou `demande` de `coffre.status`) : ouvrir
+ * le coffre, ou, avec `type: "valeur"` (`nom`, `source`, `entree`, `note`), donner la valeur d'une
+ * entrée absente.
+ */
 struct DemandeCoffre: Equatable, Identifiable {
     let id: String
     let noms: [String]
     let commande: String
     /// Fin de la demande, en secondes depuis 1970, à l'horloge de ce téléphone.
     let expire: Double
+    /// Entrée dont la valeur est demandée (nil : demande d'ouverture).
+    var nom: String? = nil
+    var source = ""
+    /// Type de l'entrée à créer.
+    var entree = ""
+    var note = ""
 
     /// Lit la demande ; nil sans `id`.
     static func lire(_ j: JSON, maintenant: Double) -> DemandeCoffre? {
@@ -137,12 +150,29 @@ struct DemandeCoffre: Equatable, Identifiable {
         let c = (j["commande"]?.chaine ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         let fin = CoffreFort.echeance(j.doubleOuNul("expires_at") ?? j.doubleOuNul("expire_a"),
                                       maintenant: maintenant, defaut: CoffreFort.dureeDemande)
-        return DemandeCoffre(id: id, noms: noms, commande: c.isEmpty ? "Une commande" : c, expire: fin)
+        var d = DemandeCoffre(id: id, noms: noms, commande: c.isEmpty ? "Une commande" : c, expire: fin)
+        let nom = j.texte("nom").trimmingCharacters(in: .whitespacesAndNewlines)
+        if j.texte("type") == "valeur" && !nom.isEmpty {
+            d.nom = nom
+            d.source = j.texte("source")
+            d.entree = j.texte("entree")
+            d.note = j.texte("note").trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+        return d
     }
 
     /// « ccs root demande : root@lp-work » (`askTitle`).
     var titre: String {
+        if let n = nom { return "Valeur de « \(n) » demandée" }
         return "\(commande) demande : " + (noms.isEmpty ? "le coffre" : noms.joined(separator: ", "))
+    }
+
+    /// Valeur demandée : d'où elle vient, pourquoi, et ce qu'elle deviendra (`askDetail`).
+    var detail: String {
+        let de = source.hasPrefix("cli:") ? "Demande venue de \(source.dropFirst(4)). " : ""
+        let motif = note.isEmpty ? "" : "Motif : \(note). "
+        return de + motif + "La valeur sera rangée dans le coffre (\(CoffreFort.libelleType(entree))) "
+            + "et les commandes qui la demandent s'en serviront."
     }
 
     /// Secondes restantes (0 si finie).
@@ -160,6 +190,8 @@ struct EtatCoffreFort: LisibleJSON, Equatable {
     let restant: Int
     /// Nombre d'entrées (nil si fermé).
     let nb: Int?
+    /// Mode permanent : ouvert sans échéance (`expire_a` nul).
+    let permanent: Bool
     /// Demande en attente (`demande`), à lire avec `DemandeCoffre.lire`.
     let demande: JSON?
 
@@ -169,6 +201,7 @@ struct EtatCoffreFort: LisibleJSON, Equatable {
         expireA = json.doubleOuNul("expire_a")
         restant = max(0, json.entier("restant"))
         nb = json.entierOuNul("nb")
+        permanent = json.bool("permanent")
         if let d = json["demande"], d.objet != nil { demande = d } else { demande = nil }
     }
 }
@@ -243,6 +276,8 @@ enum EvCoffre: Equatable {
     case demande(DemandeCoffre)
     case reglee(id: String, ok: Bool)
     case ouvert(expire: Double?)
+    /// `coffre.unlocked {expires_at: null}` : ouvert en permanence.
+    case ouvertPermanent
     case ferme(raison: String)
     case change
     case utilise(nom: String)
@@ -253,7 +288,9 @@ enum EvCoffre: Equatable {
         case "coffre.resolved":
             let id = j.texte("id")
             return id.isEmpty ? nil : .reglee(id: id, ok: j.bool("ok"))
-        case "coffre.unlocked": return .ouvert(expire: j.doubleOuNul("expires_at"))
+        case "coffre.unlocked":
+            if case .nul? = j["expires_at"] { return .ouvertPermanent }
+            return .ouvert(expire: j.doubleOuNul("expires_at"))
         case "coffre.locked": return .ferme(raison: j.texte("reason"))
         case "coffre.changed": return .change
         case "coffre.used": return .utilise(nom: j.texte("nom"))
@@ -269,7 +306,8 @@ struct SuiviCoffreFort: Equatable {
     /// Coffre créé ? nil tant que `coffre.status` n'a pas répondu.
     private(set) var initialise: Bool? = nil
     private(set) var ouvert = false
-    /// Fin d'ouverture (horloge du téléphone), nil si fermé.
+    private(set) var permanent = false
+    /// Fin d'ouverture (horloge du téléphone), nil si fermé ou ouvert en permanence.
     private(set) var jusqua: Double? = nil
     /// Nombre d'entrées donné par `coffre.status` (nil si fermé).
     private(set) var nb: Int? = nil
@@ -292,11 +330,19 @@ struct SuiviCoffreFort: Equatable {
         case .ouvert(let e):
             initialise = true
             ouvert = true
+            permanent = false
             jusqua = CoffreFort.echeance(e, maintenant: maintenant, defaut: CoffreFort.dureeOuverture)
+            return nil
+        case .ouvertPermanent:
+            initialise = true
+            ouvert = true
+            permanent = true
+            jusqua = nil
             return nil
         case .ferme(let raison):
             let avait = ouvert
             ouvert = false
+            permanent = false
             jusqua = nil
             nb = nil
             return avait ? CoffreFort.texteFermeture(raison) : nil
@@ -312,7 +358,9 @@ struct SuiviCoffreFort: Equatable {
     mutating func etat(_ e: EtatCoffreFort, maintenant: Double, envoiEnCours: Bool = false) {
         initialise = e.initialise
         ouvert = e.ouvert
-        jusqua = e.ouvert ? CoffreFort.echeance(e.expireA, maintenant: maintenant, defaut: CoffreFort.dureeOuverture) : nil
+        permanent = e.ouvert && e.permanent
+        jusqua = e.ouvert && !e.permanent
+            ? CoffreFort.echeance(e.expireA, maintenant: maintenant, defaut: CoffreFort.dureeOuverture) : nil
         nb = e.ouvert ? e.nb : nil
         if let p = e.demande, let d = DemandeCoffre.lire(p, maintenant: maintenant), d.restant(maintenant: maintenant) > 0 {
             demande = d
@@ -329,6 +377,7 @@ struct SuiviCoffreFort: Equatable {
     /// `coffre.fermer` fait depuis ce téléphone.
     mutating func fermer() {
         ouvert = false
+        permanent = false
         jusqua = nil
         nb = nil
     }

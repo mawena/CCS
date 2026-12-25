@@ -308,9 +308,17 @@ def _claude_bin():
     return shutil.which("claude", path=f"{extra}:{os.environ.get('PATH', '')}") or "claude"
 
 
+def resume_argv(session_id):
+    """Commande qui reprend une conversation au terminal : Claude, ou Codex pour un fil Codex."""
+    from . import codex_engine, codex_history
+    if codex_history.rollouts().get(session_id):
+        return [codex_engine.codex_bin(), "resume", session_id]
+    return [_claude_bin(), "--resume", session_id]
+
+
 def terminal_command(cwd, resume=None):
     term = shutil.which("gnome-terminal") or shutil.which("x-terminal-emulator") or "x-terminal-emulator"
-    cmd = shlex.join([_claude_bin(), "--resume", resume]) if resume else shlex.quote(_claude_bin())
+    cmd = shlex.join(resume_argv(resume)) if resume else shlex.quote(_claude_bin())
     return [term, f"--working-directory={cwd}", "--", "bash", "-lc", cmd]
 
 

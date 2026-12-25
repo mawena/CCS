@@ -41,21 +41,21 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.mawena.ccs.logique.PhrasesEnFlux
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 /**
  * Conversation vocale façon ChatGPT : on parle, le message part quand on se tait, la réponse est
- * lue à voix haute (voix d'Android, [Lecteur]) puis l'écoute reprend toute seule. L'écoute passe
+ * lue à voix haute au fil de son écriture (voix d'Android, [Lecteur]) puis, une fois le tour fini
+ * et tout lu, l'écoute reprend toute seule. L'écoute passe
  * par `SpeechRecognizer` (reconnaissance du téléphone, permission micro). Tout se passe sur le fil
  * principal. Une instance par ouverture de l'écran : [terminer] la rend inutilisable.
  */
@@ -73,9 +73,19 @@ class ConversationVocale(private val ctx: Context, private val modele: ModeleCha
 
     private val portee = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var reco: SpeechRecognizer? = null
-    private var attente: Job? = null
     /** Numéro de l'étape en cours : les rappels d'une étape précédente sont ignorés. */
     private var tour = 0
+
+    // Ce qui concerne le tour en cours.
+    private var phrases = PhrasesEnFlux()
+    private var flux = 0                  // numéro de la file de lecture
+    private var fluxOuvert = false
+    private var lu = false                // au moins une phrase est partie à la lecture
+    private var fini = false              // le tour est fini, la file se vide
+    private var coupe = false             // parole coupée : le reste n'est pas lu
+
+    private val attendReponse: Boolean
+        get() = actif && !coupe && !fini && (_phase.value == Phase.REFLEXION || _phase.value == Phase.PAROLE)
 
     /** Démarre l'écoute ; faux (avec un message) si le téléphone n'a pas de reconnaissance vocale. */
     fun ouvrir(): Boolean {
@@ -92,10 +102,9 @@ class ConversationVocale(private val ctx: Context, private val modele: ModeleCha
         if (!actif) return
         actif = false
         tour++
-        attente?.cancel()
         detruireReco()
-        modele.lecteur.arreter()
         _phase.value = Phase.PAUSE
+        modele.lecteur.arreter()
         portee.cancel()
     }
 
@@ -108,8 +117,12 @@ class ConversationVocale(private val ctx: Context, private val modele: ModeleCha
 
     fun ecouter() {
         if (!actif) return
-        attente?.cancel()
         detruireReco()
+        phrases = PhrasesEnFlux()
+        fluxOuvert = false
+        lu = false
+        fini = false
+        coupe = false
         tour++
         val n = tour
         _entendu.value = ""
@@ -193,24 +206,61 @@ class ConversationVocale(private val ctx: Context, private val modele: ModeleCha
 
     // ---- réponse -----------------------------------------------------------------------------------
 
-    /** Fin d'un tour : lire la réponse puis réécouter ; sans réponse (outils seuls, arrêt), réécouter. */
-    fun tourFini(reponse: com.mawena.ccs.logique.ElementFil.MsgClaude?) {
-        if (!actif || _phase.value != Phase.REFLEXION) return
-        if (reponse == null) { ecouter(); return }
-        tour++
-        val n = tour
-        _phase.value = Phase.PAROLE
-        modele.lecteur.lire(reponse.cle, reponse.texte, demande = false)
-        attente?.cancel()
-        attente = portee.launch {
-            modele.lecteur.lu.first { it == null }
-            if (n == tour && actif) ecouter()
+    /** Un morceau de la réponse qui s'écrit. */
+    fun morceau(msgId: String, delta: String) {
+        if (attendReponse) dire(phrases.morceau(msgId, delta))
+    }
+
+    /** Le texte entier d'un message de la réponse. */
+    fun complet(msgId: String, texte: String) {
+        if (attendReponse) dire(phrases.complet(msgId, texte))
+    }
+
+    private fun dire(liste: List<String>) {
+        if (liste.isEmpty()) return
+        lu = true
+        if (!fluxOuvert) {
+            val n = ++flux
+            modele.lecteur.ouvrirFlux("vocal-$n") { signal(n, it) }
+            fluxOuvert = true
         }
+        modele.lecteur.ajouterFlux(liste)
+    }
+
+    private fun signal(n: Int, s: Lecteur.SignalFlux) {
+        if (n != flux || !actif || _phase.value == Phase.PAUSE || _phase.value == Phase.ECOUTE) return
+        when (s) {
+            Lecteur.SignalFlux.PARLE -> _phase.value = Phase.PAROLE
+            Lecteur.SignalFlux.ATTEND -> _phase.value = Phase.REFLEXION
+            Lecteur.SignalFlux.FINI -> {
+                fluxOuvert = false
+                // Le micro ne se rouvre que si le tour est fini lui aussi.
+                if (fini) ecouter() else { coupe = true; _phase.value = Phase.REFLEXION }
+            }
+        }
+    }
+
+    /** Fin d'un tour : finir de lire puis réécouter ; sans réponse (outils seuls, arrêt), réécouter. */
+    fun tourFini(reponse: com.mawena.ccs.logique.ElementFil.MsgClaude?) {
+        if (!actif || fini || (_phase.value != Phase.REFLEXION && _phase.value != Phase.PAROLE)) return
+        if (coupe) { ecouter(); return }
+        if (reponse == null) {
+            fini = true
+            if (fluxOuvert) modele.lecteur.arreter() else ecouter()
+            return
+        }
+        // rien reçu au fil de l'eau (rattachement…) : la réponse entière
+        dire(if (lu) phrases.reste() else phrases.complet(reponse.cle, reponse.texte))
+        fini = true
+        if (fluxOuvert) modele.lecteur.terminerFlux() else ecouter()
     }
 
     // ---- gestes ------------------------------------------------------------------------------------
 
-    /** Appui sur la bulle : couper la parole de CCS (l'écoute reprend), ou reprendre après une pause. */
+    /**
+     * Appui sur la bulle : couper la parole de CCS (l'écoute reprend une fois le tour fini), ou
+     * reprendre après une pause.
+     */
     fun toucher() {
         when (_phase.value) {
             Phase.PAROLE -> modele.lecteur.arreter()
@@ -222,10 +272,9 @@ class ConversationVocale(private val ctx: Context, private val modele: ModeleCha
     fun basculerPause() {
         if (_phase.value == Phase.PAUSE) { ecouter(); return }
         tour++
-        attente?.cancel()
         detruireReco()
-        modele.lecteur.arreter()
         _phase.value = Phase.PAUSE
+        modele.lecteur.arreter()
     }
 
     private companion object {

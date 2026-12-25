@@ -778,7 +778,7 @@ lecture pour couper la parole, sur « Couper le micro » pour faire une pause, s
 (ou Échap) pour sortir. Même moteur que la dictée : navigateur compatible requis (Chrome, Edge,
 Safari). Sur iPhone et Android, le bouton « vagues » de la zone de saisie ouvre le même écran
 (reconnaissance et micro du téléphone). La réponse est lue avec une voix neuronale gratuite
-fournie par le pont (edge-tts, `CCS_EDGE_VOICE` pour en changer, `CCS_EDGE=0` pour la couper) ;
+fournie par le pont, phrase par phrase pendant qu'elle s'écrit (edge-tts, `CCS_EDGE_VOICE` pour en changer, `CCS_EDGE=0` pour la couper) ;
 si elle est injoignable, ElevenLabs puis la voix du système prennent le relais.
 
 ## Commandes root sans terminal
@@ -820,6 +820,7 @@ ccs coffre ajouter facebook --type identifiants --identifiant moi@exemple.org
 ccs coffre lister                                # noms, types, derniers usages (jamais les valeurs)
 ccs coffre lancer --env MDP=facebook -- ./script.sh   # le secret entre dans l'environnement
 ccs coffre lancer --stdin root@lp-home -- ssh lp-home sudo -S true
+ccs coffre demander github.com --type jeton --note "publier"   # valeur saisie sur un appareil, puis rangée
 ccs coffre journal                               # qui a utilisé quoi, quand
 ccs coffre fermer
 ```
@@ -831,6 +832,9 @@ ccs coffre fermer
   téléphone avec un bouton « Révoquer » qui referme le coffre.
 - `ccs root` s'en sert tout seul : si le coffre est ouvert et contient `root@<machine>`, le mot
   de passe root n'est plus demandé.
+- **Entrée absente** : `lancer` et `remplir` la demandent aux appareils connectés (commande, machine et
+  motif affichés, 5 min pour répondre ou refuser), puis la rangent. La valeur ne passe ni par le chat,
+  ni par les journaux, les avis ou les arguments. Les mots de passe root restent demandés par `ccs root`.
 - **Coffre d'une autre machine** (réseau maillé) : `ccs coffre lancer --depuis vps …` prend les
   secrets dans le coffre ouvert du VPS, par SSH. Réglage `coffre.distant` (par exemple `vps` sur
   lp-home) : `ccs root` y cherche `root@<machine>` quand le coffre local ne l'a pas. La valeur
@@ -1071,6 +1075,8 @@ bandeau « Un problème a été détecté… — Voir le bilan » en cas d'erreu
 | **Feuille de route** | Le `ROADMAP.md` du projet dans l'onglet de session : phases, barres de progression, cases cliquables ; la case que Claude coche s'allume. |
 | **Terminal intégré** | Onglets shell (VTE) et sortie de secours des chats ; deux sessions côte à côte, messages en attente, onglets rouverts au redémarrage (chats compris), reprise après une limite (aussi quand `claude` est lancé à la main dans un onglet shell), copier/coller, liens, confirmation avant fermeture. |
 | **Conversations** | Historique de toutes les conversations du PC (onglet Sessions), recherche, aperçu, export Markdown, coût, reprise dans l'application, VS Code ou un terminal externe, renommage, projets déplacés. |
+| **Recherche globale** | Un seul champ (web) pour les conversations, les fichiers des projets (noms et contenu) et les tâches, sur toutes les machines. `.env`, clés et jetons ne sont jamais lus. |
+| **Journal des actions** | Bascules, synchronisations, commandes root, coffre et tâches, avec leur résultat, sans aucun secret (page Journal du web, `ccs journal`). |
 | **Journal des bascules** | Chaque changement de compte avec sa raison en clair, groupé par jour (partie Historique de l'onglet Analyse, `ccs log`). |
 | **Raccourcis clavier** | Raccourcis globaux GNOME, même application fermée : ouvrir, sessions, nouvelle session, compte suivant ou meilleur, pause. |
 | **Analyse** | Où part l'usage : par projet, modèle, heure et compte, avec des conseils concrets ; gros consommateurs (conversations et cause probable) ; bilan de la semaine et conseiller de formule. |
@@ -1509,7 +1515,7 @@ d'onglet Market) : un chat où l'on pose une question — « le routeur le moins
 compatible WireGuard à Lomé » — ou colle le lien d'un vendeur. Market cherche sur Facebook
 Marketplace et sur les sites de Lomé, et répond **dans le chat** par un classement au meilleur rapport qualité-prix :
 prix en CFA, lien de l'annonce, raisons (caractéristiques vérifiées sur le web), alternatives
-écartées. Pas de surveillance ni d'alerte : seulement la réponse.
+écartées.
 Le classement s'affiche en **cartes** (titre, prix, lieu, lien, photo si connue) suivies de
 boutons de **choix** pour la suite (voir [Chat riche](#chat-riche)).
 
@@ -1540,6 +1546,19 @@ boutons de **choix** pour la suite (voir [Chat riche](#chat-riche)).
 - Rythme humain (6 à 8 s par page, peu de pages par question), images bloquées, Chrome fermé après
   chaque commande. Messenger n'est jamais lu.
 - Compte Facebook personnel. La lecture automatique est contraire aux conditions de Facebook.
+
+**Alertes** (page « Market » ou en ligne de commande) : une recherche enregistrée est relancée par le pont
+et signale les nouveautés et les baisses de prix, par ntfy s'il est réglé, sinon par courriel.
+
+```sh
+ccs market alert add "macbook" --max 300000   # voir `ccs market alert add --help`
+ccs market alert list                          # aussi : show, pause, resume, remove
+```
+
+Rythme très bas : boutiques deux fois par jour, Facebook une fois par jour au plus, à heure variable. Le premier
+passage est silencieux. Si Facebook déconnecte la session, ses passages s'arrêtent jusqu'à
+`ccs market login`. CoinAfrique n'est jamais interrogé par une alerte. La page « Market » compare aussi les
+annonces côte à côte (photo, prix, état, lien), doublons entre sites regroupés.
 
 **Première fois** : connecte-toi à Facebook dans le Firefox web du VPS
 (<https://navi.mawena.cloud>, projet Navi, protégé par Portier), puis lance `ccs market login`
@@ -1867,6 +1886,7 @@ make deb                  # construit dist/ccs_<version>_all.deb
 | `ccs best-time [--duration 3h] [--within 24h]` | Meilleur moment pour une grosse tâche (durée 1 à 10 h, horizon 1 à 72 h) |
 | `ccs quiet [1h\|4h\|demain\|off\|reprendre\|status]` | Ne pas déranger : silence temporaire des notifications (`status` par défaut) |
 | `ccs update [--check]` | Installe la dernière version de CCS (ou seulement la vérifie) |
+| `ccs journal [--type T] [--machine M] [--since 2h\|7d\|AAAA-MM-JJ] [--limit N]` | Journal commun des actions |
 | `ccs log [--days N\|--all]` | Journal des bascules (7 derniers jours par défaut) |
 | `ccs project [<dossier>] [<compte>\|aucun]` | Compte par projet : liste, compte d'un dossier, association (`aucun` la retire) |
 | `ccs shortcuts [status\|on\|off\|set]` | Raccourcis clavier globaux (GNOME) : état, activer, retirer, changer |
