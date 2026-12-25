@@ -100,6 +100,29 @@ class CoffreFortTest {
     }
 
     @Test
+    fun modePermanent() {
+        val ev = EvCoffre.lire("coffre.unlocked", buildJsonObject { put("expires_at", kotlinx.serialization.json.JsonNull) }, t0)
+        assertSame(EvCoffre.OuvertPermanent, ev)
+        var s = SuiviCoffreFort().recevoir(EvCoffre.OuvertPermanent, t0).first
+        assertTrue(s.ouvert && s.permanent)
+        assertNull(s.jusquaMs)
+        assertTrue(s.expirer(t0 + 100_000_000).ouvert)
+        s = s.recevoir(EvCoffre.Ferme("fermer"), t0).first
+        assertTrue(!s.permanent && !s.ouvert)
+    }
+
+    @Test
+    fun demandeDeValeur() {
+        val d = DemandeCoffre.lire(buildJsonObject {
+            put("id", "v"); put("type", "valeur"); put("nom", "site"); put("commande", "curl ex.org")
+            put("source", "cli:lp-home"); put("entree", "jeton"); put("note", "release")
+        }, t0)!!
+        assertEquals("Valeur de « site » demandée", d.titre)
+        assertTrue(d.detail.startsWith("Demande venue de lp-home. Motif : release. "))
+        assertTrue(d.detail.contains("(Jeton)"))
+    }
+
+    @Test
     fun evenementsLus() {
         assertTrue(EvCoffre.lire("coffre.ask", ask(), t0) is EvCoffre.Demande)
         assertEquals(EvCoffre.Reglee("d1", true), EvCoffre.lire("coffre.resolved", buildJsonObject { put("id", "d1"); put("ok", true) }, t0))

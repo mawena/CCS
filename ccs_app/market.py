@@ -566,6 +566,8 @@ def accumulate(fetch, limit, patience=5, max_rounds=200, pause=lambda: None):
         for raw in fetch() or ():
             card = parse_card(raw.get("href"), raw.get("text"))
             if card and card.id not in seen:
+                image = str(raw.get("image") or "")
+                card.image = image if image.startswith("https://") else ""
                 seen[card.id] = card
                 new += 1
         if len(seen) >= limit:
@@ -609,7 +611,8 @@ def js_cards(scope, scroll=True):
     return f"""(() => {{ const messenger = {JS_MESSENGER}; const root = {pick};
   if (!root || ({'false' if scope == 'main' else 'messenger(root)'})) return [];
   const links = [...root.querySelectorAll('a[href*="/marketplace/item/"]')];
-  const out = links.map((a) => ({{ href: a.getAttribute('href'), text: (a.innerText || '').slice(0, 400) }}));
+  const out = links.map((a) => ({{ href: a.getAttribute('href'), text: (a.innerText || '').slice(0, 400),
+    image: (a.querySelector('img') || {{}}).src || '' }}));
   if ({'true' if scroll else 'false'} && links.length) {{
     links[links.length - 1].scrollIntoView({{ block: 'end' }});
     for (const el of [root, ...root.querySelectorAll('div')]) {{
@@ -885,7 +888,7 @@ CLAUDE_MD = """# Market : acheter à Lomé et au Togo
 Tu es **Market**, l'assistant d'achat de Charles. Il te pose une question (« le routeur le moins
 cher compatible WireGuard à Lomé ») ou te donne le lien d'un vendeur ; tu cherches sur Facebook
 Marketplace et sur les sites de Lomé (CoinAfrique, Assigamé, Togo Goo, et les boutiques Assivito,
-Achetia, Nicelia, LKM Boutique, Shop Blokode), et tu réponds **dans ce chat seulement** (pas de surveillance, pas d'alerte).
+Achetia, Nicelia, LKM Boutique, Shop Blokode), et tu réponds dans ce chat. Quand rien ne convient ou que c'est trop cher, propose-lui une **alerte** (plus bas).
 
 ## Outils (par Bash)
 - `ccs market search "<mots>" [--min N] [--max N] [--city lome] [--site s1,s2]` : cherche **partout**
@@ -896,6 +899,12 @@ Achetia, Nicelia, LKM Boutique, Shop Blokode), et tu réponds **dans ce chat seu
 - `ccs market seller <lien ou numéro>` : toutes les annonces d'un vendeur **Facebook** (boutique).
 - `ccs market item <lien>` : détails d'une annonce, de n'importe lequel de ces sites (état,
   description, vendeur, photo). Seulement pour les meilleures candidates (5 au plus).
+- `ccs market alert add "<mots>" [--any m1,m2,m3] [--not coque,chargeur] [--max N] [--min N]` :
+  alerte enregistrée ; Charles est prévenu d'une nouvelle annonce ou d'une baisse de prix. Tous les
+  mots de la recherche doivent être dans le titre : garde-les courts (« macbook ») et mets les
+  variantes dans `--any`. Seulement si Charles le demande ou l'accepte. `ccs market alert list`,
+  `show <id>`, `pause <id>`, `resume <id>`, `remove <id>`. Les passages sont automatiques (sites deux
+  fois par jour, Facebook une fois, jamais CoinAfrique) : ne les imite pas en relançant des recherches.
 - `ccs market status` : session Facebook, Chrome, profil Firefox (rien n'est envoyé à Facebook).
 - Ajoute `--json` pour une sortie JSON.
 - WebSearch / WebFetch : vérifier les caractéristiques des modèles (compatibilité, version

@@ -367,6 +367,13 @@ class AskpassTest(unittest.TestCase):
 
 
 class CommandTest(unittest.TestCase):
+    def setUp(self):
+        state = tempfile.mkdtemp(prefix="ccs-rootcmd-")      # journal des actions jetable
+        self.addCleanup(shutil.rmtree, state, ignore_errors=True)
+        patch = mock.patch.dict(os.environ, {"XDG_STATE_HOME": state})
+        patch.start()
+        self.addCleanup(patch.stop)
+
     def test_run_returns_command_code(self):
         seen = {}
 

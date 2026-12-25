@@ -2,6 +2,7 @@ package com.mawena.ccs.logique
 
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
@@ -19,13 +20,23 @@ import kotlinx.serialization.json.intOrNull
  * (`Coffre` tout court est déjà le trousseau de l'appli, d'où le nom `CoffreFort`.)
  */
 
-/** Demande d'ouverture `coffre.ask {id, noms, commande, expires_at}` (ou `demande` de `coffre.status`). */
+/**
+ * Demande `coffre.ask {id, noms, commande, expires_at}` (ou `demande` de `coffre.status`) : ouvrir
+ * le coffre, ou, avec `type: "valeur"` (`nom`, `source`, `entree`, `note`), donner la valeur d'une
+ * entrée absente.
+ */
 data class DemandeCoffre(
     val id: String,
     val noms: List<String>,
     val commande: String,
     /** Fin de la demande, en ms depuis 1970, à l'horloge de ce téléphone. */
     val echeanceMs: Long,
+    /** Entrée dont la valeur est demandée (null : demande d'ouverture). */
+    val nom: String? = null,
+    val source: String = "",
+    /** Type de l'entrée à créer. */
+    val entree: String = "",
+    val note: String = "",
 ) {
     /** Lit la demande ; null sans `id`. */
     companion object {
@@ -39,7 +50,11 @@ data class DemandeCoffre(
             val c = (j["commande"] as? JsonPrimitive)?.contentOrNull?.trim().orEmpty()
             val fin = echeance((j["expires_at"] as? JsonPrimitive)?.doubleOrNull
                 ?: (j["expire_a"] as? JsonPrimitive)?.doubleOrNull, maintenantMs, CoffreFort.DEMANDE_MS)
-            return DemandeCoffre(id = id, noms = noms, commande = if (c.isEmpty()) "Une commande" else c, echeanceMs = fin)
+            val d = DemandeCoffre(id = id, noms = noms, commande = if (c.isEmpty()) "Une commande" else c, echeanceMs = fin)
+            fun champ(n: String) = (j[n] as? JsonPrimitive)?.contentOrNull?.trim().orEmpty()
+            return if (champ("type") == "valeur" && champ("nom").isNotEmpty()) {
+                d.copy(nom = champ("nom"), source = champ("source"), entree = champ("entree"), note = champ("note"))
+            } else d
         }
 
         private fun echeance(expiresAt: Double?, maintenantMs: Long, defautMs: Long): Long {
@@ -50,7 +65,17 @@ data class DemandeCoffre(
 
     /** « ccs root demande : root@lp-work » (`askTitle`). */
     val titre: String
-        get() = "$commande demande : ${if (noms.isEmpty()) "le coffre" else noms.joinToString(", ")}"
+        get() = if (nom != null) "Valeur de « $nom » demandée"
+        else "$commande demande : ${if (noms.isEmpty()) "le coffre" else noms.joinToString(", ")}"
+
+    /** Valeur demandée : d'où elle vient, pourquoi, et ce qu'elle deviendra (`askDetail`). */
+    val detail: String
+        get() {
+            val de = if (source.startsWith("cli:")) "Demande venue de ${source.removePrefix("cli:")}. " else ""
+            val motif = if (note.isEmpty()) "" else "Motif : $note. "
+            return de + motif + "La valeur sera rangée dans le coffre (${CoffreFort.libelleType(entree)}) " +
+                "et les commandes qui la demandent s'en serviront."
+        }
 
     /** Millisecondes restantes (0 si finie). */
     fun restant(maintenantMs: Long): Long = (echeanceMs - maintenantMs).coerceAtLeast(0)
@@ -67,6 +92,8 @@ data class EtatCoffreFort(
     val nb: Int?,
     /** Demande en attente (`demande`), à lire avec `DemandeCoffre.lire`. */
     val demande: JsonObject?,
+    /** Mode permanent : ouvert sans échéance (`expire_a` nul). */
+    val permanent: Boolean = false,
 ) {
     companion object {
         fun lire(j: JsonObject): EtatCoffreFort {
@@ -78,6 +105,7 @@ data class EtatCoffreFort(
                 restant = ((j["restant"] as? JsonPrimitive)?.intOrNull ?: 0).coerceAtLeast(0),
                 nb = (j["nb"] as? JsonPrimitive)?.intOrNull,
                 demande = demandeObj,
+                permanent = (j["permanent"] as? JsonPrimitive)?.booleanOrNull == true,
             )
         }
     }
@@ -161,6 +189,8 @@ sealed interface EvCoffre {
     data class Demande(val demande: DemandeCoffre) : EvCoffre
     data class Reglee(val id: String, val ok: Boolean) : EvCoffre
     data class Ouvert(val expire: Long?) : EvCoffre
+    /** `coffre.unlocked {expires_at: null}` : ouvert en permanence. */
+    data object OuvertPermanent : EvCoffre
     data class Ferme(val raison: String) : EvCoffre
     data object Change : EvCoffre
     data class Utilise(val nom: String) : EvCoffre
@@ -177,8 +207,8 @@ sealed interface EvCoffre {
                 id?.takeIf { it.isNotBlank() }?.let { Reglee(it, (j["ok"] as? JsonPrimitive)?.booleanOrNull == true) }
             }
             "coffre.unlocked" -> {
-                val e = (j["expires_at"] as? JsonPrimitive)?.doubleOrNull?.let { (it * 1000).toLong() }
-                Ouvert(e)
+                if (j["expires_at"] is JsonNull) OuvertPermanent
+                else Ouvert((j["expires_at"] as? JsonPrimitive)?.doubleOrNull?.let { (it * 1000).toLong() })
             }
             "coffre.locked" -> Ferme((j["reason"] as? JsonPrimitive)?.contentOrNull.orEmpty())
             "coffre.changed" -> Change
@@ -225,6 +255,8 @@ object CoffreFort {
         "revele" -> "Révélé"
         "refuse" -> "Refusé"
         "echec" -> "Échec"
+        "permanent" -> "Mode permanent"
+        "temporaire" -> "Mode temporaire"
         else -> a
     }
 
@@ -272,6 +304,7 @@ object CoffreFort {
         "introuvable" -> "Demande expirée ou déjà réglée."
         "existe" -> "Une entrée porte déjà ce nom."
         "nom" -> "Nom invalide (lettres, chiffres, @ . _ -, 64 au plus)."
+        "valeur" -> "Valeur vide ou trop longue."
         "delai" -> "Pas de réponse du serveur."
         "hors_ligne" -> "Connexion perdue : réessaie une fois reconnecté."
         else -> {
@@ -292,10 +325,11 @@ data class SuiviCoffreFort(
     /** Coffre créé ? null tant que `coffre.status` n'a pas répondu. */
     val initialise: Boolean? = null,
     val ouvert: Boolean = false,
-    /** Fin d'ouverture (horloge du téléphone), null si fermé. */
+    /** Fin d'ouverture (horloge du téléphone), null si fermé ou ouvert en permanence. */
     val jusquaMs: Long? = null,
     /** Nombre d'entrées donné par `coffre.status` (null si fermé). */
     val nb: Int? = null,
+    val permanent: Boolean = false,
 ) {
     /** La feuille de demande doit-elle être au premier plan ? */
     val aMontrer: Boolean get() = demande != null
@@ -306,9 +340,10 @@ data class SuiviCoffreFort(
             (if (ev.demande.restant(maintenantMs) <= 0) this else copy(demande = ev.demande)) to null
         is EvCoffre.Reglee -> retirer(ev.id) to null
         is EvCoffre.Ouvert -> copy(
-            initialise = true, ouvert = true,
+            initialise = true, ouvert = true, permanent = false,
             jusquaMs = echeance(ev.expire, maintenantMs, CoffreFort.OUVERTURE_MS),
         ) to null
+        is EvCoffre.OuvertPermanent -> copy(initialise = true, ouvert = true, permanent = true, jusquaMs = null) to null
         is EvCoffre.Ferme -> fermer() to (if (ouvert) CoffreFort.texteFermeture(ev.raison) else null)
         is EvCoffre.Change, is EvCoffre.Utilise -> this to null
     }
@@ -327,7 +362,8 @@ data class SuiviCoffreFort(
         return copy(
             initialise = e.initialise,
             ouvert = e.ouvert,
-            jusquaMs = if (e.ouvert) echeance(e.expireA, maintenantMs, CoffreFort.OUVERTURE_MS) else null,
+            permanent = e.ouvert && e.permanent,
+            jusquaMs = if (e.ouvert && !e.permanent) echeance(e.expireA, maintenantMs, CoffreFort.OUVERTURE_MS) else null,
             nb = if (e.ouvert) e.nb else null,
             demande = d,
         )
@@ -343,7 +379,7 @@ data class SuiviCoffreFort(
     fun retirer(id: String): SuiviCoffreFort = if (demande?.id == id) copy(demande = null) else this
 
     /** Coffre fermé (`coffre.fermer` depuis ce téléphone, `coffre.locked`, échéance). */
-    fun fermer(): SuiviCoffreFort = copy(ouvert = false, jusquaMs = null, nb = null)
+    fun fermer(): SuiviCoffreFort = copy(ouvert = false, permanent = false, jusquaMs = null, nb = null)
 
     /** Demande ou ouverture arrivées à échéance (le pont dira `coffre.locked` de son côté). */
     fun expirer(maintenantMs: Long): SuiviCoffreFort {

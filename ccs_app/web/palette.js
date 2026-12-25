@@ -51,7 +51,7 @@ export function openPalette(api) {
       location.hash = "#/sessions";
       setTimeout(() => document.querySelector(".new-session-btn")?.click(), 150);
     } });
-    if (q) out.push({ s: 0, group: "Actions", icon: "search", label: `Chercher « ${input.value.trim()} » dans les conversations`,
+    if (q) out.push({ s: 0, group: "Actions", icon: "search", label: `Chercher « ${input.value.trim()} » partout`,
       href: `#/recherche/${encodeURIComponent(input.value.trim())}` });
     // regroupés dans l'ordre Actions/Pages/Chats selon la requête, triés par score dans chaque groupe
     const order = q ? ["Chats en cours", "Pages", "Actions"] : ["Pages", "Chats en cours", "Actions"];

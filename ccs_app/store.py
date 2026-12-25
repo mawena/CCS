@@ -6,7 +6,7 @@ import sqlite3
 import threading
 from dataclasses import dataclass
 
-from . import core
+from . import action_log, core
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS samples (
@@ -72,8 +72,26 @@ class Store:
                 (profile, kind, since)).fetchall()
 
     def add_event(self, ts, type, profile, detail):
+        self._log_switch(ts, type, profile, detail)
         self._write("INSERT INTO events VALUES (?, ?, ?, ?)",
                     [(ts, type, profile, json.dumps(detail))])
+
+    def _log_switch(self, ts, type, profile, detail):
+        """Bascules et échecs de bascule : recopiés dans le journal commun des actions."""
+        if type not in ("switch", "error") or not isinstance(detail, dict):
+            return
+        mode, op = detail.get("mode"), detail.get("op")
+        if (type == "switch" and mode == "initial") or (type == "error" and op not in
+                                                        ("auto_switch", "notification", "manual")):
+            return
+        # un historique ailleurs (tests, copie) a son journal à côté de lui
+        usual = self.path == core.paths().store / "history.db"
+        source = detail.get("from")
+        action_log.record(
+            "compte", "bascule", "faite" if type == "switch" else "échec", at=ts,
+            name=f"{source} → {profile}" if source else profile,
+            detail=detail.get("message") or detail.get("reason") or detail.get("via") or mode,
+            path_=None if usual else self.path.parent / "actions.jsonl")
 
     def events(self, since, type=None, profile=None, types=None):
         """Événements depuis `since` (ordre chronologique), d'un type ou de plusieurs

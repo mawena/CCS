@@ -127,7 +127,7 @@ def claude_launch(cwd, resume=None, title=None, environ=None, extra_args=()):
     lui-même, retrouvé ensuite dans les fiches de session par son pid."""
     environ = os.environ if environ is None else environ
     extra_args = tuple(str(a) for a in extra_args or ())
-    claude = [sessions._claude_bin()] + (["--resume", resume] if resume else []) + list(extra_args)
+    claude = (sessions.resume_argv(resume) if resume else [sessions._claude_bin()]) + list(extra_args)
     argv = _unset_prefix(environ) + [_tool("bash", "/bin/bash"), "-lc", "exec " + shlex.join(claude)]
     title = title or sessions.project_name(cwd)
     from . import providers

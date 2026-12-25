@@ -5,6 +5,28 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnage
 
 ## [Non publié]
 
+## [2.33.0] - 2026-12-25
+
+### Ajouté
+
+- **Alertes bonnes affaires du Market** : une recherche enregistrée est relancée toute seule, et les nouveautés comme les baisses de prix sont notifiées (ntfy s'il est réglé, sinon courriel). Boutiques deux fois par jour, Facebook une fois par jour au plus, à heure variable ; CoinAfrique n'est jamais interrogé par une alerte. `ccs market alert add|list|show|pause|resume|remove`.
+- **Page « Market » (web)** : comparateur avec photo, prix, état et lien côte à côte, doublons entre sites regroupés, et gestion des alertes. Un prix Facebook écrit en milliers (« 350 F ») est corrigé et signalé.
+- **Recherche globale (web)** : conversations, fichiers des projets et résultats des tâches, sur toutes les machines, sans lire les fichiers sensibles. Chaque résultat s'ouvre au bon endroit.
+- **Journal commun des actions**, sans secret : bascules, synchronisations, root, coffre et tâches avec leur résultat. Page « Journal » filtrable et `ccs journal`.
+- **Fils Codex relus depuis `~/.codex/sessions`** : liste des conversations, aperçu, recherche et reprise, même après un redémarrage.
+- Conversation vocale (web, iPhone, Android) : chaque phrase est lue dès qu'elle arrive, sans attendre la fin du tour ; le code n'est pas lu.
+- Coffre : une entrée absente est demandée aux appareils connectés puis rangée (`ccs coffre lancer` et `remplir`, nouvelle commande `ccs coffre demander`).
+- Applis iOS et Android : « Ouvert en permanence » et bouton du mode permanent du coffre.
+
+### Modifié
+
+- `ccs journal` affiche le journal commun ; le journal des bascules reste `ccs log`.
+
+### Corrigé
+
+- Ouvrir une conversation à un message précis ne double plus l'historique.
+- `ccs coffre etat` affiche « en permanence » au lieu de « encore 1 min » ; le journal du coffre nomme les passages en mode permanent ou temporaire.
+
 ## [2.32.0] - 2026-12-25
 
 ### Ajouté

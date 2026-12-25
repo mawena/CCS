@@ -1,6 +1,6 @@
 // Coffre-fort (docs/superpowers/specs/2026-12-09-coffre-fort.md), version web : la page « Coffre »
 // (création du mot de passe maître, ouverture, entrées, journal) et la fenêtre globale de demande
-// d'ouverture (`coffre.ask`), sur le modèle de root.js.
+// (`coffre.ask` : ouvrir le coffre, ou donner la valeur d'une entrée absente), modèle root.js.
 //
 // Les secrets ne font que passer : lus dans le champ, champ vidé aussitôt, envoyés par l'Api.
 // Jamais dans localStorage, sessionStorage, la console ni l'adresse ; jamais confiés à la file
@@ -29,6 +29,7 @@ export const typeText = (t) => (TYPES.find(([k]) => k === t)?.[1] || String(t ||
 const ACTIONS = {
   ouvert: "Ouvert", ferme: "Fermé", ajoute: "Ajouté", supprime: "Supprimé", utilise: "Utilisé",
   revele: "Révélé", refuse: "Refusé", echec: "Échec",
+  permanent: "Mode permanent", temporaire: "Mode temporaire",
 };
 export const actionText = (a) => ACTIONS[a] || String(a || "");
 
@@ -44,16 +45,25 @@ export function readAsk(d, nowMs) {
   const id = text(d?.id);
   if (!id) return null;
   const noms = Array.isArray(d.noms) ? d.noms.map(text).filter(Boolean) : [];
+  const valeur = d.type === "valeur" && Boolean(text(d.nom));
   return {
     id,
     noms,
+    ...(valeur ? { valeur: true, nom: text(d.nom), source: text(d.source), entree: text(d.entree), note: text(d.note) } : {}),
     commande: text(d.commande) || "Une commande",
     until: deadline(d.expires_at ?? d.expire_a, nowMs, ASK_MS),
   };
 }
 
 export function askTitle(ask) {
+  if (ask.valeur) return `Valeur de « ${ask.nom} » demandée`;
   return `${ask.commande} demande : ${ask.noms.join(", ") || "le coffre"}`;
+}
+
+// Qui demande, pourquoi, et ce que deviendra la valeur.
+export function askDetail(ask) {
+  const de = ask.source?.startsWith("cli:") ? `Demande venue de ${ask.source.slice(4)}. ` : "";
+  return `${de}${ask.note ? `Motif : ${ask.note}. ` : ""}La valeur sera rangée dans le coffre (${typeText(ask.entree)}) et les commandes qui la demandent s'en serviront.`;
 }
 
 export function clock(ms) {
@@ -70,6 +80,7 @@ export function errorText(code, message) {
     case "introuvable": return "Demande expirée ou déjà réglée.";
     case "existe": return "Une entrée porte déjà ce nom.";
     case "nom": return "Nom invalide (lettres, chiffres, @ . _ -, 64 au plus).";
+    case "valeur": return "Valeur vide ou trop longue.";
     case "delai": return "Pas de réponse du serveur.";
     case "hors_ligne": return "Connexion perdue : réessaie une fois reconnecté.";
     default: return text(message) || text(code) || "Action impossible.";
@@ -180,10 +191,12 @@ export class CoffreWatch {
   }
 
   show(ask) {
+    // Une autre demande ne reprend jamais ce qui était tapé pour la précédente.
+    if (this.dialog && this.dialog.askId !== ask.id) this.closeDialog();
     this.ask = ask;
     this.notice = null;
     this.sending = false;
-    if (!this.dialog) this.dialog = this.buildDialog();
+    if (!this.dialog) this.dialog = this.buildDialog(ask);
     const p = this.dialog.parts;
     p.title.textContent = askTitle(ask);
     p.error.textContent = "";
@@ -203,6 +216,7 @@ export class CoffreWatch {
     p.open.disabled = on;
     p.refuse.disabled = on;
     p.input.disabled = on;
+    if (p.ident) p.ident.disabled = on;
   }
 
   showError(msg) {
@@ -214,42 +228,48 @@ export class CoffreWatch {
   async answer(refuse) {
     const ask = this.ask;
     if (!ask || this.sending || !this.dialog) return;
-    const input = this.dialog.parts.input;
-    const maitre = input.value;
+    const { input, ident } = this.dialog.parts;
+    const saisi = input.value;
     input.value = "";
-    if (!refuse && !maitre) { this.showError("Saisis le mot de passe maître."); return; }
+    if (!refuse && !saisi) { this.showError(ask.valeur ? "Saisis la valeur." : "Saisis le mot de passe maître."); return; }
     const gen = this.gen;
     this.setSending(true);
     let r = null, err = null;
     try {
-      r = refuse
-        ? await secretCall(this.api, "coffre.refuser", { id: ask.id })
-        : await secretCall(this.api, "coffre.ouvrir", { maitre, id: ask.id });
+      if (refuse) r = await secretCall(this.api, "coffre.refuser", { id: ask.id });
+      else if (ask.valeur) r = await secretCall(this.api, "coffre.fournir", { id: ask.id, valeur: saisi, identifiant: ident.value.trim() });
+      else r = await secretCall(this.api, "coffre.ouvrir", { maitre: saisi, id: ask.id });
     } catch (e) { err = e; }
     if (gen !== this.gen || this.ask !== ask) return;
     this.setSending(false);
     if (err) { this.showError(errorText(err.code, err.message)); return; }
     if (r && r.ok === false) { this.showError(errorText(r.error)); return; }
-    if (!refuse) toast("Coffre ouvert.", { kind: "success" });
+    if (!refuse) toast(ask.valeur ? "Rangé dans le coffre." : "Coffre ouvert.", { kind: "success" });
     this.closeDialog();
   }
 
-  buildDialog() {
+  buildDialog(ask) {
     const title = el("h2", { class: "coffre-ask-title" });
     const timer = el("p", { class: "subtle root-info" });
     const error = el("p", { class: "root-error", role: "alert", hidden: true });
-    const input = secretInput({ name: "maitre", "aria-label": "Mot de passe maître", placeholder: "Mot de passe maître" });
+    const libelle = ask.valeur ? `Valeur de « ${ask.nom} »` : "Mot de passe maître";
+    const input = secretInput({ name: ask.valeur ? "valeur" : "maitre", "aria-label": libelle, placeholder: libelle });
+    const ident = ask.valeur ? el("input", { type: "text", name: "identifiant", autocomplete: "off", autocapitalize: "none", spellcheck: "false",
+      "aria-label": "Identifiant (facultatif)", placeholder: "Identifiant (facultatif)" }) : null;
+    const detail = ask.valeur ? el("p", { class: "subtle coffre-ask-detail" }, askDetail(ask)) : null;
     const refuse = el("button", { type: "button", onclick: () => this.answer(true) }, "Refuser");
-    const open = el("button", { type: "submit", class: "primary" }, "Ouvrir");
+    const open = el("button", { type: "submit", class: "primary" }, ask.valeur ? "Ranger" : "Ouvrir");
     const form = el("form", {
       class: "root-form",
       onsubmit: (e) => { e.preventDefault(); this.answer(false); },
     },
     el("div", { class: "coffre-ask-head" }, el("span", { class: "coffre-ask-icon", "aria-hidden": "true" }, svgIcon("lock")), title),
-    timer, input, error, el("div", { class: "sheet-actions" }, refuse, open));
-    const dlg = el("dialog", { class: "sheet root-sheet coffre-sheet", "aria-label": "Ouverture du coffre" }, form);
+    ask.valeur ? el("code", { class: "coffre-ask-cmd", "aria-label": "Commande qui demande" }, ask.commande) : null,
+    detail, timer, input, ident, error, el("div", { class: "sheet-actions" }, refuse, open));
+    const dlg = el("dialog", { class: "sheet root-sheet coffre-sheet", "aria-label": ask.valeur ? "Valeur demandée" : "Ouverture du coffre" }, form);
     dlg.addEventListener("cancel", (e) => e.preventDefault());
-    dlg.parts = { title, timer, error, input, refuse, open };
+    dlg.askId = ask.id;
+    dlg.parts = { title, timer, error, input, ident, refuse, open };
     document.body.append(dlg);
     return dlg;
   }
@@ -261,6 +281,7 @@ export class CoffreWatch {
     this.dialog = null;
     if (!dlg) return;
     dlg.parts.input.value = "";
+    if (dlg.parts.ident) dlg.parts.ident.value = "";
     try { if (dlg.open) dlg.close(); } catch { /* déjà fermée */ }
     dlg.remove();
   }

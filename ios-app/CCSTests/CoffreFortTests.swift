@@ -195,6 +195,35 @@ final class CoffreFortTests: XCTestCase {
         XCTAssertFalse(s.ouvert)
     }
 
+    func testModePermanent() {
+        var s = SuiviCoffreFort()
+        XCTAssertEqual(EvCoffre.lire("coffre.unlocked", json("{\"expires_at\": null}"), maintenant: t0), .ouvertPermanent)
+        _ = s.recevoir(.ouvertPermanent, maintenant: t0)
+        XCTAssertTrue(s.ouvert)
+        XCTAssertTrue(s.permanent)
+        XCTAssertNil(s.jusqua)
+        s.expirer(maintenant: t0 + 100_000)
+        XCTAssertTrue(s.ouvert)
+        s.etat(EtatCoffreFort(json: json("""
+        {"initialise": true, "ouvert": true, "expire_a": null, "restant": null, "permanent": true, "nb": 1}
+        """)), maintenant: t0)
+        XCTAssertTrue(s.permanent)
+        XCTAssertNil(s.jusqua)
+        _ = s.recevoir(.ferme(raison: "fermer"), maintenant: t0)
+        XCTAssertFalse(s.permanent)
+    }
+
+    func testDemandeDeValeur() {
+        let d = DemandeCoffre.lire(json("""
+        {"id": "v", "type": "valeur", "nom": "site", "noms": ["site"], "commande": "curl ex.org",
+         "source": "cli:lp-home", "entree": "jeton", "note": "release"}
+        """), maintenant: t0)!
+        XCTAssertEqual(d.titre, "Valeur de « site » demandée")
+        XCTAssertTrue(d.detail.hasPrefix("Demande venue de lp-home. Motif : release. "))
+        XCTAssertTrue(d.detail.contains("(Jeton)"))
+        XCTAssertNil(demande().nom)
+    }
+
     func testVider() {
         var s = SuiviCoffreFort()
         _ = s.recevoir(.demande(demande()), maintenant: t0)

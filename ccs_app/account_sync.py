@@ -408,7 +408,28 @@ def runners(only=None):
     return out, skipped
 
 
-def sync(only=None, runners_fn=runners, files_fn=shared_files, save_board=None):
+def _log(res, manual, path_=None):
+    """Journal commun : une synchronisation demandée à la main, ou un tour du service qui a
+    changé quelque chose (celui de toutes les 3 minutes, sans nouveauté, n'est pas noté)."""
+    from . import action_log
+    changed = {m: n for m, n in res["recu"].items() if n}
+    if not changed and not manual:
+        return
+    for machine, names in changed.items():
+        accounts = [n.lstrip("+-") for n in names if not n.startswith("~")]
+        files = sum(n.startswith("~") for n in names)
+        what = ", ".join(accounts) + (f", {files} fichier(s) de connexion" if files else "")
+        action_log.record("synchro", "connexions reçues", "à jour", machine=machine,
+                          detail=what.lstrip(", "), path_=path_)
+    if manual:
+        for machine, why in res["absentes"]:
+            action_log.record("synchro", "synchronisation", "échec", machine=machine, detail=why, path_=path_)
+        if not changed:
+            action_log.record("synchro", "synchronisation", "déjà à jour",
+                              detail=", ".join(res["machines"]), path_=path_)
+
+
+def sync(only=None, runners_fn=runners, files_fn=shared_files, save_board=None, manual=False):
     """Synchronise les profils, les connexions et les fichiers partagés. Renvoie {"recu":
     {machine: [éléments]}, "absentes": [(machine, raison)]}. Une machine injoignable est
     laissée de côté sans bloquer les autres."""
@@ -439,6 +460,8 @@ def sync(only=None, runners_fn=runners, files_fn=shared_files, save_board=None):
         except (subprocess.TimeoutExpired, OSError, ValueError):
             skipped.append((name, "écriture interrompue"))
     res = {"machines": sorted(views), "recu": received, "absentes": skipped}
+    if runners_fn is runners:
+        _log(res, manual)
     if save_board:
         try:
             from . import connections_board

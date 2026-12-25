@@ -27,7 +27,7 @@ import time
 from contextlib import contextmanager
 from pathlib import Path
 
-from . import core, migrate
+from . import action_log, core, migrate
 
 ACTIVE = ("waiting", "scheduled", "sending", "running")
 WAITING = ("waiting", "scheduled")
@@ -140,6 +140,20 @@ def _prune(now):
                 pass
 
 
+_LOGGED = {"waiting": "lancé", "scheduled": "programmé", "done": "réussi", "failed": "échec",
+           "stopped": "arrêté"}
+
+
+def _log(job):
+    """Journal commun : travail délégué créé, puis son résultat."""
+    state = job.get("state")
+    result = _LOGGED.get(state, state)
+    if state == "failed" and job.get("code") is not None:
+        result += f" (code {job['code']})"
+    action_log.record("tache", f"travail {job.get('id')}", result, command=job.get("text"),
+                      machine=job.get("machine"), detail=job.get("why"))
+
+
 def create(command, cwd, machine=None, tool=None, when="", not_before=None, why="",
            detached=False, pid=None, now=time.time):
     """Inscrit un travail (`scheduled` si `not_before` est à venir, sinon `waiting`)."""
@@ -159,6 +173,7 @@ def create(command, cwd, machine=None, tool=None, when="", not_before=None, why=
                "detached": bool(detached), "log": str(log_path(job_id)) if detached else "",
                "why": why or ""}
         _write(job)
+    _log(job)
     return job_id
 
 
@@ -184,6 +199,7 @@ def finish(job_id, state, code=None, why="", now=time.time):
         if job.get("state") not in FINAL:
             job.update(state=OLD_STATES.get(state, state), code=code, why=why or "", ended=now())
             _write(job)
+            _log(job)
         return job
 
 
@@ -247,6 +263,7 @@ def stop(job_id, now=time.time):
             job.update(state="stopped", ended=now(), code=None,
                        why="arrêté avant le départ" if job.get("state") in WAITING else "arrêté")
             _write(job)
+            _log(job)
     if alive(pid) and pid != os.getpid():
         try:
             os.kill(pid, signal.SIGTERM)
