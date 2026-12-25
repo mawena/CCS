@@ -2,10 +2,13 @@
 (`$XDG_RUNTIME_DIR/ccs/coffre.sock`, pair vérifié par SO_PEERCRED), ses méthodes et événements.
 
 Méthodes :
-    coffre.status {}              {initialise, ouvert, expire_a, restant, nb, demande}
+    coffre.status {}              {initialise, ouvert, expire_a, restant, nb, permanent, demande}
     coffre.creer {maitre}         {ok, error?}
     coffre.ouvrir {maitre, id?}   {ok, error?} ; error "maitre" si le mot de passe est refusé
-    coffre.refuser {id}           {ok} : refuse la demande d'ouverture en cours
+    coffre.refuser {id}           {ok} : refuse la demande en cours (ouverture ou valeur)
+    coffre.fournir {id, valeur, identifiant?}   {ok, error?} : donne la valeur demandée, rangée
+                                  dans le coffre sous le nom de la demande
+    coffre.permanent {actif}      {ok, error?} : mode permanent (coffre ouvert requis)
     coffre.fermer {}              {had}
     coffre.lister {}              {entrees: [...]} sans aucune valeur ; error "ferme" si fermé
     coffre.ajouter {nom, type, identifiant?, valeur, note?}   {ok, error?} (remplace si le nom existe)
@@ -15,14 +18,17 @@ Méthodes :
     coffre.changer {ancien, nouveau}   {ok, error?} (nouveau sel)
 Événements :
     coffre.ask {id, noms, commande, expires_at}   une commande attend l'ouverture du coffre
+    coffre.ask {…, type: "valeur", nom, source, entree, note}   une entrée manque : sa valeur est
+                                  demandée aux appareils (jamais dans un événement ni un avis)
     coffre.resolved {id, ok}
     coffre.used {nom, commande, source, at}
     coffre.unlocked {expires_at}
     coffre.locked {reason}        expired, fermer, revoke, stop
     coffre.changed {}
 
-Ops du socket (une ligne JSON) : status, get {noms, commande, source} (réponse : une ligne
-`{"ok": true, "noms": [...], "tailles": [...]}` puis les valeurs brutes à la suite), add, list,
+Ops du socket (une ligne JSON) : status, get {noms, commande, source, demander?, type?} (réponse :
+une ligne `{"ok": true, "noms": [...], "tailles": [...]}` puis les valeurs brutes à la suite),
+demander {nom, type, commande, source, note?} (range la valeur sans la rendre), add, list,
 delete, lock, watch, et `rpc {methode, params}` par lequel un pont relais transmet `coffre.*` au
 pont qui tient le coffre. Jamais un secret dans un journal, une exception, un événement ou un avis.
 
@@ -53,7 +59,11 @@ def _maitre_ok(value):
 
 
 class _Demande:
-    def __init__(self, rid, noms, commande, source, expires_at, future):
+    def __init__(self, rid, noms, commande, source, expires_at, future, type_="ouvrir",
+                 entree="motdepasse", note=""):
+        self.type = type_               # "ouvrir" (mot de passe maître) ou "valeur" (entrée absente)
+        self.entree = entree            # type de l'entrée à créer
+        self.note = note
         self.id = rid
         self.noms = noms
         self.commande = commande
@@ -63,8 +73,12 @@ class _Demande:
         self.timer = None
 
     def data(self):
-        return {"id": self.id, "noms": list(self.noms), "commande": self.commande,
-                "expires_at": self.expires_at}
+        d = {"id": self.id, "noms": list(self.noms), "commande": self.commande,
+             "expires_at": self.expires_at}
+        if self.type == "valeur":
+            d.update(type="valeur", nom=self.noms[0], source=self.source, entree=self.entree,
+                     note=self.note)
+        return d
 
 
 class Gardien:
@@ -144,7 +158,7 @@ class Gardien:
             log.info("coffre : ouvert pour %d s", self.keep_s)
         self._emit("coffre.unlocked", {"expires_at": None if c.permanent else self._expires_at})
         d = self._demande
-        if d is not None:
+        if d is not None and d.type == "ouvrir":
             self._finish(d, True)
 
     def _expire(self, c):
@@ -161,6 +175,9 @@ class Gardien:
         self._expires_at = 0.0
         if c is None:
             return False
+        d = self._demande
+        if d is not None and d.type == "valeur":     # la valeur n'aurait plus où aller
+            self._finish(d, False)
         c.fermer()
         log.info("coffre : fermé (%s)", reason)
         self.journaliser(None, "ferme", source=reason)
@@ -280,7 +297,8 @@ class Gardien:
             return {"error": "ferme", "entrees": []}
         return {"entrees": self.coffre.lister()}
 
-    def ajouter(self, nom, type_, valeur, identifiant=None, note=None, source="web"):
+    def ajouter(self, nom, type_, valeur, identifiant=None, note=None, source="web",
+                commande=None):
         if not self.ouvert():
             return {"ok": False, "error": "ferme"}
         try:
@@ -292,9 +310,22 @@ class Gardien:
             return {"ok": False, "error": "disque"}
         finally:
             valeur = None
-        self.journaliser(nom, "ajoute", source=source)
+        self.journaliser(nom, "ajoute", commande, source)
         self._emit("coffre.changed", {})
+        d = self._demande
+        if d is not None and d.type == "valeur" and d.noms[0] == nom:
+            self._finish(d, True)
         return {"ok": True}
+
+    def fournir(self, rid, valeur, identifiant=None):
+        """La valeur demandée, donnée par un appareil : rangée sous le nom de la demande."""
+        d = self._demande
+        if d is None or d.type != "valeur" or rid != d.id:
+            return {"ok": False, "error": "introuvable"}
+        if not isinstance(valeur, str) or not valeur:
+            return {"ok": False, "error": "valeur"}
+        return self.ajouter(d.noms[0], d.entree, valeur, identifiant, d.note, source="demande",
+                            commande=d.commande)
 
     def supprimer(self, nom, source="web"):
         if not self.ouvert():
@@ -328,11 +359,12 @@ class Gardien:
 
     # ---- demandes des commandes -----------------------------------------------------
 
-    def _new_demande(self, noms, commande, source):
+    def _new_demande(self, noms, commande, source, delai=None, **kw):
         loop = asyncio.get_running_loop()
+        delai = self.ask_timeout if delai is None else delai
         d = _Demande(secrets.token_urlsafe(9), noms, commande, source,
-                     self.clock() + self.ask_timeout, loop.create_future())
-        d.timer = loop.call_later(self.ask_timeout, self._timeout, d)
+                     self.clock() + delai, loop.create_future(), **kw)
+        d.timer = loop.call_later(delai, self._timeout, d)
         self._demande = d
         log.info("coffre : demande %s envoyée aux appareils", d.id)
         self._emit("coffre.ask", d.data())
@@ -341,8 +373,12 @@ class Gardien:
     def _timeout(self, d):
         if self._demande is d:
             log.info("coffre : demande %s sans réponse, abandonnée", d.id)
-            self.journaliser(None, "refuse", d.commande, d.source)
+            self.journaliser(self._nom_demande(d), "refuse", d.commande, d.source)
             self._finish(d, False)
+
+    @staticmethod
+    def _nom_demande(d):
+        return d.noms[0] if d.type == "valeur" else None
 
     def _finish(self, d, ok):
         if self._demande is not d:
@@ -358,26 +394,90 @@ class Gardien:
         d = self._demande
         if d is None or rid != d.id:
             return {"ok": False, "error": "introuvable"}
-        self.journaliser(None, "refuse", d.commande, d.source)
+        self.journaliser(self._nom_demande(d), "refuse", d.commande, d.source)
         self._finish(d, False)
         return {"ok": True}
 
-    async def get(self, noms, commande, source="cli"):
+    @staticmethod
+    def _demandable(nom):
+        """Un mot de passe root ne se demande pas ici : `ccs root` le vérifie par sudo."""
+        return nom != "root" and not nom.startswith("root@")
+
+    async def _ouvrir_par_demande(self, noms, commande, source):
+        """Coffre fermé : demande d'ouverture aux appareils. Code d'erreur, ou None une fois ouvert."""
+        if not self.ouvert():
+            if not self.initialise():
+                return "absent"
+            d = self._demande or self._new_demande(noms, commande, source)
+            ok = await asyncio.shield(d.future)
+            if not ok or not self.ouvert():
+                return "refuse"
+        return None
+
+    async def _demander_valeur(self, nom, commande, source, limite, entree, note):
+        """Demande la valeur d'une entrée absente aux appareils, jusqu'à `limite` (horloge de la
+        boucle). Une seule demande à la fois : les autres attendent leur tour. Code ou None."""
+        loop = asyncio.get_running_loop()
+        while True:
+            if not self.ouvert():
+                return "ferme"
+            if nom in self.coffre:
+                return None
+            reste = limite - loop.time()
+            if reste <= 0:
+                return "refuse"
+            d = self._demande
+            if d is None:
+                d = self._new_demande([nom], commande, source, reste, type_="valeur",
+                                      entree=entree, note=note)
+            mienne = d.type == "valeur" and d.noms[0] == nom
+            done, _ = await asyncio.wait({d.future}, timeout=reste)
+            if not done or (mienne and not d.future.result()):
+                return "refuse"
+
+    async def _completer(self, noms, commande, source, demander, entree, note=""):
+        """Ouvre le coffre et, si `demander`, fait saisir les entrées absentes. Code ou None."""
+        limite = asyncio.get_running_loop().time() + self.ask_timeout
+        code = await self._ouvrir_par_demande(noms, commande, source)
+        if code is None and demander:
+            absents = [n for n in noms if n not in self.coffre]
+            if all(self._demandable(n) for n in absents):
+                for n in absents:
+                    code = await self._demander_valeur(n, commande, source, limite, entree, note)
+                    if code is not None:
+                        break
+        if code is None and not self.ouvert():
+            code = "ferme"
+        return code
+
+    async def demander(self, nom, type_, commande, source="cli", note=None):
+        """Fait ranger une entrée par un appareil, sans rendre sa valeur à personne."""
+        if not isinstance(nom, str) or not coffre.NOM_RE.fullmatch(nom) or not self._demandable(nom):
+            return {"ok": False, "error": "nom"}
+        if type_ not in coffre.TYPES:
+            return {"ok": False, "error": "type"}
+        note = root_keeper.clean_command(note) if note else ""
+        existe = self.ouvert() and nom in self.coffre
+        code = await self._completer([nom], root_keeper.clean_command(commande),
+                                     str(source or "cli")[:32], True, type_, note)
+        if code is not None:
+            return {"ok": False, "error": code}
+        return {"ok": True, "existe": existe}
+
+    async def get(self, noms, commande, source="cli", demander=False, type_=None):
         """({nom: bytearray}, None) ou (None, code). Coffre fermé : demande d'ouverture aux
-        appareils, attendue `ask_timeout` secondes. Les valeurs sont à effacer par l'appelant."""
+        appareils, attendue `ask_timeout` secondes ; `demander` : les entrées absentes sont
+        demandées aussi (même délai). Les valeurs sont à effacer par l'appelant."""
         if not isinstance(noms, list) or not noms or len(noms) > MAX_NOMS \
                 or not all(isinstance(n, str) and coffre.NOM_RE.fullmatch(n) for n in noms):
             return None, "nom"
         noms = list(dict.fromkeys(noms))
         commande = root_keeper.clean_command(commande)
         source = str(source or "cli")[:32]
-        if not self.ouvert():
-            if not self.initialise():
-                return None, "absent"
-            d = self._demande or self._new_demande(noms, commande, source)
-            ok = await asyncio.shield(d.future)
-            if not ok or not self.ouvert():
-                return None, "refuse"
+        entree = type_ if type_ in coffre.TYPES else "motdepasse"
+        code = await self._completer(noms, commande, source, demander, entree)
+        if code is not None:
+            return None, code
         missing = [n for n in noms if n not in self.coffre]
         if missing:
             for n in missing:
@@ -404,7 +504,8 @@ class CoffreServer(root_keeper.KeeperServer):
         g = self.keeper
         op = req.get("op")
         if op == "get":
-            vals, code = await g.get(req.get("noms"), req.get("commande"), req.get("source") or "cli")
+            vals, code = await g.get(req.get("noms"), req.get("commande"), req.get("source") or "cli",
+                                     req.get("demander") is True, req.get("type"))
             if vals is None:
                 root_keeper._send_json(writer, {"ok": False, "error": code})
                 await writer.drain()
@@ -431,6 +532,11 @@ class CoffreServer(root_keeper.KeeperServer):
                             req.get("note"), source="cli")
             valeur = None
             req.clear()
+            root_keeper._send_json(writer, res)
+            await writer.drain()
+        elif op == "demander":
+            res = await g.demander(req.get("nom"), req.get("type"), req.get("commande"),
+                                   req.get("source") or "cli", req.get("note"))
             root_keeper._send_json(writer, res)
             await writer.drain()
         elif op == "list":
@@ -462,7 +568,7 @@ class CoffreServer(root_keeper.KeeperServer):
 # --------------------------------------------------------------------------
 
 METHODS = ("status", "creer", "ouvrir", "refuser", "fermer", "lister", "ajouter", "supprimer",
-           "reveler", "journal", "changer", "permanent")
+           "reveler", "journal", "changer", "permanent", "fournir")
 
 
 class CoffreApi:
@@ -623,6 +729,9 @@ class CoffreApi:
                 return await g.ouvrir(params.pop("maitre", None), params.get("id"))
             if methode == "refuser":
                 return g.refuser(params.get("id"))
+            if methode == "fournir":
+                return g.fournir(params.get("id"), params.pop("valeur", None),
+                                 params.get("identifiant"))
             if methode == "fermer":
                 return {"had": g.fermer("fermer")}
             if methode == "lister":
@@ -789,8 +898,12 @@ class CoffreApi:
             return
         cmd = str(data.get("commande") or "").strip()
         noms = ", ".join(data.get("noms") or [])
-        body = f"Ouvrir le coffre pour {cmd} ({noms})" if cfg["show_content"] and cmd \
-            else "Une commande attend l'ouverture du coffre"
+        if data.get("type") == "valeur":
+            body = f"Valeur de « {noms} » demandée par : {cmd}" if cfg["show_content"] and cmd \
+                else "Une commande demande un secret"
+        else:
+            body = f"Ouvrir le coffre pour {cmd} ({noms})" if cfg["show_content"] and cmd \
+                else "Une commande attend l'ouverture du coffre"
         self._send(cfg, phone.Message("coffre", "Coffre-fort", body[:500], 5, ("lock",)),
                    click="ccs://coffre")
 
