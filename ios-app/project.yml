@@ -5,8 +5,8 @@ options:
     iOS: "17.0"
 settings:
   base:
-    MARKETING_VERSION: "2.28.0"
-    CURRENT_PROJECT_VERSION: "78"
+    MARKETING_VERSION: "2.30.0"
+    CURRENT_PROJECT_VERSION: "79"
     SWIFT_VERSION: "5.9"
 packages:
   # émulateur de terminal (VT100/xterm) du terminal intégré
@@ -43,7 +43,7 @@ targets:
         UIBackgroundModes: [audio]
         NSLocalNetworkUsageDescription: "CCS reçoit en direct le son des autres appareils du réseau maillé pour le jouer sur cet iPhone."
         # dictée dans la saisie du chat (micro + reconnaissance vocale fr-FR)
-        NSMicrophoneUsageDescription: "CCS utilise le micro pour dicter tes messages à Claude."
+        NSMicrophoneUsageDescription: "CCS utilise le micro pour dicter tes messages à Claude et parler à Jarvis."
         NSSpeechRecognitionUsageDescription: "CCS transcrit ta voix en texte dans la saisie du chat ; rien n'est envoyé sans que tu touches « Envoyer »."
         # « Ouvrir dans CCS » depuis la feuille de partage d'iOS (fichiers de tout type)
         LSSupportsOpeningDocumentsInPlace: false

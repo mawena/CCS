@@ -119,6 +119,7 @@ final class ModeleAppli {
 
     func deconnecter() {
         let portier = identifiants?.viaPortier == true
+        PageJarvis.partage.fermer()
         // le pont oublie l'iPhone comme sortie et source audio (`audio.forget`, 2 s au plus)
         Task { @MainActor in
             await son.quitter()
