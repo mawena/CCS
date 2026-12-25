@@ -59,7 +59,7 @@ from pathlib import Path
 from .. import api_costs, avancement, core, chat_engine, chat_options, conversations, providers, chat_protocol as proto, context_alert, free_quota, limit_events, \
     limit_resume, markdown_render, message_tags, notify, phone, sessions, settings, stuck_chat, subagents
 from ..alerts import Alert
-from .. import codex_engine, codex_relay, preview
+from .. import codex_engine, codex_history, codex_relay, preview
 from ..codex_engine import make_session as ChatSession   # Claude ou Codex selon le fournisseur
 from . import events, rpc
 from .bridge_data import safe_path
@@ -117,7 +117,8 @@ def transcript_of(cwd, session_id):
         path = sessions.transcript_path(folder, session_id)
         if path.is_file():
             return str(path)
-    return None
+    path = codex_history.journal(session_id)          # fil Codex : copie au même format
+    return str(path) if path else None
 
 
 _titles = {}  # chemin du journal → entrée lue jusqu'ici (lecture de la seule fin nouvelle)
@@ -361,8 +362,11 @@ class ChatHub:
         if session_id and not raw.get("provider"):
             # reprise : l'appareil ne connaît pas le fournisseur ; sans lui, claude enverrait le
             # modèle repris du journal (Venice, DeepSeek…) chez Anthropic, qui le refuse
-            model = await asyncio.to_thread(providers.last_model, transcript_of(cwd, session_id))
+            journal = await asyncio.to_thread(transcript_of, cwd, session_id)
+            model = await asyncio.to_thread(providers.last_model, journal)
             provider = providers.for_model(model)
+            if journal and codex_history.is_mirror(journal):       # fil Codex : jamais `claude --resume`
+                provider = codex_engine.ENGINE
             if provider and (not raw.get("model") or providers.for_model(raw["model"]) == provider):
                 raw["provider"] = provider
                 raw["model"] = raw.get("model") or model

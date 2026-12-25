@@ -102,7 +102,9 @@ class MarketApi:
             cards = market_cli.search(args, market, market_sites, errors.append)
             # Facebook ajoute des annonces sans rapport : même tri que les autres sites
             cards = market_sites.select(cards, query, args.min, args.max)
-            return {"items": market_watch.compare(cards), "errors": errors}
+            items = [i for i in market_watch.compare(cards) if i["price"] is None  # prix en milliers corrigés
+                     or not ((args.min and i["price"] < args.min) or (args.max and i["price"] > args.max))]
+            return {"items": items, "errors": errors}
         try:
             return await self._do(work)
         finally:

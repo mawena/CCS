@@ -182,8 +182,16 @@ def matches(a, card):
 
 
 def real_price(card):
-    """Prix annoncé, ou None (« Gratuit », 1 CFA : prix à demander)."""
-    return card.price if card.price and card.price >= 100 else None
+    """Prix annoncé, ou None (« Gratuit », 1 CFA : prix à demander). « 350 » sur Facebook veut
+    dire 350 000 : les vendeurs de Lomé comptent en milliers (voir `guessed`)."""
+    if not card.price or card.price < 100:
+        return None
+    return card.price * 1000 if guessed(card) else card.price
+
+
+def guessed(card):
+    """Prix sans doute écrit en milliers : à vérifier, signalé comme tel."""
+    return card.site == "Facebook" and 100 <= (card.price or 0) < 1000
 
 
 def suspect(a, price):
@@ -216,7 +224,7 @@ def absorb(a, cards, group, now):
         if kind or (first and old is None):
             hits.append({"kind": kind or "", "at": now, "url": c.url, "title": c.title, "price": price,
                          "old": (old or {}).get("price") if kind == LOWER else None, "site": c.site, "city": c.city,
-                         "image": c.image, "suspect": suspect(a, price)})
+                         "image": c.image, "suspect": guessed(c) or suspect(a, price)})
     a["ready"][group] = True
     a["seen"] = {u: s for u, s in a["seen"].items() if now - s["last"] < SEEN_DAYS * 86400}
     urls = {h["url"] for h in hits}
@@ -436,7 +444,8 @@ def compare(cards):
     groups = []
     for c in cards:
         words, price = set(sites.words(c.title)), real_price(c)
-        offer = {**dataclasses.asdict(c), "price": price, "condition": condition(c.title)}
+        offer = {**dataclasses.asdict(c), "price": price, "condition": condition(c.title),
+                 "suspect": guessed(c)}
         for g in groups:
             union = g["words"] | words
             near = price == g["price"] or (price and g["price"] and abs(price - g["price"]) <= 0.05 * max(price, g["price"]))

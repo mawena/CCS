@@ -842,8 +842,8 @@ def cmd_resume(args):
         print(f"« {c.title} » rouverte dans un nouveau terminal.")
         return 0
     os.chdir(c.cwd)
-    claude = sessions._claude_bin()
-    os.execvp(claude, [claude, "--resume", c.session_id])
+    argv = sessions.resume_argv(c.session_id)
+    os.execvp(argv[0], argv)
 
 
 def cmd_title(args):

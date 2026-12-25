@@ -47,6 +47,8 @@ class MatchTest(Base):
                                  ("MacBook Air M1", 350000, False), ("MacBook Air M1", 0, True),
                                  ("iPhone 12", 90000, False)):
             self.assertEqual(w.matches(a, card(title, price)), ok, (title, price))
+        self.assertFalse(w.matches(a, card("MacBook M1", 350, site="Facebook")))      # 350 000
+        self.assertTrue(w.matches(a, card("MacBook M1", 240, site="Facebook")))
 
     def test_multi_word_terms(self):
         a = self.alert(any_of="16 go", none_of="")
@@ -201,6 +203,10 @@ class CompareTest(unittest.TestCase):
                          [("Macbook air M1 2020", 245000, 1), ("MacBook Air M2 2020", 250000, 0),
                           ("MacBook Air M1 2020 cassé", None, 0)])
         self.assertEqual(items[2]["condition"], "cassé")
+
+    def test_price_in_thousands_on_facebook(self):
+        items = w.compare([card("MacBook M1", 350, "a", "Facebook"), card("MacBook M2", 240000, "b"), card("Câble", 500, "c")])
+        self.assertEqual([(i["price"], i["suspect"]) for i in items], [(500, False), (240000, False), (350000, True)])
 
     def test_condition(self):
         for title, want in (("Neuf scellé", "neuf"), ("Comme neuf", "occasion"), ("Venant d'Europe", "occasion"), ("PC", "")):
