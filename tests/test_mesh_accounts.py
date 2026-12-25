@@ -1,0 +1,204 @@
+"""Comptes du VPS sur un PC relié (`mesh_accounts`) : accord, secret, fichiers permis, puis échange
+réel en HTTP entre deux dossiers personnels séparés (127.0.0.1 joue le VPS, 127.0.0.2 le PC)."""
+
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+from pathlib import Path
+from unittest import mock
+
+from ccs_app import account_sync, mesh_accounts as m, mesh_join, network
+
+from .helpers import HomeTestCase
+
+ROOT = Path(__file__).resolve().parent.parent
+SECRET = "s" * 43
+
+# Le PC : même code que le service, avec un faux `tailscale`.
+PC = """
+import json, sys
+from ccs_app import mesh_accounts as m
+c = m.Client(status=lambda: {"peers": [{"name": m.SERVER_NODE, "online": True, "ips": ["127.0.0.1"]}]},
+             link=lambda: {"state": "relie", "ip": "127.0.0.2"}, port=int(sys.argv[1]))
+out = [c.step() for _ in range(int(sys.argv[2]))]
+print(json.dumps({"got": out, "last": m.last(), "text": m.text()}))
+"""
+
+
+def account(home, name, token, expires, active=False):
+    acc = {"accountUuid": "u-" + name, "organizationUuid": "o", "emailAddress": name + "@exemple.test"}
+    oauth = {"claudeAiOauth": {"accessToken": token, "refreshToken": "r-" + token, "expiresAt": expires}}
+    d = Path(home) / ".claude-accounts" / name
+    d.mkdir(parents=True, exist_ok=True)
+    (d / "account.json").write_text(json.dumps(acc))
+    (d / "oauth.json").write_text(json.dumps(oauth))
+    if active:
+        (Path(home) / ".claude").mkdir(exist_ok=True)
+        (Path(home) / ".claude/.credentials.json").write_text(json.dumps(oauth))
+        (Path(home) / ".claude.json").write_text(json.dumps({"oauthAccount": acc}))
+
+
+class AdmitTest(HomeTestCase):
+    def test_unknown_device_waits_and_is_told_once(self):
+        self.assertEqual(m.admit("k", "pc", SECRET), (m.PENDING, True))
+        self.assertEqual(m.admit("k", "pc", SECRET), (m.PENDING, False))
+        m.set_state("k", "pc", m.APPROVED)
+        self.assertEqual(m.admit("k", "pc", SECRET), (m.APPROVED, False))
+
+    def test_other_secret_never_gets_in(self):
+        m.set_state("k", "pc", m.APPROVED)
+        self.assertEqual(m.admit("k", "pc", SECRET)[0], m.APPROVED)
+        self.assertEqual(m.admit("k", "pc", "x" * 43), (m.PENDING, True))
+        self.assertEqual(m.admit("k", "pc", SECRET)[0], m.APPROVED)        # le vrai continue
+        self.assertEqual(m.states([{"name": "pc", "mkey": "k"}])["pc"]["state"], m.PENDING)
+        m.set_state("k", "pc", m.APPROVED)                                 # nouvel accord : secret reposé
+        self.assertEqual(m.admit("k", "pc", "x" * 43)[0], m.APPROVED)
+        self.assertEqual(m.admit("k", "pc", SECRET)[0], m.PENDING)
+
+    def test_secret_required_and_registry_private(self):
+        for bad in (None, "", "court", 5):
+            with self.assertRaises(m.AccountsError):
+                m.admit("k", "pc", bad)
+        m.admit("k", "pc", SECRET)
+        self.assertEqual(m.registry_path().stat().st_mode & 0o777, 0o600)
+        self.assertNotIn(SECRET, m.registry_path().read_text())
+
+    def test_refused_and_pending_receive_nothing(self):
+        for state in (m.PENDING, m.REFUSED):
+            m.set_state("k", "pc", state)
+            self.assertEqual(m.answer({"secret": SECRET, "view": {}}, ("k", "pc")), {"state": state})
+
+    def test_registered_from_ccs_is_approved_then_forgotten(self):
+        def run(argv, **_kw):
+            out = {"register": {"given_name": "pc", "machine_key": "mkey:1"}}.get(argv[2], [])
+            if argv[1:3] == ["nodes", "list"]:
+                out = [{"id": 3, "name": "pc", "given_name": "pc", "machine_key": "mkey:1"}]
+            return subprocess.CompletedProcess(argv, 0, json.dumps(out), "")
+        network.register("hskey-authreq-abcdef123", run=run)
+        self.assertEqual(m.states(network.server_nodes(run)), {})          # un téléphone ne demande rien
+        self.assertEqual(m.admit("mkey:1", "pc", SECRET), (m.APPROVED, False))
+        network.set_accounts("pc", False, run=run)
+        self.assertEqual(m.admit("mkey:1", "pc", SECRET)[0], m.REFUSED)
+        network.remove("pc", run=run)
+        self.assertEqual(m.admit("mkey:1", "pc", SECRET)[0], m.PENDING)
+
+    def test_only_connection_files_travel(self):
+        files = [account_sync.CODEX_AUTH]
+        items = {account_sync.CODEX_AUTH: 1, ".config/deepseek/cle": 2, ".ssh/authorized_keys": 3,
+                 "../x/cle": 4, ".config/../.ssh/cle": 5, ".config/a/b/cle": 6, ".bashrc": 7}
+        self.assertEqual(set(m._only(items, files)), {account_sync.CODEX_AUTH, ".config/deepseek/cle"})
+
+
+class ServiceTest(HomeTestCase):
+    def test_only_the_network_owner_serves(self):
+        made = []
+        link = {"state": mesh_join.ON, "ip": "100.64.0.1", "operator": "autre"}
+        s = m.Service(link=lambda: link, is_server=lambda: True, installed=lambda: True, client=mock.Mock(),
+                      server=lambda ip, on_ask: made.append(ip) or mock.Mock())
+        with mock.patch.dict(os.environ):
+            os.environ.pop("CCS_NO_ACCOUNT_SYNC", None)
+            s.step()
+            self.assertEqual(made, [])
+            import getpass
+            link["operator"] = getpass.getuser()
+            s.step()
+            s.step()
+        self.assertEqual(made, ["100.64.0.1"])
+
+    def test_pc_not_linked_sends_nothing(self):
+        for st in (mesh_join.OFF, mesh_join.FOREIGN, mesh_join.PENDING):
+            c = m.Client(status=mock.Mock(side_effect=AssertionError), link=lambda st=st: {"state": st, "ip": "1"})
+            self.assertIsNone(c.step())
+        m.set_wanted(False)
+        self.assertIsNone(m.Client(link=mock.Mock(side_effect=AssertionError)).step())
+
+
+class ExchangeTest(HomeTestCase):
+    """Deux vraies machines simulées ; seuls `tailscale whois` et l'état du réseau sont faux."""
+
+    def setUp(self):
+        super().setUp()
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.pc = Path(tmp.name)
+        self.asked = []
+        self.peer = ("mkey:pc", "srv-home")
+        self.httpd = m.Server("127.0.0.1", 0, on_ask=self.asked.append, who=lambda ip, _p: self.peer)
+        threading.Thread(target=self.httpd.serve_forever, daemon=True).start()
+        self.addCleanup(self.httpd.server_close)
+        self.addCleanup(self.httpd.shutdown)
+        account(self.home, "mawena3", "vps", 2000, active=True)
+
+    def step(self, times=1):
+        env = {k: v for k, v in os.environ.items() if not k.startswith(("XDG_", "CLAUDE", "CCS_"))}
+        env.update(HOME=str(self.pc), PYTHONPATH=str(ROOT))
+        r = subprocess.run([sys.executable, "-c", PC, str(self.httpd.server_address[1]), str(times)],
+                           env=env, capture_output=True, text=True, timeout=60)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        return json.loads(r.stdout)
+
+    def token(self, home, name="mawena3"):
+        d = json.loads((Path(home) / ".claude-accounts" / name / "oauth.json").read_text())
+        return d["claudeAiOauth"]["accessToken"]
+
+    def test_new_pc_waits_then_receives_the_account_and_is_logged_in(self):
+        r = self.step()
+        self.assertEqual((r["got"], r["last"]["state"], self.asked), ([None], m.PENDING, ["srv-home"]))
+        self.assertFalse((self.pc / ".claude-accounts/mawena3").exists())
+        m.set_state("mkey:pc", "srv-home", m.APPROVED)
+        r = self.step(times=2)                        # second passage : rien à refaire
+        self.assertLessEqual({"+mawena3", "mawena3"}, set(r["got"][0]))
+        self.assertIsNone(r["got"][1])
+        self.assertIn("mawena3", r["text"])
+        self.assertEqual(self.token(self.pc), "vps")
+        live = self.pc / ".claude/.credentials.json"   # Claude Code n'y avait jamais servi
+        self.assertEqual(json.loads(live.read_text())["claudeAiOauth"]["accessToken"], "vps")
+        self.assertEqual(live.stat().st_mode & 0o777, 0o600)
+        self.assertEqual(json.loads((self.pc / ".claude.json").read_text())["oauthAccount"]["accountUuid"], "u-mawena3")
+        self.assertTrue(m.states([{"name": "srv-home", "mkey": "mkey:pc"}])["srv-home"]["synced_at"])
+
+    def test_newest_token_wins_both_ways_and_deletion_follows(self):
+        m.set_state("mkey:pc", "srv-home", m.APPROVED)
+        self.step()
+        account(self.pc, "mawena3", "pc", 3000, active=True)          # jeton renouvelé sur le PC
+        account(self.home, "autre", "a1", 1000)                       # compte ajouté sur le VPS
+        self.step()
+        self.assertEqual(self.token(self.home), "pc")
+        self.assertEqual(self.token(self.pc, "autre"), "a1")
+        account_sync.bury("autre", now=time.time() + 1)
+        for f in (Path(self.home) / ".claude-accounts/autre").iterdir():
+            f.unlink()
+        (Path(self.home) / ".claude-accounts/autre").rmdir()
+        self.step()
+        self.assertFalse((self.pc / ".claude-accounts/autre").exists())
+
+    def test_compromised_pc_cannot_write_elsewhere(self):
+        m.set_state("mkey:pc", "srv-home", m.APPROVED)
+        view = {"p": {}, "s": {}, "l": {}, "f": {".ssh/authorized_keys": {"m": 9e9, "d": "eA=="}}}
+        m.answer({"secret": SECRET, "view": view}, self.peer)
+        self.assertFalse((Path(self.home) / ".ssh/authorized_keys").exists())
+        for bad in ([], {"p": [1]}, "x"):
+            with self.assertRaises(m.AccountsError):
+                m.answer({"secret": SECRET, "view": bad}, self.peer)
+
+    def test_unknown_or_local_caller_refused(self):
+        self.peer = None
+        r = self.step_error()
+        self.assertIn("appareil inconnu", r)
+
+    def step_error(self):
+        c = m.Client(status=lambda: {"peers": [{"name": m.SERVER_NODE, "online": True, "ips": ["127.0.0.1"]}]},
+                     link=lambda: {"state": "relie", "ip": "127.0.0.2"}, port=self.httpd.server_address[1])
+        with self.assertRaises(m.AccountsError) as e:
+            c.step()
+        return str(e.exception)
+
+    def test_same_machine_refused(self):
+        c = m.Client(status=lambda: {"peers": [{"name": m.SERVER_NODE, "online": True, "ips": ["127.0.0.1"]}]},
+                     link=lambda: {"state": "relie", "ip": "127.0.0.1"}, port=self.httpd.server_address[1])
+        with self.assertRaises(m.AccountsError):
+            c.step()

@@ -8,7 +8,7 @@ import unittest
 from unittest import mock
 
 from ccs_app import mesh_join as m
-from ccs_app import network, settings
+from ccs_app import mesh_accounts, network, settings
 
 from .helpers import HomeTestCase, gui_ready
 
@@ -168,6 +168,9 @@ class GroupTest(HomeTestCase):
         self.assertTrue(dialog.done)
         group.update(self.link)
         self.assertIn("100.64.0.9", group.state.get_subtitle())
+        group.accounts.set_active(False)
+        self.assertFalse(mesh_accounts.wanted())
+        self.assertIn("Coupé", group.accounts.get_subtitle())
         group.switch.set_active(False)
         self.assertEqual(self.ts.backend, "Stopped")
         self.assertFalse(m.wanted())

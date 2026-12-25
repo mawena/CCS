@@ -105,6 +105,31 @@ stop();
         self.assertTrue(out["line"])
         self.assertEqual(out["selected"], ["false", "true", "false"])
 
+    def test_accounts_consent(self):
+        out = run(r"""
+const calls = [];
+const status = { url: "https://network.mawena.cloud", domain: "mesh.mawena.cloud", installed: true, server: true,
+  state: "Running", self: { name: "vps", ips: ["100.64.0.1"], online: true, path: "self" }, nodes: [],
+  peers: ["neuf", "ok", "tel"].map((name) => ({ name, ips: ["100.64.0.8"], online: true, path: "direct", os: "linux" })),
+  accounts: { neuf: { state: "pending" }, ok: { state: "approved", synced_at: 1766660000 } } };
+const api = { call: async (m, p) => { calls.push([m, p]); return m === "network.status" ? status : {}; } };
+const root = document.createElement("div");
+const stop = R.mountReseau(root, api);
+await settle();
+const text = [...root.querySelectorAll(".net-accounts")].map((n) => n.textContent);
+root.querySelector(".net-accounts.pending button").click();
+await settle();
+const before = calls.filter(([m]) => m === "network.accounts").length;
+[...document.querySelectorAll("button")].find((b) => b.textContent === "Partager").click();
+await settle();
+out = { text, before, sent: calls.filter(([m]) => m === "network.accounts").map(([, p]) => p) };
+stop();
+""")
+        self.assertEqual(len(out["text"]), 2)                    # rien sur le téléphone
+        self.assertIn("Demande tes comptes", out["text"][0])
+        self.assertIn("Comptes à jour", out["text"][1])
+        self.assertEqual((out["before"], out["sent"]), (0, [{"name": "neuf", "active": True}]))
+
     def test_approve_link(self):
         out = run(r"""
 const I = await import("./reseau-inscrire.js");

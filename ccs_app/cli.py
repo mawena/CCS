@@ -1216,7 +1216,15 @@ def cmd_distant(args):
 
 def cmd_sync(args):
     """Connexions (comptes Claude, clés des fournisseurs, Codex) : les plus récentes sur toutes les machines."""
-    from . import account_sync
+    from . import account_sync, mesh_accounts, network
+    if not args.machine and network.installed() and not network.is_server():
+        try:                      # PC relié : ses comptes viennent du VPS par le réseau maillé
+            got = mesh_accounts.Client().step(force=True)
+            if not args.quiet and mesh_accounts.last().get("state"):
+                print(f"Comptes du VPS : {mesh_accounts.text()}"
+                      + (f" (reçu : {', '.join(got)})" if got else ""))
+        except mesh_accounts.AccountsError as e:
+            print(e, file=sys.stderr)
     res = account_sync.sync(only=args.machine or None, manual=not args.quiet)
     if not args.quiet:
         print("\n".join(account_sync.describe(res)))
@@ -1226,6 +1234,34 @@ def cmd_sync(args):
 def cmd_accounts_bury(args):
     from . import account_sync
     account_sync.bury(args.name)
+    return 0
+
+
+def _network_accounts(args):
+    """`ccs network accounts` : sur le VPS, les PC qui reçoivent les comptes ; sur un PC, l'état."""
+    import time as _time
+    from . import mesh_accounts, network
+    on = {"on": True, "off": False}.get(args.etat)
+    if not network.is_server():
+        if args.machine in ("on", "off"):
+            mesh_accounts.set_wanted(args.machine == "on")
+        elif args.machine:
+            raise network.NetworkError("Autoriser un PC se fait sur le VPS (ou dans CCS web, page Réseau).")
+        print(f"Comptes du VPS : {mesh_accounts.text()}")
+        return 0
+    if args.machine:
+        if on is None:
+            raise network.NetworkError("Précise on ou off : ccs network accounts <appareil> on")
+        name = network.set_accounts(args.machine, on)
+        print(f"{name} : {'recevra les comptes dans les 20 secondes' if on else 'ne reçoit plus les comptes'}.")
+        return 0
+    states = mesh_accounts.states(network.server_nodes())
+    if not states:
+        print("Aucun PC n'a encore demandé les comptes.")
+    labels = {"approved": "autorisé", "pending": "attend ton accord", "refused": "refusé"}
+    for name, s in sorted(states.items()):
+        at = f", à jour le {_time.strftime('%d/%m à %H:%M', _time.localtime(s['synced_at']))}" if s["synced_at"] else ""
+        print(f"{name:<20} {labels.get(s['state'], s['state'])}{at}")
     return 0
 
 
@@ -1257,6 +1293,8 @@ def cmd_reseau(args):
             else:
                 mesh_join.disconnect()
                 print("Liaison coupée. La rétablir : ccs network join")
+        elif action == "comptes":
+            return _network_accounts(args)
         return 0
     except KeyboardInterrupt:
         return 130
@@ -1700,6 +1738,9 @@ def build_parser():
     _action(nw_sub, "server", "serveur", help="appareils connus du serveur et leurs adresses publiées")
     _action(nw_sub, "join", "relier", help="relier cette machine au réseau (accord à donner sur un appareil connecté)")
     _action(nw_sub, "leave", "couper", help="couper la liaison de cette machine (sans la désinscrire)")
+    nwa = _action(nw_sub, "accounts", "comptes", help="PC qui reçoivent les comptes du VPS ; <appareil> on|off pour changer")
+    nwa.add_argument("machine", nargs="?", help="appareil (sur le VPS), ou on|off (sur un PC)")
+    nwa.add_argument("etat", nargs="?", choices=["on", "off"], help="autoriser ou refuser")
     nw.set_defaults(func=cmd_reseau)
     au = _command(sub, "audio", "son partagé : envoyer le son d'un appareil vers un autre")
     au_sub = au.add_subparsers(dest="action", metavar="<action>")

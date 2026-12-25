@@ -277,6 +277,24 @@ class Daemon:
                 self.last_accounts = time.time()
                 last = sig
 
+    def watch_mesh_accounts(self, stop):
+        """Fil des comptes par le réseau maillé (`mesh_accounts`) : le VPS les sert, un PC relié
+        vient les chercher, sans SSH."""
+        from . import mesh_accounts
+        service = mesh_accounts.Service(on_ask=self._accounts_asked)
+        while True:
+            try:
+                service.step()
+            except Exception:
+                log.exception("comptes par le réseau maillé")
+            if stop.wait(ACCOUNTS_WATCH_S):
+                return
+
+    def _accounts_asked(self, name):
+        """Un appareil du réseau, jamais autorisé, demande les comptes."""
+        self.notifier(alerts.Alert(f"comptes-pc:{name}", f"{name} demande tes comptes",
+                                   "Pour l'autoriser : CCS web, page Réseau, « Partager mes comptes ».", 1))
+
     def _morning_report(self, settings, now):
         """Compte rendu du matin par mail : une fois par jour à l'heure réglée, dans un fil ;
         l'envoi réussi est inscrit comme alerte (clé `morning_report:AAAA-MM-JJ`)."""
@@ -821,6 +839,8 @@ def run():
     bridge.start()
     d.notifier = bridge.send
     threading.Thread(target=d.watch_accounts, args=(stop,), name="ccs-veille-connexions",
+                     daemon=True).start()
+    threading.Thread(target=d.watch_mesh_accounts, args=(stop,), name="ccs-comptes-reseau",
                      daemon=True).start()
     try:
         from . import warmup

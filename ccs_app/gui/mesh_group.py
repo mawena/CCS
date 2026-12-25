@@ -9,7 +9,7 @@ import os
 
 from gi.repository import Adw, GLib, Gtk
 
-from .. import mesh_join, network
+from .. import mesh_accounts, mesh_join, network
 from .phone_group import qr_texture
 from .servers_group import _threaded
 
@@ -191,8 +191,12 @@ class MeshSettingsGroup(Adw.PreferencesGroup):
         self.retry.connect("clicked", lambda *_: link.retry())
         self.state.add_suffix(self.approve)
         self.state.add_suffix(self.retry)
+        self.accounts = Adw.SwitchRow(title="Recevoir mes comptes sur ce PC", use_markup=False,
+                                      active=mesh_accounts.wanted())
+        self.accounts.connect("notify::active", self.on_accounts)
         self.add(self.switch)
         self.add(self.state)
+        self.add(self.accounts)
         # abonné tant que le groupe est à l'écran (les Paramètres recréent leurs groupes)
         self.connect("map", lambda *_: link.listen(self.update))
         self.connect("unmap", lambda *_: link.unlisten(self.update))
@@ -206,8 +210,15 @@ class MeshSettingsGroup(Adw.PreferencesGroup):
             self.link.set_active(row.get_active())
             self.update(self.link)
 
+    def on_accounts(self, row, _p):
+        if not self._updating:
+            mesh_accounts.set_wanted(row.get_active())
+            row.set_subtitle(mesh_accounts.text())
+
     def update(self, link):
         self._updating = True
+        self.accounts.set_active(mesh_accounts.wanted())
+        self.accounts.set_subtitle(mesh_accounts.text())
         state = (link.st or {}).get("state")
         self.switch.set_active(link.wanted())
         self.switch.set_sensitive(state != mesh_join.FOREIGN)
