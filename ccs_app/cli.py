@@ -1247,7 +1247,19 @@ def cmd_reseau(args):
                 state = "en ligne" if n["online"] else "hors ligne"
                 print(f"{n['name']:<20} {(n['ips'] or ['-'])[0]:<16} {state:<10} "
                       f"{n['host']}")
+        elif action in ("relier", "couper"):
+            from . import mesh_join
+            mesh_join.set_wanted(action == "relier")
+            if action == "relier":
+                if not mesh_join.join():
+                    print("Pas d'accord reçu : relance `ccs network join`.", file=sys.stderr)
+                    return 1
+            else:
+                mesh_join.disconnect()
+                print("Liaison coupée. La rétablir : ccs network join")
         return 0
+    except KeyboardInterrupt:
+        return 130
     except network.NetworkError as e:
         print(e, file=sys.stderr)
         return 1
@@ -1660,6 +1672,8 @@ def build_parser():
     nwc.add_argument("--name", dest="nom", help="nom de la machine dans le réseau")
     _old_option(nwc, "--nom", dest="nom")
     _action(nw_sub, "server", "serveur", help="appareils connus du serveur et leurs adresses publiées")
+    _action(nw_sub, "join", "relier", help="relier cette machine au réseau (accord à donner sur un appareil connecté)")
+    _action(nw_sub, "leave", "couper", help="couper la liaison de cette machine (sans la désinscrire)")
     nw.set_defaults(func=cmd_reseau)
     au = _command(sub, "audio", "son partagé : envoyer le son d'un appareil vers un autre")
     au_sub = au.add_subparsers(dest="action", metavar="<action>")

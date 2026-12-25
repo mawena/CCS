@@ -1,0 +1,12 @@
+#!/bin/sh
+# ccs-desktop : la source APT de Tailscale ajoutée par le paquet part avec lui (purge). Le client et
+# l'inscription au réseau restent : `ccs network leave` ou les paramètres de CCS coupent la liaison.
+set -e
+
+if [ "$1" = purge ]; then
+  rm -f /etc/apt/sources.list.d/tailscale-ccs.sources
+fi
+
+#DEBHELPER#
+
+exit 0
