@@ -78,8 +78,8 @@ export function newSession(api, { known = [], initial = "", onOpen, onTerm, mach
     refreshProvider();
   }, () => {});
   const picker = el("div", { class: "folder-picker" });
-  const market = el("input", { type: "checkbox", "aria-label": "Market (Marketplace Facebook)" });
-  const marketBox = el("label", { class: "check" }, market, el("span", {}, "Market (Marketplace Facebook)"));
+  const market = el("input", { type: "checkbox", "aria-label": "Market (Facebook, CoinAfrique, boutiques de Lomé)" });
+  const marketBox = el("label", { class: "check" }, market, el("span", {}, "Market (Facebook, CoinAfrique, boutiques de Lomé)"));
   const folderBox = el("label", {}, "Dossier", folder);
   market.addEventListener("change", () => { folderBox.hidden = picker.hidden = market.checked; term.disabled = market.checked; });
   const msg = el("p", { class: "message", role: "alert" });

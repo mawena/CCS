@@ -39,14 +39,14 @@ version : `CHANGELOG.md` ; conceptions et plans : `docs/superpowers/`. Phases te
 - [ ] Secret quelconque (site web, jeton) : si l'entrée manque, demander la valeur aux appareils puis la ranger (`coffre.ask` de type valeur)
 - [ ] Après déploiement : activer le mode permanent sur le VPS, vérifier (lp-work abandonné, phase 122)
 
-## Phase 122 : CCS sans lp-work, Market depuis le VPS (en cours)
+## Phase 122 : CCS sans lp-work, Market depuis le VPS (terminée)
 - [x] Décision de Charles (24/12/2026) : CCS n'utilise plus lp-work (ni `pc-bureau`)
 - [x] Market : retirer le tunnel `ssh -D lp-work` ; requêtes depuis le VPS, connexion dans le Firefox de `bureau.mawena.cloud` (projet Bureau)
 - [x] `ccs market login` : connexion depuis le VPS, cookies toujours dans `~/.config/ccs/market/session.json`
 - [x] Coffre : `coffre.distant` ne doit plus viser lp-work (phase 121)
 - [x] Retirer lp-work des machines par défaut (`ccs remote`, installation après release, adb/Impactor) et mettre README et docs à jour
 - [x] Première connexion par Charles (`ccs market login`) puis une recherche d'essai (vérification d'identité possible)
-- [ ] Bureau retiré le 25/12/2026, remplacé par Navi (réglé sur le VPS par `firefox_profile`) : mettre `https://navi.mawena.cloud` et `~/Work/Navi` par défaut dans `market.py`, `market_cli.py` et le README
+- [x] Bureau retiré le 25/12/2026, remplacé par Navi (réglé sur le VPS par `firefox_profile`) : mettre `https://navi.mawena.cloud` et `~/Work/Navi` par défaut dans `market.py`, `market_cli.py` et le README
 
 ## Phase 123 : Jarvis dans les applis (2.28.0 à 2.30.0) (en cours)
 - [x] Pont : relais vers le nouveau Jarvis, annonces, dernière réponse et message d'une session ; ancienne oreille retirée
@@ -58,3 +58,8 @@ version : `CHANGELOG.md` ; conceptions et plans : `docs/superpowers/`. Phases te
 - [x] iPhone : Jarvis en entier dans l'appli ; Android : panneaux sessions, médias et comptes (2.30.0)
 - [ ] Essai réel sur l'iPhone (micro, écho, conversation gardée d'un écran à l'autre)
 - [ ] Essai réel sur le Pixel (réaction au mot d'éveil, écho, batterie sur une journée)
+
+## Phase 124 : Market sur tous les sites de Lomé (2.31.0) (terminée)
+- [x] Recherche en même temps sur Facebook, CoinAfrique, Assigamé, Togo Goo, Assivito, Achetia, Nicelia, LKM Boutique et Shop Blokode
+- [x] Boutiques des vendeurs Facebook de nouveau lisibles (annonces chargées au défilement)
+- Écartés : Togo Papel, Loozap, Jumia, Afribaba (robots bloqués) ; Expat (aucune annonce au Togo) ; Coind'Occasion, Faitchap, ReferenciaShop (hors service) ; DCN, Togolese Shop, KaiiDEM, Computer Pro (résultats illisibles sans leur API privée) ; O-Market (à l'abandon)
