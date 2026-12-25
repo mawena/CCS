@@ -1,10 +1,11 @@
 // Conversation vocale façon ChatGPT : un écran plein cadre où l'on parle, où CCS envoie le message
-// quand on se tait, lit la réponse à voix haute puis se remet à écouter, sans toucher au clavier.
+// quand on se tait, lit la réponse à voix haute au fil de son écriture puis se remet à écouter, sans toucher au clavier.
 // Tout reste dans le navigateur (reconnaissance et synthèse du système, voir voice.js).
 
 import { el, toast } from "./dom.js";
 import { svgIcon } from "./icons.js";
-import { dictate, dictationError, speak, stopSpeaking, unlockSpeech } from "./voice.js";
+import { PhrasesEnFlux } from "./phrases.js";
+import { dictate, dictationError, speakStream, stopSpeaking, unlockSpeech } from "./voice.js";
 
 const SILENCE_MS = 1600;       // silence qui clôt la phrase et déclenche l'envoi
 
@@ -17,7 +18,8 @@ const LABELS = {
 };
 
 export class ConversationVocale {
-  // `chat` : le Chat web ; il appelle turnStart / turnEnd / permission selon l'état du tour.
+  // `chat` : le Chat web ; il appelle turnStart / turnEnd / permission selon l'état du tour, et
+  // partial / complete pour le texte de la réponse qui arrive.
   constructor(chat, { onClose } = {}) {
     this.chat = chat;
     this.onClose = onClose;
@@ -26,6 +28,7 @@ export class ConversationVocale {
     this.timer = null;
     this.text = "";
     this.dead = false;
+    this.newTurn();
 
     this.status = el("p", { class: "vocal-status", role: "status", "aria-live": "polite" });
     this.heard = el("p", { class: "vocal-heard" });
@@ -54,6 +57,7 @@ export class ConversationVocale {
     this.dead = true;
     clearTimeout(this.timer);
     this.stopListen?.();
+    this.stream = null;
     stopSpeaking();
     document.removeEventListener("keydown", this.keys);
     this.node.remove();
@@ -103,6 +107,7 @@ export class ConversationVocale {
     this.stopListen?.();
     this.stopListen = null;
     if (!text) { this.listen(); return; }
+    this.newTurn();
     this.set("think");
     let ok = false;
     try { ok = await this.chat.sendText(text); } catch { ok = false; }
@@ -112,23 +117,81 @@ export class ConversationVocale {
     }
   }
 
-  // Appelés par le chat -------------------------------------------------------------------
-  permission() { if (!this.dead && this.phase === "think") this.set("permission"); }
+  // Ce qui concerne le tour en cours : phrases déjà lues, file de lecture, coupure de parole.
+  newTurn() {
+    this.phrases = new PhrasesEnFlux();
+    this.stream = null;          // file de lecture (voice.js)
+    this.read = false;           // au moins une phrase de ce tour est partie à la lecture
+    this.over = false;           // le tour est fini, la file se vide
+    this.cut = false;            // parole coupée : le reste de ce tour n'est pas lu
+    this.asking = false;         // Claude attend un accord
+  }
 
-  turnStart() { if (!this.dead && (this.phase === "permission" || this.phase === "listen")) { this.stopListen?.(); this.set("think"); } }
+  hearing() { return !this.dead && !this.cut && !this.over && ["think", "speak", "permission"].includes(this.phase); }
 
-  // Fin d'un tour : lire la réponse puis réécouter ; sans réponse (outils seuls), réécouter.
-  turnEnd(reply) {
+  say(list) {
+    if (!list.length) return;
+    this.read = true;
+    if (!this.stream) {
+      const mine = () => this.stream === stream;
+      const stream = speakStream({
+        onStart: () => { if (mine() && this.phase !== "paused") { this.heard.textContent = ""; this.set("speak"); } },
+        onIdle: () => { if (mine() && this.phase === "speak") this.set(this.asking ? "permission" : "think"); },
+        onEnd: () => { if (mine()) this.spoken(); },
+      });
+      if (!stream) return;
+      this.stream = stream;
+    }
+    this.stream.add(list);
+  }
+
+  // La lecture est finie (ou coupée) : le micro ne se rouvre que si le tour l'est aussi.
+  spoken() {
+    this.stream = null;
     if (this.dead || this.phase === "paused" || this.phase === "listen") return;
-    if (!reply?.raw) { this.listen(); return; }
-    this.set("speak");
-    this.heard.textContent = "";
-    if (!speak(reply.raw, { onEnd: () => { if (!this.dead && this.phase === "speak") this.listen(); } })) this.listen();
+    if (this.over) { this.listen(); return; }
+    this.cut = true;
+    this.set("think");
+  }
+
+  // Appelés par le chat -------------------------------------------------------------------
+  partial(id, delta) { if (this.hearing()) this.say(this.phrases.morceau(id, delta)); }
+
+  complete(id, text) { if (this.hearing()) this.say(this.phrases.complet(id, text)); }
+
+  permission() {
+    if (this.dead) return;
+    this.asking = true;
+    if (this.phase === "think") this.set("permission");
+  }
+
+  turnStart() {
+    if (this.dead) return;
+    this.asking = false;
+    if (this.over && this.stream) {                  // un nouveau tour pendant la fin de la lecture
+      this.over = false;
+      this.cut = false;
+      this.stream.resume();
+      return;
+    }
+    if (this.phase === "listen") { this.stopListen?.(); this.newTurn(); this.set("think"); }
+    else if (this.phase === "permission") this.set("think");
+  }
+
+  // Fin d'un tour : finir de lire puis réécouter ; sans réponse (outils seuls), réécouter.
+  turnEnd(reply) {
+    if (this.dead || this.phase === "paused" || this.phase === "listen" || this.over) return;
+    if (this.cut) { this.listen(); return; }
+    // rien reçu au fil de l'eau (rattachement…) : la réponse entière
+    this.say(this.read ? this.phrases.reste() : this.phrases.complet("fin", reply?.raw || ""));
+    this.over = true;
+    if (this.stream) this.stream.finish();
+    else this.listen();
   }
 
   // Appui sur la bulle : couper la parole de CCS et parler à sa place, ou reprendre l'écoute.
   tap() {
-    if (this.phase === "speak") { stopSpeaking(); return; }       // onEnd relance l'écoute
+    if (this.phase === "speak") { stopSpeaking(); return; }       // onEnd : écoute, ou fin du tour
     if (this.phase === "paused") this.listen();
   }
 
@@ -138,6 +201,7 @@ export class ConversationVocale {
     this.stopListen?.();
     this.stopListen = null;
     this.set("paused");
+    this.stream = null;
     stopSpeaking();
   }
 }

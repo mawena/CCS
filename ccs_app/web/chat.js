@@ -1675,9 +1675,13 @@ export class ChatView {
       case "TextDelta": {
         const e = this.texts.get(ev.msg_id);
         this.assistant(ev.msg_id, (e ? e.text : "") + ev.text, false);
+        if (this.wasBusy) this.vocal?.partial(ev.msg_id, ev.text);
         break;
       }
-      case "AssistantText": this.assistant(ev.msg_id, ev.text, true); break;
+      case "AssistantText":
+        this.assistant(ev.msg_id, ev.text, true);
+        if (this.wasBusy) this.vocal?.complete(ev.msg_id, ev.text);
+        break;
       case "Thinking": this.state.textContent = "Claude réfléchit…"; break;
       case "ToolUse": this.toolCard(ev); break;
       case "ToolResult": this.toolResult(ev); this.agentDone(ev.tool_id); this.requestProgress(); break;
