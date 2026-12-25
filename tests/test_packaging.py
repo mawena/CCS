@@ -32,7 +32,7 @@ def unit(name):
 class PackagingTest(unittest.TestCase):
     def test_control_three_packages(self):
         s = stanzas()
-        self.assertEqual(set(s), {"ccs", "ccs-bureau", "ccs-serveur", "ccs-all"})
+        self.assertEqual(set(s), {"ccs", "ccs-bureau", "ccs-serveur", "ccs-desktop", "ccs-all"})
         self.assertIn("ccs-bureau", s["ccs"]["Recommends"])
         self.assertIn("ccs (= ${binary:Version})", s["ccs-bureau"]["Depends"])
         self.assertIn("ccs (<< 0.11.0)", s["ccs-bureau"]["Replaces"])
@@ -47,6 +47,15 @@ class PackagingTest(unittest.TestCase):
             self.assertIn(f"{pkg} (= ${{binary:Version}})", s["Depends"])
         self.assertEqual(s["Section"], "metapackages")
         self.assertIn("ccs-all", (DEB.parent / "scripts" / "build-deb.sh").read_text())
+
+    def test_desktop_metapackage(self):
+        s = stanzas()["ccs-desktop"]
+        for dep in ("ccs-bureau (= ${binary:Version})", "tailscale", "tailscale-archive-keyring"):
+            self.assertIn(dep, s["Depends"])
+        text = (DEB / "ccs-desktop.postinst").read_text()
+        self.assertIn("tailscale set --operator", text)
+        self.assertNotRegex(text, r"hskey|authkey|tailscale up")      # paquet public : aucune clé, aucune liaison d'office
+        self.assertIn("ccs-desktop", (DEB.parent / "scripts" / "build-deb.sh").read_text())
 
     def test_gui_deps_only_in_bureau(self):
         s = stanzas()

@@ -24,6 +24,7 @@ from . import phone_hub, root_prompt, style  # noqa: E402
 from .files_page import FilesPage  # noqa: E402
 from .home_page import HomePage  # noqa: E402
 from .jarvis_page import JarvisPage  # noqa: E402
+from .mesh_group import ApproveDialog, MeshLink  # noqa: E402
 from .network_page import ReseauHub  # noqa: E402
 from .new_session_dialog import ask_new_session  # noqa: E402
 from .preview_dialog import show_preview  # noqa: E402
@@ -148,6 +149,14 @@ class Window(Adw.ApplicationWindow):
                                          button_label="Relancer")
         self.restart_banner.connect("button-clicked", lambda *_: self.relaunch_app())
         view.add_top_bar(self.restart_banner)
+        # Réseau maillé : ce PC s'y relie tout seul ; il ne manque que l'accord d'un appareil connecté.
+        self.mesh_link = MeshLink()
+        self.mesh_banner = Adw.Banner(title="Relie ce PC à tes autres appareils : il ne manque que ton accord",
+                                      button_label="Autoriser")
+        self.mesh_banner.connect("button-clicked",
+                                 lambda *_: ApproveDialog(self.mesh_link, self.toast).present(self))
+        view.add_top_bar(self.mesh_banner)
+        self.mesh_link.listen(lambda link: self.mesh_banner.set_revealed(link.pending))
         view.add_bottom_bar(bottom_switcher)
         self.set_content(view)
         # Fenêtre étroite : onglets en bas, comme les applications GNOME (en dessous de
@@ -163,6 +172,7 @@ class Window(Adw.ApplicationWindow):
         self.root_guard = root_prompt.RootGuard(self, bridge=self.terminals.local_bridge)
         header.pack_end(self.root_guard.button)
         self.root_guard.start()
+        self.mesh_link.start()
 
         state_file = Gio.File.new_for_path(str(daemon.state_path()))
         self.monitor = state_file.monitor_file(Gio.FileMonitorFlags.NONE, None)
