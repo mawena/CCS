@@ -1,7 +1,7 @@
 {
   "name": "ccs-bureau-windows",
   "productName": "CCS",
-  "version": "2.32.0",
+  "version": "2.33.0",
   "description": "CCS pour Windows : Claude Code partout, dans une fenêtre de bureau.",
   "main": "src/main.js",
   "author": "Charles GAMLIGO",

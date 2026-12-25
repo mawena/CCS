@@ -7,6 +7,7 @@ import { el } from "./dom.js";
 import { mountFiles } from "./files-browser.js";
 import { mountHome } from "./home.js";
 import { mountJarvis } from "./jarvis.js";
+import { mountJournal } from "./journal.js";
 import { mountMarket } from "./market.js";
 import { mountProjets } from "./projets.js";
 import { mountQuota } from "./quota.js";
@@ -23,6 +24,7 @@ function placeholder(title) {
 export const VIEWS = {
   accueil: { title: "Accueil", icon: "house", mount: mountHome },
   sessions: { title: "Sessions", icon: "messages", mount: mountSessions },
+  recherche: { title: "Recherche", icon: "search", mount: mountSearchAll },
   // Sous-onglets Réseau, Son, Clavier et Souris (#/reseau/son…) ; #/son y mène (app.js).
   reseau: { title: "Réseau", icon: "globe", mount: mountReseauOnglets },
   fichiers: { title: "Fichiers", icon: "folder", mount: mountFiles },
@@ -32,7 +34,7 @@ export const VIEWS = {
   projets: { title: "Projets", icon: "git-branch", mount: mountProjets },
   market: { title: "Market", icon: "shopping-cart", mount: mountMarket },
   coffre: { title: "Coffre", icon: "lock", mount: mountCoffre },
+  journal: { title: "Journal", icon: "activity", mount: mountJournal },
   reglages: { title: "Réglages", icon: "settings", mount: mountSettings },
   quota: { title: "Quota", icon: "gauge", mount: mountQuota, hidden: true, parent: "analyse" },
-  recherche: { title: "Recherche", icon: "search", mount: mountSearchAll, hidden: true, parent: "sessions" },
 };

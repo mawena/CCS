@@ -113,7 +113,7 @@ export class ChatView {
     this.images = [];
     this.docs = [];              // autres fichiers joints (PDF, Word…) : envoyés sur la machine, donnés par leur chemin
     this.offs = [];
-    this.history = history ? { path: history, loaded: 0, full: false } : null;
+    this.history = history ? newHistory(history) : null;
     this.workP = null;           // commandes `/` et réglage du contexte (work.commands)
     this.filesP = null;          // fichiers du projet (work.files)
     this.heavy = false;
@@ -1114,7 +1114,7 @@ export class ChatView {
     if (!h || h.started) return;
     h.started = true;
     h.before = typeof before === "number" ? before : undefined;
-    this.loadHistory();
+    this.loadHistory().finally(() => h.done?.());
   }
 
   resetThread(newSession) {
@@ -1135,7 +1135,7 @@ export class ChatView {
     this.contextPct = undefined;
     this.cacheExpired = null;
     if (newSession) this.history = null;
-    else if (this.history) this.history = { path: this.history.path, loaded: 0, full: false };   // relu après chat.attach
+    else if (this.history) this.history = newHistory(this.history.path);   // relu après chat.attach
   }
 
   // Le pont ne connaît plus ce chat (redémarrage après une mise à jour) : on le dit, et on propose de
@@ -1765,7 +1765,9 @@ export class ChatView {
   // Pour la recherche : le fil ne montre que les derniers messages ; ajoute les plus anciens en haut.
   async loadFullHistory() {
     const h = this.history;
-    if (!h || h.full) return;
+    // d'abord les derniers messages : sinon ils seraient ajoutés une seconde fois après tout le journal
+    await h?.ready;
+    if (!h || this.history !== h || h.full) return;
     h.full = true;
     let r;
     try { r = await this.api.call("conversations.messages", this.historyParams(h, 100000)); } catch { h.full = false; return; }
@@ -1774,6 +1776,13 @@ export class ChatView {
     for (const m of older) { const n = this.historyNode(m); if (n) this.thread.insertBefore(n, first); }
     this.regroup();
   }
+}
+
+// Historique d'une conversation reprise ; `ready` : ses derniers messages sont dans le fil.
+function newHistory(path) {
+  const h = { path, loaded: 0, full: false };
+  h.ready = new Promise((resolve) => { h.done = resolve; });
+  return h;
 }
 
 // uuid v4 du message envoyé ; crypto.randomUUID n'existe qu'en contexte sûr (https, localhost).
