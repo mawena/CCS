@@ -14,6 +14,15 @@
       "category": "developer",
       "versions": [
         {
+          "version": "2.33.0",
+          "buildVersion": "82",
+          "date": "2026-12-25",
+          "localizedDescription": "Conversation vocale plus rapide : chaque phrase est lue dès qu'elle arrive. Coffre : « Ouvert en permanence » et bouton du mode permanent.",
+          "downloadURL": "https://github.com/mawena/CCS/releases/download/v2.33.0/CCS-2.33.0.ipa",
+          "size": 3046536,
+          "minOSVersion": "17.0"
+        },
+        {
           "version": "2.30.0",
           "buildVersion": "79",
           "date": "2026-12-25",
