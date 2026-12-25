@@ -36,6 +36,7 @@ PORT = 8791
 SERVER_NODE = "srv-mawena-cloud"       # nom du VPS dans le réseau maillé
 MAX_BODY = 8 * 1024 * 1024
 TIMEOUT_S = 30
+AGAIN_S = 2 * 60                       # un autre secret qui ne revient plus n'attend plus d'accord
 FULL_EVERY_S = 3 * 60                  # échange complet même sans changement signalé
 APPROVED, PENDING, REFUSED = "approved", "pending", "refused"
 KEY_FILE_RE = re.compile(r"^\.config/[A-Za-z0-9][A-Za-z0-9._-]*/cle$")
@@ -131,14 +132,14 @@ def forget(mkey):
         reg.pop(mkey, None)
 
 
-def states(nodes):
+def states(nodes, now=time.time):
     """{nom de l'appareil: {state, synced_at}} pour les appareils qui ont demandé les comptes."""
     reg = core.load_json(registry_path())
     out = {}
     for n in nodes:
         e = reg.get(n.get("mkey") or "")
         if isinstance(e, dict) and e.get("asked_at"):
-            out[n["name"]] = {"state": PENDING if e.get("again") else e.get("state", PENDING),
+            out[n["name"]] = {"state": PENDING if now() - (e.get("again") or 0) < AGAIN_S else e.get("state", PENDING),
                               "synced_at": e.get("synced_at")}
     return out
 
@@ -303,12 +304,16 @@ def text(st=None):
 def _secret():
     path = core.ccs_dir("config") / "comptes-vps.secret"
     from . import root_vault
-    raw = root_vault._read_private(path)
-    if raw and len(raw) >= 32:
-        return raw.decode()
-    value = secrets.token_urlsafe(32)
-    root_vault._write_private(path, value.encode())
-    return value
+    path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    # sous verrou : au premier démarrage, le service et l'application le demandent en même temps
+    with open(path.with_name(path.name + ".lock"), "w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        raw = root_vault._read_private(path)
+        if raw and len(raw) >= 32:
+            return raw.decode()
+        value = secrets.token_urlsafe(32)
+        root_vault._write_private(path, value.encode())
+        return value
 
 
 class Client:

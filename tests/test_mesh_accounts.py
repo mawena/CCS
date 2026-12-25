@@ -59,6 +59,23 @@ class AdmitTest(HomeTestCase):
         self.assertEqual(m.admit("k", "pc", "x" * 43)[0], m.APPROVED)
         self.assertEqual(m.admit("k", "pc", SECRET)[0], m.PENDING)
 
+    def test_other_secret_gone_is_forgotten(self):
+        m.set_state("k", "pc", m.APPROVED)
+        m.admit("k", "pc", SECRET)
+        m.admit("k", "pc", "x" * 43, now=lambda: 1000)
+        nodes = [{"name": "pc", "mkey": "k"}]
+        self.assertEqual(m.states(nodes, now=lambda: 1030)["pc"]["state"], m.PENDING)
+        self.assertEqual(m.states(nodes, now=lambda: 1000 + m.AGAIN_S)["pc"]["state"], m.APPROVED)
+
+    def test_first_secret_is_shared_by_simultaneous_processes(self):
+        code = "from ccs_app import mesh_accounts as m; input(); print(m._secret())"
+        ps = [subprocess.Popen([sys.executable, "-c", code], cwd=ROOT, text=True,
+                               stdin=subprocess.PIPE, stdout=subprocess.PIPE) for _ in range(6)]
+        for p in ps:
+            p.stdin.write("\n")
+            p.stdin.flush()
+        self.assertEqual(len({p.communicate()[0].strip() for p in ps}), 1)
+
     def test_secret_required_and_registry_private(self):
         for bad in (None, "", "court", 5):
             with self.assertRaises(m.AccountsError):
