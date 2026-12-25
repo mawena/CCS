@@ -14,6 +14,15 @@
       "category": "developer",
       "versions": [
         {
+          "version": "2.30.0",
+          "buildVersion": "79",
+          "date": "2026-12-25",
+          "localizedDescription": "Jarvis en entier dans l'appli : voix, sessions en direct, médias et comptes, sans passer par Safari.",
+          "downloadURL": "https://github.com/mawena/CCS/releases/download/v2.30.0/CCS-2.30.0.ipa",
+          "size": 3022914,
+          "minOSVersion": "17.0"
+        },
+        {
           "version": "2.28.0",
           "buildVersion": "78",
           "date": "2026-12-24",
