@@ -3,7 +3,7 @@ import Observation
 
 /**
  * Ce qui demande l'écran Jarvis depuis l'extérieur : raccourci « Parler à Jarvis » (App Intent),
- * lien `ccs://jarvis`. L'écran principal ouvre Plus → Jarvis, qui ouvre la page de l'assistant.
+ * lien `ccs://jarvis`. L'écran principal ouvre Plus → Jarvis, qui affiche l'assistant et le met à l'écoute.
  */
 @MainActor
 @Observable

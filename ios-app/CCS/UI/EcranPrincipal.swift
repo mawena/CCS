@@ -280,7 +280,7 @@ struct EcranPlus: View {
                     Label("Parler à Jarvis", systemImage: "waveform")
                 }
             } footer: {
-                Text("Jarvis, l'assistant vocal. Aussi dans Raccourcis : « Parler à Jarvis ».")
+                Text("Assistant vocal : voix, sessions, médias et comptes. Aussi dans Raccourcis : « Parler à Jarvis ».")
             }
             Section {
                 NavigationLink(value: Destination.reglages) {

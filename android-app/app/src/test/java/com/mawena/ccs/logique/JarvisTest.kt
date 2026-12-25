@@ -76,6 +76,16 @@ class JarvisTest {
     }
 
     @Test
+    fun pageDeJarvisDansLAppli() {
+        fun dedans(u: String?) = Jarvis.dansLaPage(u, "https://jarvis.exemple.fr/")
+        assertTrue(dedans("https://jarvis.exemple.fr/x"))
+        assertTrue(dedans("https://portier.exemple.fr/connexion"))
+        for (u in listOf("https://github.com/", "https://mauvaisexemple.fr/", "http://jarvis.exemple.fr/", "javascript:alert(1)", null)) assertEquals(false, dedans(u))
+        // domaine court : jamais tout un « .fr »
+        assertEquals(false, Jarvis.dansLaPage("https://autre.fr/", "https://exemple.fr/"))
+    }
+
+    @Test
     fun motDEveil() {
         val octets = javaClass.getResourceAsStream("/hey-jarvis.pcm")!!.readBytes()
         val son = ShortArray(octets.size / 2).also { ByteBuffer.wrap(octets).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer().get(it) }
