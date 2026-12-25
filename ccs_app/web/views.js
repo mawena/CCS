@@ -22,6 +22,7 @@ function placeholder(title) {
 export const VIEWS = {
   accueil: { title: "Accueil", icon: "house", mount: mountHome },
   sessions: { title: "Sessions", icon: "messages", mount: mountSessions },
+  recherche: { title: "Recherche", icon: "search", mount: mountSearchAll },
   // Sous-onglets Réseau, Son, Clavier et Souris (#/reseau/son…) ; #/son y mène (app.js).
   reseau: { title: "Réseau", icon: "globe", mount: mountReseauOnglets },
   fichiers: { title: "Fichiers", icon: "folder", mount: mountFiles },
@@ -32,5 +33,4 @@ export const VIEWS = {
   coffre: { title: "Coffre", icon: "lock", mount: mountCoffre },
   reglages: { title: "Réglages", icon: "settings", mount: mountSettings },
   quota: { title: "Quota", icon: "gauge", mount: mountQuota, hidden: true, parent: "analyse" },
-  recherche: { title: "Recherche", icon: "search", mount: mountSearchAll, hidden: true, parent: "sessions" },
 };

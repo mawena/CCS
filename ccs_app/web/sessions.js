@@ -44,10 +44,10 @@ export function mountSessions(root, api, ctx = {}) {
   const conns = new Map();        // machine → { id, api, own, data, shownProjects, shownConvs, status, body, offs, root }
   let machines = roots(P, knownMachines(), machineName(api));
   const search = el("input", { type: "search", placeholder: "Rechercher une conversation", "aria-label": "Rechercher" });
-  // recherche dans le texte de toutes les conversations (écran Recherche, search-all.js)
-  const deepSearch = el("button", { type: "button", class: "flat small deep-search", title: "Chercher dans le texte de toutes les conversations",
+  // recherche globale : conversations, fichiers, tâches, toutes machines (search-all.js)
+  const deepSearch = el("button", { type: "button", class: "flat small deep-search", title: "Chercher partout : texte des conversations, fichiers, tâches",
     onclick: () => { location.hash = `#/recherche/${encodeURIComponent(search.value.trim())}`; } },
-    svgIcon("search", { size: 16 }), "Dans le texte des conversations");
+    svgIcon("search", { size: 16 }), "Chercher partout");
   const running = el("div", { class: "running", hidden: true });
   const list = el("div", { class: "session-list" });
   const tree_ = () => machines.length > 1;   // arbre seulement s'il y a d'autres machines
@@ -869,8 +869,8 @@ export function mountSessions(root, api, ctx = {}) {
     try { want = JSON.parse(sessionStorage.getItem(HANDOFF) || "null"); } catch { want = null; }
     sessionStorage.removeItem(HANDOFF);
     if (!want?.session_id) { show(null); return; }
-    const c = ensureConn(P);
-    const found = () => [...tabs].find(([, t]) => !t.term && t.m === P && t.sessionId === want.session_id);
+    const c = ensureConn(want.machine ?? P);   // résultat d'une autre machine : sa connexion
+    const found = () => [...tabs].find(([, t]) => !t.term && t.m === c.id && t.sessionId === want.session_id);
     if (!found()) await sync(c);
     let hit = found();
     if (hit) show(hit[0]);
