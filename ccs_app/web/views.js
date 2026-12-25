@@ -7,6 +7,7 @@ import { el } from "./dom.js";
 import { mountFiles } from "./files-browser.js";
 import { mountHome } from "./home.js";
 import { mountJarvis } from "./jarvis.js";
+import { mountJournal } from "./journal.js";
 import { mountProjets } from "./projets.js";
 import { mountQuota } from "./quota.js";
 import { mountReseauOnglets } from "./reseau-onglets.js";
@@ -31,6 +32,7 @@ export const VIEWS = {
   couts: { title: "Coûts", icon: "gauge", mount: mountCouts },
   projets: { title: "Projets", icon: "git-branch", mount: mountProjets },
   coffre: { title: "Coffre", icon: "lock", mount: mountCoffre },
+  journal: { title: "Journal", icon: "activity", mount: mountJournal },
   reglages: { title: "Réglages", icon: "settings", mount: mountSettings },
   quota: { title: "Quota", icon: "gauge", mount: mountQuota, hidden: true, parent: "analyse" },
 };

@@ -102,6 +102,29 @@ view.cleanup();
         self.assertEqual(out["file"], {"root": "/home/x/app", "rel": "src/a.py", "line": 3})
         self.assertTrue(out["hash"].startswith("#/fichiers/@pc/"), out["hash"])
 
+    def test_journal_merges_machines_and_filters(self):
+        out = run(r"""
+const J = await import("./journal.js");
+const calls = [];
+const api = { call: async (m, p = {}) => { calls.push([m, p.machine]);
+  if (m === "machines.list") return { machines: [{ id: "pc", name: "pc", online: true, tunnel: true }] };
+  return { entries: p.machine ? [{ at: 200, type: "root", action: "demande", result: "refusée", machine: "pc", command: "<b>x</b>" }]
+    : [{ at: 100, type: "coffre", action: "utilise", result: "fait", name: "github", machine: "vps" }] }; } };
+const root = document.createElement("div");
+const stop = J.mountJournal(root, api);
+await settle(); await settle();
+out = { rows: [...root.querySelectorAll(".journal-row")].map((r) => r.textContent),
+  bad: root.querySelector(".journal-state.bad")?.textContent, code: root.querySelector(".journal-row code")?.textContent,
+  tones: ["échec (code 2)", "en attente", "faite"].map((r) => J.tone(r)), day: J.dayStart("x") };
+stop();
+""")
+        self.assertIn("demande", out["rows"][0])       # la plus récente d'abord
+        self.assertIn("github", out["rows"][1])
+        self.assertEqual(out["bad"], "refusée")
+        self.assertEqual(out["code"], "<b>x</b>")      # du texte, jamais du HTML
+        self.assertEqual(out["tones"], ["bad", "wait", ""])
+        self.assertIsNone(out["day"])
+
     def test_short_query_does_not_call_the_server(self):
         out = run(r"""
 const calls = [];

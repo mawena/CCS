@@ -4,7 +4,7 @@
 const CACHE = "ccs-dev";
 const SHELL = ["/", "/style.css", "/chat.css", "/sessions.css", "/pages.css", "/viewer.css", "/select-menu.css", "/select-menu.js",
   "/app.js", "/api.js", "/dom.js", "/login.js", "/views.js", "/home.js", "/sessions.js", "/chat.js", "/offline-store.js", "/offline-view.js",
-  "/files.js", "/files-manage.js", "/viewer.js", "/chat-gallery.js", "/files-thumbs.js", "/search-all.js", "/fanout.js", "/project-marks.js", "/quota.js", "/quota-badge.js", "/files-browser.js", "/roadmap.js", "/terminal.js", "/analysis.js", "/analysis-costs.js", "/settings.js", "/git.js",
+  "/files.js", "/files-manage.js", "/viewer.js", "/chat-gallery.js", "/files-thumbs.js", "/search-all.js", "/fanout.js", "/journal.js", "/project-marks.js", "/quota.js", "/quota-badge.js", "/files-browser.js", "/roadmap.js", "/terminal.js", "/analysis.js", "/analysis-costs.js", "/settings.js", "/git.js",
   "/chat-changes.js", "/chat-complete.js", "/chat-context.js", "/chat-diff.js", "/chat-history.js", "/chat-links.js", "/chat-rich.js", "/chat-message.js", "/chat-quote.js", "/chat-saved.js", "/chat-tags.js", "/chat-works.js",
   "/chat-search.js", "/voice.js", "/chat-vocal.js",
   "/project.js", "/install.js", "/machines.js", "/sessions-conv.js", "/sessions-new.js", "/sessions-manage.js", "/sessions-order.js", "/progress.js", "/sessions-tree.js",
