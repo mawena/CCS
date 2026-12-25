@@ -6,7 +6,7 @@ import UniformTypeIdentifiers
  * Coffre-fort de secrets, écran natif (phase 89) : même rôle que `ccs_app/web/coffre.js`.
  * État (créer, ouvrir, fermer), entrées (jamais leur valeur, sauf « Voir » à la demande),
  * journal, changement du mot de passe maître, et feuille au premier plan quand une commande
- * (`ccs root`, `ccs coffre lancer`…) demande l'ouverture.
+ * (`ccs root`, `ccs coffre lancer`…) demande l'ouverture ou la valeur d'une entrée absente.
  *
  * Aucun secret n'est gardé : le mot de passe maître et les valeurs vivent dans l'état des vues
  * le temps de la frappe, les champs sont vidés AVANT l'envoi, rien dans les journaux, ni
@@ -65,7 +65,7 @@ final class GardienCoffre {
         switch ev {
         case .ferme:
             effacerListes()
-        case .ouvert, .change, .utilise:
+        case .ouvert, .ouvertPermanent, .change, .utilise:
             if visible { Task { await self.rafraichir() } }
         case .demande, .reglee:
             break
@@ -168,15 +168,29 @@ final class GardienCoffre {
 
     /// Ouvre le coffre pour la demande en cours (feuille au premier plan).
     func ouvrirDemande(maitre: String) async {
-        guard let d = suivi.demande, !envoi, !maitre.isEmpty else { return }
+        guard let d = suivi.demande, d.nom == nil, !maitre.isEmpty else { return }
+        await repondre(d, "coffre.ouvrir", ["maitre": .chaine(maitre), "id": .chaine(d.id)], reussi: "Coffre ouvert.")
+    }
+
+    /// Donne la valeur d'une entrée absente. Le champ a déjà été vidé.
+    func fournir(valeur: String, identifiant: String) async {
+        guard let d = suivi.demande, d.nom != nil, !valeur.isEmpty else { return }
+        var p: [String: JSON] = ["id": .chaine(d.id), "valeur": .chaine(valeur)]
+        let i = identifiant.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !i.isEmpty { p["identifiant"] = .chaine(i) }
+        await repondre(d, "coffre.fournir", p, reussi: "Rangé dans le coffre.")
+    }
+
+    private func repondre(_ d: DemandeCoffre, _ methode: String, _ p: [String: JSON], reussi: String) async {
+        guard !envoi else { return }
         envoi = true
         erreurEnvoi = nil
         defer { envoi = false }
         do {
-            let r = try await appelSecret("coffre.ouvrir", ["maitre": .chaine(maitre), "id": .chaine(d.id)], delai: 60)
+            let r = try await appelSecret(methode, p, delai: 60)
             if r.bool("ok") {
                 suivi.retirer(d.id)
-                dire("Coffre ouvert.")
+                dire(reussi)
                 await rafraichir()
             } else if r.texte("error") == "introuvable" {
                 suivi.retirer(d.id)
@@ -191,6 +205,21 @@ final class GardienCoffre {
             noterErreur(d.id, GardienCoffre.message(error))
         }
         armer()
+    }
+
+    /// Active ou retire le mode permanent (coffre ouvert).
+    func permanent(_ actif: Bool) async {
+        do {
+            let r = try await client.appeler("coffre.permanent", ["actif": .booleen(actif)], delai: 30)
+            if r.bool("ok", true) == false {
+                dire(CoffreFort.texteErreur(code: r.texte("error")))
+            } else {
+                dire(actif ? "Coffre gardé ouvert en permanence." : "Mode permanent retiré.")
+            }
+        } catch {
+            dire(GardienCoffre.message(error))
+        }
+        await rafraichir()
     }
 
     /// « Refuser » : la feuille se ferme tout de suite, le pont répond non à la commande.
@@ -523,16 +552,29 @@ struct EcranCoffre: View {
         let g = modele.coffre
         return Section {
             HStack {
-                TimelineView(.periodic(from: .now, by: 1)) { ctx in
-                    let reste = g.suivi.restantOuvert(maintenant: ctx.date.timeIntervalSince1970) ?? 0
-                    Label("Ouvert, \(CoffreFort.compteARebours(reste))", systemImage: "lock.open.fill")
-                        .foregroundStyle(reste < 300 ? TeinteCoffre.avertissement : TeinteCoffre.reussite)
-                        .monospacedDigit()
+                if g.suivi.permanent {
+                    Label("Ouvert en permanence", systemImage: "lock.open.fill")
+                        .foregroundStyle(TeinteCoffre.reussite)
+                } else {
+                    TimelineView(.periodic(from: .now, by: 1)) { ctx in
+                        let reste = g.suivi.restantOuvert(maintenant: ctx.date.timeIntervalSince1970) ?? 0
+                        Label("Ouvert, \(CoffreFort.compteARebours(reste))", systemImage: "lock.open.fill")
+                            .foregroundStyle(reste < 300 ? TeinteCoffre.avertissement : TeinteCoffre.reussite)
+                            .monospacedDigit()
+                    }
                 }
                 Spacer()
                 Button("Fermer") { Task { await g.fermer() } }
                     .buttonStyle(.bordered)
             }
+            Button(g.suivi.permanent ? "Retirer le mode permanent" : "Garder ouvert en permanence") {
+                let actif = !g.suivi.permanent
+                Task { await g.permanent(actif) }
+            }
+        } footer: {
+            Text(g.suivi.permanent
+                 ? "Sans ce mode, il faudra de nouveau le mot de passe maître."
+                 : "Le coffre s'ouvrira seul au démarrage de la machine et restera ouvert, sans mot de passe à donner.")
         }
     }
 
@@ -837,7 +879,7 @@ private struct FeuilleChangerMaitre: View {
 
 // MARK: feuille de demande
 
-/// Feuille « <commande> demande : <noms> » : mot de passe maître, Ouvrir / Refuser.
+/// Feuille d'une demande : ouvrir le coffre (mot de passe maître) ou donner une valeur ; Refuser.
 @MainActor
 struct FeuilleDemandeCoffre: View {
     @Environment(ModeleAppli.self) private var modele
@@ -859,8 +901,9 @@ struct FeuilleDemandeCoffre: View {
 private struct FormulaireDemandeCoffre: View {
     @Environment(ModeleAppli.self) private var modele
     let demande: DemandeCoffre
-    /// Mot de passe maître en cours de frappe : mémoire de la vue seulement, vidé dès l'envoi.
+    /// Mot de passe maître ou valeur en cours de frappe : mémoire de la vue seulement, vidé dès l'envoi.
     @State private var maitre = ""
+    @State private var identifiant = ""
     @FocusState private var focus: Bool
 
     var body: some View {
@@ -870,6 +913,12 @@ private struct FormulaireDemandeCoffre: View {
                 Text(demande.titre)
                     .font(.callout)
                     .textSelection(.enabled)
+                if demande.nom != nil {
+                    Text(demande.commande)
+                        .font(.system(.caption, design: .monospaced))
+                        .textSelection(.enabled)
+                    Text(demande.detail).font(.footnote).foregroundStyle(.secondary)
+                }
             } footer: {
                 TimelineView(.periodic(from: .now, by: 1)) { ctx in
                     let reste = demande.restant(maintenant: ctx.date.timeIntervalSince1970)
@@ -879,25 +928,33 @@ private struct FormulaireDemandeCoffre: View {
                 }
             }
             Section {
-                SecureField("Mot de passe maître", text: $maitre)
+                SecureField(demande.nom.map { "Valeur de « \($0) »" } ?? "Mot de passe maître", text: $maitre)
                     .modifierSecret()
                     .textContentType(.password)
                     .focused($focus)
                     .submitLabel(.go)
                     .onSubmit { ouvrir() }
                     .disabled(g.envoi)
+                if demande.nom != nil {
+                    TextField("Identifiant (facultatif)", text: $identifiant)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                        .disabled(g.envoi)
+                }
                 if let e = g.erreurDemande {
                     Text(e).font(.footnote).foregroundStyle(TeinteCoffre.erreur)
                 }
             } footer: {
-                Text("Le coffre reste ouvert 1 h sur la machine, rien n'est gardé sur ce téléphone.")
+                Text(demande.nom == nil
+                     ? "Le coffre reste ouvert 1 h sur la machine, rien n'est gardé sur ce téléphone."
+                     : "Rien n'est gardé sur ce téléphone.")
             }
             Section {
                 Button {
                     ouvrir()
                 } label: {
                     HStack {
-                        Text("Ouvrir")
+                        Text(demande.nom == nil ? "Ouvrir" : "Ranger")
                         if g.envoi {
                             Spacer()
                             ProgressView().controlSize(.small)
@@ -923,7 +980,12 @@ private struct FormulaireDemandeCoffre: View {
         guard !maitre.isEmpty, !g.envoi else { return }
         let m = maitre
         maitre = ""
-        Task { await g.ouvrirDemande(maitre: m) }
+        let i = identifiant
+        if demande.nom == nil {
+            Task { await g.ouvrirDemande(maitre: m) }
+        } else {
+            Task { await g.fournir(valeur: m, identifiant: i) }
+        }
     }
 }
 
