@@ -302,6 +302,9 @@ h2.job-cmd { font-size: 1em; white-space: normal; overflow-wrap: anywhere; }
 .net-fqdn { flex-basis: 100%; color: var(--fg-muted); font-size: var(--fs-xs); }
 .net-via, .net-traffic, .net-ping { display: flex; align-items: center; gap: 6px; font-size: var(--fs-xs); color: var(--fg-muted); }
 .net-ping { padding: 6px 10px; border-radius: var(--radius-sm); background: var(--surface-2); border: 1px solid var(--line); color: var(--fg); font-variant-numeric: tabular-nums; }
+.net-accounts { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; font-size: var(--fs-xs); color: var(--fg-muted); }
+.net-accounts .grow { flex: 1 1 140px; }
+.net-accounts.pending { color: var(--fg); }
 .net-ping.lan svg { color: var(--lan); } .net-ping.direct svg { color: var(--direct); } .net-ping.relay svg { color: var(--relay); } .net-ping.offline svg { color: var(--error); }
 .net-addrs { display: flex; flex-wrap: wrap; gap: 6px; }
 .net-addr { display: inline-flex; align-items: center; gap: 6px; padding: 2px 8px 2px 2px; border-radius: var(--radius-sm); background: var(--surface-2); border: 1px solid var(--line); font-family: var(--mono); font-size: var(--fs-xs); }

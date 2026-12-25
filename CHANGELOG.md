@@ -5,6 +5,19 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnage
 
 ## [Non publié]
 
+## [2.34.0] - 2026-12-25
+
+### Ajouté
+
+- **Comptes automatiques sur un nouveau PC** : un PC relié au réseau maillé (`ccs-desktop`) va chercher lui-même les comptes sur le VPS, puis reste à jour (contrôle toutes les 20 secondes, dans les deux sens). Ni SSH ni clé à coller. Si Claude Code n'y a jamais été connecté, il l'est.
+- Un PC accepté depuis CCS reçoit les comptes ; un appareil entré autrement doit être autorisé une fois : page Réseau, « Partager mes comptes », ou `ccs network accounts <appareil> on|off` sur le VPS. Une notification prévient de la demande.
+- Paramètres → Réseau maillé → « Recevoir mes comptes sur ce PC » (ou `ccs network accounts off` sur le PC), actif par défaut.
+
+### Modifié
+
+- L'accord donné à un nouveau PC précise qu'il recevra les comptes, les clés et la connexion Codex.
+- `ccs sync` sur un PC relié va d'abord chercher les comptes du VPS.
+
 ## [2.33.0] - 2026-12-25
 
 ### Ajouté

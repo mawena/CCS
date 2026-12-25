@@ -237,6 +237,32 @@ export function mountReseau(root, api) {
       el("span", { class: `net-addr ${a.kind}`, title: ADDR_LABEL[a.kind] }, el("b", {}, ADDR_LABEL[a.kind]), a.ip)));
   }
 
+  // Comptes Claude gardés par ce serveur : ce PC les reçoit, attend l'accord, ou est refusé.
+  function accountsLine(d, acc) {
+    const on = acc.state === "approved";
+    const label = on
+      ? (acc.synced_at ? `Comptes à jour à ${new Date(acc.synced_at * 1000).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}` : "Comptes : bientôt reçus")
+      : acc.state === "refused" ? "Ne reçoit pas tes comptes" : "Demande tes comptes Claude";
+    const set = async (active, button) => {
+      const ok = await confirmSheet(active
+        ? { title: `Partager tes comptes avec ${d.name} ?`, confirm: "Partager",
+          body: "Ce PC pourra utiliser tous tes comptes Claude, tes clés de fournisseurs et ta connexion Codex. Accepte seulement s'il est à toi." }
+        : { title: `Ne plus envoyer tes comptes à ${d.name} ?`, confirm: "Arrêter", danger: true,
+          body: "Les comptes déjà reçus restent sur ce PC : supprime-les là-bas si tu ne t'en sers plus." });
+      if (!ok) return;
+      await busy(button, async () => {
+        try {
+          await api.call("network.accounts", { name: d.name, active });
+          toast(active ? "Comptes partagés : ils arrivent dans les 20 secondes." : "Partage arrêté.", { kind: "success" });
+          refresh();
+        } catch (err) { toast(err.message, { kind: "error" }); }
+      });
+    };
+    return el("div", { class: `net-accounts ${acc.state}` }, icon("key", 14), el("span", { class: "grow" }, label),
+      el("button", { type: "button", class: on ? "small flat" : "small primary", onclick: (e) => set(!on, e.currentTarget) },
+        on ? "Arrêter" : "Partager mes comptes"));
+  }
+
   function card(d, self) {
     const ip = (d.ips || [])[0] || "";
     const ping = pings.get(d.name);
@@ -272,6 +298,7 @@ export function mountReseau(root, api) {
         }, "danger"));
       }
     }
+    const acc = st.server && !self ? (st.accounts || {})[d.name] : null;
     const tone = (PATHS[d.path] || PATHS.idle).tone;
     return el("article", { class: `net-card ${tone}${d.online ? "" : " off"}` },
       el("div", { class: "net-card-head" },
@@ -290,6 +317,7 @@ export function mountReseau(root, api) {
       d.rx || d.tx ? el("div", { class: "net-traffic" },
         icon("arrow-down", 14), ` ${bytes(d.rx)}`, el("span", {}, "·"), icon("arrow-up", 14), ` ${bytes(d.tx)}`) : null,
       pingLine,
+      acc ? accountsLine(d, acc) : null,
       d.machine ? compute.block(d.machine) : null,
       actions.childNodes.length ? actions : null);
   }

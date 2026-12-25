@@ -94,6 +94,21 @@ synchronise toutes les 3 minutes, et dans les 20 secondes quand une connexion
 change sur la machine ; `ccs sync` (ou le bouton « Synchroniser les machines »
 de l'accueil web) le fait à la demande (`--machine M` pour une seule machine).
 
+**Un nouveau PC n'a rien à régler** : une fois `ccs-desktop` installé et le PC accepté depuis CCS,
+son service vient chercher les comptes sur le VPS par le réseau maillé (`mesh_accounts.py`, port 8791
+de l'adresse 100.64.x seulement, chiffré par WireGuard), sans SSH. Il vérifie toutes les 20 secondes,
+dans les deux sens : un jeton renouvelé sur le PC revient au VPS. Le VPS reconnaît l'appareil par
+`tailscale whois` ; un appareil entré autrement dans le réseau (clé jetable) doit être autorisé une
+fois, page Réseau → « Partager mes comptes ».
+
+```bash
+ccs network accounts               # VPS : PC autorisés, en attente ; PC : état de la réception
+ccs network accounts pc-salon on   # VPS : autoriser un appareil (off : arrêter)
+ccs network accounts off           # PC : ne plus recevoir les comptes
+```
+
+Arrêter le partage n'efface pas les comptes déjà reçus par le PC.
+
 Chaque synchronisation complète laisse aussi un **tableau des connexions**
 (`~/.claude-accounts/.tableau.json`, sans aucun jeton) : pour chaque machine,
 la connexion Claude (compte, expiration), Codex et les clés des fournisseurs.

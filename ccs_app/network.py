@@ -203,6 +203,7 @@ def server_nodes(run=None):
             "online": bool(n.get("online")),
             "last_seen": (n.get("last_seen") or {}).get("seconds"),
             "created": (n.get("created_at") or {}).get("seconds"),
+            "mkey": n.get("machine_key") or "",
         })
     return out
 
@@ -225,6 +226,8 @@ def overview(run=None):
     if out["server"]:
         try:
             out["nodes"] = server_nodes(run=run)
+            from . import mesh_accounts
+            out["accounts"] = mesh_accounts.states(out["nodes"])
         except NetworkError as e:
             out["server_error"] = str(e)
     return out
@@ -247,7 +250,12 @@ def rename(name, new, run=None):
 
 
 def remove(name, run=None):
-    _headscale(["nodes", "delete", "--identifier", _node_id(name, run), "--force"], run=run)
+    node = next((n for n in server_nodes(run=run) if name in (n["name"], n["host"])), None)
+    if node is None:
+        raise NetworkError(f"Appareil « {name} » inconnu du serveur.")
+    _headscale(["nodes", "delete", "--identifier", str(node["id"]), "--force"], run=run)
+    from . import mesh_accounts
+    mesh_accounts.forget(node["mkey"])
 
 
 PING_RE = re.compile(r"pong from (?P<name>\S+) \((?P<ip>[^)]+)\) via (?P<via>.+?) in (?P<ms>[\d.]+)\s*ms")
@@ -279,7 +287,21 @@ def register(key, user=DEFAULT_USER, run=None):
     if not REG_KEY_RE.match(key):
         raise NetworkError("Clé d'inscription invalide.")
     data = _headscale(["auth", "register", "--user", user, "--auth-id", key], run=run) or {}
-    return data.get("given_name") or data.get("name") or "appareil"
+    name = data.get("given_name") or data.get("name") or "appareil"
+    from . import mesh_accounts          # accepté dans CCS : il recevra aussi les comptes
+    mesh_accounts.set_state(data.get("machine_key"), name, mesh_accounts.APPROVED)
+    return name
+
+
+def set_accounts(name, active, run=None):
+    """Autorise (ou refuse) un appareil du réseau à recevoir les comptes de ce serveur."""
+    from . import mesh_accounts
+    for n in server_nodes(run=run):
+        if name in (n["name"], n["host"]) and n["mkey"]:
+            mesh_accounts.set_state(n["mkey"], n["name"],
+                                    mesh_accounts.APPROVED if active else mesh_accounts.REFUSED)
+            return n["name"]
+    raise NetworkError(f"Appareil « {name} » inconnu du serveur.")
 
 
 # --- Affichage (onglet Réseau du bureau ; mêmes règles que reseau.js du web) -------------------

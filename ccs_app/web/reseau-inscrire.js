@@ -14,7 +14,7 @@ export async function proposerInscription(api, cle) {
   if (!CLE.test(cle)) { toast("Lien d'inscription invalide.", { kind: "error" }); return false; }
   const ok = await confirmSheet({
     title: "Ajouter ce PC au réseau ?", confirm: "Ajouter",
-    body: `Vérifie que le PC affiche bien le code ${codeCourt(cle)}. Il pourra joindre tous tes appareils : `
+    body: `Vérifie que le PC affiche bien le code ${codeCourt(cle)}. Il pourra joindre tous tes appareils et recevra tes comptes Claude, tes clés et ta connexion Codex : `
       + "refuse si tu n'es pas en train de l'installer toi-même.",
   });
   if (!ok) return false;

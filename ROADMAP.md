@@ -78,3 +78,8 @@ version : `CHANGELOG.md` ; conceptions et plans : `docs/superpowers/`. Phases te
 ## Phase 127 : brief du matin par Jarvis (Jarvis 0.11.0) (en cours)
 - [x] Rendez-vous, mails importants et sessions terminées dans la nuit, à 7 h 30, réglable (Jarvis → Comptes)
 - [ ] Relier l'agenda dans Jarvis → Comptes (Charles)
+
+## Phase 128 : comptes automatiques sur un nouveau PC (2.34.0) (en cours)
+- [x] Le PC relié va chercher les comptes sur le VPS par le réseau maillé, sans SSH ; accord unique, secret par PC
+- [x] Page Réseau (« Partager mes comptes »), réglage du bureau, `ccs network accounts`
+- [ ] Vérifier sur `srv-home` : `mawena3` reçu après la mise à jour du PC
