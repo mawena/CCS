@@ -69,12 +69,27 @@ Depends: ${misc:Depends},
 Recommends: speech-dispatcher, pipewire-bin | pulseaudio-utils | alsa-utils,
             pulseaudio-utils, gstreamer1.0-tools, gstreamer1.0-plugins-base,
             gstreamer1.0-plugins-good, gstreamer1.0-pulseaudio
+Suggests: ccs-desktop
 Replaces: ccs (<< 0.11.0)
 Breaks: ccs (<< 0.11.0)
 Description: CCS desktop application (GTK): Claude Code workspace
  The "CCS" GTK application of ccs: accounts and usage, Claude Code chat,
  files and roadmap of each project, history, analysis, settings, and the
  top bar indicator. It can also drive the projects of a CCS server (VPS).
+
+Package: ccs-desktop
+Section: metapackages
+Architecture: all
+Depends: ${misc:Depends},
+         ccs-bureau (= ${binary:Version}),
+         tailscale,
+         tailscale-archive-keyring,
+         python3-qrcode
+Description: CCS on a PC: desktop application and private mesh network
+ Installs the CCS desktop application (ccs-bureau) and the mesh network
+ client, and lets the installing user drive it. On first launch, CCS asks to
+ join the private network; an already connected device approves the request.
+ The link can be turned off in the application settings.
 
 Package: ccs-serveur
 Architecture: all

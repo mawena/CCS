@@ -9,6 +9,7 @@ import { icon, mountReseau } from "./reseau.js";
 import { mountSante } from "./sante.js";
 import { mountSon } from "./son.js";
 import { mountSouris } from "./souris.js";
+import { proposerInscription } from "./reseau-inscrire.js";
 
 export const ONGLET_CLE = "ccs.reseau.onglet";
 export const SOUS_ONGLETS = [
@@ -89,10 +90,18 @@ export function mountReseauOnglets(root, api, ctx = {}) {
   }
 
   root.append(el("div", { class: "net-subnav" }, tabs), panel);
-  choisir(sousOnglet(ctx.sub, retenu()));
+  // #/reseau/inscrire/<clé> : lien ou QR code affiché par un PC qui demande à entrer dans le réseau.
+  function inscription(sub) {
+    const [page, ...cle] = String(sub || "").split("/");
+    if (page !== "inscrire") return false;
+    choisir("reseau");          // l'adresse redevient #/reseau : recharger ne repose pas la question
+    proposerInscription(api, decodeURIComponent(cle.join("/")));
+    return true;
+  }
+  if (!inscription(ctx.sub)) choisir(sousOnglet(ctx.sub, retenu()));
 
   return {
     cleanup() { if (nettoyer) nettoyer(); nettoyer = null; },
-    route(sub) { choisir(sousOnglet(sub, retenu())); },
+    route(sub) { if (!inscription(sub)) choisir(sousOnglet(sub, retenu())); },
   };
 }

@@ -1,0 +1,36 @@
+#!/bin/sh
+# ccs-desktop : l'utilisateur qui installe le paquet peut piloter tailscale sans root (relier ou
+# couper ce PC depuis les paramètres de CCS). Rien n'est relié ici : CCS demande l'accord d'un
+# appareil déjà connecté. Un PC déjà relié à un réseau, ou piloté par quelqu'un, n'est pas modifié.
+set -e
+
+SOURCE=/etc/apt/sources.list.d/tailscale-ccs.sources
+
+if [ "$1" = configure ]; then
+  # mises à jour (de sécurité, surtout) du client directement chez Tailscale, si rien ne les donne
+  if ! grep -rqs 'pkgs\.tailscale\.com' /etc/apt/sources.list /etc/apt/sources.list.d; then
+    # binaires statiques, les mêmes pour toutes les versions d'Ubuntu et de Debian
+    printf 'Types: deb\nURIs: https://pkgs.tailscale.com/stable/ubuntu\nSuites: noble\nComponents: main\nSigned-By: /usr/share/keyrings/tailscale-archive-keyring.gpg\n' > "$SOURCE"
+    chmod 0644 "$SOURCE"
+  fi
+  U="${SUDO_USER:-}"
+  if [ -z "$U" ] && [ -n "${PKEXEC_UID:-}" ]; then
+    U="$(getent passwd "$PKEXEC_UID" | cut -d: -f1)"
+  fi
+  if [ -n "$U" ] && [ "$U" != root ] && getent passwd "$U" >/dev/null && [ -d /run/systemd/system ]; then
+    # au plus 10 s, le temps que tailscaled (installé juste avant) réponde
+    for _ in 1 2 3 4 5 6 7 8 9 10; do
+      PREFS="$(timeout 5 tailscale debug prefs 2>/dev/null)" && break
+      sleep 1
+    done
+    if [ -n "${PREFS:-}" ] && ! printf '%s' "$PREFS" | grep -q '"OperatorUser": *"[^"]'; then
+      timeout 10 tailscale set --operator="$U" >/dev/null 2>&1 \
+        || echo "CCS demandera le mot de passe administrateur pour relier ce PC au réseau."
+    fi
+  fi
+  echo "CCS : ouvre l'application pour relier ce PC à tes autres appareils."
+fi
+
+#DEBHELPER#
+
+exit 0

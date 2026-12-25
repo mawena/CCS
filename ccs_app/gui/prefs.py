@@ -17,6 +17,7 @@ from ..settings import load_settings, save_settings
 from .backup_group import BackupGroup
 from . import style
 from .common import account_hex, in_thread, string_factory, sync_accounts
+from .mesh_group import MeshSettingsGroup
 from .phone_group import PhoneGroup
 from .servers_group import ServersGroup
 from .shortcuts_group import ShortcutsGroup
@@ -106,6 +107,9 @@ class PrefsPage(Adw.PreferencesPage):
         # Recréé à chaque rendu : l'ancien groupe, retiré, cesse seul de suivre GSettings.
         self.add_group(ShortcutsGroup(toast=self.window.toast))
         self.add_group(PhoneGroup(self.s, self.save, toast=self.window.toast))
+        link = getattr(self.window, "mesh_link", None)
+        if link is not None:
+            self.add_group(MeshSettingsGroup(link, toast=self.window.toast))
         self.add_group(ServersGroup(toast=self.window.toast,
                                     on_change=getattr(self.window, "servers_changed", None)))
         self.add_group(BackupGroup(toast=self.window.toast))
