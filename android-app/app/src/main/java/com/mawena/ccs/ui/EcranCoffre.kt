@@ -302,7 +302,10 @@ fun EcranCoffre(modele: ModeleAppli, retour: () -> Unit) {
             etat.suivi.initialise == false -> FormulaireCreer(g, modele, hors)
             !ouvert -> FormulaireOuvrir(g, modele, hors)
             else -> {
-                BandeauOuvert(etat, fermeture) {
+                BandeauOuvert(etat, fermeture, basculerPermanent = {
+                    val actif = !etat.suivi.permanent
+                    portee.launch { g.permanent(actif)?.let { avis.dire(it) } }
+                }) {
                     fermeture = true
                     revele = null
                     portee.launch {
@@ -367,13 +370,14 @@ fun EcranCoffre(modele: ModeleAppli, retour: () -> Unit) {
     }
 }
 
-/** Bandeau « Ouvert · se referme dans m:ss » avec le bouton Fermer. */
+/** Bandeau « Ouvert · se referme dans m:ss » (ou « en permanence ») : Fermer, et le mode permanent. */
 @Composable
-private fun BandeauOuvert(etat: EtatGardienCoffre, enCours: Boolean, fermer: () -> Unit) {
+private fun BandeauOuvert(etat: EtatGardienCoffre, enCours: Boolean, basculerPermanent: () -> Unit, fermer: () -> Unit) {
     val maintenant = horlogeCoffre(1_000)
     val c = couleursEtat()
     val restant = etat.suivi.restantOuvert(maintenant) ?: 0
     Surface(color = MaterialTheme.colorScheme.surfaceVariant, modifier = Modifier.fillMaxWidth()) {
+      Column {
         Row(
             Modifier.padding(start = 16.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -381,10 +385,15 @@ private fun BandeauOuvert(etat: EtatGardienCoffre, enCours: Boolean, fermer: () 
         ) {
             Icon(Icons.Filled.LockOpen, null, Modifier.size(18.dp), tint = c.reussite)
             Column(Modifier.weight(1f)) {
-                Text("Ouvert", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
-                val nb = etat.suivi.nb ?: etat.entrees.size
                 Text(
-                    "Se referme dans ${CoffreFort.compteARebours(restant)} · $nb entrée${if (nb > 1) "s" else ""}",
+                    if (etat.suivi.permanent) "Ouvert en permanence" else "Ouvert",
+                    style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold,
+                )
+                val nb = etat.suivi.nb ?: etat.entrees.size
+                val entrees = "$nb entrée${if (nb > 1) "s" else ""}"
+                Text(
+                    if (etat.suivi.permanent) entrees
+                    else "Se referme dans ${CoffreFort.compteARebours(restant)} · $entrees",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
@@ -394,6 +403,16 @@ private fun BandeauOuvert(etat: EtatGardienCoffre, enCours: Boolean, fermer: () 
                 Text("Fermer")
             }
         }
+        TextButton(onClick = basculerPermanent, Modifier.padding(horizontal = 4.dp)) {
+            Text(if (etat.suivi.permanent) "Retirer le mode permanent" else "Garder ouvert en permanence")
+        }
+        Text(
+            if (etat.suivi.permanent) "Sans ce mode, il faudra de nouveau le mot de passe maître."
+            else "Le coffre s'ouvrira seul au démarrage de la machine et restera ouvert, sans mot de passe à donner.",
+            Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+      }
     }
 }
 
@@ -716,8 +735,9 @@ private fun FeuilleChanger(g: GardienCoffre, modele: ModeleAppli, fermer: () -> 
 }
 
 /**
- * Fenêtre au premier plan quand une commande de la machine pilotée demande le coffre (`coffre.ask`).
- * Fermée par `coffre.resolved`, un refus, l'ouverture ou l'échéance. Montre aussi les avis du coffre.
+ * Fenêtre au premier plan quand une commande de la machine pilotée demande le coffre ou la valeur
+ * d'une entrée absente (`coffre.ask`). Fermée par `coffre.resolved`, un refus, la réponse ou
+ * l'échéance. Montre aussi les avis du coffre.
  */
 @Composable
 fun FenetreCoffre(modele: ModeleAppli) {
@@ -726,7 +746,9 @@ fun FenetreCoffre(modele: ModeleAppli) {
     LaunchedEffect(g, avis) { g.avis.collect { avis.dire(it) } }
     val etat by g.etat.collectAsStateWithLifecycle()
     val d = etat.suivi.demande ?: return
+    // mot de passe maître ou valeur demandée ; remis à vide à chaque nouvelle demande
     var maitre by remember(d.id) { mutableStateOf("") }
+    var identifiant by remember(d.id) { mutableStateOf("") }
     val maintenant = horlogeCoffre(1_000)
     val focus = remember { FocusRequester() }
     LaunchedEffect(d.id) { runCatching { focus.requestFocus() } }
@@ -734,8 +756,9 @@ fun FenetreCoffre(modele: ModeleAppli) {
         if (maitre.isNotEmpty() && !etat.envoi) {
             val m = maitre
             maitre = ""
+            val i = identifiant
             // portée de l'appli : la réponse aboutit même si la fenêtre se recompose ou se ferme
-            modele.depot.portee.launch { g.ouvrirDemande(m) }
+            modele.depot.portee.launch { if (d.nom == null) g.ouvrirDemande(m) else g.fournir(m, i) }
         }
     }
     val erreur = etat.erreurDemande
@@ -748,15 +771,22 @@ fun FenetreCoffre(modele: ModeleAppli) {
         title = { Text(d.titre) },
         text = {
             SansAutoremplissage()
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    "Ouvrir le coffre pour 1 h ? La commande pourra lire ces entrées.",
-                    style = MaterialTheme.typography.bodyMedium,
-                )
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (d.nom == null) {
+                    Text(
+                        "Ouvrir le coffre pour 1 h ? La commande pourra lire ces entrées.",
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                } else {
+                    Text(d.commande, style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace)
+                    Text(d.detail, style = MaterialTheme.typography.bodyMedium)
+                }
                 ChampSecret(
-                    maitre, { maitre = it }, "Mot de passe maître", Modifier.focusRequester(focus),
+                    maitre, { maitre = it }, if (d.nom == null) "Mot de passe maître" else "Valeur de « ${d.nom} »",
+                    Modifier.focusRequester(focus),
                     actif = !etat.envoi, erreur = erreur != null, ime = ImeAction.Send, surValider = envoyer,
                 )
+                if (d.nom != null) ChampSimple(identifiant, { identifiant = it }, "Identifiant (facultatif)", actif = !etat.envoi)
                 LigneErreur(erreur)
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (etat.envoi) CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp)
@@ -768,7 +798,9 @@ fun FenetreCoffre(modele: ModeleAppli) {
                 Spacer(Modifier.height(0.dp))
             }
         },
-        confirmButton = { Button(onClick = envoyer, enabled = maitre.isNotEmpty() && !etat.envoi) { Text("Ouvrir") } },
+        confirmButton = {
+            Button(onClick = envoyer, enabled = maitre.isNotEmpty() && !etat.envoi) { Text(if (d.nom == null) "Ouvrir" else "Ranger") }
+        },
         dismissButton = {
             TextButton(onClick = { maitre = ""; modele.depot.portee.launch { g.refuser(d.id) } }, enabled = !etat.envoi) { Text("Refuser") }
         },

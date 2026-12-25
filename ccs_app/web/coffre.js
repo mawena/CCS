@@ -29,6 +29,7 @@ export const typeText = (t) => (TYPES.find(([k]) => k === t)?.[1] || String(t ||
 const ACTIONS = {
   ouvert: "Ouvert", ferme: "Fermé", ajoute: "Ajouté", supprime: "Supprimé", utilise: "Utilisé",
   revele: "Révélé", refuse: "Refusé", echec: "Échec",
+  permanent: "Mode permanent", temporaire: "Mode temporaire",
 };
 export const actionText = (a) => ACTIONS[a] || String(a || "");
 
