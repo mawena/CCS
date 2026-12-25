@@ -226,11 +226,12 @@ out="$("$CCS" preview 5e1d | head -1)"; [[ "$out" == "# Paie mensuelle" ]] || fa
 
 # Commandes de la 0.6 (sans service : historique vide, journaux du HOME de test).
 status_of() { local rc=0; "$@" >"$T/out" 2>"$T/err" || rc=$?; echo "$rc"; }
-out="$("$CCS" journal)"; expect "$out" "Aucune bascule sur cette période"
-out="$("$CCS" journal --tout)"; expect "$out" "Aucune bascule"
-[[ "$(status_of "$CCS" journal --jours 0)" == 2 ]] || fail "journal --jours 0 : code de sortie"
+out="$("$CCS" journal)"; expect "$out" "Aucune action au journal"
+out="$("$CCS" log)"; expect "$out" "Aucune bascule sur cette période"
+out="$("$CCS" log --tout)"; expect "$out" "Aucune bascule"
+[[ "$(status_of "$CCS" log --jours 0)" == 2 ]] || fail "log --jours 0 : code de sortie"
 expect "$(cat "$T/err")" "usage : ccs log"
-[[ "$(status_of "$CCS" journal --jours 2 --tout)" == 2 ]] || fail "journal --jours et --tout ensemble"
+[[ "$(status_of "$CCS" log --jours 2 --tout)" == 2 ]] || fail "log --jours et --tout ensemble"
 out="$(cd "$proj" && "$CCS" projet lockb)"; expect "$out" "~/Work/App → lockb"
 out="$("$CCS" projet)"; expect "$out" "~/Work/App  → lockb"
 out="$("$CCS" projet "$proj/sous" 2>&1)" && fail "dossier absent accepté"
