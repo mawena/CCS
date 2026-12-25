@@ -605,7 +605,7 @@ def build(user, key, local=False, chat=None, **kwargs):
     moteur de chat (`claude`, `environ`), pour le banc d'essai."""
     from . import (bridge_admin, bridge_audio, bridge_chat, bridge_coffre, bridge_data, bridge_export, bridge_fallback, bridge_files,
                    bridge_git, bridge_input, bridge_jarvis, bridge_machines, bridge_market, bridge_network, bridge_office, bridge_pilot, bridge_root,
-                   bridge_share, bridge_templates, bridge_term, bridge_voice, bridge_work)
+                   bridge_search, bridge_share, bridge_templates, bridge_term, bridge_voice, bridge_work)
     b = Bridge(user, key, local=local, **kwargs)
     b.hubs = {"chat": bridge_chat.ChatHub(b, **(chat or {})), "data": bridge_data.DataApi(b),
               "term": bridge_term.TermHub(b), "work": bridge_work.WorkApi(b),
@@ -616,6 +616,7 @@ def build(user, key, local=False, chat=None, **kwargs):
               "audio": bridge_audio.AudioApi(b), "input": bridge_input.InputApi(b)}
     b.hubs["coffre"] = bridge_coffre.CoffreApi(b)        # coffre-fort de secrets, répond à `ccs root` (phase 87)
     # Jarvis aux commandes du réseau : s'appuie sur les chats et les liens vers les machines
+    b.hubs["search"] = bridge_search.SearchApi(b)         # recherche globale et journal (phases 110, 111)
     b.hubs["pilot"] = bridge_pilot.PilotApi(b, b.hubs["machines"], b.hubs["chat"])
     b.hubs["market"] = bridge_market.MarketApi(b)        # dossier du chat Market (phase 45)
     b.hubs["export"] = bridge_export.ExportApi(b)        # export Markdown et PDF (phase 72)
