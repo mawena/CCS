@@ -10,6 +10,7 @@ import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.put
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.Base64
@@ -152,5 +153,17 @@ object Jarvis {
         var s = 0.0
         for (v in pcm) s += v.toDouble() * v
         return (kotlin.math.sqrt(s / pcm.size.coerceAtLeast(1)) / 6000).toFloat().coerceIn(0f, 1f)
+    }
+
+    /**
+     * Ce qui reste dans la page de Jarvis affichée par l'appli : son hôte et ceux du même domaine
+     * parent (Portier, pour la connexion), en https. Le reste s'ouvre dans le navigateur.
+     */
+    fun dansLaPage(url: String?, jarvis: String): Boolean {
+        val u = url?.toHttpUrlOrNull()?.takeIf { it.isHttps } ?: return false
+        val hote = jarvis.toHttpUrlOrNull()?.host ?: return false
+        if (u.host == hote) return true
+        val parent = hote.substringAfter('.', "")
+        return '.' in parent && u.host.endsWith(".$parent")
     }
 }

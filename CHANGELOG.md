@@ -5,6 +5,13 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnage
 
 ## [Non publié]
 
+## [2.30.0] - 2026-12-25
+
+### Ajouté
+
+- **iPhone : Jarvis en entier dans l'appli** (Plus → Parler à Jarvis) au lieu de Safari : voix en direct, sessions, médias, comptes. La conversation reste ouverte d'un écran à l'autre, et le raccourci « Parler à Jarvis » lance l'écoute. Le micro n'est accordé qu'à la page de Jarvis.
+- **Android : « Sessions, médias et comptes »** dans l'écran Jarvis : les panneaux de Jarvis, sans quitter l'appli.
+
 ## [2.29.0] - 2026-12-25
 
 ### Ajouté

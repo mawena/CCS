@@ -32,6 +32,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Stop
@@ -86,7 +87,7 @@ private fun titre(e: Etat) = when (e) {
 
 /** Plus → Parler à Jarvis : conversation de vive voix, et écoute permanente de « Hey Jarvis ». */
 @Composable
-fun EcranJarvis(modele: ModeleAppli, retour: () -> Unit) {
+fun EcranJarvis(modele: ModeleAppli, retour: () -> Unit, ouvrirPage: () -> Unit) {
     val jarvis = modele.depot.jarvis
     val ctx = LocalContext.current
     val avis = LocalAvis.current
@@ -138,6 +139,19 @@ fun EcranJarvis(modele: ModeleAppli, retour: () -> Unit) {
                 )
             }
             Switch(veille, onCheckedChange = null)
+        }
+        Row(
+            Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = ouvrirPage).padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text("Sessions, médias et comptes", style = MaterialTheme.typography.bodyLarge)
+                Text(
+                    "Suivre et piloter Claude, relier l'agenda et les mails.",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Journal(journal, Modifier.weight(1f))
         radio?.let { r ->

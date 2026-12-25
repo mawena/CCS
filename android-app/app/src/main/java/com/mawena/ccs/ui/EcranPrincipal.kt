@@ -257,7 +257,8 @@ fun EcranPrincipal(modele: ModeleAppli) {
                         ouvrirCoffre = { nav.navigate(Routes.COFFRE) },
                     )
                 }
-                composable(Routes.JARVIS) { com.mawena.ccs.ui.jarvis.EcranJarvis(modele, retour = { nav.popBackStack() }) }
+                composable(Routes.JARVIS) { com.mawena.ccs.ui.jarvis.EcranJarvis(modele, retour = { nav.popBackStack() }, ouvrirPage = { nav.navigate(Routes.JARVIS_PAGE) }) }
+                composable(Routes.JARVIS_PAGE) { com.mawena.ccs.ui.jarvis.EcranPageJarvis(modele, retour = { nav.popBackStack() }) }
                 composable(Routes.COFFRE) { EcranCoffre(modele, retour = { nav.popBackStack() }) }
                 composable(Routes.REGLAGES) { com.mawena.ccs.ui.reglages.EcranReglages(modele, retour = { nav.popBackStack() }) }
                 composable(Routes.TERMINAUX) {
