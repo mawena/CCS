@@ -56,6 +56,41 @@ class MarketBridgeTest(unittest.IsolatedAsyncioTestCase):
         r = await c.call("chat.open", cwd=cwd)          # la feuille « Nouvelle session » ouvre un chat ordinaire
         self.assertEqual(r["cwd"], cwd)
 
+    async def test_alerts_and_search(self):
+        from ccs_app import market, market_watch
+        c = await self.client()
+        cards = [market.Card(id="1", url="https://a.test/1", price=250000, title="MacBook M1", site="Assivito")]
+        with mock.patch.object(market_watch.sites, "search_all", lambda keys, *_a: (list(cards), {})):
+            a = await c.call("market.alert_add", query="macbook", any=["m1"], sites=["assivito"], max=300000)
+            self.assertEqual((len(a["hits"]), a["known"]), (1, 1))
+            r = await c.call("market.search", query="macbook", sites=["assivito"])
+            self.assertEqual([i["price"] for i in r["items"]], [250000])
+        a = await c.call("market.alert_set", id=a["id"], active=False)
+        self.assertFalse(a["active"])
+        await c.call("market.alert_remove", id=a["id"])
+        self.assertEqual((await c.call("market.alerts"))["alerts"], [])
+        for method, params in (("market.alert_remove", {"id": "x"}), ("market.search", {"query": ""}),
+                               ("market.alert_add", {"query": "x", "sites": ["coinafrique"]})):
+            with self.assertRaises(rpc.RpcError):
+                await c.call(method, **params)
+
+    async def test_watch_runs_once_at_a_time_and_survives_errors(self):
+        import threading
+        gate, calls = threading.Event(), []
+
+        def tick():
+            calls.append(1)
+            gate.wait(5)
+            raise ValueError("panne")
+        self.api._tick = tick
+        await self.api.watch_pass()
+        await self.api.watch_pass()
+        self.assertTrue(self.api.watching())
+        gate.set()
+        await self.api._watch
+        self.assertEqual(len(calls), 1)
+        self.assertFalse(self.api.watching())
+
 
 if __name__ == "__main__":
     unittest.main()

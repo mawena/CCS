@@ -847,3 +847,41 @@ button.kpi:hover { background: var(--card); border-color: var(--line-strong); bo
   .cm-abo { grid-template-columns: 1fr 1fr 8ch; }
   .cm-abo > button { grid-column: 1 / -1; justify-self: start; }
 }
+
+/* ---- Market : alertes et comparateur (market.js) ---- */
+.market { display: grid; gap: var(--sp-5); }
+.market-tete { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sp-2); margin-bottom: var(--sp-3); }
+.market-tete h2, .market-tete p { margin: 0; }
+.market-alertes, .market-grille { display: grid; gap: var(--sp-3); }
+.market-grille { grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); align-items: start; margin: var(--sp-3) 0; }
+.market-form { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin-bottom: var(--sp-3); }
+.market-form input[type="search"] { flex: 3 1 240px; }
+.market-form input[type="number"] { flex: 1 1 170px; }
+.market-nouvelle { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: var(--sp-3); padding: var(--sp-4); }
+.market-nouvelle .check, .market-nouvelle .market-actions { grid-column: 1 / -1; }
+.market-champ { display: grid; gap: 4px; align-content: start; }
+.market-champ input { width: 100%; min-width: 0; }
+.market-alerte { padding: var(--sp-3) var(--sp-4); }
+.market-alerte > summary { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); cursor: pointer; min-height: 36px; }
+.market-alerte > summary .grow { flex: 1 1 180px; min-width: 0; }
+.view:not([data-view="sessions"]) .market-fiche.card:not(.flat) { padding: 0; overflow: hidden; display: flex; flex-direction: column; }
+.market-photo { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; background: var(--surface-2); }
+.market-photo.vide { display: grid; place-items: center; color: var(--subtle); }
+.market-corps { display: grid; gap: var(--sp-2); padding: var(--sp-3); }
+.market-corps h3 { margin: 0; font-size: var(--fs-sm); font-weight: 500; overflow-wrap: anywhere; }
+.market-corps p { margin: 0; font-size: var(--fs-sm); }
+.market-prix { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--sp-2); font-size: var(--fs-lg); font-weight: 650; font-variant-numeric: tabular-nums; }
+.market-prix s { font-size: var(--fs-sm); font-weight: 400; }
+.market-badges, .market-actions { display: flex; flex-wrap: wrap; gap: var(--sp-1); align-items: center; }
+.market-actions { gap: var(--sp-2); }
+.market-autres a { display: block; padding: 6px 0; }
+.market-details:empty { display: none; }
+.market-details { display: grid; gap: var(--sp-1); }
+.market-texte { white-space: pre-line; max-height: 12em; overflow: auto; }
+.market-note { margin: 0 0 var(--sp-2); font-size: var(--fs-sm); color: var(--warning); }
+@media (max-width: 560px) {
+  .market-grille { grid-template-columns: 1fr; }
+  .view:not([data-view="sessions"]) .market-fiche.card:not(.flat) { flex-direction: row; }
+  .market-fiche .market-photo { width: 112px; min-width: 112px; aspect-ratio: auto; align-self: stretch; min-height: 130px; }
+  .market-corps { flex: 1; min-width: 0; }
+}

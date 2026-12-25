@@ -7,7 +7,7 @@ import json
 import sys
 
 ACTIONS = {"search": "chercher", "seller": "vendeur", "item": "annonce", "status": "etat",
-           "login": "connexion"}
+           "login": "connexion", "alert": "alerte"}
 
 
 def add_parser(sub, command, sub_action):
@@ -33,7 +33,23 @@ def add_parser(sub, command, sub_action):
     i.add_argument("url")
     action("status", "session Facebook, Chrome, profil Firefox, autres sites")
     action("login", "reprendre la session Facebook ouverte dans le Firefox de navi.mawena.cloud")
-    for p in (s, v, i):
+    al = action("alert", "alertes : prévenu d'une nouvelle annonce ou d'une baisse de prix")
+    al_sub = al.add_subparsers(dest="alert", required=True, metavar="<action>")
+    aa = al_sub.add_parser("add", help="créer une alerte")
+    aa.add_argument("query", help="mots tous présents dans le titre (« macbook »)")
+    aa.add_argument("--any", help="au moins un de ces termes, séparés par des virgules (« m1,m2,m3 »)")
+    aa.add_argument("--not", dest="none", help="aucun de ces termes (« coque,chargeur »)")
+    aa.add_argument("--min", type=int, help="prix minimum (CFA)")
+    aa.add_argument("--max", type=int, help="prix maximum (CFA)")
+    aa.add_argument("--site", help="sites, séparés par des virgules (défaut : tous sauf CoinAfrique)")
+    al_list = al_sub.add_parser("list", help="alertes enregistrées")
+    shown = [aa, al_list]
+    for name, text in (("show", "annonces trouvées par une alerte"), ("pause", "mettre en pause"),
+                       ("resume", "reprendre"), ("remove", "supprimer")):
+        p = al_sub.add_parser(name, help=text)
+        p.add_argument("id")
+        shown.append(p)
+    for p in (s, v, i, *shown):
         p.add_argument("--json", action="store_true", help="sortie JSON")
     mk.set_defaults(func=cmd_market)
     return mk
@@ -85,6 +101,8 @@ def cmd_market(args, market=None, sites=None):
         if action == "login":
             market.login()
             return 0
+        if action == "alert":
+            return _alert(args)
         if action == "search":
             cards = search(args, market, sites, err)
             return _print_cards(cards, args.json, "Aucune annonce pour cette recherche.")
@@ -111,6 +129,49 @@ def cmd_market(args, market=None, sites=None):
         err("Interrompu.")
         return 130
     return 1
+
+
+def _alert(args, watch=None):
+    if watch is None:
+        from . import market_watch as watch
+    if args.alert == "add":
+        a = watch.add(args.query, args.any, args.none, args.min, args.max, args.site)
+        a = watch.first_pass(a["id"])
+    elif args.alert in ("pause", "resume"):
+        a = watch.public(watch.set_active(args.id, args.alert == "resume"))
+    elif args.alert == "remove":
+        watch.remove(args.id)
+        print("Alerte supprimée.")
+        return 0
+    elif args.alert == "show":
+        a = next((x for x in watch.overview()["alerts"] if x["id"] == args.id), None)
+        if a is None:
+            raise watch.WatchError("Alerte introuvable.")
+    else:
+        d = watch.overview()
+        if args.json:
+            print(json.dumps(d, ensure_ascii=False))
+            return 0
+        for x in d["alerts"]:
+            limits = f", {watch.money(x['max'])} au plus" if x["max"] else ""
+            print(f"{x['id']}  {x['query']}{limits} : {len(x['hits'])} annonces"
+                  f"{'' if x['active'] else ' (en pause)'}")
+        if not d["alerts"]:
+            print("Aucune alerte.")
+        if d["facebook_paused"]:
+            print("Facebook en pause : session à rouvrir, puis `ccs market login`.")
+        return 0
+    if args.json:
+        print(json.dumps(a, ensure_ascii=False))
+        return 0
+    print(f"Alerte {a['id']} : {a['query']}{'' if a['active'] else ' (en pause)'}")
+    for h in a["hits"]:
+        print(f"{watch.line(h)} | {h['url']}")
+    for text in a["errors"].values():
+        print(text, file=sys.stderr)
+    if "facebook" in a["sites"] and not a["ready"].get("facebook"):
+        print("Facebook sera lu au prochain passage du jour.")
+    return 0
 
 
 def _print_cards(cards, as_json, empty):
