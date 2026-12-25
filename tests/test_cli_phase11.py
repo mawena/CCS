@@ -156,7 +156,7 @@ class ResumeArchivedCliTest(HomeTestCase):
     def conv(self, archived):
         return SimpleNamespace(archived=archived, folder_exists=True, cwd=str(self.home), session_id="sid-1",
                                path="/archive/x.jsonl" if archived else "/p/x.jsonl", title="T", prompts=1,
-                               project="P", origin_label="terminal", updated_at=time.time())
+                               project="P", origin="cli", origin_label="terminal", updated_at=time.time())
 
     def patched(self, found, **extra):
         from ccs_app import conversations as conv
