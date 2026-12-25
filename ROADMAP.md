@@ -45,7 +45,8 @@ version : `CHANGELOG.md` ; conceptions et plans : `docs/superpowers/`. Phases te
 - [x] `ccs market login` : connexion depuis le VPS, cookies toujours dans `~/.config/ccs/market/session.json`
 - [x] Coffre : `coffre.distant` ne doit plus viser lp-work (phase 121)
 - [x] Retirer lp-work des machines par défaut (`ccs remote`, installation après release, adb/Impactor) et mettre README et docs à jour
-- [ ] Première connexion par Charles (`ccs market login`) puis une recherche d'essai (vérification d'identité possible)
+- [x] Première connexion par Charles (`ccs market login`) puis une recherche d'essai (vérification d'identité possible)
+- [ ] Bureau retiré le 25/12/2026, remplacé par Navi (réglé sur le VPS par `firefox_profile`) : mettre `https://navi.mawena.cloud` et `~/Work/Navi` par défaut dans `market.py`, `market_cli.py` et le README
 
 ## Phase 123 : Jarvis dans les applis (2.28.0, 2.29.0) (en cours)
 - [x] Pont : relais vers le nouveau Jarvis, annonces, dernière réponse et message d'une session ; ancienne oreille retirée
