@@ -26,7 +26,8 @@ class NetworkApi:
         bridge.add_handlers({
             "network.status": self.status, "network.ping": self.ping, "network.key": self.key,
             "network.rename": self.rename, "network.remove": self.remove,
-            "network.register": self.register, "sante.run": self.sante})
+            "network.register": self.register, "network.accounts": self.accounts,
+            "sante.run": self.sante})
 
     def _server(self):
         return network.is_server(self._run)
@@ -84,6 +85,16 @@ class NetworkApi:
         except network.NetworkError as e:
             raise _err(e) from None
         return {"ok": True}
+
+    async def accounts(self, _conn, params):
+        """Autorise ou refuse un PC à recevoir les comptes de ce serveur (`mesh_accounts`)."""
+        if not isinstance(params.get("active"), bool):
+            raise rpc.RpcError("invalide", "Choix manquant.")
+        try:
+            name = await asyncio.to_thread(network.set_accounts, self._name(params), params["active"], self._run)
+        except network.NetworkError as e:
+            raise _err(e) from None
+        return {"name": name, "active": params["active"]}
 
     async def register(self, _conn, params):
         key = params.get("key")
