@@ -1,6 +1,7 @@
-"""`ccs market …` : commandes de Market (Facebook Marketplace au Togo), appelées surtout par
+"""`ccs market …` : commandes de Market (Facebook Marketplace et sites de Lomé), appelées surtout par
 Claude dans le chat Market. Voir `market.py`."""
 
+import concurrent.futures
 import dataclasses
 import json
 import sys
@@ -12,24 +13,26 @@ ACTIONS = {"search": "chercher", "seller": "vendeur", "item": "annonce", "status
 def add_parser(sub, command, sub_action):
     """Sous-commande `market` (`command`, `sub_action` : les assistants `_command` et `_action`
     de la CLI ; anciens noms français acceptés, absents de l'aide)."""
-    mk = command(sub, "market", "Market : chercher sur Facebook Marketplace au Togo")
+    mk = command(sub, "market", "Market : chercher sur Facebook Marketplace et les sites de Lomé")
     mk_sub = mk.add_subparsers(dest="action", required=True, metavar="<action>")
 
     def action(name, help):
         return sub_action(mk_sub, name, ACTIONS[name], help)
-    s = action("search", "annonces d'une recherche : prix | titre | ville | lien")
+    s = action("search", "annonces d'une recherche, par site : prix | titre | ville | lien")
     s.add_argument("query", help="mots cherchés")
     s.add_argument("--min", type=int, help="prix minimum (CFA)")
     s.add_argument("--max", type=int, help="prix maximum (CFA)")
     s.add_argument("--city", help="ville Marketplace (défaut : lome)")
-    s.add_argument("--limit", type=int, help="annonces au plus")
-    v = action("seller", "toutes les annonces d'un vendeur (lien ou numéro)")
+    s.add_argument("--limit", type=int, help="annonces au plus par site")
+    s.add_argument("--site", help="sites à interroger, séparés par des virgules (défaut : tous) : facebook, "
+                                  "coinafrique, assigame, togogoo, assivito, achetia, nicelia, lkm, blokode")
+    v = action("seller", "toutes les annonces d'un vendeur Facebook (lien ou numéro)")
     v.add_argument("url")
     v.add_argument("--limit", type=int, help="annonces au plus (défaut : 600)")
     i = action("item", "détails d'une annonce : état, description, vendeur")
     i.add_argument("url")
-    action("status", "session Facebook, Chrome, profil Firefox")
-    action("login", "reprendre la session Facebook ouverte dans le Firefox de bureau.mawena.cloud")
+    action("status", "session Facebook, Chrome, profil Firefox, autres sites")
+    action("login", "reprendre la session Facebook ouverte dans le Firefox de navi.mawena.cloud")
     for p in (s, v, i):
         p.add_argument("--json", action="store_true", help="sortie JSON")
     mk.set_defaults(func=cmd_market)
@@ -39,9 +42,39 @@ def add_parser(sub, command, sub_action):
 ALIASES = {old: name for name, old in ACTIONS.items()}
 
 
-def cmd_market(args, market=None):
+SITE_LIMIT = 25         # annonces par site (hors Facebook) sans --limit
+
+
+def search(args, market, sites, err):
+    """Facebook et les autres sites en même temps. Un site en panne est signalé sur la sortie
+    d'erreur ; l'échec n'est renvoyé que si rien n'a répondu."""
+    keys = sites.parse_sites(getattr(args, "site", None))
+    others = [k for k in keys if k != sites.FACEBOOK]
+    cards, failure = [], None
+    with concurrent.futures.ThreadPoolExecutor(1) as pool:
+        job = pool.submit(sites.search_all, others, args.query, args.min, args.max, args.limit or SITE_LIMIT)
+        if sites.FACEBOOK in keys:
+            try:
+                cards = market.run(lambda fb: fb.search(args.query, args.city, args.min, args.max, args.limit))
+            except market.MarketError as e:
+                failure = e
+        more, errors = job.result()
+    if failure and len(errors) == len(others):
+        raise failure
+    if failure:
+        err(f"Facebook : {failure}")
+    for name, text in errors.items():
+        err(f"{name} : {text}")
+    if others and not failure and sites.FACEBOOK not in keys and len(errors) == len(others):
+        raise market.MarketError("Aucun site n'a répondu.")
+    return cards + more
+
+
+def cmd_market(args, market=None, sites=None):
     if market is None:
         from . import market
+    if sites is None:
+        from . import market_sites as sites
     action = ALIASES.get(args.action, args.action)
     err = lambda text: print(text, file=sys.stderr)  # noqa: E731
     try:
@@ -53,9 +86,12 @@ def cmd_market(args, market=None):
             market.login()
             return 0
         if action == "search":
-            cards = market.run(lambda fb: fb.search(args.query, args.city, args.min, args.max, args.limit))
+            cards = search(args, market, sites, err)
             return _print_cards(cards, args.json, "Aucune annonce pour cette recherche.")
         if action == "seller":
+            if sites.site_for(args.url):
+                raise market.MarketError("Les annonces d'un vendeur ne se lisent que sur Facebook : pour ce "
+                                         "site, cherche par mots (`ccs market search`).")
             res = market.run(lambda fb: fb.seller(args.url, args.limit))
             if args.json:
                 print(json.dumps({**res, "items": [dataclasses.asdict(c) for c in res["items"]]},
@@ -64,7 +100,8 @@ def cmd_market(args, market=None):
             print(f"Vendeur : {res['name'] or '?'} ({res['url']}) : {len(res['items'])} annonces")
             return _print_cards(res["items"], False, "Aucune annonce chez ce vendeur.")
         if action == "item":
-            it = market.run(lambda fb: fb.item(args.url))
+            it = (sites.item(args.url) if sites.site_for(args.url)
+                  else market.run(lambda fb: fb.item(args.url)))
             print(json.dumps(it, ensure_ascii=False) if args.json else market.format_item(it))
             return 0
     except market.MarketError as e:
@@ -81,7 +118,7 @@ def _print_cards(cards, as_json, empty):
     if as_json:
         print(json.dumps([dataclasses.asdict(c) for c in cards], ensure_ascii=False))
     elif cards:
-        print(market.format_cards(cards))
+        print(market.format_by_site(cards) if len({c.site for c in cards}) > 1 else market.format_cards(cards))
     else:
         print(empty)
     return 0

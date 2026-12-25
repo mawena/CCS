@@ -1,4 +1,5 @@
-"""Market : chercher sur Facebook Marketplace au Togo (phase 45).
+"""Market : chercher sur Facebook Marketplace au Togo (phase 45) ; les autres sites de Lomé
+(CoinAfrique, Assigamé, boutiques en ligne) sont dans `market_sites.py`.
 
 Le chat Market est une session Claude ouverte dans un dossier dédié (`~/.local/share/ccs/market/`,
 voir `workspace()`), par l'option « Market » de la feuille « Nouvelle session » ; Claude y appelle les commandes `ccs market search|seller|item|status|login`
@@ -9,7 +10,7 @@ Chemin des requêtes : **directement depuis le VPS** (lp-work n'est plus utilis�
 vérification d'identité.
 
 Session Facebook : le compte personnel de Charles. Il se connecte lui-même dans le Firefox web
-du VPS (projet Bureau, https://bureau.mawena.cloud, derrière Portier) ; `login` lit ensuite les
+du VPS (projet Navi, https://navi.mawena.cloud, derrière Portier) ; `login` lit ensuite les
 seuls cookies de Facebook du profil Firefox (`cookies.sqlite`, non chiffré). Ils sont gardés dans
 `~/.config/ccs/market/session.json` (600), jamais affichés ni journalisés, puis réinjectés dans un
 Chrome sans interface à chaque commande (`Network.setCookies`) et remis à jour à la fin. Une
@@ -46,7 +47,7 @@ FB = "https://www.facebook.com"
 DEFAULTS = {
     "city": "lome",                      # ville de la recherche Marketplace
     "chrome": "",                        # Chrome du VPS (vide : navigateurs de Playwright)
-    "firefox_profile": "",             # motif du profil Firefox (vide : celui de Bureau)
+    "firefox_profile": "",             # motif du profil Firefox (vide : celui de Navi)
     "page_delay": [6.0, 8.0],            # pause après une page (s)
     "scroll_delay": [1.5, 3.0],          # pause entre deux défilements (s)
     "search_rounds": 4,                  # défilements au plus pour une recherche
@@ -61,10 +62,10 @@ DEFAULTS = {
 BLOCKED = ["*.jpg*", "*.jpeg*", "*.png*", "*.webp*", "*.gif*", "*.mp4*", "*.m4a*",
            "*scontent*.fbcdn.net/*", "*video*.fbcdn.net/*"]
 LOGIN_WAIT_S = 600
-BUREAU_URL = "https://bureau.mawena.cloud"
-# profils du Firefox de Bureau (conteneur linuxserver : /config est le HOME)
-FIREFOX_PROFILES = ("~/Work/perso/Bureau/donnees/firefox/.config/mozilla/firefox/*",
-                    "~/Work/perso/Bureau/donnees/firefox/.mozilla/firefox/*")
+NAVI_URL = "https://navi.mawena.cloud"
+# profils du Firefox de Navi (conteneur linuxserver : /config est le HOME)
+FIREFOX_PROFILES = ("~/Work/Navi/donnees/firefox/.config/mozilla/firefox/*",
+                    "~/Work/Navi/donnees/firefox/.mozilla/firefox/*")
 ORIGIN = "vps"                          # seules les sessions ouvertes depuis le VPS sont rejouées
 
 
@@ -139,7 +140,7 @@ def require_session():
     s = load_session()
     if not s or not logged_in(s["cookies"]):
         raise SessionError("Pas de session Facebook (ou session expirée) : lance `ccs market login` "
-                           f"après t'être connecté à Facebook sur {BUREAU_URL}.")
+                           f"après t'être connecté à Facebook sur {NAVI_URL}.")
     return s
 
 
@@ -446,6 +447,8 @@ class Card:
     title: str = ""
     city: str = ""
     old_price: int = None
+    site: str = "Facebook"
+    image: str = ""
 
 
 def parse_card(href, text):
@@ -473,11 +476,14 @@ def parse_card(href, text):
     return card
 
 
-SECTION_ENDS = ("Informations vendeur", "Informations sur le vendeur", "Infos sur le vendeur",
-                "Seller information")
+# « Informations vendeur », « Informations vendeur(se) », « Informations sur le vendeur »…
+SECTION_END = re.compile(r"^(?:Infos?|Informations?)(?: sur)?(?: l[ea])? ?vendeu|^Seller information", re.I)
+# après l'annonce, la page montre celles d'autres vendeurs : on n'y lit rien
+FEED = ("Recherches similaires", "Sélection du jour", "Related searches", "Today's picks")
 DETAIL_LABELS = ("Détails", "Details")
-APPROX = ("L'emplacement est approximatif", "Location is approximate")
+APPROX = re.compile(r"(?:L['’]emplacement|La localisation) est approximati(?:f|ve)|Location is approximate")
 SKIP_SELLER = {"Détails du vendeur", "Seller details", "Suivre", "Envoyer un message"}
+_START_PRICE = re.compile(r"^(?:\d[\d\s\u202f\xa0.]*\s*(?:F\s*CFA|FCFA|CFA|XOF)|Gratuit$|Free$)", re.I)
 
 
 def parse_item(text, url=""):
@@ -485,21 +491,23 @@ def parse_item(text, url=""):
     vendeur. Les métas `og:` sont vides : tout vient du texte."""
     lines = [ln.strip() for ln in (text or "").split("\n")]
     lines = [ln for ln in lines if ln]
+    lines = lines[:next((i for i, ln in enumerate(lines) if ln in FEED), len(lines))]
     out = {"url": url, "title": "", "price": None, "price_text": "", "place": "", "condition": "",
            "description": "", "seller": ""}
     for i, ln in enumerate(lines):
-        p = parse_price(ln)
+        m = _START_PRICE.match(ln)          # « 5 000 CFA », « 5 000 CFA · En stock », « 5 000 CFA8 000 CFA »
+        p = parse_price(m.group(0)) if m else None
         if p is not None and i > 0:
             out["price"], out["price_text"] = p, ln
             out["title"] = lines[i - 1]
             break
     for ln in lines:
-        m = re.match(r"^(?:Mis en vente|Publié|Listed)\b.*?\b(?:à|in)\s+(.+)$", ln)
+        m = re.match(r"^(?:Mis en vente|Publié|Listed)\b.*?\b(?:à|dans|in)\s+(\D.+)$", ln)
         if m:
             out["place"] = m.group(1)
             break
     start = next((i for i, ln in enumerate(lines) if ln in DETAIL_LABELS), None)
-    end = next((i for i, ln in enumerate(lines) if ln in SECTION_ENDS), None)
+    end = next((i for i, ln in enumerate(lines) if SECTION_END.match(ln)), None)
     if start is not None:
         details = lines[start + 1:end if end is not None and end > start else len(lines)]
         desc = []
@@ -513,14 +521,16 @@ def parse_item(text, url=""):
                 elif k + 1 < len(details):
                     out["condition"] = details[k + 1]
                     k += 1
-            elif k + 1 < len(details) and details[k + 1] in APPROX:
+            elif k + 1 < len(details) and APPROX.fullmatch(details[k + 1]):
                 k += 1                      # lieu de la carte, déjà donné par « Mis en vente … à »
+            elif APPROX.search(ln):
+                out["place"] = out["place"] or ln.split(" · ")[0]
             elif ln not in ("Voir la traduction", "Voir plus", "Voir moins", "See more"):
                 desc.append(ln)
             k += 1
         out["description"] = "\n".join(desc)
     if end is not None:
-        out["seller"] = next((ln for ln in lines[end + 1:] if ln not in SKIP_SELLER), "")
+        out["seller"] = next((ln for ln in lines[end + 1:] if ln not in SKIP_SELLER and not SECTION_END.match(ln)), "")
     return out
 
 
@@ -538,6 +548,12 @@ def choose_dialog(dialogs):
     Renvoie son indice, ou None."""
     ok = [d for d in dialogs or () if not d.get("messenger") and (d.get("items") or 0) > 0]
     return max(ok, key=lambda d: d["items"])["index"] if ok else None
+
+
+def seller_dialog(dialogs):
+    """Fenêtre du vendeur encore sans annonce : Facebook ne les charge qu'au défilement, sous les
+    avis. Jamais Messenger, ni une fenêtre qui n'a pas l'air d'un profil de vendeur."""
+    return next((d["index"] for d in dialogs or () if d.get("seller") and not d.get("messenger")), None)
 
 
 def accumulate(fetch, limit, patience=5, max_rounds=200, pause=lambda: None):
@@ -571,7 +587,19 @@ JS_STATE = """(() => { const t = document.body ? document.body.innerText.slice(0
     items: document.querySelectorAll('a[href*="/marketplace/item/"]').length }; })()"""
 JS_DIALOGS = f"""(() => {{ const messenger = {JS_MESSENGER};
   return [...document.querySelectorAll('div[role="dialog"]')].map((d, index) => ({{ index,
-    items: d.querySelectorAll('a[href*="/marketplace/item/"]').length, messenger: messenger(d) }})); }})()"""
+    items: d.querySelectorAll('a[href*="/marketplace/item/"]').length, messenger: messenger(d),
+    seller: !messenger(d) && /A rejoint Facebook en|Joined Facebook in|annonces? en ligne|active listings?/.test(d.textContent || '') }})); }})()"""
+
+
+def js_scroll(index):
+    """Fait défiler une fenêtre jusqu'en bas (jamais celle de Messenger), sans rien lire."""
+    return f"""(() => {{ const messenger = {JS_MESSENGER};
+  const d = document.querySelectorAll('div[role="dialog"]')[{int(index)}];
+  if (!d || messenger(d)) return false;
+  for (const el of [d, ...d.querySelectorAll('div')]) {{
+    if (el.scrollHeight > el.clientHeight + 20 && /(auto|scroll)/.test(getComputedStyle(el).overflowY)) el.scrollTop = el.scrollHeight;
+  }}
+  return true; }})()"""
 
 
 def js_cards(scope, scroll=True):
@@ -606,6 +634,8 @@ JS_ITEM = f"""(() => {{ const messenger = {JS_MESSENGER};
   return {{ text: zone ? (zone.innerText || '').slice(0, 20000) : '',
     seller_url: prof ? prof.getAttribute('href') : '' }}; }})()"""
 
+SELLER_TRIES = 6
+_RATING = re.compile(r"^\d(?:[.,]\d)?\s*\(\d+\)$|^\(\d+\)$")            # « 4.7 (9) »
 HEAD_SKIP = {"Fermer", "Close", "Marketplace", "Suivre", "Envoyer un message", "Partager"}
 
 
@@ -644,7 +674,7 @@ class Facebook:
         state = self.cdp.evaluate(JS_STATE) or state
         if is_login(state):
             raise SessionError("Facebook demande de se reconnecter (session expirée ou point de "
-                               f"contrôle) : ouvre {BUREAU_URL}, reconnecte-toi ou fais la vérification "
+                               f"contrôle) : ouvre {NAVI_URL}, reconnecte-toi ou fais la vérification "
                                "demandée, puis lance `ccs market login`.")
         return state
 
@@ -661,18 +691,26 @@ class Facebook:
 
     def seller(self, url, limit=None):
         self.goto(seller_url(url))
-        index = None
-        for _ in range(4):
-            index = choose_dialog(self.cdp.evaluate(JS_DIALOGS))
+        index = profile = None
+        for _ in range(SELLER_TRIES):
+            dialogs = self.cdp.evaluate(JS_DIALOGS)
+            index = choose_dialog(dialogs)
             if index is not None:
                 break
+            profile = seller_dialog(dialogs)
+            if profile is not None:
+                self.cdp.evaluate(js_scroll(profile))
             self.sleep(2)
+        empty = index is None and profile is not None      # vendeur sans annonce en ligne
+        if empty:
+            index = profile
         if index is None:
             raise MarketError("Fenêtre du vendeur introuvable sur la page (aucune annonce "
                               "visible) : vérifie le lien du vendeur.")
         head = self.cdp.evaluate(js_dialog_head(index)) or []
-        name = next((ln for ln in head if ln not in HEAD_SKIP and parse_price(ln) is None), "")
-        cards = accumulate(lambda: self.cdp.evaluate(js_cards(index)),
+        name = next((ln for ln in head if ln not in HEAD_SKIP and parse_price(ln) is None
+                     and not _RATING.match(ln)), "")
+        cards = [] if empty else accumulate(lambda: self.cdp.evaluate(js_cards(index)),
                            limit or self.cfg["seller_limit"], patience=self.cfg["patience"],
                            max_rounds=self.cfg["seller_rounds"],
                            pause=lambda: self._pause("scroll_delay"))
@@ -683,6 +721,9 @@ class Facebook:
         self.goto(url)
         raw = self.cdp.evaluate(JS_ITEM) or {}
         out = parse_item(raw.get("text", ""), url)
+        if not out["title"] and not out["description"]:
+            raise MarketError("Annonce vide : elle est retirée, ou Facebook limite la session (dans ce "
+                              "cas, `ccs market login` puis réessaie une seule fois).")
         m = re.search(r"/marketplace/profile/(\d+)", raw.get("seller_url") or "")
         out["seller_url"] = f"{FB}/marketplace/profile/{m.group(1)}/" if m else ""
         return out
@@ -722,10 +763,17 @@ def format_cards(cards):
     return "\n".join(lines)
 
 
+def format_by_site(cards):
+    """Annonces rangées par site, chacun sous son titre."""
+    sites = dict.fromkeys(c.site for c in cards)
+    return "\n\n".join(f"== {s} ({sum(c.site == s for c in cards)})\n"
+                       + format_cards([c for c in cards if c.site == s]) for s in sites)
+
+
 def format_item(it):
     rows = [("Titre", it["title"]), ("Prix", it["price_text"]), ("Lieu", it["place"]),
             ("État", it["condition"]), ("Vendeur", it["seller"]), ("Page du vendeur", it.get("seller_url")),
-            ("Lien", it["url"])]
+            ("Lien", it["url"]), ("Photo", it.get("image"))]
     out = [f"{k} : {v}" for k, v in rows if v]
     if it["description"]:
         out += ["Description :", it["description"]]
@@ -746,12 +794,15 @@ def status(cfg=None):
     chrome = find_chrome(cfg)
     lines.append(f"Chrome : {chrome or 'introuvable'}")
     found = firefox_cookie_files(cfg)
-    lines.append(f"Firefox de Bureau ({BUREAU_URL}) : "
+    lines.append(f"Firefox de Navi ({NAVI_URL}) : "
                  + ("profil trouvé." if found else "profil introuvable."))
+    from . import market_sites
+    lines.append("Autres sites (sans connexion) : "
+                 + ", ".join(f"{s.name} ({k})" for k, s in market_sites.SITES.items()) + ".")
     return bool(ok and chrome), "\n".join(lines)
 
 
-# ---------------------------------------------------------------- connexion (Firefox de Bureau)
+# ---------------------------------------------------------------- connexion (Firefox de Navi)
 
 def firefox_cookie_files(cfg):
     """`cookies.sqlite` des profils Firefox, le plus récemment modifié d'abord."""
@@ -794,13 +845,13 @@ def read_firefox_cookies(path):
 
 
 def login(cfg=None, wait_s=LOGIN_WAIT_S, out=print, sleep=time.sleep, clock=time.monotonic):
-    """Attend que Charles soit connecté à Facebook dans le Firefox de Bureau, puis garde les
+    """Attend que Charles soit connecté à Facebook dans le Firefox de Navi, puis garde les
     cookies (600). Charles saisit lui-même son mot de passe : CCS ne lit que les cookies."""
     cfg = cfg or config()
     if not firefox_cookie_files(cfg):
-        raise MarketError("Profil Firefox de Bureau introuvable : `ccs market login` se lance sur "
+        raise MarketError("Profil Firefox de Navi introuvable : `ccs market login` se lance sur "
                           "le VPS (conteneur démarré : `docker compose up -d` dans "
-                          "~/Work/perso/Bureau). Autre profil : réglage « firefox_profile » de "
+                          "~/Work/Navi). Autre profil : réglage « firefox_profile » de "
                           "~/.config/ccs/market/config.json.")
     end, told, unreadable = clock() + wait_s, False, ""
     while True:
@@ -818,10 +869,10 @@ def login(cfg=None, wait_s=LOGIN_WAIT_S, out=print, sleep=time.sleep, clock=time
                 return n
         if clock() >= end:
             raise SessionError("Pas de connexion à Facebook dans le temps imparti : connecte-toi "
-                               f"sur {BUREAU_URL} puis relance `ccs market login`."
+                               f"sur {NAVI_URL} puis relance `ccs market login`."
                                + (f" Base des cookies illisible ({unreadable})." if unreadable else ""))
         if not told:
-            out(f"Ouvre {BUREAU_URL}, va sur https://www.facebook.com/login et connecte-toi "
+            out(f"Ouvre {NAVI_URL}, va sur https://www.facebook.com/login et connecte-toi "
                 f"(j'attends {wait_s // 60} min au plus).")
             told = True
         sleep(5)
@@ -829,19 +880,22 @@ def login(cfg=None, wait_s=LOGIN_WAIT_S, out=print, sleep=time.sleep, clock=time
 
 # ---------------------------------------------------------------- chat Market
 
-CLAUDE_MD = """# Market : Facebook Marketplace au Togo
+CLAUDE_MD = """# Market : acheter à Lomé et au Togo
 
 Tu es **Market**, l'assistant d'achat de Charles. Il te pose une question (« le routeur le moins
 cher compatible WireGuard à Lomé ») ou te donne le lien d'un vendeur ; tu cherches sur Facebook
-Marketplace au Togo et tu réponds **dans ce chat seulement** (pas de surveillance, pas d'alerte).
+Marketplace et sur les sites de Lomé (CoinAfrique, Assigamé, Togo Goo, et les boutiques Assivito,
+Achetia, Nicelia, LKM Boutique, Shop Blokode), et tu réponds **dans ce chat seulement** (pas de surveillance, pas d'alerte).
 
 ## Outils (par Bash)
-- `ccs market search "<mots>" [--min N] [--max N] [--city lome]` : annonces d'une recherche,
-  une par ligne : `prix | titre | ville | lien`. Essaie 1 à 3 formulations (français, marque,
-  modèle) ; pas plus sans raison.
-- `ccs market seller <lien ou numéro>` : toutes les annonces d'un vendeur (boutique).
-- `ccs market item <lien>` : détails d'une annonce (état, description, vendeur). Seulement pour
-  les meilleures candidates (5 au plus).
+- `ccs market search "<mots>" [--min N] [--max N] [--city lome] [--site s1,s2]` : cherche **partout**
+  à la fois et range les annonces par site, une par ligne : `prix | titre | ville | lien`.
+  Essaie 1 à 3 formulations (français, marque, modèle) ; pas plus sans raison. Mots courts et
+  précis : les petits sites cherchent mot à mot. Pour une 2e formulation, `--site
+  coinafrique,assigame,togogoo,assivito,achetia,nicelia,lkm,blokode` évite de rouvrir Facebook.
+- `ccs market seller <lien ou numéro>` : toutes les annonces d'un vendeur **Facebook** (boutique).
+- `ccs market item <lien>` : détails d'une annonce, de n'importe lequel de ces sites (état,
+  description, vendeur, photo). Seulement pour les meilleures candidates (5 au plus).
 - `ccs market status` : session Facebook, Chrome, profil Firefox (rien n'est envoyé à Facebook).
 - Ajoute `--json` pour une sortie JSON.
 - WebSearch / WebFetch : vérifier les caractéristiques des modèles (compatibilité, version
@@ -851,8 +905,14 @@ Chaque commande prend du temps (rythme humain, quelques secondes par page) : n'e
 la fois. Facebook voit l'adresse du VPS (centre de données) : ouvre **peu de pages** (une
 quinzaine au plus par question) et ne relance pas une commande qui a échoué.
 
+Un site en panne ou Facebook déconnecté n'empêche pas les autres de répondre : donne le
+classement avec ce que tu as, et dis en une ligne ce qui manque. « Prix à demander » : le vendeur
+n'a pas donné de vrai prix ; « Gratuit » sur un article de valeur (Facebook) veut dire la même
+chose, et « 240 CFA » pour un ordinateur veut souvent dire 240 000. Un prix très bas pour l'article est souvent factice ou une arnaque :
+signale-le. Compare toujours le neuf des boutiques avec l'occasion des annonces.
+
 ## Réponse
-1. Un **classement** (meilleur rapport qualité-prix d'abord) : prix en CFA, titre, lieu, **lien
+1. Un **classement** (meilleur rapport qualité-prix d'abord) : prix en CFA, titre, site, lieu, **lien
    de l'annonce**, et en une ou deux lignes pourquoi (caractéristiques vérifiées, état, limites).
 2. Les alternatives écartées et la raison (incompatible, trop cher, instable…).
 3. Ce qui reste à vérifier avec le vendeur (version matérielle, garantie, état réel).
@@ -863,20 +923,21 @@ Le chat de CCS affiche les blocs de code de langue `ccs` (JSON) en composants. M
 classement (5 annonces au plus) dans un bloc `cartes`, puis ton avis en texte court :
 
 ```ccs
-{"type":"cartes","items":[{"titre":"TP-Link Archer C6","prix":"25 000 FCFA","sous_titre":"Lomé",
+{"type":"cartes","items":[{"titre":"TP-Link Archer C6","prix":"25 000 FCFA","sous_titre":"CoinAfrique · Lomé",
  "description":"WireGuard par OpenWrt, état neuf","lien":"https://www.facebook.com/marketplace/item/…",
  "image":"https://…","actions":[{"label":"Détails","message":"Détails de l'annonce TP-Link Archer C6"}]}]}
 ```
 
-- `image` seulement si tu connais une adresse https de la photo ; sinon omets-la.
+- `image` seulement si tu connais une adresse https de la photo (ligne « Photo » de `ccs market
+  item`, ou `--json`) ; sinon omets-la.
 - `lien` : toujours le lien de l'annonce.
 - Termine par un bloc `choix` pour la suite, par exemple
   `{"type":"choix","titre":"Et ensuite ?","options":["Détails du premier","Chercher moins cher","Autre ville"]}`.
 
 ## Règles
-- Si la **session Facebook manque ou a expiré** (ou point de contrôle), n'insiste pas : donne à
-  Charles ces étapes et attends sa réponse.
-  1. Ouvrir https://bureau.mawena.cloud (mot de passe et double facteur Portier).
+- Si la **session Facebook manque ou a expiré** (ou point de contrôle), n'insiste pas : réponds
+  avec les autres sites, puis donne à Charles ces étapes.
+  1. Ouvrir https://navi.mawena.cloud (mot de passe et double facteur Portier).
   2. Dans Firefox, aller sur https://www.facebook.com/login et se connecter lui-même (ne lui
      demande jamais son mot de passe) ; « rester connecté », faire la vérification si demandée.
   3. Te dire que c'est fait, sans se déconnecter de Facebook.

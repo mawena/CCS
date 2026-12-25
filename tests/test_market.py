@@ -19,7 +19,7 @@ from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from unittest import mock
 
-from ccs_app import market, market_cli
+from ccs_app import market, market_cli, market_sites
 
 FIX = Path(__file__).parent / "fixtures" / "market"
 CARDS = json.loads((FIX / "cartes.json").read_text(encoding="utf-8"))
@@ -83,6 +83,19 @@ class ParsingTest(unittest.TestCase):
         self.assertEqual((it["condition"], it["description"], it["seller"]),
                          ("D'occasion - bon état", "RAS", "Ama"))
 
+    def test_item_labels_of_late_2026(self):
+        it = market.parse_item(
+            "MacBook Air M1\n240 000 CFA\nPublié il y a 9 semaines dans Lomé, Togo\nEnvoyer un message\n"
+            "Détails\nÉtat\nD’occasion - bon état\nVente en gros\n"
+            "Lomé, Togo · La localisation est approximative\nInformations vendeur(se)\n"
+            "Informations vendeur(se)\nAma\n(9)\nRecherches similaires\nmacbook\nSélection du jour\n"
+            "Lomé · 186 km\n22 000 CFA\nCasque", "u")
+        self.assertEqual((it["title"], it["price"], it["place"], it["seller"], it["description"]),
+                         ("MacBook Air M1", 240000, "Lomé, Togo", "Ama", "Vente en gros"))
+        # sans prix lisible, on ne prend jamais celui d'une annonce suggérée
+        it = market.parse_item("Titre\nDétails\nRAS\nSélection du jour\nLomé · 186 km\n65 000 CFA\nX", "u")
+        self.assertIsNone(it["price"])
+
     def test_urls(self):
         self.assertEqual(market.item_url("https://web.facebook.com/marketplace/item/2421778705023492/?x=1"),
                          "https://www.facebook.com/marketplace/item/2421778705023492/")
@@ -117,12 +130,22 @@ class DialogTest(unittest.TestCase):
         self.assertIsNone(market.choose_dialog([{"index": 0, "items": 0, "messenger": False}]))
         self.assertIsNone(market.choose_dialog([]))
 
+    def test_seller_dialog_before_its_items(self):
+        dialogs = [{"index": 0, "items": 0, "messenger": True, "seller": True},
+                   {"index": 1, "items": 0, "messenger": False, "seller": False},
+                   {"index": 2, "items": 0, "messenger": False, "seller": True}]
+        self.assertEqual(market.seller_dialog(dialogs), 2)
+        self.assertIsNone(market.seller_dialog(dialogs[:2]))
+        self.assertIsNone(market.seller_dialog(None))
+
     def test_scripts_never_read_messenger(self):
         # Le script des fenêtres ne renvoie que des nombres et des drapeaux ; ceux des cartes et du
         # texte d'une fenêtre refusent une fenêtre Messenger ; celui de l'annonce l'écarte.
         self.assertNotIn("innerText", market.JS_DIALOGS)
         self.assertIn("messenger(root)", market.js_cards(1))
         self.assertIn("!messenger(d)", market.JS_ITEM)
+        self.assertIn("seller: !messenger(d) &&", market.JS_DIALOGS)
+        self.assertIn("messenger(d)) return false", market.js_scroll(1))
         self.assertNotIn("document.body.innerText", market.JS_ITEM)
 
 
@@ -253,7 +276,10 @@ class FakeCdp:
         if expr == market.JS_STATE:
             return {"url": self.url, "ready": "complete", **page.get("state", {})}
         if expr == market.JS_DIALOGS:
-            return page["dialogs"]
+            return page["dialogs"]() if callable(page["dialogs"]) else page["dialogs"]
+        if expr.endswith("return true; })()"):
+            self.scrolled = getattr(self, "scrolled", 0) + 1
+            return True
         if expr == market.JS_ITEM:
             return page["item"]
         if "innerText || '').split" in expr:
@@ -297,6 +323,28 @@ class FacebookTest(Env):
         self.assertEqual(res["name"], "Mozich Trompa")
         self.assertEqual(len(res["items"]), 120)
 
+    def test_seller_items_load_after_scrolling(self):
+        # Depuis fin 2026, les annonces sont sous les avis et n'arrivent qu'au défilement.
+        url = market.seller_url("100058059515617")
+        dialogs = lambda: [{"index": 0, "items": 20 if getattr(self.cdp, "scrolled", 0) else 0,  # noqa: E731
+                            "messenger": False, "seller": True}]
+        fb = self.fb({url: {"dialogs": dialogs, "head": ["Fermer", "4.7 (9)", "Jean", "A rejoint Facebook"],
+                            "cards": {0: lambda: CARDS, "main": lambda: self.fail("fil des autres vendeurs lu")}}})
+        res = fb.seller("100058059515617")
+        self.assertEqual((res["name"], len(res["items"]), self.cdp.scrolled), ("Jean", 5, 1))
+
+    def test_seller_with_nothing_for_sale(self):
+        url = market.seller_url("100058059515617")
+        fb = self.fb({url: {"dialogs": [{"index": 0, "items": 0, "messenger": False, "seller": True}],
+                            "head": ["Jean"]}})
+        self.assertEqual(fb.seller("100058059515617")["items"], [])
+
+    def test_empty_item(self):
+        url = market.item_url("2421778705023492")
+        fb = self.fb({url: {"item": {"text": "", "seller_url": ""}}})
+        with self.assertRaises(market.MarketError):
+            fb.item(url)
+
     def test_seller_without_dialog(self):
         url = market.seller_url("100058059515617")
         fb = self.fb({url: {"dialogs": [{"index": 0, "items": 5, "messenger": True}]}})
@@ -322,6 +370,7 @@ class FacebookTest(Env):
         market.save_session(COOKIES[:2], "")
         url = market.item_url("2421778705023492")
         cdp = FakeCdp({url: {"item": {"text": "T\n1 000 CFA", "seller_url": ""}}})
+        self.cfg["page_delay"] = [0.0, 0.0]
         seen = {}
 
         class B:
@@ -440,7 +489,7 @@ class CliTest(Env):
         fake = mock.Mock(wraps=market)
         fake.MarketError, fake.SessionError = market.MarketError, market.SessionError
         args = argparse.Namespace(action="search", query="routeur", city=None, min=None, max=None,
-                                  limit=None, json=False)
+                                  limit=None, json=False, site="facebook")
         cards = [market.parse_card(c["href"], c["text"]) for c in CARDS[:2]]
         fake.run = lambda action: action(mock.Mock(search=lambda *a: cards))
         out = io.StringIO()
@@ -458,6 +507,54 @@ class CliTest(Env):
         args.action = "chercher"                                     # ancien nom français
         with redirect_stderr(io.StringIO()):
             self.assertEqual(market_cli.cmd_market(args, fake), 3)
+
+    def test_search_everywhere(self):
+        """Un site en panne ou Facebook déconnecté n'empêche pas les autres de répondre."""
+        args = argparse.Namespace(action="search", query="routeur", city=None, min=None, max=None,
+                                  limit=None, json=False, site=None)
+        fake = mock.Mock(wraps=market)
+        fake.MarketError, fake.SessionError = market.MarketError, market.SessionError
+        fake.run = mock.Mock(side_effect=market.SessionError("pas de session"))
+        sites = mock.Mock(wraps=market_sites)
+        sites.FACEBOOK = market_sites.FACEBOOK
+        card = market.Card(id="1", url="https://achetia.com/produit/1", price=9000, title="Routeur",
+                           city="Lomé", site="Achetia")
+        sites.search_all = mock.Mock(return_value=([card], {"Assivito": "réponse 500"}))
+
+        def run():
+            out, err = io.StringIO(), io.StringIO()
+            with redirect_stdout(out), redirect_stderr(err):
+                code = market_cli.cmd_market(args, fake, sites)
+            return code, out.getvalue(), err.getvalue()
+        code, out, err = run()
+        self.assertEqual(code, 0)
+        self.assertIn("9 000 CFA | Routeur", out)
+        self.assertIn("Facebook : pas de session", err)
+        self.assertIn("Assivito : réponse 500", err)
+        self.assertEqual(sites.search_all.call_args[0][0], list(market_sites.SITES))
+        fb = market.parse_card(CARDS[0]["href"], CARDS[0]["text"])
+        fake.run = lambda action: [fb]
+        self.assertIn("== Facebook (1)", run()[1])
+        fake.run = mock.Mock(side_effect=market.SessionError("pas de session"))
+        sites.search_all = mock.Mock(return_value=([], {s.name: "x" for s in market_sites.SITES.values()}))
+        self.assertEqual(run()[0], 3)                    # rien n'a répondu
+        args.site = "amazon"
+        self.assertEqual(run()[0], 1)
+
+    def test_item_and_seller_of_other_sites(self):
+        fake = mock.Mock(wraps=market)
+        fake.MarketError, fake.SessionError = market.MarketError, market.SessionError
+        fake.run = mock.Mock(side_effect=AssertionError("Facebook ne doit pas être ouvert"))
+        sites = mock.Mock(wraps=market_sites)
+        sites.item = mock.Mock(return_value=market_sites.details("u", "Télé", 5000))
+        args = argparse.Namespace(action="item", url="https://achetia.com/produit/1", json=False, limit=None)
+        out = io.StringIO()
+        with redirect_stdout(out):
+            self.assertEqual(market_cli.cmd_market(args, fake, sites), 0)
+        self.assertIn("Titre : Télé", out.getvalue())
+        args.action = "seller"
+        with redirect_stderr(io.StringIO()):
+            self.assertEqual(market_cli.cmd_market(args, fake, sites), 1)
 
     def test_parser(self):
         parser = argparse.ArgumentParser()
