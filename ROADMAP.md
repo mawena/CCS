@@ -75,5 +75,6 @@ version : `CHANGELOG.md` ; conceptions et plans : `docs/superpowers/`. Phases te
 - [x] Recherches enregistrées, relancées à rythme très bas (accord de Charles du 25/12/2026 : Facebook compris, CoinAfrique exclu), notification des nouveautés et des baisses de prix
 - [x] Comparateur : photo, prix, état et lien côte à côte, doublons entre sites regroupés
 
-## Phase 127 : brief du matin par Jarvis
-- [ ] Rendez-vous, mails importants et sessions terminées dans la nuit (agenda à relier par Charles)
+## Phase 127 : brief du matin par Jarvis (Jarvis 0.11.0) (en cours)
+- [x] Rendez-vous, mails importants et sessions terminées dans la nuit, à 7 h 30, réglable (Jarvis → Comptes)
+- [ ] Relier l'agenda dans Jarvis → Comptes (Charles)
