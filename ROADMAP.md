@@ -39,7 +39,7 @@ version : `CHANGELOG.md` ; conceptions et plans : `docs/superpowers/`. Phases te
 - [x] Migration : le mot de passe déjà gardé dans `root.vault` est copié dans le coffre au démarrage
 - [x] Applis iOS et Android : afficher « Ouvert en permanence » (`permanent`, `restant` nul) et le bouton du mode permanent
 - [x] Secret quelconque (site web, jeton) : si l'entrée manque, demander la valeur aux appareils puis la ranger (`coffre.ask` de type valeur)
-- [ ] Après déploiement : activer le mode permanent sur le VPS, vérifier (lp-work abandonné, phase 122)
+- [ ] Activer le mode permanent sur le VPS (2.33.0 installée) : demande le mot de passe maître, donc par Charles dans la page Coffre
 
 ## Phase 122 : CCS sans lp-work, Market depuis le VPS (terminée)
 - [x] Décision de Charles (24/12/2026) : CCS n'utilise plus lp-work (ni `pc-bureau`)
