@@ -115,6 +115,9 @@ class AssistantJarvis(
     private var generation = 0
     private var annonce: AnnonceJarvis? = null       // Jarvis parle de lui-même : ni micro ni outil
     private var annonceDite = false
+    private var dit = ""                             // phrase en cours de l'utilisateur
+    private var conge = false                        // « merci » : micro coupé, Jarvis finit sa phrase
+    private var congeA = 0L                          // heure du congé, 0 quand sa phrase est finie
     private val aDire = ArrayDeque<AnnonceJarvis>()
     private var reclame = false
     private var actions = 0
@@ -270,6 +273,7 @@ class AssistantJarvis(
         val g = ++generation
         annonce = aAnnoncer
         annonceDite = false
+        oublierConge()
         actions = 0
         nouvelleBulle = true
         activite = maintenant()
@@ -383,6 +387,7 @@ class AssistantJarvis(
             attente.clear()
         }
         annonce = null
+        oublierConge()
         actions = 0
         voix?.close()
         voix = null
@@ -409,13 +414,33 @@ class AssistantJarvis(
         ServiceJarvis.arreter(ctx)
     }
 
+    /** « Merci », « arrête de m'écouter » : plus rien n'est pris en compte avant « Hey Jarvis » (ou le bouton). */
+    private fun prendreConge() {
+        if (conge || annonce != null) return
+        conge = true
+        congeA = maintenant()
+        synchronized(verrou) { captage = false }
+    }
+
+    private fun oublierConge() {
+        conge = false
+        congeA = 0
+        dit = ""
+    }
+
+    private fun finDePhrase() {
+        if (Jarvis.conge(dit)) prendreConge()
+        dit = ""
+    }
+
     private fun recevoir(m: MessageLive) {
+        if (m is MessageLive.Lui || m is MessageLive.Son || m == MessageLive.TourFini) finDePhrase()
         when (m) {
-            is MessageLive.Moi -> { bulle(Genre.Moi, m.texte); activite = maintenant() }
+            is MessageLive.Moi -> { dit += m.texte; bulle(Genre.Moi, m.texte); activite = maintenant() }
             is MessageLive.Lui -> bulle(Genre.Jarvis, m.texte)
             is MessageLive.Son -> { voix?.jouer(m.pcm); activite = maintenant() }
             MessageLive.Interrompu -> { voix?.couper(); nouvelleBulle = true }
-            MessageLive.TourFini -> { nouvelleBulle = true; if (annonce != null) annonceDite = true }
+            MessageLive.TourFini -> { nouvelleBulle = true; congeA = 0; if (annonce != null) annonceDite = true }
             is MessageLive.Outil -> agir(m)
             is MessageLive.Reprise -> { poignee = m.poignee; poigneeA = maintenant() }
             MessageLive.BientotFini -> if (annonce == null) { terminer(); demarrer() }
@@ -451,6 +476,12 @@ class AssistantJarvis(
     }
 
     private fun agir(recu: MessageLive.Outil) {
+        if (recu.nom == "mettre_en_veille" && annonce == null) {
+            prendreConge()
+            val fait = buildJsonObject { put("fait", true) }
+            synchronized(verrou) { lien?.ws?.send(Jarvis.reponseOutil(recu.id, recu.nom, fait)) }
+            return
+        }
         val o = Jarvis.ici(recu, _contexte.value)
         val g = generation
         actions++
@@ -592,6 +623,8 @@ class AssistantJarvis(
                     if (parle || actions > 0) activite = maintenant()
                     if (annonce != null) {
                         if (annonceDite && !parle) terminer()
+                    } else if (conge && !parle && maintenant() - congeA > 5_000) {
+                        terminer()
                     } else {
                         _etat.value = if (actions > 0) Etat.Action else if (parle) Etat.Parle else Etat.Ecoute
                     }

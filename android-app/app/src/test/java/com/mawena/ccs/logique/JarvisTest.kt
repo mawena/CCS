@@ -109,6 +109,15 @@ class JarvisTest {
     }
 
     @Test
+    fun congeRemetEnVeille() {      // mêmes cas que tests/test_conge.py de Jarvis
+        for (p in listOf("Merci.", "merci Jarvis", " Non merci, c'est bon.", "OK, merci beaucoup !", "Merci, bonne nuit.", "Arrête de m'écouter.",
+            "Jarvis, arrête de m'écouter maintenant", "Tu peux arrêter d'écouter", "Ne m'écoute plus", "Mets-toi en veille", "Au revoir Jarvis",
+            "C'est tout, merci", "Tais-toi.")) assertTrue(p, Jarvis.conge(p))
+        for (p in listOf("", "Jarvis", "Merci de lancer les tests", "Merci, et lance les tests", "Arrête la session CCS", "Arrête la musique", "C'est bon",
+            "Dis-lui merci", "Écoute", "Remercie Awa", "Arrête d'écouter la session CCS")) assertEquals(p, false, Jarvis.conge(p))
+    }
+
+    @Test
     fun motDEveil() {
         val octets = javaClass.getResourceAsStream("/hey-jarvis.pcm")!!.readBytes()
         val son = ShortArray(octets.size / 2).also { ByteBuffer.wrap(octets).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer().get(it) }

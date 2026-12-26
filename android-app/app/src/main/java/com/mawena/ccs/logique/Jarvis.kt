@@ -75,6 +75,27 @@ object Jarvis {
             "Lis la session avant d'en parler."
     }
 
+    // même règle que web/conge.js de Jarvis : toute la phrase doit dire la fin
+    private const val AVANT = "(?:(?:ok|okay|non|oui|bon|bien|super|parfait|genial|d accord|tres bien|voila|" +
+        "c est (?:bon|tout|parfait)|ca (?:ira|suffit)) )*"
+    private const val APRES = "(?: (?:beaucoup|bien|a toi|infiniment|pour tout|ca (?:ira|suffit)|c est (?:tout|bon|parfait)|" +
+        "au revoir|a (?:plus tard|demain|bientot)|bonne (?:nuit|soiree|journee)))*"
+    private const val FINS = "merci|au revoir|bonne (?:nuit|soiree|journee)|tais toi|" +
+        "(?:remets toi|mets toi|retourne|passe|repasse) en veille|" +
+        "(?:tu peux |peux tu )?(?:arrete|arreter|cesse|cesser) (?:de |d )?(?:m )?(?:ecouter|ecoute|l ecoute)|" +
+        "(?:ne )?(?:m |n )?ecoute plus|ne m ecoute plus"
+    private val CONGE = Regex("$AVANT(?:$FINS)(?: maintenant)?$APRES")
+    private val ACCENTS = Regex("\\p{M}+")
+    private val PAS_LETTRES = Regex("[^a-z]+")
+    private val SON_NOM = Regex("\\bjarvis\\b")
+
+    /** « Merci », « arrête de m'écouter »… mais pas « merci de lancer les tests ». */
+    fun conge(phrase: String): Boolean {
+        val p = java.text.Normalizer.normalize(phrase, java.text.Normalizer.Form.NFD).replace(ACCENTS, "").lowercase()
+            .replace(PAS_LETTRES, " ").replace(SON_NOM, " ").split(" ").filter { it.isNotEmpty() }.joinToString(" ")
+        return CONGE.matches(p)
+    }
+
     /** `session = ici` dans un appel d'outil : remplacé par l'identifiant du chat (et sa machine). */
     fun ici(o: MessageLive.Outil, s: SessionJarvis?): MessageLive.Outil {
         if (s == null || o.args["session"].texte()?.let { ICI.matches(it) } != true) return o
