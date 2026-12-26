@@ -16,6 +16,11 @@ final class PageJarvis: NSObject {
     private(set) var vue: WKWebView? = nil
     private(set) var charge = false
     private(set) var erreur: String? = nil
+    /// La page servie ne sait pas recevoir la session d'un chat (Jarvis pas à jour).
+    private(set) var sansContexte = false
+    /// Session du chat d'où l'on parle (feuille ouverte depuis un chat), ou nil.
+    @ObservationIgnored private(set) var session: SessionJarvis? = nil
+    @ObservationIgnored private var parlerDeLaSession = false
     @ObservationIgnored private var adresse: URL? = nil
     @ObservationIgnored private var parlerAuChargement = false
 
@@ -24,7 +29,7 @@ final class PageJarvis: NSObject {
     /// Charge la page si elle ne l'est pas déjà.
     func ouvrir(_ url: URL) {
         if vue != nil && adresse == url && erreur == nil { return }
-        fermer()
+        detruire()
         adresse = url
         let config = WKWebViewConfiguration()
         config.websiteDataStore = .default()
@@ -63,8 +68,53 @@ final class PageJarvis: NSObject {
             completionHandler: nil)
     }
 
-    /// Déconnexion, ou autre adresse : la page, le micro et la radio s'arrêtent.
+    /// Bouton d'un chat : Jarvis, au courant de cette session, écoute dès que la page est à l'écran.
+    func parlerDe(_ s: SessionJarvis) {
+        session = s
+        parlerDeLaSession = true
+        parlerAuChargement = false
+    }
+
+    /// La page vient d'être posée à l'écran : le micro ne s'ouvre que pour une page visible.
+    func affichee() {
+        if charge && parlerDeLaSession { transmettre(parler: true) }
+    }
+
+    /// Feuille du chat fermée : la conversation s'arrête, le contexte avec elle.
+    func quitterSession() {
+        guard session != nil else { return }
+        session = nil
+        parlerDeLaSession = false
+        sansContexte = false
+        if charge { transmettre(parler: false) }
+    }
+
+    private func transmettre(parler: Bool?) {
+        guard let v = vue else { return }
+        if parler == true { parlerDeLaSession = false }
+        v.callAsyncJavaScript(
+            "if (typeof window.jarvisContexte !== 'function') return false; window.jarvisContexte(d); return true",
+            arguments: ["d": SessionJarvis.demande(session, parler: parler)], in: nil, in: .page
+        ) { [weak self] r in
+            guard let s = self, s.session != nil else { return }
+            var recu = false
+            if case .success(let valeur) = r { recu = (valeur as? Bool) == true }
+            s.sansContexte = !recu
+            // Jarvis pas à jour : il écoute quand même, sans savoir de quelle session on parle
+            if !recu && parler == true { s.parler() }
+        }
+    }
+
+    /// Déconnexion : la page, le micro et la radio s'arrêtent.
     func fermer() {
+        session = nil
+        parlerDeLaSession = false
+        parlerAuChargement = false
+        detruire()
+    }
+
+    /// Autre adresse, ou page en panne : la page est refaite, la session du chat est gardée.
+    private func detruire() {
         vue?.stopLoading()
         vue?.navigationDelegate = nil
         vue?.uiDelegate = nil
@@ -73,6 +123,7 @@ final class PageJarvis: NSObject {
         adresse = nil
         charge = false
         erreur = nil
+        sansContexte = false
     }
 
     private func echec(_ e: Error) {
@@ -130,7 +181,9 @@ extension PageJarvis: WKNavigationDelegate, WKUIDelegate {
         guard webView.url?.host == adresse?.host else { return }
         erreur = nil
         charge = true
-        if parlerAuChargement {
+        if session != nil {
+            transmettre(parler: parlerDeLaSession ? true : nil)
+        } else if parlerAuChargement {
             parlerAuChargement = false
             parler()
         }
@@ -150,20 +203,40 @@ extension PageJarvis: WKNavigationDelegate, WKUIDelegate {
 struct VuePageJarvis: UIViewRepresentable {
     let page: WKWebView
 
-    func makeUIView(context: Context) -> UIView {
-        let boite = UIView()
-        poser(dans: boite)
+    func makeUIView(context: Context) -> BoiteJarvis {
+        let boite = BoiteJarvis()
+        boite.page = page
         return boite
     }
 
-    func updateUIView(_ boite: UIView, context: Context) {
-        if page.superview !== boite { poser(dans: boite) }
+    func updateUIView(_ boite: BoiteJarvis, context: Context) {
+        boite.page = page
+        boite.poser()
+    }
+}
+
+/**
+ * La page est unique, mais deux écrans peuvent la montrer (Plus → Jarvis, feuille d'un chat) :
+ * seul celui qui est à l'écran la prend.
+ */
+final class BoiteJarvis: UIView {
+    var page: WKWebView? = nil
+
+    func poser() {
+        guard let p = page, window != nil, p.superview !== self else { return }
+        p.removeFromSuperview()
+        p.frame = bounds
+        addSubview(p)
+        PageJarvis.partage.affichee()
     }
 
-    private func poser(dans boite: UIView) {
-        page.removeFromSuperview()
-        page.frame = boite.bounds
-        page.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-        boite.addSubview(page)
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        poser()
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        if let p = page, p.superview === self { p.frame = bounds }
     }
 }

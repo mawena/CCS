@@ -221,6 +221,7 @@ fun EcranPrincipal(modele: ModeleAppli) {
                         ouvrirGit = { nav.navigate(Routes.gitProjet(it)) },
                         ouvrirChat = { nav.navigate(it.route()) },
                         ouvrirTerminal = terminalDans,
+                        ouvrirJarvis = { nav.navigate(Routes.JARVIS) },
                     )
                 }
                 composable(Onglet.Reseau.route) { EcranReseauOnglets(modele) }

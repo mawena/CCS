@@ -6,7 +6,6 @@ import Observation
  * Lecture à voix haute des réponses de Claude (`AVSpeechSynthesizer`, voix française) : une seule
  * à la fois pour toute l'appli. « Lire » dans le menu d'un message, ou chaque réponse terminée
  * quand le réglage « Lire les réponses à voix haute » est actif (`Prefs.lireReponses`).
- * La conversation vocale lit, elle, une file de phrases qui s'allonge (`ouvrirFlux`).
  */
 @MainActor
 @Observable
@@ -28,18 +27,6 @@ final class Lecteur {
     @ObservationIgnored private var suite: CheckedContinuation<Void, Never>? = nil
     @ObservationIgnored private let delegueAudio = DelegueAudio()
 
-    /// File de phrases lue au fil de la réponse (conversation vocale).
-    /// `parle` : on parle ; `attend` : file vide, la suite n'est pas là ; `fini` : tout lu, ou coupé.
-    enum SignalFlux { case parle, attend, fini }
-    private struct Morceau { let texte: String; let son: Task<Data?, Never>? }
-    @ObservationIgnored private var file: [String] = []
-    @ObservationIgnored private var fluxFini = false
-    @ObservationIgnored private var signal: ((SignalFlux) -> Void)? = nil
-    @ObservationIgnored private var prochain: Morceau? = nil
-    @ObservationIgnored private var enLecture = false
-    @ObservationIgnored private var reveil: CheckedContinuation<Void, Never>? = nil
-    @ObservationIgnored private var suiteVoix: CheckedContinuation<Void, Never>? = nil
-
     private init() {
         synthe.delegate = delegue
         delegue.fini = { [weak self] u in self?.fini(u) }
@@ -56,12 +43,9 @@ final class Lecteur {
     func lire(_ cle: String, _ markdown: String) {
         let texte = TexteParle.nettoyer(markdown)
         guard !texte.isEmpty else { return }
-        let coupee = signal
-        signal = nil
         coupe()
         prendreSon()
         enCours = cle
-        defer { coupee?(.fini) }
         if let pont, neuronal != false {
             tache = Task { await lireNeuronal(texte, pont, cle) }
         } else {
@@ -71,113 +55,15 @@ final class Lecteur {
 
     func arreter() {
         guard enCours != nil || synthe.isSpeaking else { return }
-        let coupee = signal
-        signal = nil
         enCours = nil
         coupe()
         relacher()
-        coupee?(.fini)
     }
 
     private func prendreSon() {
         let session = AVAudioSession.sharedInstance()
         try? session.setCategory(.playback, mode: .spokenAudio, options: [.duckOthers])
         try? session.setActive(true)
-    }
-
-    // MARK: file de phrases
-
-    func ouvrirFlux(_ cle: String, _ signaler: @escaping (SignalFlux) -> Void) {
-        arreter()
-        prendreSon()
-        enCours = cle
-        signal = signaler
-        fluxFini = false
-        tache = Task { await lireFlux(cle) }
-    }
-
-    func ajouterFlux(_ phrases: [String]) {
-        guard signal != nil, !phrases.isEmpty else { return }
-        file += phrases
-        if enLecture && prochain == nil { prochain = preparer() }
-        reveiller()
-    }
-
-    /// Plus aucune phrase ne viendra : `fini` sera signalé une fois la file lue.
-    func terminerFlux() {
-        fluxFini = true
-        reveiller()
-    }
-
-    private func reveiller() {
-        let c = reveil
-        reveil = nil
-        c?.resume()
-    }
-
-    /// Le prochain morceau : les phrases déjà là sont regroupées, leur son préparé d'avance.
-    private func preparer() -> Morceau? {
-        guard !file.isEmpty else { return nil }
-        var texte = file.removeFirst()
-        while let p = file.first, texte.count + p.count < 300 { texte += " " + p; file.removeFirst() }
-        var son: Task<Data?, Never>? = nil
-        if let pont, neuronal != false {
-            let t = texte
-            son = Task { await self.audio(t, pont) }
-        }
-        return Morceau(texte: texte, son: son)
-    }
-
-    private func lireFlux(_ cle: String) async {
-        var parle = false
-        while !Task.isCancelled && enCours == cle {
-            guard let m = prochain ?? preparer() else {
-                if fluxFini { break }
-                if parle { signal?(.attend) }
-                await withCheckedContinuation { (c: CheckedContinuation<Void, Never>) in reveil = c }
-                continue
-            }
-            prochain = nil
-            enLecture = true
-            parle = true
-            signal?(.parle)
-            if let son = m.son {
-                let data = await son.value
-                guard !Task.isCancelled, enCours == cle else { return }
-                prochain = preparer()
-                if let data {
-                    neuronal = true
-                    await jouer(data)
-                } else {
-                    // voix neuronale injoignable : ce morceau par la voix d'iOS
-                    if neuronal == nil { neuronal = false }
-                    await direSysteme(m.texte)
-                }
-            } else {
-                await direSysteme(m.texte)
-            }
-            guard !Task.isCancelled, enCours == cle else { return }
-            enLecture = false
-        }
-        guard !Task.isCancelled, enCours == cle else { return }
-        enCours = nil
-        relacher()
-        let fin = signal
-        signal = nil
-        fin?(.fini)
-    }
-
-    private func direSysteme(_ texte: String) async {
-        await withCheckedContinuation { (c: CheckedContinuation<Void, Never>) in
-            suiteVoix = c
-            parlerSysteme(texte)
-        }
-    }
-
-    private func finVoix() {
-        let c = suiteVoix
-        suiteVoix = nil
-        c?.resume()
     }
 
     /// Coupe tout ce qui parle (voix neuronale et voix d'iOS), sans toucher à `enCours`.
@@ -188,12 +74,6 @@ final class Lecteur {
         finAudio()
         phrase = nil
         if synthe.isSpeaking { synthe.stopSpeaking(at: .immediate) }
-        file = []
-        prochain?.son?.cancel()
-        prochain = nil
-        enLecture = false
-        finVoix()
-        reveiller()
     }
 
     private func parlerSysteme(_ texte: String) {
@@ -289,7 +169,6 @@ final class Lecteur {
     private func fini(_ u: AVSpeechUtterance) {
         guard let p = phrase, p === u else { return }
         phrase = nil
-        if suiteVoix != nil { finVoix(); return }       // une phrase de la file : la suite s'enchaîne
         enCours = nil
         relacher()
     }

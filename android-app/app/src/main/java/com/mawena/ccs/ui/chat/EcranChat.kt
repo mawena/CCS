@@ -1,5 +1,8 @@
 package com.mawena.ccs.ui.chat
 
+import android.Manifest
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -63,6 +66,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.mawena.ccs.logique.SessionJarvis
 import com.mawena.ccs.logique.Visionneuse
 import com.mawena.ccs.logique.Citation
 import com.mawena.ccs.logique.ElementFil
@@ -79,6 +83,7 @@ import com.mawena.ccs.ui.EtatErreur
 import com.mawena.ccs.ui.LocalAvis
 import com.mawena.ccs.ui.ModeleAppli
 import com.mawena.ccs.ui.Reussite
+import com.mawena.ccs.ui.jarvis.PanneauJarvis
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -102,6 +107,7 @@ fun EcranChat(
     ouvrirGit: (String) -> Unit = {},
     ouvrirChat: (DestChat) -> Unit = {},
     ouvrirTerminal: (String) -> Unit = {},
+    ouvrirJarvis: () -> Unit = {},
 ) {
     val mc: ModeleChat = viewModel(key = dest.route()) { ModeleChat(modele.depot, dest) }
     val vue by mc.vue.collectAsStateWithLifecycle()
@@ -174,6 +180,22 @@ fun EcranChat(
     val ouvre = remember(fichiers, mc.cwd) { OuvreFichier(LiensFichiers(mc.cwd, fichiers), ouvrirFichier) }
 
     val titre = dest.titre ?: Format.base(mc.cwd)
+    // Jarvis au-dessus de la saisie, au courant de cette session
+    val jarvis = modele.depot.jarvis
+    val idChat by mc.idChat.collectAsStateWithLifecycle()
+    val contexteJarvis by jarvis.contexte.collectAsStateWithLifecycle()
+    val jarvisOuvert = idChat != null && contexteJarvis?.id == idChat
+    fun parlerAJarvis() {
+        val id = idChat ?: return
+        mc.arreterLecture()
+        jarvis.parlerDe(SessionJarvis(id, titre, Format.base(mc.cwd), modele.depot.client.machine.value))
+    }
+    val permissionMicro = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { oui ->
+        if (oui) parlerAJarvis() else mc.dire("Micro refusé : autorise-le pour CCS dans les réglages d'Android.")
+    }
+    fun avecMicro() {
+        if (jarvis.microPermis()) parlerAJarvis() else permissionMicro.launch(Manifest.permission.RECORD_AUDIO)
+    }
     // chat riche (phase 49) : images, lecteurs et blocs ccs ; boutons inactifs dans la vue d'un sous-agent
     val enSousAgent = vue.agentVu != null
     val riche = remember(mc, mc.cwd, enSousAgent) {
@@ -297,7 +319,10 @@ fun EcranChat(
         }
         VueTaches(vue.taches)
         BandeauEtat(vue)
-        Saisie(mc, vue, modele)
+        idChat?.let { PanneauJarvis(jarvis, it, agrandir = ouvrirJarvis, parler = ::avecMicro) }
+        Saisie(mc, vue, modele, BoutonJarvis(jarvisOuvert, idChat != null) {
+            if (jarvisOuvert) jarvis.quitterSession(idChat) else avecMicro()
+        })
     }
     }
 
