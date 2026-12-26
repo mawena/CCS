@@ -5,6 +5,13 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnage
 
 ## [Non publié]
 
+## [2.39.0] - 2026-12-26
+
+### Ajouté
+
+- **Web : onglet « Pilotage »** (Réseau) : clavier et souris d'un PC en même temps. **Capture complète** en plein écran (Chrome, Edge, Brave, Opera) : Super, Alt+Tab et Échap partent aussi vers le PC. **Ctrl+Alt+Q** pour quitter.
+- Touches et boutons réellement maintenus sur le PC piloté ; tout est relâché seul si la connexion tombe.
+
 ## [2.38.0] - 2026-12-26
 
 ### Ajouté

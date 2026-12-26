@@ -456,6 +456,17 @@ h2.job-cmd { font-size: 1em; white-space: normal; overflow-wrap: anywhere; }
 }
 .mouse-pad.dragging { border-style: solid; border-color: var(--accent); box-shadow: var(--focus); }
 .mouse-pad-hint { padding: var(--sp-3) var(--sp-4); color: var(--fg-muted); font-size: var(--fs-xs); text-align: center; pointer-events: none; }
+.pilot-pad { display: grid; place-content: center; justify-items: center; gap: 8px; width: 100%; height: clamp(260px, 48vh, 560px); padding: var(--sp-4);
+  border: 1px dashed var(--line-strong); border-radius: var(--radius); background: var(--surface-2); color: var(--fg); text-align: center; cursor: pointer; user-select: none; -webkit-user-select: none; }
+.pilot-pad:hover { border-style: solid; }
+.pilot-pad:focus-visible { outline: none; box-shadow: var(--focus); }
+.pilot-pad.active { border-style: solid; border-color: var(--accent); cursor: none; }
+.pilot-pad:fullscreen { height: 100%; border: 0; border-radius: 0; background: var(--bg); }
+.pilot-title { font-size: 1.15rem; }
+.pilot-help { color: var(--fg-muted); font-size: var(--fs-sm); max-width: 60ch; }
+.entree-page.no-target .pilot-pad { opacity: .45; pointer-events: none; }
+.pilot-full { display: flex; align-items: center; gap: 12px; min-height: 44px; cursor: pointer; }
+.pilot-full span { display: grid; gap: 2px; }
 .mouse-buttons { display: grid; grid-template-columns: 1fr .6fr 1fr; gap: 6px; margin-top: 8px; }
 .mouse-btn { min-height: 56px; border-radius: var(--radius); touch-action: manipulation; user-select: none; -webkit-user-select: none; }
 .mouse-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-top: 12px; }

@@ -5,6 +5,7 @@ import struct
 import subprocess
 import types
 import unittest
+import unittest.mock
 
 from ccs_app import entree as e
 
@@ -90,6 +91,15 @@ class TranslatorTest(unittest.TestCase):
         self.assertEqual(self.t.held, {e.BTN["left"]})
         self.assertEqual(self.t.release_all(), [[(e.EV_KEY, e.BTN["left"], 0)]])
         self.assertEqual(self.t.release_all(), [])
+
+
+    def test_touche_physique_tenue(self):
+        self.assertEqual(keys(self.t.frames({"t": "code", "code": "MetaLeft", "down": True})), [(125, 1)])
+        self.assertTrue(self.t.watched)
+        self.t.frames({"t": "code", "code": "KeyA", "down": True})
+        self.assertEqual(keys(self.t.frames({"t": "code", "code": "KeyA", "down": False})), [(30, 0)])
+        self.assertEqual(keys(self.t.release_all()), [(125, 0)])
+        self.assertFalse(self.t.watched)
 
 
 class InjectorTest(unittest.TestCase):
@@ -188,9 +198,23 @@ class AgentTest(unittest.IsolatedAsyncioTestCase):
                 agent.on_event("input", {"target": "pc", "events": []})
         self.assertEqual(agent.queue.qsize(), e.MAX_PENDING)
 
+    async def test_pilotage_muet_tout_relache(self):
+        written = []
+        inj = e.Injector(e.Translator(e.Keymap.load("us", xkb=NO_XKB)), written.extend, gap=0)
+        a = e.Agent(None, "pc", "PC", inj)
+        with unittest.mock.patch.object(e, "IDLE_RELEASE_S", 0.05):
+            worker = asyncio.ensure_future(a.work())
+            a.on_event("input", {"target": "pc", "events": [{"t": "code", "code": "MetaLeft", "down": True}]})
+            for _ in range(100):
+                await asyncio.sleep(0.02)
+                if len(written) == 2:
+                    break
+            worker.cancel()
+        self.assertEqual(keys(written), [(125, 1), (125, 0)])
+
     async def test_travail_applique(self):
         applied = []
-        inj = types.SimpleNamespace(apply=applied.append)
+        inj = types.SimpleNamespace(apply=applied.append, watched=False)
         agent = e.Agent(None, "pc", "pc", injector=inj)
         worker = asyncio.ensure_future(agent.work())
         agent.on_event("input", {"target": "pc", "events": [{"t": "click"}]})
