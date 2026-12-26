@@ -1,6 +1,8 @@
 """Paquets Debian : ccs (cœur), ccs-bureau (interface GTK), ccs-serveur (services du serveur)."""
 
+import ast
 import re
+import sys
 import unittest
 from pathlib import Path
 
@@ -56,6 +58,29 @@ class PackagingTest(unittest.TestCase):
         self.assertIn("tailscale set --operator", text)
         self.assertNotRegex(text, r"hskey|authkey|tailscale up")      # paquet public : aucune clé, aucune liaison d'office
         self.assertIn("ccs-desktop", (DEB.parent / "scripts" / "build-deb.sh").read_text())
+
+    def test_desktop_installs_every_library(self):
+        """Tout module Python externe importé par CCS, même tard, vient avec `ccs-desktop`."""
+        packages = {"aiohttp": "python3-aiohttp", "certifi": "python3-certifi", "cryptography": "python3-cryptography",
+                    "gi": "python3-gi", "markdown_it": "python3-markdown-it", "pyotp": "python3-pyotp",
+                    "qrcode": "python3-qrcode", "setproctitle": "python3-setproctitle",
+                    "typing_extensions": "python3-typing-extensions", "urwid": "python3-urwid"}
+        optional = {"ccs_app", "edge_tts", "faster_whisper", "modal", "tabulate", "wcwidth"}   # embarqués ou facultatifs
+        found = set()
+        for f in (DEB.parent / "ccs_app").rglob("*.py"):
+            for n in ast.walk(ast.parse(f.read_text(encoding="utf-8"))):
+                names = ([a.name for a in n.names] if isinstance(n, ast.Import)
+                         else [n.module] if isinstance(n, ast.ImportFrom) and not n.level else [])
+                found |= {x.split(".")[0] for x in names}
+        found -= set(sys.stdlib_module_names) | optional
+        self.assertEqual(found - set(packages), set(), "module externe sans paquet Debian connu")
+        s = stanzas()
+        deps = {d.split()[0] for p in ("ccs", "ccs-bureau", "ccs-desktop") for d in s[p]["Depends"].split(",") if d.strip()}
+        self.assertEqual({packages[x] for x in found} - deps, set())
+        self.assertIn("python3-pyotp", s["ccs"]["Depends"])           # le pont local (`ccs bridge --local`)
+        for dep in ("openssh-server", "git", "rsync", "curl"):
+            self.assertIn(dep, deps)
+        self.assertIn("enable-linger", (DEB / "ccs-desktop.postinst").read_text())
 
     def test_gui_deps_only_in_bureau(self):
         s = stanzas()

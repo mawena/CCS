@@ -123,7 +123,8 @@ DEFAULTS = {
     "git": {"layout": "A", "fetch_minutes": 5, "avatars": True},
     # Réseau maillé (`mesh_join`) : ce PC s'y relie au lancement de l'application de bureau.
     # accounts : ce PC reçoit les comptes gardés par le VPS (`mesh_accounts`).
-    "network": {"mesh": True, "accounts": True},
+    # control : le VPS peut ouvrir des sessions sur ce PC (`mesh_pilot`).
+    "network": {"mesh": True, "accounts": True, "control": True},
     # color_scheme : auto (suit le système), light ou dark.
     "appearance": {"color_scheme": "auto", "account_colors": {}},
     # Relance après une limite (`limit_resume`) : quand la limite se lève, CCS envoie « continue »

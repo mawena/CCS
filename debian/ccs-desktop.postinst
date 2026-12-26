@@ -18,6 +18,9 @@ if [ "$1" = configure ]; then
     U="$(getent passwd "$PKEXEC_UID" | cut -d: -f1)"
   fi
   if [ -n "$U" ] && [ "$U" != root ] && getent passwd "$U" >/dev/null && [ -d /run/systemd/system ]; then
+    # le service CCS de cet utilisateur tourne dès le démarrage du PC, sans session ouverte :
+    # le PC reste joignable depuis les autres appareils après un redémarrage
+    loginctl enable-linger "$U" >/dev/null 2>&1 || true
     # au plus 10 s, le temps que tailscaled (installé juste avant) réponde
     for _ in 1 2 3 4 5 6 7 8 9 10; do
       PREFS="$(timeout 5 tailscale debug prefs 2>/dev/null)" && break

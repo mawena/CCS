@@ -1023,6 +1023,46 @@ def set_limit(machine_id, limit):
     _write_private(path, toml_dump(data))
 
 
+def _mesh_entry(machines, name):
+    return next((mid for mid, conf in machines.items() if isinstance(conf, dict)
+                 and str(conf.get("reseau") or mid).lower() == name.lower()), None)
+
+
+def declare_mesh(name, user):
+    """PC du réseau maillé qui accepte d'être piloté (`mesh_pilot`) : l'ajoute à `machines.toml`. Une
+    machine déjà déclarée à la main n'est pas touchée. `auto = false` : jamais choisie d'office pour
+    un travail lourd."""
+    if not MACHINE_ID.match(name):
+        return False
+    path = overrides_path()
+    data = _read_toml(path)
+    machines = data.get("machines")
+    if not isinstance(machines, dict):
+        machines = data["machines"] = {}
+    mid = _mesh_entry(machines, name)
+    if mid is None:
+        machines[name] = {"user": user, "reseau": name, "auto": False, "pilot": True}
+    elif machines[mid].get("pilot") is True and machines[mid].get("user") != user:
+        machines[mid]["user"] = user
+    else:
+        return False
+    _write_private(path, toml_dump(data))
+    return True
+
+
+def forget_mesh(name):
+    """Le PC ne veut plus être piloté : retire la déclaration faite par `declare_mesh`, elle seule."""
+    path = overrides_path()
+    data = _read_toml(path)
+    machines = data.get("machines")
+    mid = _mesh_entry(machines, name) if isinstance(machines, dict) else None
+    if mid is None or machines[mid].get("pilot") is not True:
+        return False
+    del machines[mid]
+    _write_private(path, toml_dump(data))
+    return True
+
+
 # ------------------------------------------------------------------ ajout d'une machine
 
 NEW_MACHINE_ID = re.compile(r"^[A-Za-z0-9_-]{1,64}$")   # règle de Ricochet

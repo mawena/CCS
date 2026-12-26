@@ -580,7 +580,11 @@ export function mountSessions(root, api, ctx = {}) {
     conns.set(m, c);
     const status = (st) => { if (c.status !== st) { c.status = st; renderTree(); } };
     c.offs.push(
-      capi.on("reconnected", () => { if (c.data) loadList(c, { quiet: true }); sync(c); }),
+      capi.on("reconnected", () => {
+        // un premier chargement raté est refait seul : sinon « Connexion perdue » resterait affiché
+        if (c.data || c.failed) loadList(c, { quiet: true });
+        sync(c);
+      }),
       capi.on("chat.event", (d) => {
         if (d.event?.type !== "StateChanged") return;
         setState(tabKey(P, m, d.chat_id), d.event.state);
@@ -589,7 +593,10 @@ export function mountSessions(root, api, ctx = {}) {
     );
     if (own) {
       c.offs.push(capi.on("online", () => status("online")), capi.on("offline", () => status("offline")),
-        capi.on("machine-down", () => status("down")));
+        capi.on("machine-down", (d) => {
+          if (c.failed && d.reason) clear(c.body).append(errorState(d.reason, () => loadList(c)));
+          status("down");
+        }));
       c.root = new RootWatch(capi).start();          // mot de passe administrateur demandé par cette machine
       capi.connect();
     }
@@ -665,12 +672,14 @@ export function mountSessions(root, api, ctx = {}) {
   // ---- liste des projets et des conversations --------------------------------------------------
 
   async function loadList(c = ensureConn(P), { quiet = false } = {}) {
-    if (!quiet || !c.data) clear(c.body).append(loading());
+    if (!quiet || (!c.data && !c.failed)) clear(c.body).append(loading());
     let r;
     try { r = await call(c, "projects.list", { query: search.value }); } catch (e) {
+      c.failed = true;
       clear(c.body).append(errorState(e.message, () => loadList(c)));
       return;
     }
+    c.failed = false;
     c.data = r;
     renderList(c);
   }
