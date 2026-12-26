@@ -181,9 +181,6 @@ class ModeleChat(private val depot: Depot, private val dest: DestChat) : ViewMod
     /** Chat affiché (écran au premier plan) : la lecture automatique ne parle que dans ce cas. */
     @Volatile var aLEcran = false
 
-    /** Conversation vocale en cours (écran plein cadre), s'il y en a une. */
-    @Volatile var vocal: ConversationVocale? = null
-
     private val shells = HashMap<String, String>()          // run_id → clé de la carte
     private val shellsTot = HashMap<String, JsonObject>()   // fins arrivées avant la réponse du pont
     private val notesShell = ArrayList<String>()
@@ -242,8 +239,6 @@ class ModeleChat(private val depot: Depot, private val dest: DestChat) : ViewMod
 
     override fun onCleared() {
         mort = true
-        vocal?.terminer()
-        vocal = null
         lecteur.fermer()
         sauverBrouillon()
     }
@@ -368,13 +363,7 @@ class ModeleChat(private val depot: Depot, private val dest: DestChat) : ViewMod
     private fun traiter(item: JsonObject, direct: Boolean = false) {
         val ev = (item["event"] as? JsonObject)?.let(EvChat::lire) ?: return
         val numero = (item["seq"] as? JsonPrimitive)?.longOrNull ?: 0L
-        val nouveau = numero <= 0L || numero > fil.seq          // pas un événement déjà vu
         val effets = fil.recevoir(numero, ev, (item["ts"] as? JsonPrimitive)?.doubleOrNull)
-        val vocale = vocal
-        if (nouveau && vocale != null && vocale.actif) {        // conversation vocale : lire au fil de l'eau
-            if (ev is EvChat.Delta && ev.parentId == null) vocale.morceau(ev.msgId, ev.texte)
-            if (ev is EvChat.Texte && ev.parentId == null) vocale.complet(ev.msgId, ev.texte)
-        }
         if (ev is EvChat.EtiquettesChangees && ev.sessionId == fil.sessionId) appliquerEtiquette(ev.msgId, ev.entree)
         if (ev is EvChat.Statut && fil.droitsAnnonces != null) {
             _reglages.value = _reglages.value.let { it.copy(options = it.options.copy(rights = fil.droitsAnnonces!!)) }
@@ -389,12 +378,7 @@ class ModeleChat(private val depot: Depot, private val dest: DestChat) : ViewMod
             Effet.TourFini -> {
                 lireCout()
                 lireAvancement()
-                if (direct && ev is EvChat.Tour) {
-                    val v = vocal
-                    val fini = ev.ok && !ev.interrompu
-                    if (v != null && v.actif) v.tourFini(if (fini) Vocal.derniereReponse(fil.fil.elements) else null)
-                    else if (fini) lireFinDeTour()
-                }
+                if (direct && ev is EvChat.Tour && ev.ok && !ev.interrompu) lireFinDeTour()
             }
             Effet.MesureContexte -> fil.contexte?.let { verifierContexte(it) }
             Effet.AutorisationArrivee -> agentVu = null       // la demande est dans le fil : on y revient
@@ -546,7 +530,7 @@ class ModeleChat(private val depot: Depot, private val dest: DestChat) : ViewMod
     fun retirerDocument(d: Transferts.Choisi) { _documents.value = _documents.value - d }
     fun dire(texte: String) { _messages.tryEmit(Message(texte)) }
 
-    // ---- vocal -----------------------------------------------------------------------------------
+    // ---- lecture -----------------------------------------------------------------------------------
 
     /** « Lire » sur une réponse : la lit, ou arrête si elle est déjà en cours de lecture. */
     fun basculerLecture(cle: String, texte: String) = lecteur.basculer(cle, texte)
@@ -555,7 +539,8 @@ class ModeleChat(private val depot: Depot, private val dest: DestChat) : ViewMod
 
     /** Fin de tour : lit la dernière réponse si le réglage « Lire les réponses » est actif et le chat affiché. */
     private fun lireFinDeTour() {
-        if (!aLEcran || !depot.reglages.lireReponses) return
+        // pas pendant que Jarvis écoute : il s'entendrait
+        if (!aLEcran || !depot.reglages.lireReponses || depot.jarvis.enCours || depot.jarvis.contexte.value != null) return
         Vocal.derniereReponse(fil.fil.elements)?.let { lecteur.lire(it.cle, it.texte, demande = false) }
     }
 

@@ -56,8 +56,7 @@ struct Saisie: View {
     @State private var fichiers = false
     @State private var options = false
     @State private var dictee = Dictee()
-    @State private var conversation = ConversationVocale()
-    @State private var vocalOuvert = false
+    @State private var jarvisOuvert = false
     @FocusState private var focus: Bool
 
     var body: some View {
@@ -212,16 +211,19 @@ struct Saisie: View {
                 .accessibilityLabel(dictee.etat == .arretee ? "Dicter" : "Arrêter la dictée")
                 .padding(.bottom, 6)
                 Button {
+                    guard let session = mc.sessionJarvis else { return }
                     dictee.abandonner()
-                    mc.vocal = conversation
-                    conversation.ouvrir(mc)
-                    vocalOuvert = true
+                    Lecteur.partage.arreter()
+                    focus = false
+                    PageJarvis.partage.parlerDe(session)
+                    jarvisOuvert = true
                 } label: {
                     Image(systemName: "waveform.circle")
                         .font(.title3)
                         .foregroundStyle(Color.accentCcs)
                 }
-                .accessibilityLabel("Conversation vocale")
+                .disabled(mc.chatId == nil)
+                .accessibilityLabel("Parler à Jarvis de cette session")
                 .padding(.bottom, 6)
                 Button {
                     dictee.abandonner()
@@ -279,10 +281,22 @@ struct Saisie: View {
         }
         .padding(.top, 4)
         .background(.bar)
-        .onDisappear { dictee.abandonner(); conversation.terminer() }
-        .fullScreenCover(isPresented: $vocalOuvert, onDismiss: { conversation.terminer() }) {
-            EcranVocal(conversation: conversation, mc: mc)
+        .onDisappear { dictee.abandonner(); PageJarvis.partage.quitterSession() }
+        // Jarvis à mi-hauteur, au courant de cette session : le fil reste lisible au-dessus
+        .sheet(isPresented: $jarvisOuvert, onDismiss: { PageJarvis.partage.quitterSession() }) {
+            NavigationStack {
+                EcranJarvis(dansUnChat: true)
+                    .toolbar {
+                        ToolbarItem(placement: .cancellationAction) {
+                            Button("Fermer") { jarvisOuvert = false }
+                        }
+                    }
+            }
+            .presentationDetents([.medium, .large])
+            .presentationBackgroundInteraction(.enabled(upThrough: .medium))
         }
+        // « Parler à Jarvis » demandé ailleurs (raccourci) : la feuille laisse la place
+        .onChange(of: DemandeJarvis.partage.compteur) { _, _ in jarvisOuvert = false }
         .onChange(of: choix) { _, nouveaux in
             guard !nouveaux.isEmpty else { return }
             choix = []

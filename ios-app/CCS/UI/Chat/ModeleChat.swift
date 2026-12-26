@@ -347,15 +347,7 @@ final class ModeleChat {
         guard let brut = item["event"], case .objet = brut else { return }
         let ev = EvChat.lire(brut)
         let numero = item.entier("seq")
-        let nouveau = numero <= 0 || numero > fil.seq       // pas un événement déjà vu
         let effets = fil.recevoir(numero, ev, ts: item.double("ts"))
-        if nouveau, let v = vocal, v.actif {                 // conversation vocale : lire au fil de l'eau
-            switch ev {
-            case .delta(let msgId, let texte, nil): v.morceau(msgId, texte)
-            case .texte(let msgId, let texte, nil): v.complet(msgId, texte)
-            default: break
-            }
-        }
         if case .etiquettesChangees(let sid, let msgId, let entree) = ev, sid == fil.sessionId {
             appliquerEtiquette(msgId, entree)
         }
@@ -375,12 +367,10 @@ final class ModeleChat {
             case .tourFini:
                 lireCout()
                 lireAvancement()
-                if direct, case .tour(let ok, _, _, _, _, let interrompu, _) = ev {
-                    if let v = vocal, v.actif {
-                        v.tourFini(reponse: ok && !interrompu ? derniereReponse() : nil)
-                    } else if Prefs.lireReponses, ok && !interrompu {
-                        lireDerniereReponse()
-                    }
+                // pas pendant que Jarvis écoute un chat : il s'entendrait
+                if direct, case .tour(let ok, _, _, _, _, let interrompu, _) = ev,
+                   ok && !interrompu && Prefs.lireReponses && PageJarvis.partage.session == nil {
+                    lireDerniereReponse()
                 }
             case .mesureContexte:
                 if let c = fil.contexte { verifierContexte(c) }
@@ -434,20 +424,22 @@ final class ModeleChat {
 
     /// Lit à voix haute la dernière réponse de Claude du tour (après le dernier message envoyé).
     private func lireDerniereReponse() {
-        if let r = derniereReponse() { Lecteur.partage.lire(r.cle, r.texte) }
-    }
-
-    /// Dernière réponse de Claude du tour (clé du message et texte), ou nil s'il n'a rien écrit.
-    private func derniereReponse() -> (cle: String, texte: String)? {
         for e in fil.fil.elements.reversed() {
-            if case .toi = e { return nil }
-            if case .claude(let m) = e, !m.texte.isEmpty { return (m.cle, m.texte) }
+            if case .toi = e { return }
+            if case .claude(let m) = e, !m.texte.isEmpty {
+                Lecteur.partage.lire(m.cle, m.texte)
+                return
+            }
         }
-        return nil
     }
 
-    /// Conversation vocale en cours (écran plein cadre), s'il y en a une.
-    @ObservationIgnored weak var vocal: ConversationVocale? = nil
+    /// Ce que Jarvis doit savoir de ce chat (nil tant que le pont ne l'a pas ouvert).
+    var sessionJarvis: SessionJarvis? {
+        guard let id = chatId else { return nil }
+        let projet = Format.base(cwd)
+        let titre = dest.titre ?? ""
+        return SessionJarvis(id: id, nom: titre.isEmpty ? projet : titre, projet: projet, machine: client.machine)
+    }
 
     func voirAgent(_ id: String?) {
         agentVu = id
