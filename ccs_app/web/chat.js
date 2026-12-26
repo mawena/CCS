@@ -1565,7 +1565,7 @@ export class ChatView {
     mark(true);
   }
 
-  // Jarvis au-dessus de la saisie, au courant de cette session. Il ne pilote que les sessions de ce
+  // Jarvis dans un panneau à droite, au courant de cette session. Il ne pilote que les sessions de ce
   // compte : en regardant celles d'un autre, il s'ouvre sans contexte.
   async toggleJarvis() {
     if (jarvisOuvert(this)) { fermerJarvis(this); return; }

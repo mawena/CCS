@@ -37,7 +37,8 @@ class InputApiTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual([d["device"] for d in devs], ["lp-home", "lp-work"])
         self.assertEqual(devs[0]["system"], "autre")
         self.assertEqual(devs[1]["age"], 10.0)
-        self.assertEqual(set(devs[1]), {"device", "label", "system", "keyboard", "mouse", "age"})
+        self.assertEqual(set(devs[1]), {"device", "label", "system", "keyboard", "mouse", "raw", "age"})
+        self.assertEqual([d["raw"] for d in devs], [False, False])
         await self.call("input.forget", device="lp-home")
         self.assertEqual(len((await self.call("input.list"))["devices"]), 1)
         self.assertEqual(self.b.tick_hooks, [self.api.sweep])
@@ -83,6 +84,20 @@ class InputApiTest(unittest.IsolatedAsyncioTestCase):
             {"t": "text", "text": "été"}, {"t": "key", "key": "c", "mods": ["ctrl", "shift"]},
             {"t": "move", "dx": 5, "dy": 0}, {"t": "click", "button": "left", "count": 1},
             {"t": "button", "button": "right", "down": True}, {"t": "scroll", "dx": 0, "dy": -2}])
+
+    async def test_touches_physiques(self):
+        await self.call("input.announce", device="pc", raw=True)
+        self.assertIs((await self.call("input.list"))["devices"][0]["raw"], True)
+        evs = [{"t": "code", "code": "MetaLeft", "down": True}, {"t": "alive"}]
+        await self.call("input.send", target="pc", events=evs)
+        self.assertEqual(self.b.events[0][1]["events"], evs)
+        for bad in ({"t": "code", "code": "Power", "down": True}, {"t": "code", "code": ["KeyA"], "down": True},
+                    {"t": "code", "code": "KeyA"}):
+            with self.assertRaises(rpc.RpcError):
+                await self.call("input.send", target="pc", events=[bad])
+        codes = bridge_input.CODES
+        self.assertEqual(len(set(codes.values())), len(codes))
+        self.assertEqual([codes[c] for c in ("KeyQ", "KeyA", "KeyZ", "Digit0", "F1", "F13")], [16, 30, 44, 11, 59, 183])
 
     async def test_200_evenements_au_plus(self):
         await self.call("input.announce", device="lp-work")

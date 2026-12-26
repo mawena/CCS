@@ -37,6 +37,7 @@ ANNOUNCE_EVERY = 30
 POLL_S = 2
 WAIT_S = 10                  # droit sur uinput ou serveur absent : nouvel essai
 FRAME_GAP_S = 0.003          # pause entre deux trames : certaines applis perdent des touches sinon
+IDLE_RELEASE_S = 5           # pilotage muet (onglet fermé, réseau coupé) : tout est relâché
 MAX_PENDING = 64             # envois en attente au plus (au-delà : ignorés)
 
 # ---- evdev (linux/input-event-codes.h) ------------------------------------------------------
@@ -266,7 +267,8 @@ class Translator:
 
     def __init__(self, keymap):
         self.keymap = keymap
-        self.held = set()                # boutons enfoncés (glisser-déposer)
+        self.held = set()                # boutons et touches enfoncés
+        self.watched = False             # pilotage en cours : `alive` attendu, sinon on relâche
 
     def key_code(self, key):
         """(code, mods de la disposition) d'un nom de touche ; None si inconnu."""
@@ -303,6 +305,15 @@ class Translator:
             # Ctrl+Maj+… : les modificateurs demandés, plus ceux du caractère (Maj, AltGr)
             wanted = [m for m in ("ctrl", "shift", "alt", "meta") if m in ev.get("mods", ())]
             return _press(code, wanted + [m for m in mods if m not in wanted])
+        if t == "alive":
+            self.watched = True
+            return []
+        if t == "code":
+            from .server import bridge_input
+            code = bridge_input.CODES[ev["code"]]
+            self.watched = True
+            (self.held.add if ev["down"] else self.held.discard)(code)
+            return [[(EV_KEY, code, 1 if ev["down"] else 0)]]
         if t == "move":
             frame = [(EV_REL, r, v) for r, v in ((REL_X, ev["dx"]), (REL_Y, ev["dy"])) if v]
             return [frame] if frame else []
@@ -322,6 +333,7 @@ class Translator:
     def release_all(self):
         frames = [[(EV_KEY, code, 0)] for code in sorted(self.held)]
         self.held.clear()
+        self.watched = False
         return frames
 
 
@@ -344,6 +356,10 @@ class Injector:
                 self.writer([frame])
                 if self.gap:
                     self.sleep(self.gap)
+
+    @property
+    def watched(self):
+        return self.translator.watched
 
     def release_all(self):
         frames = self.translator.release_all()
@@ -454,6 +470,7 @@ class Agent:
         self.client = None
         self.queue = asyncio.Queue(MAX_PENDING)
         self._worker = None
+        self._lost = False               # envoi ignoré : un relâchement a pu se perdre
         self._stop = asyncio.Event()
 
     def on_event(self, event, data):
@@ -462,19 +479,28 @@ class Agent:
         try:
             self.queue.put_nowait(data.get("events") or [])
         except asyncio.QueueFull:
+            self._lost = True
             log.warning("trop d'envois en attente : envoi ignoré")
 
     async def work(self):
         while True:
-            events = await self.queue.get()
+            wait = IDLE_RELEASE_S if self.injector.watched else None
             try:
-                await asyncio.to_thread(self.injector.apply, events)
+                events = await asyncio.wait_for(self.queue.get(), wait)
+            except asyncio.TimeoutError:
+                events = None
+            try:
+                if events is not None:
+                    await asyncio.to_thread(self.injector.apply, events)
+                if events is None or (self._lost and self.queue.empty()):
+                    self._lost = False
+                    await asyncio.to_thread(self.injector.release_all)
             except OSError as e:
                 log.warning("écriture uinput : %s", e)
 
     async def announce(self):
         await self.client.call("input.announce", device=self.name, label=self.label,
-                               system="linux", keyboard=True, mouse=True)
+                               system="linux", keyboard=True, mouse=True, raw=True)
 
     async def run(self):
         from .remote.client import BridgeClient
