@@ -3,6 +3,7 @@ import unittest
 import os
 import shutil
 import subprocess
+import time
 from datetime import datetime, timedelta, timezone
 from unittest import mock
 
@@ -176,6 +177,20 @@ class PidTest(HomeTestCase):
         self.assertIsNone(daemon.running_pid())
         self.assertFalse(daemon.request_refresh())
         self.assertIsNone(p.poll())  # pas tué par un SIGUSR1
+
+    def test_running_pid_recognizes_renamed_process(self):
+        """setproctitle installé : la ligne de commande n'est plus que « ccs-daemon »."""
+        for title, expected in (("ccs-daemon", True), ("ccs-daemon-autre", False)):
+            p = subprocess.Popen(["bash", "-c", f"exec -a {title} cat"], stdin=subprocess.PIPE)
+            self.addCleanup(p.wait)
+            self.addCleanup(p.kill)
+            self.addCleanup(p.stdin.close)
+            for _ in range(200):
+                with open(f"/proc/{p.pid}/cmdline", "rb") as f:
+                    if f.read().startswith(title.encode()):
+                        break
+                time.sleep(0.01)
+            self.assertIs(daemon._is_our_daemon(p.pid), expected, title)
 
     def test_state_fresh(self):
         now = NOW.timestamp()

@@ -95,3 +95,4 @@ version : `CHANGELOG.md` ; conceptions et plans : `docs/superpowers/`. Phases te
 - [x] Toutes les dépendances installées, service CCS dès le démarrage du PC ; test qui l'impose
 - [x] PC accepté : clé du VPS autorisée et machine déclarée d'elles-mêmes ; réglage pour refuser
 - [x] « Connexion perdue » s'efface seul au retour d'une machine ; vraie cause d'un pont qui ne démarre pas
+- [x] Clavier et souris à distance activés d'office, et après un redémarrage (2.38.0)

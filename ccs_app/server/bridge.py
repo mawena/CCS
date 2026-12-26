@@ -53,10 +53,20 @@ def installed_version(path=None):
     return m.group(1) if m else None
 
 
+def start_daemon_unit(run=None):
+    """Lance le service systemd `ccs-daemon` s'il est activé ; False s'il ne l'est pas ou si le
+    systemd de l'utilisateur ne répond pas."""
+    from .. import doctor
+    run = run or doctor.systemctl
+    if run("is-enabled", doctor.SERVICE)[0] != 0:
+        return False
+    return run("start", doctor.SERVICE)[0] == 0
+
+
 class Bridge:
     def __init__(self, user, key, local=False, clock=time.time, start_daemon=True,
                  install_claude=True, popen=subprocess.Popen, daemon_pid=None, installer=None,
-                 version_on_disk=installed_version):
+                 version_on_disk=installed_version, start_unit=start_daemon_unit):
         self.user = user
         self.key = key
         self.local = local
@@ -66,6 +76,7 @@ class Bridge:
         self._popen = popen
         self._daemon_pid = daemon_pid or daemon.running_pid
         self._installer = installer or claude_install
+        self._start_unit = start_unit
         self._daemon_proc = None
         self.clients = set()
         self.busy_checks = []        # fonctions qui disent « un travail est en cours »
@@ -198,9 +209,11 @@ class Bridge:
 
     async def prepare(self):
         """Sans session graphique (VPS), personne ne lance le service `ccs-daemon` : le pont le
-        lance s'il ne tourne pas. Claude Code est installé s'il manque."""
+        lance s'il ne tourne pas. Par systemd d'abord : lancé à côté, il tiendrait le verrou et
+        empêcherait le vrai service de démarrer. Claude Code est installé s'il manque."""
         await asyncio.to_thread(remove_old_cache)
-        if self.start_daemon and await asyncio.to_thread(self._daemon_pid) is None:
+        if (self.start_daemon and await asyncio.to_thread(self._daemon_pid) is None
+                and not await asyncio.to_thread(self._start_unit)):
             try:
                 self._daemon_proc = self._popen([core.ccs_bin(), "daemon"],
                                                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,

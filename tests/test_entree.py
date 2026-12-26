@@ -144,18 +144,17 @@ class SystemeTest(unittest.TestCase):
         self.assertEqual(e.uinput_access("/dev/x", access=lambda p, m: True, exists=lambda p: True),
                          (True, "accessible"))
 
-    def test_agent_sans_serveur_sort_sans_erreur(self):
-        """Sans serveur appairé : False (code 0), pas d'exception, sinon systemd boucle."""
+    def test_agent_attend_le_droit_puis_le_serveur(self):
+        """Au démarrage du PC, le droit sur uinput n'arrive qu'avec la session : attendre, pas s'arrêter."""
         from unittest import mock
         from ccs_app import audio
-        closed = []
-        dev = types.SimpleNamespace(close=lambda: closed.append(1), write=lambda *a: None)
-        with mock.patch.object(e, "uinput_access", return_value=(True, "ok")), \
-                mock.patch.object(e, "Uinput", return_value=dev), \
-                mock.patch.object(e, "_identity", return_value="pc"), \
-                mock.patch.object(audio, "server_transport", side_effect=audio.AudioError("Aucun serveur")):
-            self.assertFalse(e.run_agent())
-        self.assertEqual(closed, [1])
+        waits = []
+        with mock.patch.object(e, "uinput_access", side_effect=[(False, "non"), (False, "non"), (True, ""), (True, "")]), \
+                mock.patch.object(audio, "server_transport", side_effect=[audio.AudioError("Aucun serveur"), "liaison"]), \
+                self.assertLogs("ccs.entree", "WARNING") as logs:
+            self.assertEqual(e.wait_ready(waits.append), "liaison")
+        self.assertEqual(waits, [e.WAIT_S] * 3)
+        self.assertEqual(len(logs.output), 2)          # chaque raison une seule fois
 
     def test_service(self):
         calls = []

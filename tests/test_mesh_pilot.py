@@ -53,6 +53,31 @@ class KeyTest(HomeTestCase):
         self.assertIsNone(p.offer(sshd="/absent"))
 
 
+class KeyboardTest(HomeTestCase):
+    def setUp(self):
+        super().setUp()
+        self.calls = []
+        patch = mock.patch.object(p.entree, "service", side_effect=lambda a: self.calls.append(a) or (True, ""))
+        patch.start()
+        self.addCleanup(patch.stop)
+
+    def test_active_une_seule_fois(self):
+        with mock.patch.object(p.os, "getuid", return_value=1000):
+            self.assertFalse(p.enable_keyboard("/absent"))
+            self.assertTrue(p.enable_keyboard("/dev/null"))
+            self.assertFalse(p.enable_keyboard("/dev/null"))
+            p.set_wanted(False)
+            self.assertFalse(p.enable_keyboard("/dev/null"))
+            p.set_wanted(True)
+            self.assertTrue(p.enable_keyboard("/dev/null"))
+        self.assertEqual(self.calls, ["on", "off", "on"])
+
+    def test_refus_respecte(self):
+        p.note_keyboard(False)
+        self.assertFalse(p.enable_keyboard("/dev/null"))
+        self.assertEqual(self.calls, [])
+
+
 class DeclareTest(HomeTestCase):
     def setUp(self):
         super().setUp()

@@ -5,6 +5,18 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnage
 
 ## [Non publié]
 
+## [2.38.0] - 2026-12-26
+
+### Ajouté
+
+- **Clavier et souris à distance sans commande** : un PC accepté dans le réseau maillé active `ccs-entree` tout seul. « Piloter ce PC depuis mes appareils » coupe aussi le clavier ; `ccs input disable` reste respecté.
+
+### Corrigé
+
+- Après un redémarrage, le clavier à distance s'arrêtait avant l'ouverture de la session de bureau : il attend maintenant le droit d'accès, ou l'ajout du serveur.
+- **Bilan de santé : « ccs-daemon arrêté » alors qu'il tournait.** Le service, renommé par `python3-setproctitle`, n'était pas reconnu.
+- `ccs-daemon` repart seul après la fermeture de la session de bureau, et CCS le lance par systemd au lieu d'en ouvrir un second qui bloquait le vrai.
+
 ## [2.37.0] - 2026-12-26
 
 ### Ajouté

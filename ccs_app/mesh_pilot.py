@@ -6,7 +6,9 @@ SSH du VPS. Le PC l'autorise, le VPS le déclare dans `machines.toml`.
 
 - La clé n'est acceptée que depuis l'adresse du VPS dans le réseau maillé (`from="100.64.x"`).
 - Une clé ou une machine déjà réglée à la main n'est jamais modifiée.
-- Réglage « Piloter ce PC depuis mes appareils » (actif par défaut) : le couper retire la clé.
+- Le clavier et la souris à distance (`ccs-entree`) sont activés une fois, sauf refus déjà donné.
+- Réglage « Piloter ce PC depuis mes appareils » (actif par défaut) : le couper retire la clé et
+  arrête le clavier.
 """
 
 import contextlib
@@ -17,7 +19,7 @@ import os
 import re
 from pathlib import Path
 
-from . import settings
+from . import entree, settings
 
 MARK = "ccs-pilotage"                  # commentaire de nos lignes d'authorized_keys
 SSHD = "/usr/sbin/sshd"
@@ -34,9 +36,33 @@ def set_wanted(value):
     cfg = s.get("network")
     s["network"] = cfg = cfg if isinstance(cfg, dict) else {}
     cfg["control"] = bool(value)
+    if not value and cfg.get("keyboard"):
+        cfg.pop("keyboard")              # rallumer le réglage le réactivera
+        entree.service("off")
     settings.save_settings(s)
     if not value:
         revoke()
+
+
+def note_keyboard(on):
+    """Choix de l'utilisateur (`ccs input enable|disable`) : il l'emporte sur l'activation d'office."""
+    s = settings.load_settings()
+    cfg = s.get("network")
+    s["network"] = cfg = cfg if isinstance(cfg, dict) else {}
+    cfg["keyboard"] = bool(on)
+    settings.save_settings(s)
+
+
+def enable_keyboard(device=entree.UINPUT):
+    """PC accepté : clavier et souris à distance activés, une seule fois. True si c'est fait ici."""
+    cfg = settings.load_settings().get("network")
+    if not wanted() or (isinstance(cfg, dict) and cfg.get("keyboard") is not None) \
+            or not os.path.exists(device) or os.getuid() == 0:
+        return False
+    ok, _err = entree.service("on")
+    if ok:
+        note_keyboard(True)
+    return ok
 
 
 def offer(sshd=SSHD):

@@ -20,7 +20,7 @@ import threading
 import time
 import unicodedata
 
-VIDE = "Aucune machine pilotable : installez CCS sur un PC Linux et lancez le service ccs-entree"
+VIDE = "Aucune machine pilotable : sur le PC, installez ccs-desktop et ajoutez ce serveur dans les paramètres de CCS"
 INACTIVE_S = 120          # au-delà, la machine est marquée « (inactive) »
 REFRESH_S = 15            # rafraîchissement de la liste des machines
 ERREUR_S = 3              # au plus un message d'erreur d'envoi par intervalle
