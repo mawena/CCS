@@ -36,9 +36,6 @@ import java.util.Locale
  * de l'appli puis joué par `MediaPlayer`. Hors ligne ou en cas d'erreur (pas de clé, quota du mois
  * bas, API injoignable) : voix d'Android, avec un seul message par chat. Les derniers sons restent en
  * cache ([VoixDistante.Cache]) : relire le même texte ne dépense pas de crédits.
- *
- * La conversation vocale lit, elle, une file de phrases qui s'allonge ([ouvrirFlux]), toujours
- * avec la voix d'Android.
  */
 class Lecteur(
     private val ctx: Context,
@@ -59,18 +56,6 @@ class Lecteur(
     private val dossierVoix by lazy { File(ctx.cacheDir, "voix/${System.nanoTime()}") }
     private val sons = VoixDistante.Cache<File> { it.delete() }
 
-    /** `PARLE` : on parle ; `ATTEND` : file vide, la suite n'est pas là ; `FINI` : tout lu, ou coupé. */
-    enum class SignalFlux { PARLE, ATTEND, FINI }
-
-    /** File de phrases en cours (fil principal seulement). */
-    private class Flux(val jeton: String, val signal: (SignalFlux) -> Unit) {
-        val attente = ArrayList<String>()      // phrases pas encore données à la synthèse
-        var restants = 0                       // morceaux donnés, pas encore dits
-        var numero = 0
-        var termine = false
-    }
-    private var flux: Flux? = null
-
     private val _lu = MutableStateFlow<String?>(null)
     val lu: StateFlow<String?> = _lu.asStateFlow()
 
@@ -87,7 +72,6 @@ class Lecteur(
     fun lire(cle: String, markdown: String, demande: Boolean) {
         val texte = Vocal.pourLecture(markdown)
         if (texte.isEmpty()) return
-        if (flux != null) arreter()
         couperDistant()
         _lu.value = cle
         val connecte = client?.etat?.value == EtatConnexion.Connecte
@@ -111,74 +95,15 @@ class Lecteur(
     }
 
     fun arreter() {
-        val coupe = flux
-        flux = null
         couperDistant()
         attente = null
         dernier = null
         _lu.value = null
         if (pret) tts?.stop()
-        coupe?.signal?.invoke(SignalFlux.FINI)
-    }
-
-    // ---- file de phrases ---------------------------------------------------------------------------
-
-    fun ouvrirFlux(cle: String, signal: (SignalFlux) -> Unit) {
-        arreter()
-        flux = Flux("$cle#${System.nanoTime()}", signal)
-        _lu.value = cle
-        if (tts == null) demarrer()
-    }
-
-    fun ajouterFlux(phrases: List<String>) {
-        val f = flux ?: return
-        f.attente.addAll(phrases)
-        vider(f)
-    }
-
-    /** Plus aucune phrase ne viendra : [SignalFlux.FINI] sera signalé une fois la file lue. */
-    fun terminerFlux() {
-        val f = flux ?: return
-        f.termine = true
-        if (f.restants == 0 && f.attente.isEmpty()) clore(f)
-    }
-
-    /** Donne à la synthèse (quand elle est prête) les phrases en attente, à la suite. */
-    private fun vider(f: Flux) {
-        val t = tts
-        if (t == null || !pret || f.attente.isEmpty()) return
-        val max = (TextToSpeech.getMaxSpeechInputLength() - 1).coerceAtLeast(100)
-        val morceaux = f.attente.flatMap { Vocal.decouper(it, max) }
-        f.attente.clear()
-        for (m in morceaux) {
-            if (t.speak(m, TextToSpeech.QUEUE_ADD, Bundle(), "${f.jeton}/${f.numero++}") == TextToSpeech.ERROR) {
-                arreter()
-                dire("La lecture n'a pas pu démarrer.")
-                return
-            }
-            f.restants++
-        }
-        f.signal(SignalFlux.PARLE)
-    }
-
-    private fun clore(f: Flux) {
-        if (flux !== f) return
-        flux = null
-        _lu.value = null
-        f.signal(SignalFlux.FINI)
-    }
-
-    private fun morceauDit(id: String) {
-        val f = flux ?: return
-        if (!id.startsWith("${f.jeton}/")) return
-        f.restants--
-        if (f.restants > 0 || f.attente.isNotEmpty()) return
-        if (f.termine) clore(f) else f.signal(SignalFlux.ATTEND)
     }
 
     /** Libère la synthèse vocale et les sons ElevenLabs (écran du chat fermé pour de bon). */
     fun fermer() {
-        flux = null
         couperDistant()
         portee.coroutineContext.cancelChildren()
         sons.vider()
@@ -228,7 +153,6 @@ class Lecteur(
         })
         pret = true
         attente?.let { (cle, texte) -> attente = null; parler(t, cle, texte) }
-        flux?.let(::vider)
     }
 
     private fun echec(message: String) {
@@ -237,15 +161,11 @@ class Lecteur(
         pret = false
         attente = null
         _lu.value = null
-        val coupe = flux
-        flux = null
         dire(message)
-        coupe?.signal?.invoke(SignalFlux.FINI)
     }
 
     /** Fin d'un morceau (appelé par la synthèse, sur un autre fil) : la lecture est finie après le dernier. */
     private fun fin(id: String?) {
-        if (id != null) portee.launch { morceauDit(id) }       // la file se tient sur le fil principal
         if (id != null && id == dernier) {
             dernier = null
             _lu.value = null

@@ -9,10 +9,14 @@ import SwiftUI
 struct EcranJarvis: View {
     @Environment(ModeleAppli.self) private var modele
     @Environment(\.openURL) private var ouvrir
+    /// Feuille ouverte depuis un chat : la session est déjà donnée à la page.
+    private let dansUnChat: Bool
     @State private var erreur: String? = nil
     @State private var url: URL? = nil
 
     private var page: PageJarvis { return PageJarvis.partage }
+
+    init(dansUnChat: Bool = false) { self.dansUnChat = dansUnChat }
 
     var body: some View {
         Group {
@@ -31,6 +35,17 @@ struct EcranJarvis: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .safeAreaInset(edge: .top, spacing: 0) {
+            if dansUnChat && page.sansContexte {
+                Text("Cette version de Jarvis ne sait pas de quelle session tu parles : nomme-la.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 6)
+                    .background(.bar)
+            }
+        }
         .navigationTitle("Jarvis")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -47,7 +62,10 @@ struct EcranJarvis: View {
         }
         .task { await charger(forcer: false) }
         .onChange(of: DemandeJarvis.partage.compteur, initial: true) { _, _ in
-            if DemandeJarvis.partage.prendreEcoute() { page.parler() }
+            if !dansUnChat && DemandeJarvis.partage.prendreEcoute() {
+                page.quitterSession()          // demande venue d'ailleurs qu'un chat
+                page.parler()
+            }
         }
     }
 

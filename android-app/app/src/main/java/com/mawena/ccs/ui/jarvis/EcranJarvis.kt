@@ -2,6 +2,7 @@ package com.mawena.ccs.ui.jarvis
 
 import android.Manifest
 import android.annotation.SuppressLint
+import android.app.Activity
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -72,11 +73,12 @@ import com.mawena.ccs.jarvis.AssistantJarvis
 import com.mawena.ccs.jarvis.AssistantJarvis.Etat
 import com.mawena.ccs.jarvis.AssistantJarvis.Genre
 import com.mawena.ccs.jarvis.ServiceJarvis
+import com.mawena.ccs.logique.ConfirmationJarvis
 import com.mawena.ccs.ui.BarreHaut
 import com.mawena.ccs.ui.LocalAvis
 import com.mawena.ccs.ui.ModeleAppli
 
-private fun titre(e: Etat) = when (e) {
+internal fun titre(e: Etat) = when (e) {
     Etat.Arret -> "Touche pour parler"
     Etat.Veille -> "Dis « Hey Jarvis »"
     Etat.Connexion -> "Connexion… tu peux déjà parler"
@@ -97,6 +99,7 @@ fun EcranJarvis(modele: ModeleAppli, retour: () -> Unit, ouvrirPage: () -> Unit)
     val confirmations by jarvis.confirmations.collectAsStateWithLifecycle()
     val radio by jarvis.radio.collectAsStateWithLifecycle()
     val demande by jarvis.demandeEcoute.collectAsStateWithLifecycle()
+    val contexte by jarvis.contexte.collectAsStateWithLifecycle()
     var texte by remember { mutableStateOf("") }
     var suite by remember { mutableStateOf<(() -> Unit)?>(null) }
     val permissions = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
@@ -119,14 +122,20 @@ fun EcranJarvis(modele: ModeleAppli, retour: () -> Unit, ouvrirPage: () -> Unit)
     LaunchedEffect(demande) {
         if (demande) {
             jarvis.demandeEcoute.value = false
+            jarvis.quitterSession()                // demande venue d'ailleurs qu'un chat
             if (!jarvis.enCours) avecMicro { jarvis.demarrer() }
         }
     }
-    DisposableEffect(jarvis) { onDispose { jarvis.quitterEcran() } }
+    DisposableEffect(jarvis) {
+        onDispose {
+            jarvis.quitterEcran()
+            if ((ctx as? Activity)?.isChangingConfigurations != true) jarvis.quitterSession()
+        }
+    }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { jarvis.quitterEcran() }
 
     Column(Modifier.fillMaxSize().imePadding()) {
-        BarreHaut("Jarvis", sousTitre = titre(etat), retour = retour)
+        BarreHaut("Jarvis", sousTitre = contexte?.let { "${titre(etat)} · ${it.nom}" } ?: titre(etat), retour = retour)
         Row(
             Modifier.fillMaxWidth().toggleable(veille, role = Role.Switch, onValueChange = ::permanent).padding(horizontal = 16.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp),
@@ -154,26 +163,8 @@ fun EcranJarvis(modele: ModeleAppli, retour: () -> Unit, ouvrirPage: () -> Unit)
             Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Journal(journal, Modifier.weight(1f))
-        radio?.let { r ->
-            Row(
-                Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text("Radio : ${r.titre}", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, maxLines = 1)
-                TextButton(onClick = jarvis::arreterRadio) { Text("Arrêter") }
-            }
-        }
-        for (c in confirmations) Surface(
-            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
-            shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.errorContainer,
-        ) {
-            Column(Modifier.padding(16.dp)) {
-                Text(c.question, color = MaterialTheme.colorScheme.onErrorContainer, fontWeight = FontWeight.Medium)
-                Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = { jarvis.repondre(c.id, true) }) { Text("Confirmer") }
-                    TextButton(onClick = { jarvis.repondre(c.id, false) }) { Text("Annuler") }
-                }
-            }
-        }
+        radio?.let { RadioEnCours(it.titre, jarvis::arreterRadio) }
+        for (c in confirmations) Confirmation(c, jarvis)
         Row(
             Modifier.fillMaxWidth().padding(16.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -195,7 +186,32 @@ fun EcranJarvis(modele: ModeleAppli, retour: () -> Unit, ouvrirPage: () -> Unit)
 }
 
 @Composable
-private fun Bouton(jarvis: AssistantJarvis, etat: Etat, toucher: () -> Unit) {
+internal fun RadioEnCours(titre: String, arreter: () -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text("Radio : $titre", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, maxLines = 1)
+        TextButton(onClick = arreter) { Text("Arrêter") }
+    }
+}
+
+/** Action à approuver : rien ne part sans un appui sur « Confirmer ». */
+@Composable
+internal fun Confirmation(c: ConfirmationJarvis, jarvis: AssistantJarvis) {
+    Surface(
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+        shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.errorContainer,
+    ) {
+        Column(Modifier.padding(16.dp)) {
+            Text(c.question, color = MaterialTheme.colorScheme.onErrorContainer, fontWeight = FontWeight.Medium)
+            Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = { jarvis.repondre(c.id, true) }) { Text("Confirmer") }
+                TextButton(onClick = { jarvis.repondre(c.id, false) }) { Text("Annuler") }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun Bouton(jarvis: AssistantJarvis, etat: Etat, toucher: () -> Unit) {
     val niveau by jarvis.niveau.collectAsStateWithLifecycle()
     val actif = etat != Etat.Arret && etat != Etat.Veille
     val halo by animateFloatAsState(if (actif) 1f + niveau * 0.35f else 1f, label = "halo")
@@ -216,7 +232,7 @@ private fun Bouton(jarvis: AssistantJarvis, etat: Etat, toucher: () -> Unit) {
 }
 
 @Composable
-private fun Journal(lignes: List<AssistantJarvis.Ligne>, modifier: Modifier) {
+internal fun Journal(lignes: List<AssistantJarvis.Ligne>, modifier: Modifier) {
     val liste = rememberLazyListState()
     LaunchedEffect(lignes.size, lignes.lastOrNull()?.texte?.length) {
         if (lignes.isNotEmpty()) liste.animateScrollToItem(lignes.lastIndex)
