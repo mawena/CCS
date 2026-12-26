@@ -215,6 +215,28 @@ class ExchangeTest(HomeTestCase):
         self.step()
         self.assertEqual((len(self.auth), self.servers()), (1, mine))
 
+    def test_root_request_rings_only_for_an_approved_pc(self):
+        from ccs_app import root_keeper
+        body = {"secret": SECRET, "root": True}
+        with mock.patch.object(root_keeper, "request") as req:
+            self.assertEqual(m.answer(body, ("k2", "pc2")), {"state": m.PENDING})
+            req.assert_not_called()
+            m.set_state("k2", "pc2", m.APPROVED)
+            self.assertEqual(m.answer(dict(body, machine="srv-mawena-cloud"), ("k2", "pc2")), {"state": m.APPROVED})
+            req.assert_called_once_with("ring", machine="pc2")          # nom du réseau maillé, pas le sien
+            req.side_effect = OSError()
+            self.assertEqual(m.answer(body, ("k2", "pc2")), {"state": m.APPROVED})
+
+    def test_ring_leaves_only_from_a_linked_pc(self):
+        client = mock.Mock(**{"_peer.return_value": ("v", "p"), "_post.return_value": {"state": m.APPROVED}})
+        yes, no = (lambda: True), (lambda: False)
+        with mock.patch.dict(os.environ, {"CCS_NO_ACCOUNT_SYNC": ""}):
+            self.assertFalse(m.ring(client, yes, yes))                  # le VPS lui-même
+            self.assertFalse(m.ring(client, no, no))
+            client._post.assert_not_called()
+            self.assertTrue(m.ring(client, yes, no))
+            self.assertIs(client._post.call_args[0][1]["root"], True)
+
     def test_accounts_still_arrive_when_ccs_auth_is_down(self):
         m.set_state("mkey:pc", "srv-home", m.APPROVED)
         with mock.patch.object(mesh_server, "ask", side_effect=mesh_server.ServerError("arrêté")):

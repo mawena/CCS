@@ -92,6 +92,82 @@ class RootBridgeTest(unittest.IsolatedAsyncioTestCase):
             await asyncio.sleep(0.01)
         self.fail(f"événement {name} absent : {c.got}")
 
+    async def test_other_pc_ask_is_shown_and_answered_here(self):
+        """Le PC a son propre gardien ; le VPS montre sa demande et lui passe la réponse."""
+        _b, vps, c = await self.make_bridge("vps")
+        home = tempfile.mkdtemp(prefix="ccs-pc-")
+        self.addCleanup(shutil.rmtree, home, True)
+        pc = bridge.Bridge("bob", None, local=True, start_daemon=False, install_claude=False)
+        rung = []
+        far = bridge_root.RootApi(
+            pc, keeper=rk.Keeper(machine="nom-declare", verify=verify), path=Path(home) / "root" / "root.sock",
+            load_settings=dict, ring=lambda: rung.append(1))
+        await pc.start(Path(home) / "pc.sock")
+        await far.start()
+        self.addAsyncCleanup(pc.stop)
+        closed = []
+
+        class Machines:
+            async def connect(self, mid, timeout):
+                if mid != "pc":
+                    raise rpc.RpcError("introuvable", "inconnue")
+                client = rpc.RpcClient()
+                await client.connect_unix(Path(home) / "pc.sock")
+                await client.call("hello")
+
+                class Link:
+                    async def close(self):
+                        closed.append(mid)
+                        await client.close()
+                link = Link()
+                link.client = client
+                return None, link, {}
+        vps.machines = Machines()
+
+        async def ask(ok):
+            c.got.clear()
+            wanted = asyncio.ensure_future(far.keeper.ask("apt install x"))
+            await asyncio.sleep(0.05)
+            await asyncio.to_thread(rk.request, "ring", machine="pc")
+            await asyncio.to_thread(rk.request, "ring", machine="pc")      # une seule fenêtre
+            got = (await self.wait_for(c, "root.ask"))[0]
+            self.assertEqual((got["machine"], got["command"]), ("pc", "apt install x"))
+            self.assertEqual((await c.call("root.status"))["pending"]["id"], got["id"])
+            if ok:
+                self.assertFalse((await c.call("root.answer", id=got["id"], password="faux"))["ok"])
+                self.assertIn("error", (await self.wait_for(c, "root.ask", 2))[1])
+                self.assertEqual(await c.call("root.answer", id=got["id"], password=GOOD), {"ok": True})
+            else:
+                await c.call("root.answer", id=got["id"], cancel=True)
+            self.assertEqual((await self.wait_for(c, "root.resolved"))[0], {"id": got["id"], "ok": ok})
+            for _ in range(200):
+                if not vps._following:
+                    break
+                await asyncio.sleep(0.01)
+            self.assertEqual((vps.remote, vps._following), ({}, {}))
+            return await wanted
+        self.assertIsNone(await ask(False))
+        secret = await ask(True)
+        self.assertEqual(bytes(secret.view()), GOOD.encode())
+        secret.wipe()
+        self.assertFalse(vps.keeper.kept())                    # gardé sur le PC, jamais sur le VPS
+        self.assertEqual((len(rung), closed), (2, ["pc", "pc"]))
+        self.assertEqual(len(self.sent), 2)                    # un avis par demande
+        # PC perdu pendant la demande : la fenêtre se ferme
+        far.keeper.forget("forget")
+        c.got.clear()
+        lost = asyncio.ensure_future(far.keeper.ask("apt y"))
+        await asyncio.sleep(0.05)
+        vps.follow("pc")
+        rid = (await self.wait_for(c, "root.ask"))[0]["id"]
+        await next(iter(vps.remote.values()))[0].client.close()
+        self.assertEqual((await self.wait_for(c, "root.resolved"))[0], {"id": rid, "ok": False})
+        lost.cancel()
+        # machine inconnue : rien ne casse
+        vps.follow("autre")
+        await asyncio.sleep(0.05)
+        self.assertEqual(vps._following, {})
+
     async def test_full_flow(self):
         b, api, c = await self.make_bridge("a")
         self.assertTrue(api.owner)
