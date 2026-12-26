@@ -226,8 +226,9 @@ def overview(run=None):
     if out["server"]:
         try:
             out["nodes"] = server_nodes(run=run)
-            from . import mesh_accounts
+            from . import mesh_accounts, mesh_load
             out["accounts"] = mesh_accounts.states(out["nodes"])
+            out["loads"] = mesh_load.recent()
         except NetworkError as e:
             out["server_error"] = str(e)
     return out

@@ -26,7 +26,7 @@ import { shareConversation } from "./sessions-conv.js";
 import { GitPanel } from "./git.js";
 import { RoadmapPanel } from "./roadmap.js";
 import { openViewer } from "./viewer.js";
-import { ConversationVocale } from "./chat-vocal.js";
+import { fermer as fermerJarvis, jarvisOuvert, jarvisPossible, ouvrirPanneau } from "./jarvis.js";
 import { autoRead, canDictate, canSpeak, dictate, dictationError, speak, speakingKey, stopSpeaking, unlockSpeech, useNeuralVoice } from "./voice.js";
 
 // Paramètres de lancement de chaque conversation (modèle, effort, droits, fournisseur…), gardés
@@ -197,7 +197,8 @@ export class ChatView {
       () => openSavedSheet({ api: this.api, cwd: this.cwd, currentText: () => this.input.value, onInsert: (t) => this.insert(t) }));
     this.micBtn = canDictate() ? tool("Dicter", "Dicter", "mic", () => this.toggleDictation(), " mic") : null;
     this.micBtn?.setAttribute("aria-pressed", "false");
-    this.vocalBtn = canDictate() && canSpeak() ? tool("Conversation vocale", "Conversation vocale", "waves", () => this.startVocal(), " vocal-btn") : null;
+    this.jarvisBtn = jarvisPossible() ? tool("Parler à Jarvis", "Parler à Jarvis de cette session", "waves", () => this.toggleJarvis(), " jarvis-btn") : null;
+    this.jarvisBtn?.setAttribute("aria-pressed", "false");
     // Deux rangées seulement : le texte, puis une rangée unique (outils et options à gauche ;
     // contexte, aide et envoi à droite). Les options s'ouvrent au-dessus de la boîte.
     const keysHelp = el("button", { type: "button", class: "flat keys-help", "aria-label": "Raccourcis clavier", title: "Raccourcis clavier",
@@ -208,7 +209,7 @@ export class ChatView {
       el("div", { class: "composer-box" },
         this.thumbs, this.input,
         el("div", { class: "composer-tools composer-foot" },
-          el("div", { class: "tools-left" }, attach, saved, this.micBtn, this.vocalBtn, el("span", { class: "tools-sep", "aria-hidden": "true" }), this.optBtn, this.fallbackBadge),
+          el("div", { class: "tools-left" }, attach, saved, this.micBtn, this.jarvisBtn, el("span", { class: "tools-sep", "aria-hidden": "true" }), this.optBtn, this.fallbackBadge),
           el("div", { class: "tools-right" }, this.context, keysHelp, this.stopBtn, send))),
       this.fileInput);
     this.form.addEventListener("submit", (e) => { e.preventDefault(); this.send(); });
@@ -312,7 +313,7 @@ export class ChatView {
       sessionId: session, chatId: this.chatId || "", messages: snapshotMessages(this.thread) }).catch(() => {});
   }
 
-  destroy() { if (this.copyTimer) this.saveCopy(); this.dead = true; this.dropDictation?.(); this.vocal?.close(); if (this.speaking()) stopSpeaking(); clearTimeout(this.ctxTimer); clearTimeout(this.progressTimer); for (const off of this.offs) off(); for (const { panel } of this.panels.values()) panel.destroy?.(); this.node.remove(); }
+  destroy() { if (this.copyTimer) this.saveCopy(); this.dead = true; this.dropDictation?.(); fermerJarvis(this); if (this.speaking()) stopSpeaking(); clearTimeout(this.ctxTimer); clearTimeout(this.progressTimer); for (const off of this.offs) off(); for (const { panel } of this.panels.values()) panel.destroy?.(); this.node.remove(); }
 
   // ---- saisie -----------------------------------------------------------------------------
 
@@ -1541,16 +1542,14 @@ export class ChatView {
     this.node.classList.toggle("busy", state === "busy");
     this.working.hidden = !["busy", "starting"].includes(state);
     this.working.lastChild.textContent = state === "starting" ? "Démarrage…" : `${this.who()} travaille…`;
-    if (state === "permission") this.vocal?.permission();
-    if (state === "busy" || state === "starting") { if (!this.wasBusy) this.lastReply = null; this.wasBusy = true; this.vocal?.turnStart(); }
+    if (state === "busy" || state === "starting") { if (!this.wasBusy) this.lastReply = null; this.wasBusy = true; }
     else if (state === "idle" || state === "stopped") {
       const reply = this.wasBusy ? this.lastReply : null;
-      const turnDone = this.wasBusy;
       this.wasBusy = false;
       this.lastReply = null;
       // fin d'un tour suivi en direct : sa dernière réponse est lue si le réglage le demande
-      if (this.vocal) { if (turnDone) this.vocal.turnEnd(reply); }
-      else if (reply?.raw && autoRead() && !document.hidden && this.node.isConnected && this.node.offsetParent) this.readAloud(reply);
+      // (pas pendant que Jarvis écoute : il s'entendrait)
+      if (reply?.raw && autoRead() && !jarvisOuvert(this) && !document.hidden && this.node.isConnected && this.node.offsetParent) this.readAloud(reply);
     }
   }
 
@@ -1566,11 +1565,19 @@ export class ChatView {
     mark(true);
   }
 
-  startVocal() {
-    if (this.vocal) return;
+  // Jarvis au-dessus de la saisie, au courant de cette session. Il ne pilote que les sessions de ce
+  // compte : en regardant celles d'un autre, il s'ouvre sans contexte.
+  async toggleJarvis() {
+    if (jarvisOuvert(this)) { fermerJarvis(this); return; }
     this.stopDictation?.();
-    this.vocal = new ConversationVocale(this, { onClose: () => { this.vocal = null; this.input.focus({ preventScroll: true }); } });
-    this.vocal.open();
+    if (this.speaking()) stopSpeaking();
+    const mark = (on) => { this.jarvisBtn.classList.toggle("on", on); this.jarvisBtn.setAttribute("aria-pressed", String(on)); };
+    mark(true);
+    const projet = String(this.cwd || "").replace(/\/+$/, "").split("/").pop();
+    const session = this.chatId && !this.api.as
+      ? { id: this.chatId, nom: this.node.querySelector(".chat-title .title")?.textContent || projet, projet, machine: this.api.machine || "" } : null;
+    try { await ouvrirPanneau(this.api, { proprio: this, session, ancre: this.form, onClose: () => mark(false) }); }
+    catch (e) { toast(e.message, { kind: "error" }); }
   }
 
   toggleDictation() {
@@ -1675,12 +1682,10 @@ export class ChatView {
       case "TextDelta": {
         const e = this.texts.get(ev.msg_id);
         this.assistant(ev.msg_id, (e ? e.text : "") + ev.text, false);
-        if (this.wasBusy) this.vocal?.partial(ev.msg_id, ev.text);
         break;
       }
       case "AssistantText":
         this.assistant(ev.msg_id, ev.text, true);
-        if (this.wasBusy) this.vocal?.complete(ev.msg_id, ev.text);
         break;
       case "Thinking": this.state.textContent = "Claude réfléchit…"; break;
       case "ToolUse": this.toolCard(ev); break;

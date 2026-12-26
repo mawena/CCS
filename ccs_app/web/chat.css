@@ -324,6 +324,7 @@ pre.diff { margin: 0; padding: var(--sp-1) 0; font-family: var(--mono); font-siz
 .tools-sep { flex: none; width: 1px; height: 20px; margin: 0 var(--sp-1); background: var(--line); }
 .composer-foot .opt-summary { max-width: 26ch; }
 .chat .tool-btn[aria-pressed="true"], .chat .tool-btn.mic.on { color: var(--error); background: color-mix(in srgb, var(--error) 12%, transparent); }
+.chat .tool-btn.jarvis-btn[aria-pressed="true"] { color: var(--success); background: color-mix(in srgb, var(--success) 12%, transparent); }
 .chat .tool-btn.mic.on { animation: mic-pulse 1.2s ease-in-out infinite; }
 @keyframes mic-pulse { 50% { opacity: .5; } }
 /* Envoyer : petit carré plein aux coins doux (façon Claude), flèche vers le haut ; devient Arrêter
@@ -616,27 +617,3 @@ dl.shortcuts kbd { font: inherit; font-family: var(--mono); font-size: 0.82em; p
   color: var(--fg); transition: background var(--dur) var(--ease); }
 .send-state .send-retry:focus-visible { outline: none; box-shadow: var(--focus); }
 @media (prefers-reduced-motion: reduce) { .send-state .send-retry { transition: none; } }
-
-/* Conversation vocale : écran plein cadre, une bulle, l'état en clair. La couleur ne sert qu'aux états. */
-.vocal { position: fixed; inset: 0; z-index: 90; display: flex; flex-direction: column; background: var(--bg); color: var(--fg);
-  padding: var(--sp-5) var(--sp-4) calc(var(--sp-5) + env(safe-area-inset-bottom)); }
-.vocal-body { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--sp-4); min-height: 0; }
-.vocal-orb { position: relative; width: 168px; height: 168px; border-radius: 50%; border: 1px solid var(--line-strong);
-  background: var(--surface); color: var(--fg-muted); display: grid; place-items: center; cursor: pointer; box-shadow: var(--shadow); }
-.vocal-orb:focus-visible { box-shadow: var(--focus); outline: none; }
-.vocal-ring { position: absolute; inset: -2px; border-radius: 50%; border: 2px solid transparent; pointer-events: none; }
-.vocal[data-phase="listen"] .vocal-orb { color: var(--success); border-color: var(--success); }
-.vocal[data-phase="listen"] .vocal-ring { border-color: var(--success); animation: vocal-pulse 1.6s ease-out infinite; }
-.vocal[data-phase="think"] .vocal-ring, .vocal[data-phase="permission"] .vocal-ring { border-color: var(--line-strong); border-top-color: var(--fg); animation: vocal-spin 1s linear infinite; }
-.vocal[data-phase="permission"] .vocal-orb { color: var(--warning); border-color: var(--warning); }
-.vocal[data-phase="speak"] .vocal-orb { color: var(--fg); border-color: var(--fg); }
-.vocal[data-phase="speak"] .vocal-ring { border-color: var(--fg); animation: vocal-pulse 1.1s ease-out infinite; }
-.vocal-status { margin: 0; font-size: var(--fs-lg); font-weight: 600; text-align: center; }
-.vocal-heard { margin: 0; min-height: 3.2em; max-width: 36rem; font-size: var(--fs-md); color: var(--fg-muted); text-align: center;
-  overflow-y: auto; overflow-wrap: anywhere; }
-.vocal-actions { display: flex; justify-content: center; gap: var(--sp-3); flex-wrap: wrap; }
-.vocal-btn { display: inline-flex; align-items: center; gap: var(--sp-2); min-height: 44px; padding: 0 var(--sp-4); }
-.vocal-btn[aria-pressed="true"] { color: var(--error); }
-@keyframes vocal-pulse { from { transform: scale(1); opacity: .8; } to { transform: scale(1.22); opacity: 0; } }
-@keyframes vocal-spin { to { transform: rotate(360deg); } }
-@media (prefers-reduced-motion: reduce) { .vocal-ring { animation: none !important; } }

@@ -11,7 +11,7 @@ import time
 from pathlib import Path
 from unittest import mock
 
-from ccs_app import account_sync, mesh_accounts as m, mesh_join, network
+from ccs_app import account_sync, mesh_accounts as m, mesh_join, mesh_load, network
 
 from .helpers import HomeTestCase
 
@@ -110,6 +110,18 @@ class AdmitTest(HomeTestCase):
         self.assertEqual(set(m._only(items, files)), {account_sync.CODEX_AUTH, ".config/deepseek/cle"})
 
 
+class LoadTest(HomeTestCase):
+    def test_false_measures_are_dropped(self):
+        ok = {"cores": 4, "load": 0.5, "mem_used": 1, "mem_total": 4}
+        for bad in (None, [], {}, {**ok, "cores": 0}, {**ok, "load": "x"}, {**ok, "load": float("nan")},
+                    {**ok, "mem_used": 5}, {**ok, "cores": True}, {**ok, "load": -1}):
+            mesh_load.record("pc", bad)
+        self.assertEqual(mesh_load.recent(), {})
+        mesh_load.record("pc", {**ok, "autre": "x" * 9999})
+        self.assertEqual({k: v for k, v in mesh_load.recent()["pc"].items() if k != "at"}, ok)
+        self.assertIsNotNone(mesh_load.clean(mesh_load.read()))
+
+
 class ServiceTest(HomeTestCase):
     def test_only_the_network_owner_serves(self):
         made = []
@@ -177,6 +189,14 @@ class ExchangeTest(HomeTestCase):
         self.assertEqual(live.stat().st_mode & 0o777, 0o600)
         self.assertEqual(json.loads((self.pc / ".claude.json").read_text())["oauthAccount"]["accountUuid"], "u-mawena3")
         self.assertTrue(m.states([{"name": "srv-home", "mkey": "mkey:pc"}])["srv-home"]["synced_at"])
+
+    def test_load_travels_only_from_an_approved_pc(self):
+        self.step()
+        self.assertEqual(mesh_load.recent(), {})
+        m.set_state("mkey:pc", "srv-home", m.APPROVED)
+        self.step()
+        self.assertEqual(set(mesh_load.recent()["srv-home"]), {*mesh_load.KEYS, "at"})
+        self.assertEqual(mesh_load.recent(now=lambda: time.time() + mesh_load.FRESH_S), {})     # PC parti
 
     def test_newest_token_wins_both_ways_and_deletion_follows(self):
         m.set_state("mkey:pc", "srv-home", m.APPROVED)

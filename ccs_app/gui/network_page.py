@@ -21,7 +21,7 @@ import socket
 from gi.repository import Adw, GLib, Gtk, Pango
 
 from .. import audio, network
-from .machines_page import REFRESH_S, MachinesPage, machine_subtitle
+from .machines_page import REFRESH_S, MachinesPage, _num, machine_subtitle
 from .entree_page import Cible, ClavierPage, SourisPage
 from .servers_group import _threaded
 from .son_page import SonPage
@@ -98,6 +98,12 @@ def device_subtitle(d, self_label="Serveur CCS"):
     if d.get("host") and d.get("host") != d.get("name"):
         extra.append(d["host"])
     return " · ".join(parts + [x for x in extra if x])
+
+
+def load_text(m):
+    """« charge 0,12/cœur (4 cœurs) · mémoire 3,1/16 Go » (PC qui envoie sa mesure au serveur)."""
+    return (f"charge {_num(m['load'] / m['cores'], 2)}/cœur ({m['cores']} cœurs) · "
+            f"mémoire {_num(m['mem_used'] / 2**30)}/{_num(m['mem_total'] / 2**30, 0)} Go")
 
 
 def published(d):
@@ -293,6 +299,9 @@ class MeshGroup(Adw.PreferencesGroup):
         if d.get("rx") or d.get("tx"):
             row.add_row(Adw.ActionRow(title="Trafic", subtitle=f"↓ {network.human_bytes(d.get('rx'))} · "
                                                                 f"↑ {network.human_bytes(d.get('tx'))}"))
+        load = (st.get("loads") or {}).get(d["name"])
+        if load and d.get("online") and not d.get("machine"):
+            row.add_row(Adw.ActionRow(title="Charge", subtitle=load_text(load)))
         ping = self.pings.get(d["name"])
         if ping:
             row.add_row(Adw.ActionRow(title="Mesure", subtitle=self.ping_text(ping)))

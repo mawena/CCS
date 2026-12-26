@@ -75,6 +75,20 @@ export function matchMachine(machines, d, self) {
     || [m.mesh, m.id, m.host].some((k) => k && keys.includes(String(k).toLowerCase())))) || null;
 }
 
+// Charge et mémoire d'une machine (de calcul, ou PC qui envoie sa mesure).
+export function loadBars(m) {
+  const out = [];
+  if (m.cores) {
+    const perCore = Number(m.load || 0) / m.cores;
+    out.push(bar("Charge", perCore, `${num(perCore, 2)}/cœur`, `charge ${num(m.load)} sur ${m.cores} cœurs`));
+  }
+  if (m.mem_total) {
+    out.push(bar("Mémoire", m.mem_used / m.mem_total,
+      `${num(m.mem_used / 2 ** 30)}/${num(m.mem_total / 2 ** 30, 0)} Go`, "mémoire utilisée"));
+  }
+  return out;
+}
+
 // Tout le calcul réparti, en morceaux que la page Réseau place où il faut.
 export function createCompute(api, { onMachines = () => {}, onSettings = () => {} } = {}) {
   const state = { machines: [], jobs: [], settings: null, message: "", configured: true, home: "",
@@ -87,14 +101,7 @@ export function createCompute(api, { onMachines = () => {}, onSettings = () => {
 
   function block(m) {
     const box = el("div", { class: "net-compute", "aria-label": `Calcul sur ${m.name || m.id}` });
-    if (m.online && m.cores) {
-      const perCore = Number(m.load || 0) / m.cores;
-      box.append(bar("Charge", perCore, `${num(perCore, 2)}/cœur`, `charge ${num(m.load)} sur ${m.cores} cœurs`));
-    }
-    if (m.online && m.mem_total) {
-      box.append(bar("Mémoire", m.mem_used / m.mem_total,
-        `${num(m.mem_used / 2 ** 30)}/${num(m.mem_total / 2 ** 30, 0)} Go`, "mémoire utilisée"));
-    }
+    if (m.online) box.append(...loadBars(m));
     const tools = m.tools || [];
     box.append(el("div", { class: "chips", "aria-label": "Outils" },
       tools.length ? tools.map((t) => el("span", { class: "chip" }, t)) : el("span", { class: "subtle" }, "outils pas encore inventoriés")));

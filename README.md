@@ -109,6 +109,10 @@ ccs network accounts off           # PC : ne plus recevoir les comptes
 
 Arrêter le partage n'efface pas les comptes déjà reçus par le PC.
 
+À chaque passage, un PC autorisé joint sa charge et sa mémoire (`mesh_load.py`) : la page Réseau et Jarvis
+les affichent, et les oublient après 75 secondes sans nouvelles. Couper la réception des comptes coupe aussi
+cet envoi.
+
 Chaque synchronisation complète laisse aussi un **tableau des connexions**
 (`~/.claude-accounts/.tableau.json`, sans aucun jeton) : pour chaque machine,
 la connexion Claude (compte, expiration), Codex et les clés des fournisseurs.
@@ -786,15 +790,17 @@ Au bureau, le bouton micro n'apparaît que si `faster-whisper` et un outil
 d'enregistrement (`pw-record`, `parecord` ou `arecord`) sont présents ; rien ne
 quitte la machine.
 
-**Conversation vocale (web, iPhone, Android).** Le bouton « vagues » à côté du micro ouvre un écran plein cadre
-pour parler sans toucher au clavier : tu parles, le message part tout seul après 1,6 s de
-silence, la réponse est lue à voix haute puis l'écoute reprend. Appuie sur la bulle pendant la
-lecture pour couper la parole, sur « Couper le micro » pour faire une pause, sur « Terminer »
-(ou Échap) pour sortir. Même moteur que la dictée : navigateur compatible requis (Chrome, Edge,
-Safari). Sur iPhone et Android, le bouton « vagues » de la zone de saisie ouvre le même écran
-(reconnaissance et micro du téléphone). La réponse est lue avec une voix neuronale gratuite
-fournie par le pont, phrase par phrase pendant qu'elle s'écrit (edge-tts, `CCS_EDGE_VOICE` pour en changer, `CCS_EDGE=0` pour la couper) ;
-si elle est injoignable, ElevenLabs puis la voix du système prennent le relais.
+**Parler à Jarvis depuis un chat (web).** Le bouton « vagues » à côté du micro ouvre Jarvis dans un panneau
+au-dessus de la saisie : il écoute tout de suite et sait de quelle session tu parles (« qu'est-ce qu'il a
+fait ? », « dis-lui de lancer les tests », « réponds oui »). La fin du travail confié est annoncée à voix
+haute. Le chat reste utilisable pendant ce temps ; « Ouvrir en grand » continue la conversation dans l'onglet
+Jarvis, « Fermer » l'arrête. Il faut être connecté à mawena.cloud, comme pour l'onglet.
+
+**Conversation vocale (iPhone, Android).** Le bouton « vagues » ouvre un écran plein cadre pour parler sans
+toucher au clavier : le message part après un silence, la réponse est lue à voix haute puis l'écoute reprend.
+Appuie sur la bulle pour couper la parole. La réponse est lue avec une voix neuronale gratuite fournie par le
+pont, phrase par phrase pendant qu'elle s'écrit (edge-tts, `CCS_EDGE_VOICE` pour en changer, `CCS_EDGE=0` pour
+la couper) ; si elle est injoignable, ElevenLabs puis la voix du système prennent le relais.
 
 ## Commandes root sans terminal
 
@@ -1611,7 +1617,8 @@ ccs remote run --machine lp-home --fetch build/app/outputs -- flutter build apk
    ou `--outil`), la moins chargée d'abord ;
    `lp-work` n'est jamais choisie automatiquement (`--machine lp-work` reste possible ;
    `auto = true` dans son `[machines.lp-work]` de `machines.toml` la réintègre, `auto = false`
-   exclut de même une autre machine) ;
+   exclut de même une autre machine) ; `hidden = true` retire une machine (ou `[machines.modal]`) des listes
+   des applis et de Jarvis, sans empêcher `--machine` ;
 2. y copie le projet avec `rsync` (seuls les fichiers changés repartent ; ce que git ignore et
    `.git` restent ici, sauf `--inclure <chemin>` et `--avec-git`) dans
    `~/.cache/ccs-distant/<projet>` ;

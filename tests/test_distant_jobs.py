@@ -415,6 +415,11 @@ class TestClientSettings(JobsCase):
         self.assertEqual((pc["tools"], pc["limit"], pc["running"], pc["waiting"], pc["tunnel"]),
                          (["flutter"], 3, 1, 1, True))
         self.assertEqual(o["machines"][0]["tools"], [])
+        write(distant.overrides_path(), "[machines.lp-work]\nhidden = true\n[machines.modal]\nhidden = true\n")
+        with mock.patch("ccs_app.distant_modal.configured", return_value=True):
+            ids = [m["id"] for m in distant.machines_overview(fetch=lambda: distant.parse_machines(distant_api()))["machines"]]
+        self.assertTrue(ids)
+        self.assertFalse({"lp-work", "modal"} & set(ids))
 
         def boom():
             raise distant.DistantError("Relais Ricochet injoignable")
