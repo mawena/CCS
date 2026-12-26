@@ -173,6 +173,37 @@ stop2();
 
 
 @unittest.skipUnless(NODE, "node absent")
+class PilotageTest(unittest.TestCase):
+    def test_sortie(self):
+        out = run(r"""
+const P = await import("./pilotage.js");
+const s = (key, code, o = { ctrlKey: true, altKey: true }) => P.estSortie({ key, code, ...o });
+out = { azerty: s("q", "KeyA"), qwerty: s("Q", "KeyQ"), aAzerty: s("a", "KeyQ"), altGr: s("@", "KeyQ"),
+  sansAlt: s("q", "KeyA", { ctrlKey: true, altKey: false }), autre: s("Delete", "Delete") };
+""")
+        self.assertEqual(out, {"azerty": True, "qwerty": True, "aAzerty": False, "altGr": True,
+                               "sansAlt": False, "autre": False})
+
+    def test_molette_et_tenus(self):
+        out = run(r"""
+const P = await import("./pilotage.js");
+const t = P.creerTenus();
+out = { cran: P.cransMolette(120), linux: P.cransMolette(-53), lignes: P.cransMolette(3, 1), petit: P.cransMolette(15),
+  cumul: P.cransMolette(30, 0, 15),
+  ev: [t.touche("MetaLeft", true), t.touche("MetaLeft", true), t.touche("KeyA", true), t.touche("KeyB", false),
+    t.touche("KeyA", false), t.touche("Unidentified", true), t.bouton("left", true)],
+  fin: t.relacher(), vide: t.relacher() };
+""")
+        self.assertEqual([out[k] for k in ("cran", "linux", "lignes", "petit", "cumul")],
+                         [[1, 0], [-1, 0], [1, 0], [0, 15], [1, 5]])
+        meta, a = {"t": "code", "code": "MetaLeft"}, {"t": "code", "code": "KeyA"}
+        self.assertEqual(out["ev"], [meta | {"down": True}, None, a | {"down": True}, None, a | {"down": False}, None,
+                                     {"t": "button", "button": "left", "down": True}])
+        self.assertEqual(out["fin"], [meta | {"down": False}, {"t": "button", "button": "left", "down": False}])
+        self.assertEqual(out["vide"], [])
+
+
+@unittest.skipUnless(NODE, "node absent")
 class SousOngletsTest(unittest.TestCase):
     def test_routes(self):
         out = run(r"""
@@ -180,14 +211,15 @@ out = { nomme: O.sousOnglet("clavier", "son"), retenu: O.sousOnglet("", "souris"
   inconnu: O.sousOnglet("bidon", "son"), profond: O.sousOnglet("son/x"), mauvaisRetenu: O.sousOnglet("", "zzz"),
   adresses: O.SOUS_ONGLETS.map((o) => O.adresseSousOnglet(o.key)), cles: O.SOUS_ONGLETS.map((o) => o.key) };
 """)
-        self.assertEqual(out["cles"], ["reseau", "sante", "son", "clavier", "souris"])
+        self.assertEqual(out["cles"], ["reseau", "sante", "son", "pilotage", "clavier", "souris"])
         self.assertEqual(out["nomme"], "clavier")
         self.assertEqual(out["retenu"], "souris")
         self.assertEqual(out["rien"], "reseau")
         self.assertEqual(out["inconnu"], "reseau")
         self.assertEqual(out["profond"], "son")
         self.assertEqual(out["mauvaisRetenu"], "reseau")
-        self.assertEqual(out["adresses"], ["#/reseau", "#/reseau/sante", "#/reseau/son", "#/reseau/clavier", "#/reseau/souris"])
+        self.assertEqual(out["adresses"], ["#/reseau", "#/reseau/sante", "#/reseau/son", "#/reseau/pilotage",
+                                           "#/reseau/clavier", "#/reseau/souris"])
 
     def test_montage(self):
         # Montage, changement de sous-onglet (un seul monté à la fois), mémoire et nettoyage.
@@ -203,14 +235,14 @@ v.route("clavier");
 await settle();
 const etape2 = { son: Boolean(root.querySelector(".son-page")), clavier: Boolean(root.querySelector(".kbd-live")),
   memoire: localStorage.getItem(O.ONGLET_CLE) };
-root.querySelectorAll(".net-subtabs .net-tab")[4].click();
+root.querySelectorAll(".net-subtabs .net-tab")[5].click();
 await settle();
 const etape3 = { souris: Boolean(root.querySelector(".mouse-pad")), clavier: Boolean(root.querySelector(".kbd-live")),
   memoire: localStorage.getItem(O.ONGLET_CLE) };
 v.cleanup();
 out = { etape1, etape2, etape3 };
 """)
-        self.assertEqual(out["etape1"], {"son": True, "selected": 1, "tabs": 5})
+        self.assertEqual(out["etape1"], {"son": True, "selected": 1, "tabs": 6})
         self.assertEqual(out["etape2"], {"son": False, "clavier": True, "memoire": "clavier"})
         self.assertEqual(out["etape3"], {"souris": True, "clavier": False, "memoire": "souris"})
 
@@ -223,7 +255,7 @@ class StatiqueTest(unittest.TestCase):
         self.assertIn('if (name === "son") { name = "reseau"; rest = ["son"]; }', app)
         self.assertNotIn("son:", views)
         self.assertIn("mountReseauOnglets", views)
-        for f in ("/reseau-onglets.js", "/entree.js", "/clavier.js", "/souris.js", "/son.js"):
+        for f in ("/reseau-onglets.js", "/entree.js", "/clavier.js", "/souris.js", "/pilotage.js", "/son.js"):
             self.assertIn(f'"{f}"', sw)
 
 

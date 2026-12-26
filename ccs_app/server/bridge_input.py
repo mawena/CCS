@@ -30,6 +30,27 @@ KEYS = frozenset(
      "PageDown", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "AudioVolumeUp",
      "AudioVolumeDown", "AudioVolumeMute", " "] + [f"F{i}" for i in range(1, 13)])
 
+# touches physiques (KeyboardEvent.code) → code evdev, pour les appuis et relâchements réels
+CODES = {
+    "Escape": 1, "Minus": 12, "Equal": 13, "Backspace": 14, "Tab": 15, "BracketLeft": 26,
+    "BracketRight": 27, "Enter": 28, "ControlLeft": 29, "Semicolon": 39, "Quote": 40,
+    "Backquote": 41, "ShiftLeft": 42, "Backslash": 43, "Comma": 51, "Period": 52, "Slash": 53,
+    "ShiftRight": 54, "NumpadMultiply": 55, "AltLeft": 56, "Space": 57, "CapsLock": 58,
+    "NumLock": 69, "ScrollLock": 70, "Numpad7": 71, "Numpad8": 72, "Numpad9": 73,
+    "NumpadSubtract": 74, "Numpad4": 75, "Numpad5": 76, "Numpad6": 77, "NumpadAdd": 78,
+    "Numpad1": 79, "Numpad2": 80, "Numpad3": 81, "Numpad0": 82, "NumpadDecimal": 83,
+    "IntlBackslash": 86, "F11": 87, "F12": 88, "IntlRo": 89, "NumpadEnter": 96,
+    "ControlRight": 97, "NumpadDivide": 98, "PrintScreen": 99, "AltRight": 100, "Home": 102,
+    "ArrowUp": 103, "PageUp": 104, "ArrowLeft": 105, "ArrowRight": 106, "End": 107,
+    "ArrowDown": 108, "PageDown": 109, "Insert": 110, "Delete": 111, "AudioVolumeMute": 113,
+    "AudioVolumeDown": 114, "AudioVolumeUp": 115, "NumpadEqual": 117, "Pause": 119,
+    "NumpadComma": 121, "IntlYen": 124, "MetaLeft": 125, "MetaRight": 126, "ContextMenu": 127,
+    "MediaTrackNext": 163, "MediaPlayPause": 164, "MediaTrackPrevious": 165, "MediaStop": 166,
+    **{f"F{i}": 58 + i for i in range(1, 11)}, **{f"F{i}": 170 + i for i in range(13, 25)},
+    **{f"Digit{c}": 2 + i for i, c in enumerate("1234567890")},
+    **{f"Key{c}": start + i for start, row in ((16, "QWERTYUIOP"), (30, "ASDFGHJKL"), (44, "ZXCVBNM"))
+       for i, c in enumerate(row)}}
+
 
 def _invalid(text):
     return rpc.RpcError("invalide", text)
@@ -88,10 +109,19 @@ def clean_event(ev):
         if not isinstance(ev.get("down"), bool):
             raise _invalid("État du bouton invalide (down : true ou false).")
         return {"t": "button", "button": button, "down": ev["down"]}
+    if t == "code":
+        code = ev.get("code")
+        if not isinstance(code, str) or code not in CODES:
+            raise _invalid("Touche physique inconnue.")
+        if not isinstance(ev.get("down"), bool):
+            raise _invalid("État de la touche invalide (down : true ou false).")
+        return {"t": "code", "code": code, "down": ev["down"]}
+    if t == "alive":
+        return {"t": "alive"}
     if t == "scroll":
         return {"t": "scroll", "dx": _int(ev.get("dx", 0), MAX_SCROLL, "Défilement"),
                 "dy": _int(ev.get("dy", 0), MAX_SCROLL, "Défilement")}
-    raise _invalid("Type d'événement inconnu (text, key, move, click, button, scroll).")
+    raise _invalid("Type d'événement inconnu (text, key, code, move, click, button, scroll, alive).")
 
 
 def clean_events(events):
@@ -119,7 +149,7 @@ class InputApi:
         return {n: d for n, d in self.devices.items() if now - d["seen"] <= FORGET_AFTER}
 
     def _public(self, d):
-        return {k: d[k] for k in ("device", "label", "system", "keyboard", "mouse")} | \
+        return {k: d[k] for k in ("device", "label", "system", "keyboard", "mouse", "raw")} | \
             {"age": round(self.clock() - d["seen"], 1)}
 
     async def sweep(self):
@@ -139,6 +169,7 @@ class InputApi:
         self.devices[device] = {
             "device": device, "label": label.strip()[:60] or device, "system": system,
             "keyboard": bool(params.get("keyboard", True)), "mouse": bool(params.get("mouse", True)),
+            "raw": bool(params.get("raw", False)),      # accepte les appuis réels (`code`, `alive`)
             "seen": self.clock()}
         return {"ok": True, "every": ANNOUNCE_EVERY, "forget_after": FORGET_AFTER}
 

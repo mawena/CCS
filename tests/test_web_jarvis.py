@@ -8,7 +8,7 @@ DEPART = r"""
 const vue = document.createElement("div"); vue.id = "view";
 const main = document.createElement("div"); main.append(vue); document.body.append(main);
 document.getElementById = (id) => (id === "view" ? vue : null);
-globalThis.innerHeight = 800;
+globalThis.innerHeight = 800; globalThis.innerWidth = 1600;
 globalThis.ResizeObserver = class { observe() {} disconnect() {} };
 globalThis.location = { hash: "" };
 const ecoutes = [];
@@ -51,6 +51,12 @@ out = { avantPret, recus, ouvert, encore, fermes, memeCadre: cadre === main.quer
                                         [{"compact": False, "session": None, "parler": False}, o],
                                         [{"compact": True, "session": None, "parler": True}, o]])
         self.assertEqual((out["ouvert"], out["encore"], out["fermes"], out["memeCadre"]), ([True, False, False], True, 1, True))
+
+    def test_largeur_du_panneau(self):
+        out = run(DEPART + r"""
+out = [J.largeurPanneau(null, 1600), J.largeurPanneau("500", 1600), J.largeurPanneau("900", 1200), J.largeurPanneau("10", 1600)];
+""")
+        self.assertEqual(out, [420, 500, 480, 320])
 
     def test_agrandir_garde_la_conversation(self):
         out = run(DEPART + r"""
