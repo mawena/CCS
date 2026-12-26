@@ -18,6 +18,7 @@ import com.mawena.ccs.logique.ConfirmationJarvis
 import com.mawena.ccs.logique.Jarvis
 import com.mawena.ccs.logique.MessageLive
 import com.mawena.ccs.logique.OrdreRadio
+import com.mawena.ccs.logique.SessionJarvis
 import com.mawena.ccs.reseau.CcsClient
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -91,6 +92,13 @@ class AssistantJarvis(
     /** L'écoute permanente tourne ([ServiceJarvis] actif). */
     val veille: StateFlow<Boolean> = _veille.asStateFlow()
 
+    private val _contexte = MutableStateFlow<SessionJarvis?>(null)
+    /** Session du chat d'où l'on parle (panneau d'un chat), ou null. */
+    val contexte: StateFlow<SessionJarvis?> = _contexte.asStateFlow()
+
+    /** La conversation d'un chat continue en plein écran : quitter le chat ne la termine pas. */
+    var enGrand = false
+
     /** Raccourci « Parler à Jarvis », `ccs://jarvis` : l'écran Jarvis se met à écouter. */
     val demandeEcoute = MutableStateFlow(false)
 
@@ -107,6 +115,9 @@ class AssistantJarvis(
     private var generation = 0
     private var annonce: AnnonceJarvis? = null       // Jarvis parle de lui-même : ni micro ni outil
     private var annonceDite = false
+    private var dit = ""                             // phrase en cours de l'utilisateur
+    private var conge = false                        // « merci » : micro coupé, Jarvis finit sa phrase
+    private var congeA = 0L                          // heure du congé, 0 quand sa phrase est finie
     private val aDire = ArrayDeque<AnnonceJarvis>()
     private var reclame = false
     private var actions = 0
@@ -218,6 +229,27 @@ class AssistantJarvis(
 
     // ── conversation ──
 
+    /** Bouton d'un chat : Jarvis, au courant de cette session, écoute tout de suite. */
+    fun parlerDe(session: SessionJarvis) {
+        if (session.id != _contexte.value?.id) {
+            poignee = null                                   // autre sujet : rien à reprendre
+            if (enCours && annonce == null) terminer()
+        }
+        _contexte.value = session
+        enGrand = false
+        if (annonce != null) terminer()
+        if (!enCours) demarrer()
+    }
+
+    /** Panneau fermé ou chat quitté : la conversation sur cette session s'arrête, le contexte avec elle. */
+    fun quitterSession(id: String? = _contexte.value?.id) {
+        if (id == null || _contexte.value?.id != id) return
+        if (enCours && annonce == null) terminer()
+        _contexte.value = null
+        enGrand = false
+        poignee = null
+    }
+
     fun basculer() {
         if (annonce != null) { terminer(); demarrer() }      // répondre à ce qu'il vient de dire
         else if (enCours) terminer()
@@ -241,6 +273,7 @@ class AssistantJarvis(
         val g = ++generation
         annonce = aAnnoncer
         annonceDite = false
+        oublierConge()
         actions = 0
         nouvelleBulle = true
         activite = maintenant()
@@ -277,7 +310,7 @@ class AssistantJarvis(
                 // un jeton ne sert qu'à une connexion : le modèle de secours en demande un autre
                 val jeton = (if (i == 0) s else demanderSession()).chaine("jeton")
                 try {
-                    connecter(g, jeton, Jarvis.ouverture(s["setup"]!!.jsonObject, modele, heure(), p))
+                    connecter(g, jeton, Jarvis.ouverture(s["setup"]!!.jsonObject, modele, heure(), p, _contexte.value))
                     return
                 } catch (e: ErreurLive) {
                     erreur = e
@@ -354,6 +387,7 @@ class AssistantJarvis(
             attente.clear()
         }
         annonce = null
+        oublierConge()
         actions = 0
         voix?.close()
         voix = null
@@ -371,6 +405,8 @@ class AssistantJarvis(
         if (enCours) terminer()
         arreterRadio()
         aDire.clear()
+        _contexte.value = null
+        enGrand = false
         poignee = null
         avance = null
         _journal.value = emptyList()
@@ -378,13 +414,33 @@ class AssistantJarvis(
         ServiceJarvis.arreter(ctx)
     }
 
+    /** « Merci », « arrête de m'écouter » : plus rien n'est pris en compte avant « Hey Jarvis » (ou le bouton). */
+    private fun prendreConge() {
+        if (conge || annonce != null) return
+        conge = true
+        congeA = maintenant()
+        synchronized(verrou) { captage = false }
+    }
+
+    private fun oublierConge() {
+        conge = false
+        congeA = 0
+        dit = ""
+    }
+
+    private fun finDePhrase() {
+        if (Jarvis.conge(dit)) prendreConge()
+        dit = ""
+    }
+
     private fun recevoir(m: MessageLive) {
+        if (m is MessageLive.Lui || m is MessageLive.Son || m == MessageLive.TourFini) finDePhrase()
         when (m) {
-            is MessageLive.Moi -> { bulle(Genre.Moi, m.texte); activite = maintenant() }
+            is MessageLive.Moi -> { dit += m.texte; bulle(Genre.Moi, m.texte); activite = maintenant() }
             is MessageLive.Lui -> bulle(Genre.Jarvis, m.texte)
             is MessageLive.Son -> { voix?.jouer(m.pcm); activite = maintenant() }
             MessageLive.Interrompu -> { voix?.couper(); nouvelleBulle = true }
-            MessageLive.TourFini -> { nouvelleBulle = true; if (annonce != null) annonceDite = true }
+            MessageLive.TourFini -> { nouvelleBulle = true; congeA = 0; if (annonce != null) annonceDite = true }
             is MessageLive.Outil -> agir(m)
             is MessageLive.Reprise -> { poignee = m.poignee; poigneeA = maintenant() }
             MessageLive.BientotFini -> if (annonce == null) { terminer(); demarrer() }
@@ -419,7 +475,14 @@ class AssistantJarvis(
         avance = Avance(maintenant(), CoroutineScope(SupervisorJob() + Dispatchers.Default).async { demanderSession() })
     }
 
-    private fun agir(o: MessageLive.Outil) {
+    private fun agir(recu: MessageLive.Outil) {
+        if (recu.nom == "mettre_en_veille" && annonce == null) {
+            prendreConge()
+            val fait = buildJsonObject { put("fait", true) }
+            synchronized(verrou) { lien?.ws?.send(Jarvis.reponseOutil(recu.id, recu.nom, fait)) }
+            return
+        }
+        val o = Jarvis.ici(recu, _contexte.value)
         val g = generation
         actions++
         portee.launch {
@@ -560,6 +623,8 @@ class AssistantJarvis(
                     if (parle || actions > 0) activite = maintenant()
                     if (annonce != null) {
                         if (annonceDite && !parle) terminer()
+                    } else if (conge && !parle && maintenant() - congeA > 5_000) {
+                        terminer()
                     } else {
                         _etat.value = if (actions > 0) Etat.Action else if (parle) Etat.Parle else Etat.Ecoute
                     }

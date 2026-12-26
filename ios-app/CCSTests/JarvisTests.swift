@@ -11,6 +11,19 @@ final class JarvisTests: XCTestCase {
         XCTAssertNil(AdresseJarvis.valide(nil))
     }
 
+    func testSessionDUnChat() {
+        let s = SessionJarvis(id: "c1", nom: "Corriger", projet: "CCS", machine: "pc")
+        let d = SessionJarvis.demande(s, parler: true)
+        XCTAssertEqual(d["compact"] as? Bool, true)
+        XCTAssertEqual(d["parler"] as? Bool, true)
+        XCTAssertEqual(d["session"] as? [String: String], ["id": "c1", "nom": "Corriger", "projet": "CCS", "machine": "pc"])
+        // page rechargée : la session revient, l'écoute n'est pas relancée
+        XCTAssertNil(SessionJarvis.demande(s, parler: nil)["parler"])
+        let fin = SessionJarvis.demande(nil, parler: false)
+        XCTAssertEqual(fin["compact"] as? Bool, false)
+        XCTAssertTrue(fin["session"] is NSNull)
+    }
+
     func testNavigation() {
         func dedans(_ t: String) -> Bool { return AdresseJarvis.dansLaPage(URL(string: t), jarvis: jarvis) }
         XCTAssertTrue(dedans("https://jarvis.exemple.fr/x"))

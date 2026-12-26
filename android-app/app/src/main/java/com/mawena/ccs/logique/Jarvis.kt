@@ -21,6 +21,9 @@ data class AnnonceJarvis(val id: String, val titre: String, val texte: String)
 /** Action à approuver à l'écran (arrêt d'une session) : jamais lancée par la seule voix. */
 data class ConfirmationJarvis(val id: String, val question: String)
 
+/** Session du chat d'où l'on parle à Jarvis (mêmes champs que la version web). */
+data class SessionJarvis(val id: String, val nom: String, val projet: String, val machine: String = "")
+
 /** Ordre donné à la radio jouée par l'appli elle-même : il ne part pas au serveur. */
 sealed interface OrdreRadio {
     data object Lecture : OrdreRadio
@@ -59,9 +62,52 @@ object Jarvis {
     private fun JsonElement?.liste() = this as? JsonArray ?: JsonArray(emptyList())
     private fun JsonElement?.texte() = (this as? JsonPrimitive)?.contentOrNull
 
-    /** `setup` : celui du serveur, plus le modèle, l'heure du téléphone et la reprise éventuelle. */
-    fun ouverture(setup: JsonObject, modele: String, heure: String, poignee: String?): String {
-        val consigne = setup["systemInstruction"].objet()?.get("parts").liste()
+    private val ICI = Regex("(ici|cette session|la session|session courante)", RegexOption.IGNORE_CASE)
+    private val GUILLEMETS = Regex("[«»\\s]+")
+
+    /** Ce que Jarvis sait de la session d'où l'on parle : le même texte que `situation()` de sa page. */
+    fun situation(s: SessionJarvis): String {
+        fun dit(t: String) = t.replace(GUILLEMETS, " ").trim().take(80)
+        return "L'utilisateur te parle depuis le chat de la session Claude « ${dit(s.nom)} » (projet « ${dit(s.projet)} »). " +
+            "« Ici », « il », « lui », « Claude », « cette session » : c'est elle. Pour elle, donne session = ici dans les outils " +
+            "(lire_session, ecrire_session, repondre_session, suivre_session, interrompre_session, lire_sous_agent). " +
+            "« Dis-lui de… », ou une demande de code ou de travail sur ce projet : ecrire_session avec session = ici, plutôt que lancer_claude. " +
+            "Lis la session avant d'en parler."
+    }
+
+    // même règle que web/conge.js de Jarvis : toute la phrase doit dire la fin
+    private const val AVANT = "(?:(?:ok|okay|non|oui|bon|bien|super|parfait|genial|d accord|tres bien|voila|" +
+        "c est (?:bon|tout|parfait)|ca (?:ira|suffit)) )*"
+    private const val APRES = "(?: (?:beaucoup|bien|a toi|infiniment|pour tout|ca (?:ira|suffit)|c est (?:tout|bon|parfait)|" +
+        "au revoir|a (?:plus tard|demain|bientot)|bonne (?:nuit|soiree|journee)))*"
+    private const val FINS = "merci|au revoir|bonne (?:nuit|soiree|journee)|tais toi|" +
+        "(?:remets toi|mets toi|retourne|passe|repasse) en veille|" +
+        "(?:tu peux |peux tu )?(?:arrete|arreter|cesse|cesser) (?:de |d )?(?:m )?(?:ecouter|ecoute|l ecoute)|" +
+        "(?:ne )?(?:m |n )?ecoute plus|ne m ecoute plus"
+    private val CONGE = Regex("$AVANT(?:$FINS)(?: maintenant)?$APRES")
+    private val ACCENTS = Regex("\\p{M}+")
+    private val PAS_LETTRES = Regex("[^a-z]+")
+    private val SON_NOM = Regex("\\bjarvis\\b")
+
+    /** « Merci », « arrête de m'écouter »… mais pas « merci de lancer les tests ». */
+    fun conge(phrase: String): Boolean {
+        val p = java.text.Normalizer.normalize(phrase, java.text.Normalizer.Form.NFD).replace(ACCENTS, "").lowercase()
+            .replace(PAS_LETTRES, " ").replace(SON_NOM, " ").split(" ").filter { it.isNotEmpty() }.joinToString(" ")
+        return CONGE.matches(p)
+    }
+
+    /** `session = ici` dans un appel d'outil : remplacé par l'identifiant du chat (et sa machine). */
+    fun ici(o: MessageLive.Outil, s: SessionJarvis?): MessageLive.Outil {
+        if (s == null || o.args["session"].texte()?.let { ICI.matches(it) } != true) return o
+        val vise = mutableMapOf<String, JsonElement>("session" to JsonPrimitive(s.id))
+        if (s.machine.isNotEmpty()) vise["machine"] = JsonPrimitive(s.machine)
+        return o.copy(args = JsonObject(o.args + vise))
+    }
+
+    /** `setup` : celui du serveur, plus le modèle, la session du chat, l'heure du téléphone et la reprise éventuelle. */
+    fun ouverture(setup: JsonObject, modele: String, heure: String, poignee: String?, session: SessionJarvis? = null): String {
+        val situation = listOfNotNull(session?.let { s -> buildJsonObject { put("text", situation(s)) } })
+        val consigne = setup["systemInstruction"].objet()?.get("parts").liste() + situation
         return buildJsonObject {
             put("setup", JsonObject(setup + mapOf(
                 "model" to JsonPrimitive("models/$modele"),

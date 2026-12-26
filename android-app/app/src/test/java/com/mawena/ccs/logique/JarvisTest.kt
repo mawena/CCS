@@ -30,6 +30,29 @@ class JarvisTest {
     }
 
     @Test
+    fun ouvertureDepuisUnChatDitLaSession() {
+        val setup = objet("""{"systemInstruction":{"parts":[{"text":"Tu es Jarvis"}]}}""")
+        val session = SessionJarvis("c1", "Corriger « le bug »\n", "CCS")
+        val s = objet(Jarvis.ouverture(setup, "m", "jeudi", null, session))["setup"]!!.jsonObject
+        val parts = s["systemInstruction"]!!.jsonObject["parts"]!!.jsonArray.map { it.jsonObject["text"]!!.jsonPrimitive.content }
+        assertEquals(3, parts.size)
+        assertTrue(parts[1].startsWith("L'utilisateur te parle depuis le chat de la session Claude « Corriger le bug » (projet « CCS »)."))
+        assertTrue("session = ici" in parts[1])
+        assertEquals("Date et heure : jeudi.", parts[2])
+    }
+
+    @Test
+    fun iciDevientLIdentifiantDuChat() {
+        fun o(args: String) = MessageLive.Outil("1", "ecrire_session", objet(args))
+        val session = SessionJarvis("c1", "n", "p", "pc")
+        val vise = Jarvis.ici(o("""{"session":"Ici","texte":"t"}"""), session).args
+        assertEquals(objet("""{"session":"c1","texte":"t","machine":"pc"}"""), vise)
+        assertEquals(objet("""{"session":"c1"}"""), Jarvis.ici(o("""{"session":"cette session"}"""), session.copy(machine = "")).args)
+        for (a in listOf("""{"session":"autre"}""", """{"texte":"t"}""")) assertEquals(o(a), Jarvis.ici(o(a), session))
+        assertEquals(o("""{"session":"ici"}"""), Jarvis.ici(o("""{"session":"ici"}"""), null))
+    }
+
+    @Test
     fun sonEnPetitBoutisme() {
         val a = objet(Jarvis.son(shortArrayOf(1, -2)))["realtimeInput"]!!.jsonObject["audio"]!!.jsonObject
         assertEquals("audio/pcm;rate=16000", a["mimeType"]!!.jsonPrimitive.content)
@@ -83,6 +106,15 @@ class JarvisTest {
         for (u in listOf("https://github.com/", "https://mauvaisexemple.fr/", "http://jarvis.exemple.fr/", "javascript:alert(1)", null)) assertEquals(false, dedans(u))
         // domaine court : jamais tout un « .fr »
         assertEquals(false, Jarvis.dansLaPage("https://autre.fr/", "https://exemple.fr/"))
+    }
+
+    @Test
+    fun congeRemetEnVeille() {      // mêmes cas que tests/test_conge.py de Jarvis
+        for (p in listOf("Merci.", "merci Jarvis", " Non merci, c'est bon.", "OK, merci beaucoup !", "Merci, bonne nuit.", "Arrête de m'écouter.",
+            "Jarvis, arrête de m'écouter maintenant", "Tu peux arrêter d'écouter", "Ne m'écoute plus", "Mets-toi en veille", "Au revoir Jarvis",
+            "C'est tout, merci", "Tais-toi.")) assertTrue(p, Jarvis.conge(p))
+        for (p in listOf("", "Jarvis", "Merci de lancer les tests", "Merci, et lance les tests", "Arrête la session CCS", "Arrête la musique", "C'est bon",
+            "Dis-lui merci", "Écoute", "Remercie Awa", "Arrête d'écouter la session CCS")) assertEquals(p, false, Jarvis.conge(p))
     }
 
     @Test

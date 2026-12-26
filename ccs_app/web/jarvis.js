@@ -34,7 +34,7 @@ function dire(demande) {
 function creer(adresse) {
   hote?.bloc.remove();
   const cadre = el("iframe", { class: "jarvis-cadre", title: "Jarvis",
-    allow: "microphone; autoplay; screen-wake-lock; clipboard-write" });
+    allow: "microphone; display-capture; autoplay; screen-wake-lock; clipboard-write" });
   const secours = el("div", { class: "card flat stack jarvis-secours", role: "alert" },
     el("p", {}, "Jarvis ne s'affiche pas ici : la connexion à mawena.cloud a peut-être expiré."),
     el("div", { class: "row" },

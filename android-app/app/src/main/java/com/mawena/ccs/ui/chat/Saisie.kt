@@ -1,10 +1,6 @@
 package com.mawena.ccs.ui.chat
 
 import android.app.Activity
-import androidx.core.content.ContextCompat
-import android.speech.SpeechRecognizer
-import android.content.pm.PackageManager
-import android.Manifest
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
@@ -55,6 +51,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.InputChip
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
@@ -123,9 +120,12 @@ fun BandeauEtat(vue: VueChat) {
     }
 }
 
+/** Bouton Jarvis de la saisie : [ouvert] sur cette session, [possible] une fois le chat connu du pont. */
+class BoutonJarvis(val ouvert: Boolean, val possible: Boolean, val basculer: () -> Unit)
+
 /** Zone de saisie : citation, images, documents, commandes `/`, texte multi-ligne, dictée, envoi ; pied : options, contexte, coût, Arrêter. */
 @Composable
-fun Saisie(modele: ModeleChat, vue: VueChat, appli: com.mawena.ccs.ui.ModeleAppli? = null) {
+fun Saisie(modele: ModeleChat, vue: VueChat, appli: com.mawena.ccs.ui.ModeleAppli? = null, jarvis: BoutonJarvis? = null) {
     val saisie by modele.saisie.collectAsStateWithLifecycle()
     val citation by modele.citation.collectAsStateWithLifecycle()
     val images by modele.images.collectAsStateWithLifecycle()
@@ -179,19 +179,6 @@ fun Saisie(modele: ModeleChat, vue: VueChat, appli: com.mawena.ccs.ui.ModeleAppl
         if (r.resultCode != Activity.RESULT_OK) return@rememberLauncherForActivityResult
         val texte = r.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull().orEmpty()
         if (texte.isNotBlank()) modele.saisir(Vocal.ajouterDictee(modele.saisie.value, texte))
-    }
-    // conversation vocale (écran plein cadre) : permission micro, puis ConversationVocale
-    var vocal by remember { mutableStateOf<ConversationVocale?>(null) }
-    val vocalPossible = remember { SpeechRecognizer.isRecognitionAvailable(ctx) }
-    fun ouvrirVocal() {
-        val c = ConversationVocale(ctx.applicationContext, modele)
-        if (c.ouvrir()) { modele.vocal = c; vocal = c }
-    }
-    val permMicro = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
-        if (ok) ouvrirVocal() else modele.dire("Conversation vocale impossible : autorise le micro pour CCS.")
-    }
-    vocal?.let { c ->
-        EcranVocal(c, vue) { c.terminer(); if (modele.vocal === c) modele.vocal = null; vocal = null }
     }
     val travaille = vue.etat in setOf("busy", "permission", "starting") && vue.pret
     val proposees = remember(champ.text, commandes) { Envoi.completer(champ.text, commandes) }
@@ -293,14 +280,19 @@ fun Saisie(modele: ModeleChat, vue: VueChat, appli: com.mawena.ccs.ui.ModeleAppl
                     { champ = it; modele.saisir(it.text) },
                     Modifier.weight(1f).heightIn(min = 48.dp, max = 200.dp),
                     placeholder = { Text("Écris à ${vue.moteur}…") },
-                    trailingIcon = if (dicteePossible || vocalPossible) {
+                    trailingIcon = if (dicteePossible || jarvis != null) {
                         {
                             Row {
-                                if (vocalPossible) IconButton(onClick = {
-                                    if (ContextCompat.checkSelfPermission(ctx, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) ouvrirVocal()
-                                    else permMicro.launch(Manifest.permission.RECORD_AUDIO)
-                                }) { Icon(Icons.Filled.GraphicEq, "Conversation vocale") }
+                                if (jarvis != null) IconButton(onClick = jarvis.basculer, enabled = jarvis.possible) {
+                                    Icon(
+                                        Icons.Filled.GraphicEq,
+                                        if (jarvis.ouvert) "Fermer Jarvis" else "Parler à Jarvis de cette session",
+                                        tint = if (jarvis.ouvert) MaterialTheme.colorScheme.primary else LocalContentColor.current,
+                                    )
+                                }
                                 if (dicteePossible) IconButton(onClick = {
+                                    // un seul à la fois sur le micro
+                                    if (jarvis?.ouvert == true) jarvis.basculer()
                                     try {
                                         dicter.launch(dictee)
                                     } catch (e: ActivityNotFoundException) {
