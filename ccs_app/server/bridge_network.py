@@ -9,7 +9,7 @@ serveur du réseau, compte dans le groupe `headscale`) crée les clés et gère 
 import asyncio
 import time
 
-from .. import network
+from .. import mesh_load, network
 from . import rpc
 
 KEY_TTL_S = 15 * 60
@@ -27,6 +27,7 @@ class NetworkApi:
             "network.status": self.status, "network.ping": self.ping, "network.key": self.key,
             "network.rename": self.rename, "network.remove": self.remove,
             "network.register": self.register, "network.accounts": self.accounts,
+            "network.loads": self.loads,
             "sante.run": self.sante})
 
     def _server(self):
@@ -37,6 +38,10 @@ class NetworkApi:
 
     async def status(self, _conn, _params):
         return await asyncio.to_thread(self._status)
+
+    async def loads(self, _conn, _params):
+        """Charge envoyée par chaque PC (`mesh_load`), sans interroger le réseau : lue souvent par Jarvis."""
+        return {"loads": await asyncio.to_thread(mesh_load.recent)}
 
     async def sante(self, _conn, _params):
         """Santé du parc (`ccs sante`) : [{nom, statut, detail, commande}] de CE serveur."""

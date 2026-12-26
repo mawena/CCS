@@ -9,7 +9,7 @@
 import { clear, confirmSheet, el, errorState, loading, promptSheet, toast } from "./dom.js";
 import { svgIcon } from "./icons.js";
 import { busy, copyText } from "./pages-util.js";
-import { createCompute, matchMachine } from "./calcul.js";
+import { createCompute, loadBars, matchMachine } from "./calcul.js";
 
 const REFRESH_MS = 10_000;
 const NS = "http://www.w3.org/2000/svg";
@@ -299,6 +299,8 @@ export function mountReseau(root, api) {
       }
     }
     const acc = st.server && !self ? (st.accounts || {})[d.name] : null;
+    // une machine de calcul montre déjà sa charge dans son bloc
+    const load = d.online && !(d.machine?.online && d.machine.cores) ? (st.loads || {})[d.name] : null;
     const tone = (PATHS[d.path] || PATHS.idle).tone;
     return el("article", { class: `net-card ${tone}${d.online ? "" : " off"}` },
       el("div", { class: "net-card-head" },
@@ -318,6 +320,7 @@ export function mountReseau(root, api) {
         icon("arrow-down", 14), ` ${bytes(d.rx)}`, el("span", {}, "·"), icon("arrow-up", 14), ` ${bytes(d.tx)}`) : null,
       pingLine,
       acc ? accountsLine(d, acc) : null,
+      load ? el("div", { class: "net-compute", "aria-label": `Charge de ${d.name}` }, ...loadBars(load)) : null,
       d.machine ? compute.block(d.machine) : null,
       actions.childNodes.length ? actions : null);
   }
