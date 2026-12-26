@@ -5,6 +5,18 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnage
 
 ## [Non publié]
 
+## [2.35.0] - 2026-12-26
+
+### Ajouté
+
+- **Jarvis dans chaque chat (web)** : le bouton « vagues » ouvre Jarvis au-dessus de la saisie. Il écoute tout de suite, sait de quelle session on parle, peut la lire, lui écrire, répondre à ses questions, et annonce la fin du travail. Il remplace l'ancienne conversation vocale du web.
+- **Charge des PC** : chaque PC relié envoie sa charge et sa mémoire au VPS toutes les 20 secondes. Affichées page Réseau (web et bureau) et par Jarvis (`network.loads`).
+- `hidden = true` dans `machines.toml` : retire une machine, ou Modal, des listes des applis et de Jarvis ; elle reste utilisable avec `--machine`.
+
+### Corrigé
+
+- Une machine jointe seulement par le réseau maillé, sans tunnel Ricochet, restait grisée dans la liste des sessions.
+
 ## [2.34.1] - 2026-12-25
 
 ### Corrigé

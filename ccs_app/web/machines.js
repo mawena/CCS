@@ -25,7 +25,7 @@ export function describe(m) {
   const parts = ["en ligne"];
   if (m.shared_by) parts.push(`partagée par ${m.shared_by}`);
   if (m.cores) parts.push(`charge ${Number(m.load || 0).toFixed(1)} sur ${m.cores} cœurs`);
-  if (!m.tunnel) parts.push("tunnel SSH non activé");
+  if (!m.tunnel) parts.push("SSH non activé");
   return parts.join(" · ");
 }
 
@@ -39,7 +39,8 @@ export async function otherMachines(api) {
   } catch {
     return { machines: knownMachines(), message: "" };
   }
-  const list = (r.machines || []).filter((m) => !m.local);
+  // le réseau maillé suffit pour piloter une machine : le tunnel Ricochet n'est qu'un secours
+  const list = (r.machines || []).filter((m) => !m.local).map((m) => ({ ...m, tunnel: Boolean(m.tunnel || m.mesh_ip) }));
   remember(list);
   return { machines: list, message: r.message || "" };
 }

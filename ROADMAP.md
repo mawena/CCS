@@ -83,3 +83,10 @@ version : `CHANGELOG.md` ; conceptions et plans : `docs/superpowers/`. Phases te
 - [x] Le PC relié va chercher les comptes sur le VPS par le réseau maillé, sans SSH ; accord unique, secret par PC
 - [x] Page Réseau (« Partager mes comptes »), réglage du bureau, `ccs network accounts`
 - [x] Vérifié sur `srv-home-mawena-1` le 25/12/2026 : `mawena3` reçu ; faux « attend ton accord » corrigé (2.34.1)
+
+## Phase 129 : charge des PC, Jarvis dans les chats (2.35.0, Jarvis 0.13.0) (en cours)
+- [x] Charge et mémoire de chaque PC envoyées au VPS, affichées page Réseau et par Jarvis
+- [x] Jarvis annonce un PC qui tombe ou revient (jamais la nuit ; réglable)
+- [x] Web : Jarvis remplace la conversation vocale des chats ; `hidden = true` masque une machine
+- [ ] `srv-mawena-home-1` pilotable depuis la liste des sessions : SSH à activer sur le PC (Charles)
+- [ ] Applis iPhone et Android : le même bouton Jarvis dans les chats

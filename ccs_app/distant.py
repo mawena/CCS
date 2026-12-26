@@ -853,6 +853,13 @@ def _public(m):
             "tunnel": bool(m.ports)}
 
 
+def hidden(machine_id, overrides):
+    """`hidden = true` dans `[machines.<id>]` : absente des listes des applis et de Jarvis, toujours
+    utilisable par son nom (`--machine`)."""
+    conf = overrides.get(machine_id)
+    return isinstance(conf, dict) and conf.get("hidden") is True
+
+
 def machines_overview(fetch=None):
     """Machines, leurs outils connus, leurs places et leurs travaux ; ne lève jamais."""
     out = {"configured": False, "message": "", "machines": []}
@@ -871,6 +878,8 @@ def machines_overview(fetch=None):
         out["message"] = str(e)
         return out
     for m in machines:
+        if hidden(m.id, overrides):
+            continue
         item = _public(m)
         # De quoi rattacher la machine à sa fiche de l'onglet Réseau
         conf = overrides.get(m.id) or {}
@@ -883,7 +892,7 @@ def machines_overview(fetch=None):
                     waiting=c.get("waiting", 0))
         out["machines"].append(item)
     modal = distant_modal.overview(overrides)
-    if modal:
+    if modal and not hidden(modal["id"], overrides):
         c = counts.get(modal["id"]) or {}
         modal.update(host="modal.com", mesh="", mesh_ip="", tools=["gpu"] if modal["gpu"] else [],
                      limit=limit_for(modal["id"], overrides), running=c.get("running", 0),

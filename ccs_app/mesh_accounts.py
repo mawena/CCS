@@ -12,6 +12,7 @@ et recommence dès qu'une connexion change d'un côté ou de l'autre.
 - Un secret créé par le PC à son premier contact évite qu'un autre utilisateur de ce PC demande les
   comptes à sa place.
 - Seuls les fichiers de connexion prévus voyagent : ni l'un ni l'autre ne peut faire écrire ailleurs.
+- La demande porte aussi la charge du PC (`mesh_load`), affichée page Réseau et par Jarvis.
 """
 
 import contextlib
@@ -28,7 +29,7 @@ import subprocess
 import threading
 import time
 
-from . import account_sync, core, mesh_join, network, settings
+from . import account_sync, core, mesh_join, mesh_load, network, settings
 
 log = logging.getLogger("ccs.comptes")
 
@@ -217,6 +218,7 @@ def answer(body, peer, now=time.time, on_ask=None, sync=None):
         on_ask(name)
     if state != APPROVED:
         return {"state": state}
+    mesh_load.record(name, body.get("load"), now)
     out = {"state": state, "files": account_sync.shared_files()}
     if "view" in body:
         out["todo"] = exchange(body["view"], name, sync)
@@ -382,7 +384,7 @@ class Client:
 
     def _sync(self, peer, force):
         secret = _secret()
-        hello = self._post(peer, {"secret": secret})
+        hello = self._post(peer, {"secret": secret, "load": mesh_load.read()})
         if hello.get("state") != APPROVED:
             self._note(hello.get("state"))
             return None

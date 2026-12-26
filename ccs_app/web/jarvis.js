@@ -1,17 +1,37 @@
-// Onglet « Jarvis » (#/jarvis) : la page de l'assistant vocal, en entier, dans un cadre. Une fois
-// ouverte elle reste vivante quand on change d'onglet : la conversation et « Hey Jarvis » continuent.
+// Jarvis, l'assistant vocal : sa page, dans un cadre unique qui reste vivant d'un écran à l'autre.
+// - Onglet « Jarvis » (#/jarvis) : la page entière.
+// - Bouton des chats : un panneau posé au-dessus de la saisie, où Jarvis écoute tout de suite et sait
+//   de quelle session on parle (« dis-lui de… », « qu'est-ce qu'il a fait ? »).
 // Son adresse vient des réglages (`jarvis.page`) ; la CSP du serveur n'admet que celle de `web.json`.
+// Le cadre n'est jamais déplacé dans la page (il se rechargerait) : seule sa présentation change.
 import { el } from "./dom.js";
+import { svgIcon } from "./icons.js";
 
 const ATTENTE_MS = 12000;
-let hote = null;                // { bloc, cadre, adresse, pret }
+let hote = null;                // { bloc, cadre, adresse, secours, delai, pret, demande }
+let panneau = null;             // { proprio, onClose, observateur } : panneau ouvert depuis un chat
+
+export const jarvisPossible = () => Boolean(navigator.mediaDevices?.getUserMedia);
 
 addEventListener("message", (e) => {
   if (!hote || e.source !== hote.cadre.contentWindow || e.origin !== new URL(hote.adresse).origin) return;
-  if (e.data?.jarvis === "pret") { hote.pret = true; clearTimeout(hote.delai); hote.secours.hidden = true; }
+  if (e.data?.jarvis === "pret") {
+    hote.pret = true;
+    clearTimeout(hote.delai);
+    hote.secours.hidden = true;
+    if (hote.demande) dire(hote.demande);
+  }
 });
 
-function ouvrir(parent, adresse) {
+// Présentation, session du chat et écoute ; gardé jusqu'à ce que la page de Jarvis soit prête.
+function dire(demande) {
+  if (hote.pret) {
+    hote.demande = null;
+    hote.cadre.contentWindow.postMessage({ ccs: demande }, new URL(hote.adresse).origin);
+  } else hote.demande = demande;
+}
+
+function creer(adresse) {
   hote?.bloc.remove();
   const cadre = el("iframe", { class: "jarvis-cadre", title: "Jarvis",
     allow: "microphone; autoplay; screen-wake-lock; clipboard-write" });
@@ -19,14 +39,88 @@ function ouvrir(parent, adresse) {
     el("p", {}, "Jarvis ne s'affiche pas ici : la connexion à mawena.cloud a peut-être expiré."),
     el("div", { class: "row" },
       el("a", { class: "button primary", href: adresse, target: "_blank", rel: "noopener" }, "Ouvrir Jarvis et se connecter"),
-      el("button", { type: "button", onclick: () => ouvrir(parent, adresse) }, "Réessayer")));
-  secours.hidden = true;
-  const bloc = el("section", { class: "jarvis-hote", "aria-label": "Jarvis" }, secours, cadre);
-  hote = { bloc, cadre, adresse, secours, pret: false };
-  hote.delai = setTimeout(() => { secours.hidden = false; }, ATTENTE_MS);
-  cadre.src = adresse;
-  parent.append(bloc);
+      el("button", { type: "button", onclick: recharger }, "Réessayer")));
+  const tete = el("div", { class: "jarvis-tete" }, el("strong", {}, "Jarvis"), el("span", { class: "jarvis-sujet grow" }),
+    el("button", { type: "button", class: "flat icon", title: "Ouvrir en grand", "aria-label": "Ouvrir Jarvis en grand", onclick: agrandir }, svgIcon("maximize", { size: 16 })),
+    el("button", { type: "button", class: "flat icon", title: "Fermer", "aria-label": "Fermer Jarvis", onclick: () => fermer() }, svgIcon("x", { size: 18 })));
+  const bloc = el("section", { class: "jarvis-hote", "aria-label": "Jarvis" }, tete, secours, cadre);
+  bloc.hidden = true;
+  hote = { bloc, cadre, adresse, secours, delai: null, pret: false, demande: null };
+  document.getElementById("view").parentElement.append(bloc);
+  charger();
 }
+
+function charger() {
+  clearTimeout(hote.delai);
+  hote.pret = false;
+  hote.secours.hidden = true;
+  hote.delai = setTimeout(() => { hote.secours.hidden = false; }, ATTENTE_MS);
+  hote.cadre.src = hote.adresse;
+}
+
+function recharger() {
+  hote.demande ||= { compact: Boolean(panneau), session: panneau?.session || null };
+  charger();
+}
+
+async function preparer(api) {
+  const { url } = await api.call("jarvis.page");
+  if (!/^https:\/\//.test(url)) throw new Error("Adresse de Jarvis invalide (réglage jarvis.url).");
+  if (!hote || hote.adresse !== url) creer(url);
+  else if (!hote.pret && !hote.secours.hidden) charger();
+}
+
+// ---- panneau d'un chat ----------------------------------------------------------------------
+
+export const jarvisOuvert = (proprio) => panneau?.proprio === proprio;
+
+// `session` : { id, nom, projet, machine } ; `ancre` : la zone de saisie, que le panneau surmonte.
+export async function ouvrirPanneau(api, { proprio, session, ancre, onClose }) {
+  if (panneau) fermer();
+  const moi = panneau = { proprio, session, onClose, observateur: null };
+  try { await preparer(api); } catch (e) { if (panneau === moi) fermer(); throw e; }
+  if (panneau !== moi) return;                          // refermé ou quitté entre-temps
+  const { bloc } = hote;
+  const placer = () => {
+    if (!ancre.getClientRects().length) { fermer(proprio); return; }         // le chat n'est plus affiché
+    bloc.style.setProperty("--jarvis-bas", `${Math.max(8, innerHeight - ancre.getBoundingClientRect().top + 8)}px`);
+  };
+  moi.observateur = new ResizeObserver(placer);
+  moi.observateur.observe(ancre);
+  moi.observateur.observe(document.documentElement);
+  placer();
+  if (panneau !== moi) return;
+  bloc.querySelector(".jarvis-sujet").textContent = session?.nom || "";
+  bloc.classList.add("panneau");
+  bloc.hidden = false;
+  dire({ compact: true, session, parler: true });
+}
+
+// Ferme le panneau (de ce chat, ou quel qu'il soit) et arrête la conversation.
+export function fermer(proprio = panneau?.proprio) {
+  if (!panneau || panneau.proprio !== proprio) return;
+  quitter();
+  if (hote) { hote.bloc.hidden = true; dire({ compact: false, session: null, parler: false }); }
+}
+
+function quitter() {
+  const { observateur, onClose } = panneau;
+  panneau = null;
+  observateur?.disconnect();
+  hote?.bloc.classList.remove("panneau");
+  onClose?.();
+}
+
+// La conversation continue, sur la page entière.
+function agrandir() {
+  if (!panneau) return;
+  const { session } = panneau;
+  quitter();
+  dire({ compact: false, session });
+  location.hash = "#/jarvis";
+}
+
+// ---- onglet ---------------------------------------------------------------------------------
 
 export function mountJarvis(root, api) {
   const error = el("p", { class: "form-error", role: "alert" });
@@ -37,11 +131,7 @@ export function mountJarvis(root, api) {
     if (hote) hote.bloc.hidden = !oui;
   };
   if (hote?.pret) montrer(true);
-  api.call("jarvis.page").then(({ url }) => {
-    if (parti) return;
-    if (!/^https:\/\//.test(url)) throw new Error("Adresse de Jarvis invalide (réglage jarvis.url).");
-    if (!hote || hote.adresse !== url || !hote.pret) ouvrir(root.parentElement, url);
-    montrer(true);
-  }).catch((e) => { if (!parti && !hote) error.textContent = e.message; });
+  preparer(api).then(() => { if (!parti) montrer(true); })
+    .catch((e) => { if (!parti && !hote) error.textContent = e.message; });
   return () => { parti = true; montrer(false); };
 }
