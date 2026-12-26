@@ -13,7 +13,7 @@ let panneau = null;             // { proprio, onClose, observateur } : panneau o
 
 export const jarvisPossible = () => Boolean(navigator.mediaDevices?.getUserMedia);
 
-addEventListener("message", (e) => {
+globalThis.addEventListener?.("message", (e) => {
   if (!hote || e.source !== hote.cadre.contentWindow || e.origin !== new URL(hote.adresse).origin) return;
   if (e.data?.jarvis === "pret") {
     hote.pret = true;
