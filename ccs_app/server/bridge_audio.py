@@ -269,6 +269,10 @@ class AudioApi:
             raise _invalid(f"{d['label']} ne rapporte pas de lecteurs (agent Linux à jour ?).")
         if player not in {p["id"] for p in known}:
             raise rpc.RpcError("introuvable", f"Lecteur « {player} » inconnu sur {d['label']}.")
+        now = next(p for p in known if p["id"] == player)
+        if command in ("next", "prev") and d["system"] == "linux" and not now[f"can_{command}"]:
+            raise _invalid(f"{now['name']} ne propose pas « {'suivant' if command == 'next' else 'précédent'} » "
+                           "pour ce qu'il joue.")
         await self.bridge.broadcast("audio", {"action": "control", "device": device, "player": player,
                                               "command": command, "value": value})
         return {"ok": True}

@@ -7,7 +7,8 @@ After=graphical-session.target pipewire-pulse.service
 Type=simple
 ExecStart=/usr/bin/claude-accounts audio agent
 SyslogIdentifier=ccs-audio
-Restart=on-failure
+# quitter la session de bureau termine l'agent sans erreur : le relancer quand même
+Restart=always
 RestartSec=15
 
 [Install]

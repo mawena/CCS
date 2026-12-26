@@ -78,6 +78,44 @@ class KeyboardTest(HomeTestCase):
         self.assertEqual(self.calls, [])
 
 
+class PlayersTest(HomeTestCase):
+    def setUp(self):
+        super().setUp()
+        self.calls = []
+        for target, name, value in ((p.audio, "service", lambda a: self.calls.append(a) or (True, "")),
+                                    (p.entree, "service", lambda a: (True, "")),
+                                    (p.os, "getuid", lambda: 1000)):
+            patch = mock.patch.object(target, name, value)
+            patch.start()
+            self.addCleanup(patch.stop)
+
+    def test_once_then_cut_by_the_setting(self):
+        self.assertTrue(p.enable_players("/dev/null"))
+        self.assertFalse(p.enable_players("/dev/null"))
+        self.assertTrue(p.audio.players_wanted())
+        p.set_wanted(False)
+        self.assertFalse(p.enable_players("/dev/null"))
+        self.assertFalse(p.audio.players_wanted())
+        self.assertEqual(self.calls, ["on", "off"])
+
+    def test_shared_sound_is_kept(self):
+        p.enable_players("/dev/null")
+        p.audio.save_config({"active": True, "port": 4010, "label": ""})
+        p.set_wanted(False)
+        self.assertEqual(self.calls, ["on"])
+
+    def test_sound_off_keeps_players(self):
+        p.audio.apply_service(False)
+        p.enable_players("/dev/null")
+        p.audio.apply_service(False)
+        self.assertEqual(self.calls, ["off", "on", "on"])
+
+    def test_failure_is_retried(self):
+        with mock.patch.object(p.audio, "service", lambda a: (False, "panne")), self.assertRaises(OSError):
+            p.enable_players("/dev/null")
+        self.assertTrue(p.enable_players("/dev/null"))
+
+
 class DeclareTest(HomeTestCase):
     def setUp(self):
         super().setUp()

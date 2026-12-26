@@ -64,7 +64,7 @@ class SoundGroup(Adw.PreferencesGroup):
             cfg = audio.load_config()
             cfg["active"] = on
             audio.save_config(cfg)
-            return self.service("on" if on else "off")
+            return audio.apply_service(on, self.service)
 
         def done(res, error):
             ok, err = res if error is None else (False, str(error))

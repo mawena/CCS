@@ -198,7 +198,7 @@ class MeshSettingsGroup(Adw.PreferencesGroup):
         self.add(self.state)
         self.add(self.accounts)
         self.control = Adw.SwitchRow(title="Piloter ce PC depuis mes appareils", use_markup=False,
-                                     subtitle="Sessions, clavier et souris de ce PC, depuis CCS web et le téléphone.",
+                                     subtitle="Sessions, clavier, souris, musique et vidéo de ce PC, depuis CCS web et le téléphone.",
                                      active=mesh_pilot.wanted())
         self.control.connect("notify::active", self.on_control)
         self.add(self.control)

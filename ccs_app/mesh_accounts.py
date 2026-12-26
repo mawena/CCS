@@ -404,6 +404,11 @@ class Client:
                 log.info("clavier et souris à distance activés")
         except OSError as e:
             log.warning("clavier à distance impossible à activer : %s", e)
+        try:
+            if mesh_pilot.enable_players():
+                log.info("lecteurs de ce PC pilotables à distance")
+        except OSError as e:
+            log.warning("lecteurs impossibles à annoncer : %s", e)
         if not wanted():
             return None
         mine, now = signature(), self._clock()
