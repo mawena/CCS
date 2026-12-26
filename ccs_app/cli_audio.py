@@ -17,7 +17,7 @@ def cmd_audio(args):
                           file=sys.stderr)
                     return 1
                 print("Cette machine est annoncée et joue ce qu'on lui envoie (Ctrl+C pour arrêter).")
-            audio.run_agent()
+            audio.run_agent(service=action == "agent")
             return 0
         if action in ("activer", "desactiver"):
             cfg = audio.load_config()
@@ -32,9 +32,11 @@ def cmd_audio(args):
                           "gstreamer1.0-plugins-good gstreamer1.0-pulseaudio pulseaudio-utils)",
                           file=sys.stderr)
                     return 1
-            ok, err = audio.service("on" if cfg["active"] else "off")
+            ok, err = audio.apply_service(cfg["active"])
             print(("Son partagé activé : cette machine est annoncée, les autres appareils "
-                   "apparaissent dans ses sorties son." if cfg["active"] else "Son partagé désactivé.")
+                   "apparaissent dans ses sorties son." if cfg["active"] else "Son partagé désactivé."
+                   + (" Les lecteurs de ce PC restent pilotables (`ccs network control off` pour les couper)."
+                      if audio.players_wanted() else ""))
                   if ok else f"Service {audio.SERVICE} : {err}")
             return 0 if ok else 1
         if action == "etat":

@@ -51,6 +51,7 @@ ANNOUNCE_EVERY = 30
 POLL_S = 2
 IDLE_STOP_S = 10            # sortie virtuelle muette depuis 10 s : envoi arrêté
 RESEND_GAP_S = 5            # pas plus d'une demande d'envoi par sortie toutes les 5 s
+WAIT_S = 15                 # réseau maillé ou serveur absent : nouvel essai
 RESTARTS = 1                # pipeline GStreamer mort : relancé une fois par flux, puis flux arrêté
 # Latence (voir docs/audio.md, § 4) : trames de 10 ms, tampons courts.
 FRAME_MS = 10               # trame Opus émise (les récepteurs acceptent aussi 20 ms)
@@ -286,7 +287,7 @@ def check(cfg=None, pipewire=None, which=shutil.which, system=None, status=None,
             except AudioError:
                 virt = []
             lines.append("Sorties virtuelles : " + (", ".join(virt) if virt else "aucune"))
-        if cfg["active"]:
+        if cfg["active"] or players_wanted():
             try:
                 r = run(["systemctl", "--user", "is-active", SERVICE], capture_output=True,
                         text=True, timeout=10)
@@ -677,12 +678,14 @@ def players_snapshot(players):
 
 class Agent:
     def __init__(self, transport, name, ip, cfg, pipewire=None, popen=subprocess.Popen,
-                 clock=time.monotonic, system="linux", mpris=None):
+                 clock=time.monotonic, system="linux", mpris=None, players_only=False):
         self.transport = transport
+        # son partagé éteint : le PC n'annonce que ses lecteurs, ni sortie ni source ni sortie virtuelle
+        self.players_only = players_only
         self.system = system
         self.name, self.ip, self.cfg = name, ip, cfg
         # sorties virtuelles : Linux seulement (PipeWire / PulseAudio)
-        self.pw = pipewire or (Pipewire() if system == "linux" else None)
+        self.pw = None if players_only else pipewire or (Pipewire() if system == "linux" else None)
         self._popen = popen
         self.clock = clock
         self.client = None
@@ -691,7 +694,7 @@ class Agent:
         self.sender = None           # (flux, cible, Process, lancé par la sortie virtuelle ?)
         self.idle_since = {}         # sortie → muette depuis
         self.asked = {}              # cible → dernière demande d'envoi
-        self.sound = True            # serveur de son présent (Linux : relu à chaque annonce)
+        self.sound = not players_only  # serveur de son présent (Linux : relu à chaque annonce)
         self.restarts = {}           # (rôle, flux) → relances déjà faites
         self._last_receive = None    # données du dernier `receive` (pour relancer)
         self._last_emit = None       # données du dernier `emit`
@@ -865,7 +868,7 @@ class Agent:
     def detect_sound(self):
         """Linux : serveur de son présent ? Ailleurs, on suppose que oui (autoaudiosink)."""
         if self.pw is None:
-            return True
+            return not self.players_only
         ok = self.pw.available()
         if ok != self.sound:
             log.warning("serveur de son %s", "revenu" if ok else
@@ -999,19 +1002,39 @@ class Agent:
         self._stop.set()
 
 
-def run_agent():
-    """`ccs audio agent` : tourne jusqu'à SIGTERM/SIGINT."""
+def wait_ready(sleep=time.sleep, status=None, transport=None):
+    """Attend le réseau maillé et un serveur appairé ; renvoie (nom, adresse, liaison au serveur).
+    Le service part avec le PC, souvent avant eux. Chaque raison n'est dite qu'une fois."""
+    told = None
+    while True:
+        try:
+            return *identity((status or network.status)()), (transport or server_transport)()
+        except (AudioError, network.NetworkError) as e:
+            if str(e) != told:
+                log.warning("agent en attente : %s", e)
+                told = str(e)
+        sleep(WAIT_S)
+
+
+def run_agent(service=False):
+    """`ccs audio agent` (`service`) et `ccs audio receive` : tourne jusqu'à SIGTERM/SIGINT.
+    Service avec le son partagé éteint : seulement les lecteurs."""
+    cfg = load_config()
+    players_only = service and not cfg["active"]
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
     # pactl absent : la machine tourne sans serveur de son (annoncée ni sortie ni source)
     missing = [t for t in missing_tools() if t != "pactl"]
-    if missing:
+    if missing and not players_only:
         raise AudioError("Manque : " + ", ".join(missing) + " (paquets gstreamer1.0-tools, "
                          "gstreamer1.0-plugins-good, gstreamer1.0-pulseaudio, pulseaudio-utils).")
-    try:
-        name, ip = identity(network.status())
-    except network.NetworkError as e:
-        raise AudioError(str(e)) from None
-    agent = Agent(server_transport(), name, ip, load_config(), system=this_system())
+    if service:
+        name, ip, transport = wait_ready()
+    else:
+        try:
+            (name, ip), transport = identity(network.status()), server_transport()
+        except network.NetworkError as e:
+            raise AudioError(str(e)) from None
+    agent = Agent(transport, name, ip, cfg, system=this_system(), players_only=players_only)
 
     async def main():
         loop = asyncio.get_running_loop()
@@ -1025,11 +1048,27 @@ def run_agent():
 
 
 def service(action, run=subprocess.run):
-    """systemctl --user enable --now / disable --now ccs-audio (Linux) ; ailleurs, l'agent se
-    lance à la main."""
+    """Active et (re)lance ccs-audio, qui relit ses réglages, ou l'arrête (Linux) ; ailleurs,
+    l'agent se lance à la main."""
     if this_system() != "linux":
         return False, "pas de systemd ici : lance `ccs audio agent` (au démarrage de la session)"
-    argv = ["systemctl", "--user", *(["enable", "--now"] if action == "on" else ["disable", "--now"]),
-            SERVICE]
-    r = run(argv, capture_output=True, text=True)
-    return r.returncode == 0, (r.stderr or "").strip()
+    for words in (["enable"], ["restart"]) if action == "on" else (["disable", "--now"],):
+        try:
+            r = run(["systemctl", "--user", *words, SERVICE], capture_output=True, text=True, timeout=30)
+        except (OSError, subprocess.SubprocessError) as e:
+            return False, str(e)
+        if r.returncode != 0:
+            return False, (r.stderr or "").strip()
+    return True, ""
+
+
+def players_wanted():
+    """Lecteurs annoncés d'office sur ce PC (`mesh_pilot.enable_players`) ?"""
+    from . import settings
+    cfg = settings.load_settings().get("network")
+    return isinstance(cfg, dict) and cfg.get("media") is True and cfg.get("control", True) is not False
+
+
+def apply_service(on, service=None):
+    """Service après un changement du son partagé : éteint, il reste pour les lecteurs s'ils sont voulus."""
+    return (service or globals()["service"])("on" if on or players_wanted() else "off")

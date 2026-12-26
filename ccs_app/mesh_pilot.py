@@ -7,8 +7,9 @@ SSH du VPS. Le PC l'autorise, le VPS le déclare dans `machines.toml`.
 - La clé n'est acceptée que depuis l'adresse du VPS dans le réseau maillé (`from="100.64.x"`).
 - Une clé ou une machine déjà réglée à la main n'est jamais modifiée.
 - Le clavier et la souris à distance (`ccs-entree`) sont activés une fois, sauf refus déjà donné.
+- Les lecteurs (musique, vidéo) sont annoncés de même (`ccs-audio`), sans partager le son.
 - Réglage « Piloter ce PC depuis mes appareils » (actif par défaut) : le couper retire la clé et
-  arrête le clavier.
+  arrête le clavier et les lecteurs.
 """
 
 import contextlib
@@ -19,7 +20,7 @@ import os
 import re
 from pathlib import Path
 
-from . import entree, settings
+from . import audio, entree, settings
 
 MARK = "ccs-pilotage"                  # commentaire de nos lignes d'authorized_keys
 SSHD = "/usr/sbin/sshd"
@@ -39,7 +40,10 @@ def set_wanted(value):
     if not value and cfg.get("keyboard"):
         cfg.pop("keyboard")              # rallumer le réglage le réactivera
         entree.service("off")
+    media = not value and cfg.pop("media", None)
     settings.save_settings(s)
+    if media and not audio.load_config()["active"]:
+        audio.service("off")
     if not value:
         revoke()
 
@@ -63,6 +67,22 @@ def enable_keyboard(device=entree.UINPUT):
     if ok:
         note_keyboard(True)
     return ok
+
+
+def enable_players(systemctl="/usr/bin/systemctl"):
+    """PC accepté : ses lecteurs annoncés aux autres appareils, une seule fois. True si c'est fait ici."""
+    s = settings.load_settings()
+    cfg = s.get("network")
+    if not wanted(s) or (isinstance(cfg, dict) and cfg.get("media") is not None) \
+            or not os.path.exists(systemctl) or os.getuid() == 0:
+        return False
+    ok, err = audio.service("on")
+    if not ok:
+        raise OSError(err)
+    s["network"] = cfg = cfg if isinstance(cfg, dict) else {}
+    cfg["media"] = True
+    settings.save_settings(s)
+    return True
 
 
 def offer(sshd=SSHD):

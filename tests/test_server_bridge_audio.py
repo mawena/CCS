@@ -154,6 +154,11 @@ class LecteursApiTest(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(r["ok"])
         self.assertEqual(self.b.events[-1], ("audio", {"action": "control", "device": "lp-work",
                                                        "player": "vlc", "command": "seek", "value": -10}))
+        await self.call("audio.announce", device="lp-work", ip="100.64.0.2", system="linux",
+                        players=[{**self.VLC, "can_next": False, "can_prev": True}])
+        with self.assertRaisesRegex(rpc.RpcError, "ne propose pas « suivant »"):
+            await self.call("audio.control", device="lp-work", player="vlc", command="next")
+        self.assertTrue((await self.call("audio.control", device="lp-work", player="vlc", command="prev"))["ok"])
         for params in ({"device": "lp-work", "player": "vlc", "command": "danse"},
                        {"device": "lp-work", "player": "vlc", "command": "volume"},
                        {"device": "lp-work", "player": "vlc", "command": "volume", "value": True},

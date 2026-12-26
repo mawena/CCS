@@ -5,6 +5,17 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnage
 
 ## [Non publié]
 
+## [2.40.0] - 2026-12-26
+
+### Ajouté
+
+- **Musique et vidéo d'un PC pilotables sans commande** : un PC accepté dans le réseau maillé annonce ses lecteurs (Chrome, Firefox, VLC…) à CCS et à Jarvis, sans partager son son. « Piloter ce PC depuis mes appareils » le coupe aussi.
+- « Suivant » et « Précédent » sont refusés avec une phrase claire quand le lecteur ne les propose pas.
+
+### Corrigé
+
+- `ccs-audio` repart après la fermeture de la session de bureau, et attend le réseau maillé au lieu de redémarrer en boucle.
+
 ## [2.39.0] - 2026-12-26
 
 ### Ajouté

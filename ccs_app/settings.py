@@ -125,6 +125,7 @@ DEFAULTS = {
     # accounts : ce PC reçoit les comptes gardés par le VPS (`mesh_accounts`).
     # control : le VPS peut ouvrir des sessions sur ce PC (`mesh_pilot`).
     # keyboard (absent : pas encore décidé) : clavier et souris à distance (`entree`).
+    # media (de même) : lecteurs de ce PC (musique, vidéo) annoncés aux autres appareils (`audio`).
     "network": {"mesh": True, "accounts": True, "control": True},
     # color_scheme : auto (suit le système), light ou dark.
     "appearance": {"color_scheme": "auto", "account_colors": {}},

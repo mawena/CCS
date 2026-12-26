@@ -1486,7 +1486,7 @@ Protocole : [`docs/audio.md`](docs/audio.md).
   « Envoyer le son de … vers … » entre deux appareils quelconques.
 - **Lecteurs** : les lecteurs audio des PC Linux (VLC, Firefox… par MPRIS) se pilotent depuis
   tous les clients (section « Lecteurs » de l'écran Son) : lecture/pause, précédent, suivant,
-  ±10 s, volume.
+  ±10 s, volume. Un PC accepté dans le réseau maillé les annonce sans rien régler, son partagé éteint.
 
 ```bash
 ccs audio players lp-home      # lecteurs d'un appareil (sans nom : ce PC)
