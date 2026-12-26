@@ -229,7 +229,8 @@ class PrepareTest(unittest.IsolatedAsyncioTestCase):
         installer = mock.Mock()
         installer.installed.return_value = installed
         installer.install.side_effect = lambda: (self.installs.append(1), (True, "ok"))[1]
-        return bridge.Bridge("alice", KEY, popen=popen, daemon_pid=lambda: pid, installer=installer)
+        return bridge.Bridge("alice", KEY, popen=popen, daemon_pid=lambda: pid, installer=installer,
+                             start_unit=lambda: False)
 
     async def test_bridge_starts_daemon_when_absent(self):
         b = self.make(None)
