@@ -764,6 +764,8 @@ def _is_our_daemon(pid):
             cmd = f.read()
     except OSError:
         return False
+    if cmd.rstrip(b"\0 ") == b"ccs-daemon":  # ligne de commande renommée par setproctitle (procname)
+        return True
     return b"daemon" in cmd and (b"claude-accounts" in cmd or b"ccs_app" in cmd)
 
 

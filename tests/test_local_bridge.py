@@ -419,5 +419,31 @@ class OutdatedBridgeTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(spawned, [1, 1])
 
 
+class DaemonStartTest(unittest.TestCase):
+    def prepare(self, pid, unit):
+        started = []
+        b = bridge.Bridge("alice", None, local=True, install_claude=False, daemon_pid=lambda: pid,
+                          popen=lambda argv, **kw: started.append(argv), start_unit=lambda: unit)
+        with mock.patch.object(bridge, "remove_old_cache"):
+            asyncio.run(b.prepare())
+        return started
+
+    def test_systemd_first(self):
+        self.assertEqual(self.prepare(None, True), [])
+        self.assertEqual(self.prepare(12, False), [])
+        self.assertEqual([a[-1] for a in self.prepare(None, False)], ["daemon"])
+
+    def test_start_daemon_unit(self):
+        for codes, expected, calls in (((0, 0), True, 2), ((0, 1), False, 2), ((1, 0), False, 1),
+                                       ((None, 0), False, 1)):
+            seen = []
+
+            def run(*args):
+                seen.append(args[0])
+                return codes[len(seen) - 1], ""
+            self.assertIs(bridge.start_daemon_unit(run), expected)
+            self.assertEqual(seen, ["is-enabled", "start"][:calls])
+
+
 if __name__ == "__main__":
     unittest.main()
