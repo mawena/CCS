@@ -598,6 +598,18 @@ class ChatSession:
             ok = self._write(line) and ok
         return ok  # faux : le processus est mort, le fil de lecture signale la sortie
 
+    def wake(self):
+        """Sort de veille sans rien écrire à Claude : le processus reprend la conversation et attend.
+        Faux s'il ne peut pas démarrer."""
+        with self._lock:
+            if self._proc is not None:
+                return True
+            if not self._spawn():
+                return False
+            self.last_activity = self._clock()
+            self._set_state("idle")
+            return self._control("initialize") is not False
+
     def send_if_idle(self, text):
         """Envoi décidé par CCS (compactage automatique), seulement entre deux tours : processus
         en vie, Claude au repos, aucune demande d'autorisation en attente. Sinon faux, et rien

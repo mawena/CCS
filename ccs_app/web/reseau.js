@@ -246,9 +246,9 @@ export function mountReseau(root, api) {
     const set = async (active, button) => {
       const ok = await confirmSheet(active
         ? { title: `Partager tes comptes avec ${d.name} ?`, confirm: "Partager",
-          body: "Ce PC pourra utiliser tous tes comptes Claude, tes clés de fournisseurs et ta connexion Codex. Accepte seulement s'il est à toi." }
+          body: "Ce PC pourra utiliser tous tes comptes Claude, tes clés de fournisseurs et ta connexion Codex, et ouvrir ton CCS sans mot de passe ni code. Accepte seulement s'il est à toi." }
         : { title: `Ne plus envoyer tes comptes à ${d.name} ?`, confirm: "Arrêter", danger: true,
-          body: "Les comptes déjà reçus restent sur ce PC : supprime-les là-bas si tu ne t'en sers plus." });
+          body: "Son accès automatique à CCS est retiré. Les comptes déjà reçus restent sur ce PC : supprime-les là-bas si tu ne t'en sers plus." });
       if (!ok) return;
       await busy(button, async () => {
         try {

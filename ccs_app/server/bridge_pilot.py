@@ -220,6 +220,7 @@ class PilotApi:
             "jarvis.subagents": self.subagents, "jarvis.stop_subagent": self.stop_subagent,
             "jarvis.stop_session": self.stop_session, "jarvis.start_session": self.start_session,
             "jarvis.last": self.last, "jarvis.message": self.message,
+            "jarvis.wake": self.wake,
             "jarvis.local": self.local, "jarvis.projects": self.projects})
 
     # ---- cette machine ---------------------------------------------------------------------
@@ -563,6 +564,17 @@ class PilotApi:
         else:
             await self._call(s["machine"], "jarvis.message", local=True, chat_id=s["chat_id"], text=text)
         return self._ident(s)
+
+    async def wake(self, _conn, params):
+        """Réveille un chat en veille ou arrêté, sans rien écrire à Claude (`awake` : l'était déjà)."""
+        async def act(chat):
+            if chat.engine.state not in ("suspended", "stopped"):
+                return {"done": True, "awake": True}
+            if not await asyncio.to_thread(chat.engine.wake):
+                raise rpc.RpcError("interne", "Claude n'a pas pu redémarrer dans cette session.")
+            return {"done": True, "awake": False}
+        res = await self._chat_action(params, "jarvis.wake", act)
+        return dict(res, state="idle", state_label=STATE_LABELS["idle"]) if not res["awake"] else res
 
     async def _chat_action(self, params, method, act, **sent):
         """Session de chat visée, puis `act(chat)` ici ou `method` renvoyée à sa machine."""

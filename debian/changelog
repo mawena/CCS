@@ -1,3 +1,9 @@
+ccs (2.41.0) noble; urgency=medium
+
+  * Serveur CCS ajouté d'office sur un PC accepté ; Jarvis réveille une session en veille
+
+ -- Charles GAMLIGO <gamligocharles3@gmail.com>  Sat, 26 Dec 2026 14:00:00 +0000
+
 ccs (2.40.0) noble; urgency=medium
 
   * Musique et vidéo d'un PC accepté pilotables d'office depuis CCS et Jarvis

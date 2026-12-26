@@ -11,7 +11,7 @@ import time
 from pathlib import Path
 from unittest import mock
 
-from ccs_app import account_sync, distant, mesh_accounts as m, mesh_join, mesh_load, mesh_pilot, network
+from ccs_app import account_sync, distant, mesh_accounts as m, mesh_join, mesh_load, mesh_pilot, mesh_server, network
 
 # jamais le vrai service du PC qui lance les tests
 mesh_pilot.enable_keyboard.__defaults__ = ("/absent",)
@@ -170,6 +170,58 @@ class ExchangeTest(HomeTestCase):
         self.addCleanup(self.httpd.server_close)
         self.addCleanup(self.httpd.shutdown)
         account(self.home, "mawena3", "vps", 2000, active=True)
+        self.auth = []                                 # jamais le vrai ccs-auth de cette machine
+        ask = mock.patch.object(mesh_server, "ask", self.fake_ask)
+        ask.start()
+        self.addCleanup(ask.stop)
+
+    def fake_ask(self, method, **params):
+        self.auth.append((method, params))
+        return {"url": "https://ccs.exemple.test", "user": "alice", "token": f"jeton{len(self.auth)}"}
+
+    def servers(self):
+        try:
+            return json.loads((self.pc / ".claude-accounts/servers.json").read_text())
+        except FileNotFoundError:
+            return []
+
+    def test_approved_pc_gets_the_server_once_and_loses_it_when_refused(self):
+        self.step()
+        self.assertEqual((self.auth, self.servers()), ([], []))              # pas encore accepté
+        m.set_state("mkey:pc", "srv-home", m.APPROVED)
+        self.step(times=2)
+        self.assertEqual(self.auth, [("pc_token", {"name": "srv-home", "replace": ""})])
+        self.assertEqual([(s["name"], s["user"], s["token"]) for s in self.servers()],
+                         [("ccs.exemple.test", "alice", "jeton1")])
+        self.assertEqual((self.pc / ".claude-accounts/servers.json").stat().st_mode & 0o777, 0o600)
+        m.set_state("mkey:pc", "srv-home", m.REFUSED)
+        self.assertEqual(self.auth[-1], ("pc_revoke", {"token_id": mesh_server.token_id("jeton1")}))
+        m.set_state("mkey:pc", "srv-home", m.APPROVED)                        # accepté de nouveau
+        self.step()
+        self.assertEqual([s["token"] for s in self.servers()], ["jeton3"])
+        m.forget("mkey:pc")
+        self.assertEqual(self.auth[-1], ("pc_revoke", {"token_id": mesh_server.token_id("jeton3")}))
+
+    def test_server_chosen_or_removed_by_hand_is_left_alone(self):
+        m.set_state("mkey:pc", "srv-home", m.APPROVED)
+        self.step()
+        path = self.pc / ".claude-accounts/servers.json"
+        path.write_text("[]")
+        self.step()
+        self.assertEqual((len(self.auth), self.servers()), (1, []))
+        mine = [{"name": "a", "url": "https://a", "user": "u", "token": "t"}]
+        path.write_text(json.dumps(mine))
+        (self.pc / ".claude-accounts/settings.json").unlink(missing_ok=True)
+        self.step()
+        self.assertEqual((len(self.auth), self.servers()), (1, mine))
+
+    def test_accounts_still_arrive_when_ccs_auth_is_down(self):
+        m.set_state("mkey:pc", "srv-home", m.APPROVED)
+        with mock.patch.object(mesh_server, "ask", side_effect=mesh_server.ServerError("arrêté")):
+            self.step()
+        self.assertEqual((self.token(self.pc), self.servers()), ("vps", []))
+        self.step()
+        self.assertEqual(len(self.servers()), 1)
 
     def step(self, times=1):
         env = {k: v for k, v in os.environ.items() if not k.startswith(("XDG_", "CLAUDE", "CCS_"))}

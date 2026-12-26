@@ -460,6 +460,12 @@ class CodexSession:
             ChatSession._terminate(proc, grace_s)
         self._set_state("stopped")
 
+    def wake(self):
+        with self._lock:                  # pas de processus entre deux messages : prêt tout de suite
+            if self._proc is None:
+                self._set_state("idle")
+        return True
+
     def suspend_if_idle(self, now, idle_s):
         return False      # pas de processus entre deux messages : rien à mettre en veille
 
