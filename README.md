@@ -1446,7 +1446,8 @@ liaison (l'inscription est gardée). Un PC déjà relié à un autre réseau Tai
 voix, bibliothèques Python) et fait tourner le service CCS de l'utilisateur dès le démarrage du PC.
 Une fois le PC accepté, il reçoit les comptes, autorise la clé SSH du VPS (seulement depuis l'adresse
 du VPS dans le réseau maillé) et apparaît dans la liste des sessions de CCS web : on le pilote de
-partout (`mesh_pilot.py`). Il n'est jamais choisi d'office pour un travail lourd (`auto = false` dans
+partout (`mesh_pilot.py`). Il reçoit aussi l'accès au serveur CCS, sans mot de passe ni code
+(`mesh_server.py`) : clavier, souris et lecteurs sont pilotables aussitôt. N'accepte donc que tes propres PC. Il n'est jamais choisi d'office pour un travail lourd (`auto = false` dans
 `machines.toml`). Pour refuser : Paramètres → Réseau maillé → « Piloter ce PC depuis mes appareils »,
 ou `ccs network control off`, qui retire la clé.
 

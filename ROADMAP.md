@@ -99,3 +99,5 @@ version : `CHANGELOG.md` ; conceptions et plans : `docs/superpowers/`. Phases te
 - [x] Web : pilotage clavier et souris ensemble, capture complète (Super, Alt+Tab), sortie par Ctrl+Alt+Q (2.39.0)
 - [x] Web : Jarvis dans un panneau à droite du chat (2.39.0)
 - [x] Lecteurs du PC (musique, vidéo) annoncés d'office à CCS et à Jarvis (2.40.0)
+- [x] PC accepté : serveur CCS ajouté sans mot de passe ni code, accès révocable (2.41.0)
+- [x] Jarvis réveille une session en veille (2.41.0, Jarvis 0.15.0)

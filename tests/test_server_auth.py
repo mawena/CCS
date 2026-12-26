@@ -1,10 +1,12 @@
 """ccs-auth : mot de passe Ubuntu + groupe + code, inscription du code, sessions, tickets.
 Aucun vrai PAM ni systemd : vérification, lancement des ponts et horloge sont injectés."""
 
+import asyncio
 import hashlib
 import hmac
 import logging
 import os
+import pwd
 import shutil
 import tempfile
 import unittest
@@ -13,6 +15,7 @@ from unittest import mock
 
 import pyotp
 
+from ccs_app import mesh_server
 from ccs_app.server import auth, paths, rpc, totp
 from ccs_app.server.shares import ShareStore, ticket_message
 from ccs_app.server.tokens import TokenStore, session_hash
@@ -468,6 +471,48 @@ class BridgeIsolationTest(unittest.TestCase):
             sock.return_value.exists.return_value = True
             auth.start_bridge("brunot")
         self.assertEqual(run.call_args[0][0], ["systemctl", "start", "ccs-bridge-isole@brunot.service"])
+
+
+class PcSocketTest(unittest.IsolatedAsyncioTestCase):
+    """`/run/ccs/pc.sock` : le jeton d'un PC accepté, par la vraie socket et le vrai SO_PEERCRED."""
+
+    setUp = AuthTest.setUp
+
+    async def asyncSetUp(self):
+        self.me = pwd.getpwuid(os.getuid()).pw_name
+        self.admins = Path(self.tmp) / "admins"
+        self.admins.write_text(self.me + "\n")
+        self.svc.admins_file, self.svc.allowed = lambda: self.admins, lambda u: u == self.me
+        server = rpc.RpcServer(self.svc.pc_handlers(), on_connect=self.svc.identify)
+        await server.start_unix(paths.pc_socket(), 0o666)
+        self.addAsyncCleanup(server.close)
+
+    async def ask(self, method, **params):
+        return await asyncio.to_thread(mesh_server.ask, method, **params)
+
+    async def test_token_opens_ccs_replaces_the_old_one_and_can_be_revoked(self):
+        first = await self.ask("pc_token", name="pc-salon")
+        self.assertEqual((first["url"], first["user"]), ("https://ccs.mawena.cloud", self.me))
+        self.assertEqual((await self.svc.check_app({"token": first["token"]}))["user"], self.me)
+        second = await self.ask("pc_token", name="pc-salon", replace=mesh_server.token_id(first["token"]))
+        self.assertIsNone(self.svc.tokens.check_app(first["token"]))
+        self.assertEqual([t["name"] for t in self.svc.tokens.list_tokens(self.me)], ["Réseau maillé : pc-salon"])
+        self.assertTrue((await self.ask("pc_revoke", token_id=mesh_server.token_id(second["token"])))["revoked"])
+        self.assertIsNone(self.svc.tokens.check_app(second["token"]))
+
+    async def test_never_touches_a_device_paired_by_hand(self):
+        mine = self.svc.tokens.new_app(self.me, "iPhone")
+        self.assertFalse((await self.ask("pc_revoke", token_id=mesh_server.token_id(mine)))["revoked"])
+        self.assertEqual(self.svc.tokens.check_app(mine), self.me)
+
+    async def test_only_the_server_owner(self):
+        self.admins.write_text("")
+        with self.assertRaises(mesh_server.ServerError):
+            await self.ask("pc_token", name="pc", user=self.me)
+        self.assertEqual(self.svc.tokens.list_tokens(self.me), [])
+        for method in ("as_user", "check_app", "login"):                  # rien d'autre n'y répond
+            with self.assertRaises(mesh_server.ServerError):
+                await self.ask(method)
 
 
 if __name__ == "__main__":

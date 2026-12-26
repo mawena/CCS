@@ -402,6 +402,22 @@ class ChatEngineTest(EngineCase):
         self.assertEqual(argv[argv.index("--resume") + 1], sid)
         self.col.wait_state("idle", count=2)
 
+    def test_wake_resumes_without_writing_to_claude(self):
+        now = [1000.0]
+        s = self.make(SCEN_LOCAL, clock=lambda: now[0])
+        s.send("x")
+        self.col.wait_state("idle")
+        s.suspend_if_idle(now[0] + 120, 60)
+        self.col.wait_exit()
+        self.assertTrue(s.wake())
+        self.assertEqual(s.state, "idle")
+        pid = s.pid
+        self.assertIsNotNone(pid)
+        self.assertIn(s.session_id, self.wait_argvs(2)[1])      # --resume de la même conversation
+        self.assertTrue(s.wake())
+        self.assertEqual((s.pid, s._expected), (pid, 0))        # ni second processus, ni tour lancé
+        self.assertTrue(s.send("encore"))
+
     def test_no_suspend_while_permission_pending(self):
         now = [1000.0]
         s = self.make(SCEN_PERM, clock=lambda: now[0])

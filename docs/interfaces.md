@@ -371,6 +371,9 @@ Codes de fermeture de la WebSocket : 4001 (session expirée ou révoquée), 1012
 1011 (pont injoignable), 4010 (machine injoignable). Avec `?machine=`, l'événement
 `machines.ready` (`machine.ready` pour un client sans `?protocol=`) arrive avant tout autre.
 
+*Interne* : `/run/ccs/pc.sock` (0666, appelant reconnu par SO_PEERCRED, super-administrateurs seulement) :
+`pc_token {name, replace}` et `pc_revoke {token_id}`, le jeton d'un PC accepté dans le réseau maillé.
+
 *Interne* : `ccs-auth` (`/run/ccs/auth.sock`, même protocole) : `login`, `enroll`, `pair`,
 `check`, `check_app`, `logout`, `app_token`, `tokens`, `revoke`, `portier`, `share_create`,
 `share_list`, `share_revoke`, `share_open`.
