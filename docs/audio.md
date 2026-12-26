@@ -166,6 +166,10 @@ L'agent `ccs audio` d'une machine Linux lit ses lecteurs **MPRIS** (D-Bus de ses
 - Événements `audio` diffusés aux clients : `players` (nouvel état d'une machine), `control`,
   `players_refresh`.
 
+Un PC accepté dans le réseau maillé annonce ses lecteurs **sans réglage** (`mesh_pilot.enable_players`) :
+`ccs-audio` tourne alors sans partager le son (ni sortie, ni source, ni sortie virtuelle). « Piloter ce
+PC depuis mes appareils » le coupe. `next` et `prev` sont refusés quand le lecteur ne les propose pas.
+
 Clients : section « Lecteurs » de l'écran Son (web, bureau, iPhone, Android) : nom, morceau,
 ⏮ ⏯ ⏭, ±10 s si le lecteur sait se déplacer, curseur de volume (envoyé au relâchement).
 

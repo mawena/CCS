@@ -423,6 +423,43 @@ class AgentLecteursTest(unittest.IsolatedAsyncioTestCase):
     def rapports(self):
         return [p for m, p in self.agent.client.calls if m == "audio.report"]
 
+    async def test_lecteurs_sans_partage_du_son(self):
+        agent = audio.Agent(None, "pc", "100.64.0.9", {"port": 4010, "label": ""}, pipewire=FakePw(),
+                            popen=FakeProc, mpris=self.mpris, players_only=True)
+        agent.client = FakeClient()
+        await agent.announce()
+        agent.sync_sinks()
+        await agent.watch_sinks()
+        sent = dict(agent.client.calls)["audio.announce"]
+        self.assertEqual((sent["play"], sent["capture"], len(sent["players"])), (False, False, 1))
+        agent.on_event("audio", {"action": "receive", "device": "pc", "stream": "a1"})
+        self.assertIsNone(agent.receiver)
+
+    def test_attend_le_reseau_puis_le_serveur(self):
+        st = {"self": {"name": "pc", "ips": ["100.64.0.9"]}}
+        status = iter([audio.network.NetworkError("coupé"), st, st])
+        link = iter([audio.AudioError("aucun serveur"), "liaison"])
+
+        def suivant(it):
+            v = next(it)
+            if isinstance(v, Exception):
+                raise v
+            return v
+        waits = []
+        with self.assertLogs(audio.log, "WARNING"):
+            r = audio.wait_ready(waits.append, lambda: suivant(status), lambda: suivant(link))
+        self.assertEqual((r, len(waits)), (("pc", "100.64.0.9", "liaison"), 2))
+
+    def test_service_relance_pour_relire_les_reglages(self):
+        seen = []
+
+        def run(argv, **_k):
+            seen.append(argv[2])
+            return audio.subprocess.CompletedProcess(argv, 0, "", "")
+        self.assertEqual(audio.service("on", run), (True, ""))
+        audio.service("off", run)
+        self.assertEqual(seen, ["enable", "restart", "disable"])
+
     async def test_rapport_seulement_si_change(self):
         a = self.agent
         await a.refresh_players()

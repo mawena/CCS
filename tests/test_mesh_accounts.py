@@ -15,6 +15,7 @@ from ccs_app import account_sync, distant, mesh_accounts as m, mesh_join, mesh_l
 
 # jamais le vrai service du PC qui lance les tests
 mesh_pilot.enable_keyboard.__defaults__ = ("/absent",)
+mesh_pilot.enable_players.__defaults__ = ("/absent",)
 
 from .helpers import HomeTestCase
 
@@ -28,6 +29,7 @@ import json, sys
 from ccs_app import mesh_accounts as m, mesh_pilot
 mesh_pilot.offer.__defaults__ = (sys.executable,)
 mesh_pilot.enable_keyboard.__defaults__ = ("/absent",)
+mesh_pilot.enable_players.__defaults__ = ("/absent",)
 c = m.Client(status=lambda: {"peers": [{"name": m.SERVER_NODE, "online": True, "ips": ["127.0.0.1"]}]},
              link=lambda: {"state": "relie", "ip": "127.0.0.2"}, port=int(sys.argv[1]))
 out = [c.step() for _ in range(int(sys.argv[2]))]

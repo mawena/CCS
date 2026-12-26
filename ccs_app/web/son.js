@@ -107,7 +107,7 @@ export function createSon(api, icon = netIcon, { heading = true } = {}) {
     const list = withPlayers(data.devices);
     if (!list.length) {
       if (!heading) playersBox.append(el("p", { class: "subtle" },
-        "Aucun PC Linux ne rapporte ses lecteurs : lance `ccs audio enable` dessus (agent à jour)."));
+        "Aucun PC ne rapporte ses lecteurs. Un PC relié au réseau maillé le fait seul avec CCS à jour ; sinon, lance `ccs audio enable` dessus."));
       return;
     }
     playersBox.append(...(heading ? [el("h3", { class: "son-h3" }, "Lecteurs")] : []),
