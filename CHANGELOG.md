@@ -10,6 +10,7 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnage
 ### Ajouté
 
 - **Web : onglet « Pilotage »** (Réseau) : clavier et souris d'un PC en même temps. **Capture complète** en plein écran (Chrome, Edge, Brave, Opera) : Super, Alt+Tab et Échap partent aussi vers le PC. **Ctrl+Alt+Q** pour quitter.
+- Web : **Jarvis s'ouvre dans un panneau à droite du chat**, sur toute la hauteur et sans le recouvrir ; sa largeur se règle en glissant le bord. Sur un écran étroit, il reste au-dessus de la saisie.
 - Touches et boutons réellement maintenus sur le PC piloté ; tout est relâché seul si la connexion tombe.
 
 ## [2.38.0] - 2026-12-26
