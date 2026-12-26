@@ -593,6 +593,10 @@ class KeeperServer:
             req.clear()                           # la chaîne du mot de passe n'est plus tenue ici
             _send_json(writer, res)
             await writer.drain()
+        elif op == "ring":                        # demande d'un autre PC (`mesh_accounts`)
+            self.keeper._emit("root.ring", {"machine": str(req.get("machine") or "")})
+            _send_json(writer, {"ok": True})
+            await writer.drain()
         elif op == "watch":
             await self._watch(reader, writer)
 
@@ -676,10 +680,10 @@ def _connect(timeout):
     raise last
 
 
-def request(op, timeout=5):
-    """Requête JSON au gardien (status, forget), en bloquant. OSError, ValueError."""
+def request(op, timeout=5, **fields):
+    """Requête JSON au gardien (status, forget, ring), en bloquant. OSError, ValueError."""
     with _connect(timeout) as s:
-        s.sendall(json.dumps({"op": op}).encode("utf-8") + b"\n")
+        s.sendall(json.dumps({"op": op, **fields}).encode("utf-8") + b"\n")
         data = b""
         while not data.endswith(b"\n"):
             chunk = s.recv(65536)

@@ -230,6 +230,13 @@ def answer(body, peer, now=time.time, on_ask=None, sync=None):
         on_ask(name)
     if state != APPROVED:
         return {"state": state}
+    if body.get("root") is True:           # ce PC demande le mot de passe root : montré par le pont
+        from . import root_keeper
+        try:
+            root_keeper.request("ring", machine=name)
+        except (OSError, ValueError) as e:
+            log.warning("demande root de %s non montrée : %s", name, e)
+        return {"state": state}
     mesh_load.record(name, body.get("load"), now)
     out = {"state": state, "files": account_sync.shared_files()}
     if "pilot" in body:                    # absent : CCS d'avant la 2.36.0
@@ -458,6 +465,18 @@ class Client:
                        - {g[1:] for g in got if g.startswith("-")})
         self._note(APPROVED, at=time.time(), names=names)
         return got
+
+
+def ring(client=None, installed=network.installed, is_server=network.is_server):
+    """Prévient le VPS que ce PC demande le mot de passe root. False si rien n'est parti."""
+    if os.environ.get("CCS_NO_ACCOUNT_SYNC") == "1" or not mesh_pilot.wanted() \
+            or not installed() or is_server():
+        return False
+    client = client or Client()
+    peer = client._peer()
+    if peer is None:
+        return False
+    return client._post(peer, {"secret": _secret(), "root": True}).get("state") == APPROVED
 
 
 # ------------------------------------------------------------------ service

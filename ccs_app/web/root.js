@@ -191,6 +191,7 @@ export class RootWatch {
     this.sending = false;
     this.notice = null;
     this.render();
+    this.refresh();                       // la demande d'une autre machine attend peut-être
   }
 
   onForgotten(d) {
