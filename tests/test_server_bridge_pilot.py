@@ -29,6 +29,11 @@ class FakeEngine:
         self.stopped_tasks.append(task_id)
         return True
 
+    def wake(self):
+        self.woken = getattr(self, "woken", 0) + 1
+        self.state = "idle"
+        return True
+
     def stop(self, grace_s=5):
         self.stopped = True
         self.state = "stopped"
@@ -232,6 +237,17 @@ class PilotTest(unittest.IsolatedAsyncioTestCase):
         res = await self.call("jarvis.sessions", machine="pc")
         self.assertEqual([s["chat_id"] for s in res["sessions"]], ["cf-1"])
         self.assertEqual(res["sessions"][0]["subagents"], [])
+
+    async def test_wake_a_sleeping_session_here_and_far(self):
+        for engine, name, machine in ((self.near_engine, "Sonde", "vps"), (self.far_engine, "GliGli", "pc")):
+            engine.state = "suspended"
+            res = await self.call("jarvis.wake", session=name)
+            self.assertEqual((res["awake"], res["state"], res["machine"], engine.woken), (False, "idle", machine, 1))
+            res = await self.call("jarvis.wake", session=name)
+            self.assertEqual((res["awake"], engine.woken), (True, 1))      # déjà réveillée : rien de plus
+        with self.assertRaises(rpc.RpcError) as e:
+            await self.call("jarvis.wake", session="Élan")
+        self.assertIn("terminal", e.exception.message)
 
     # ---- arrêter un sous-agent -----------------------------------------------------------
 

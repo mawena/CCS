@@ -145,6 +145,12 @@ session de terminal reçoit SIGTERM. Pour confirmer, renvoyer de préférence la
 le texte de la dernière réponse de Claude (8 000 caractères au plus). `jarvis.message {"session":
 "GliGli", "text": "Continue"}` l'envoie à un chat ouvert ; une session de terminal est refusée.
 
+### `jarvis.wake` — réveiller une session en veille
+
+`{"session": "Canapé"}` → `{"done": true, "awake": false, "name", "state": "idle", …}`. Relance Claude dans un
+chat en veille (`suspended`) ou arrêté (`stopped`), avec sa conversation et sans rien lui écrire ;
+`awake: true` : il l'était déjà, rien n'est fait. Un message (`jarvis.message`) réveille aussi le chat.
+
 ### `jarvis.watch` — suivre les sessions en direct
 
 `{}` (ou `{"actif": false}` pour arrêter) → `{"watching": true}`. La connexion reçoit ensuite

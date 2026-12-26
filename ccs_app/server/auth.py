@@ -2,8 +2,10 @@
 
 Il vérifie une connexion (compte Ubuntu par PAM, groupe `ccs`, `root` refusé, code TOTP),
 tient les sessions et les jetons, démarre le pont de l'utilisateur et remet à `ccs-web` un
-ticket que seul ce pont sait vérifier. Il n'écoute que sur `/run/ccs/auth.sock`, ouvert au
-seul groupe `ccs-web`. Rien de secret ne va au journal.
+ticket que seul ce pont sait vérifier. Il écoute sur `/run/ccs/auth.sock`, ouvert au seul groupe
+`ccs-web`, et sur `/run/ccs/pc.sock`, qui ne sait que donner ou révoquer le jeton d'un PC accepté
+dans le réseau maillé (`mesh_server`), à un super-administrateur reconnu par le noyau. Rien de
+secret ne va au journal.
 """
 
 import asyncio
@@ -18,6 +20,7 @@ import stat
 import subprocess
 import time
 
+from .. import root_keeper
 from . import pam_auth, paths, portier, rpc, totp
 from .grants import GrantStore
 from .ratelimit import Limiter
@@ -28,6 +31,7 @@ log = logging.getLogger("ccs.auth")
 
 REFUSED = {"status": "refused", "message": "Identifiant, mot de passe ou code incorrect. Un code ne sert qu'une fois : essaie avec le suivant."}
 PENDING_TTL = 600
+PC_PREFIX = "Réseau maillé : "       # nom des jetons donnés d'office aux PC acceptés
 WEB_GROUP = "ccs-web"
 
 
@@ -151,6 +155,40 @@ class AuthService:
             ("grant_remove", "grant_remove"), ("grant_open", "grant_open"),
             ("share_create", "share_create"), ("share_list", "share_list"),
             ("share_revoke", "share_revoke"), ("share_open", "share_open"))}
+
+    def pc_handlers(self):
+        """Les seules méthodes de `/run/ccs/pc.sock`."""
+        return {"pc_token": self.pc_token, "pc_revoke": self.pc_revoke}
+
+    @staticmethod
+    def identify(conn):
+        """Compte à l'autre bout de la socket, donné par le noyau ; aucun s'il est illisible."""
+        try:
+            uid = root_keeper.peer_uid(conn._writer.get_extra_info("socket"))
+            conn.peer["user"] = pwd.getpwuid(uid).pw_name
+        except (OSError, KeyError, AttributeError):
+            conn.peer["user"] = None
+
+    def _pc_owner(self, conn):
+        user = conn.peer.get("user")
+        if not user or user not in self._admins() or not self.allowed(user):
+            raise rpc.RpcError("refuse", "Réservé aux super-administrateurs.")
+        return user
+
+    def _revoke_pc(self, user, token_id):
+        """Révoque un jeton donné ici, jamais celui d'un appareil appairé à la main."""
+        return any(t["id"] == token_id and t["kind"] == "app" and t["name"].startswith(PC_PREFIX)
+                   for t in self.tokens.list_tokens(user)) and self.tokens.revoke(user, token_id)
+
+    async def pc_token(self, conn, params):
+        """Jeton d'un PC accepté dans le réseau maillé ; `replace` : son jeton précédent, révoqué."""
+        user, name = self._pc_owner(conn), self._str(params, "name")[:40] or "PC"
+        self._revoke_pc(user, self._str(params, "replace"))
+        log.info("jeton donné à un PC du réseau maillé : %s pour %s", name, user)
+        return {"url": "https://" + self.host, "user": user, "token": self.tokens.new_app(user, PC_PREFIX + name)}
+
+    async def pc_revoke(self, conn, params):
+        return {"revoked": self._revoke_pc(self._pc_owner(conn), self._str(params, "token_id"))}
 
     # ---- outils ----------------------------------------------------------------------
 
@@ -502,5 +540,7 @@ async def serve():
     server = rpc.RpcServer(svc.handlers())
     group = WEB_GROUP if _group_exists(WEB_GROUP) else None
     await server.start_unix(paths.auth_socket(), 0o660, group)
+    pc = rpc.RpcServer(svc.pc_handlers(), on_connect=svc.identify)
+    await pc.start_unix(paths.pc_socket(), 0o666)
     log.info("ccs-auth prêt sur %s", paths.auth_socket())
     await asyncio.Event().wait()

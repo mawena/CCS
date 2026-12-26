@@ -5,6 +5,17 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnage
 
 ## [Non publié]
 
+## [2.41.0] - 2026-12-26
+
+### Ajouté
+
+- **Un PC accepté dans le réseau maillé rejoint CCS sans mot de passe ni code** : « Ajouter un serveur » n'est plus nécessaire, clavier, souris et lecteurs sont pilotables aussitôt. Son accès apparaît dans la liste des appareils (« Réseau maillé : … ») ; « Arrêter » (page Réseau) ou retirer le PC le révoque.
+- **Jarvis réveille une session en veille ou arrêtée**, sans rien écrire à Claude (`jarvis.wake`, Jarvis 0.15.0).
+
+### Sécurité
+
+- `ccs-auth` ouvre `/run/ccs/pc.sock`, qui ne sait que donner ou révoquer ce jeton, à un super-administrateur reconnu par le noyau.
+
 ## [2.40.0] - 2026-12-26
 
 ### Ajouté

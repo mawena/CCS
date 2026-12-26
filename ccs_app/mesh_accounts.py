@@ -13,7 +13,7 @@ et recommence dès qu'une connexion change d'un côté ou de l'autre.
   comptes à sa place.
 - Seuls les fichiers de connexion prévus voyagent : ni l'un ni l'autre ne peut faire écrire ailleurs.
 - La demande porte aussi la charge du PC (`mesh_load`), affichée page Réseau et par Jarvis, et de quoi
-  le piloter depuis le VPS (`mesh_pilot`).
+  le piloter depuis le VPS (`mesh_pilot`). La réponse ajoute le serveur CCS au PC (`mesh_server`).
 """
 
 import contextlib
@@ -30,7 +30,7 @@ import subprocess
 import threading
 import time
 
-from . import account_sync, core, mesh_join, mesh_load, mesh_pilot, network, settings
+from . import account_sync, core, mesh_join, mesh_load, mesh_pilot, mesh_server, network, settings
 
 log = logging.getLogger("ccs.comptes")
 
@@ -127,11 +127,22 @@ def set_state(mkey, name, state):
         e.pop("again", None)
         if state == APPROVED:
             e.pop("secret", None)
+        else:
+            _revoke_server(e, name)
+
+
+def _revoke_server(entry, name):
+    try:
+        mesh_server.revoke(entry)
+    except mesh_server.ServerError as e:
+        log.warning("accès à CCS de %s non révoqué : %s", name, e)
 
 
 def forget(mkey):
     with _registry() as reg:
-        reg.pop(mkey, None)
+        e = reg.pop(mkey, None)
+        if e:
+            _revoke_server(e, e.get("name"))
 
 
 def states(nodes, now=time.time):
@@ -226,6 +237,14 @@ def answer(body, peer, now=time.time, on_ask=None, sync=None):
             out["pilot_key"] = mesh_pilot.receive(name, body["pilot"])
         except Exception as e:  # noqa: BLE001 — les comptes passent avant tout
             log.warning("pilotage de %s impossible à régler : %s", name, e)
+    if "server" in body:                   # absent : PC déjà relié à un serveur, ou CCS d'avant la 2.41.0
+        try:
+            with _registry() as reg:
+                given = mesh_server.grant(reg[mkey], name, body["server"])
+            if given:
+                out["server"] = given
+        except (mesh_server.ServerError, KeyError) as e:
+            log.warning("serveur CCS non donné à %s : %s", name, e)
     if "view" in body:
         out["todo"] = exchange(body["view"], name, sync)
         with _registry() as reg:
@@ -390,7 +409,11 @@ class Client:
 
     def _sync(self, peer, force):
         secret = _secret()
-        hello = self._post(peer, {"secret": secret, "load": mesh_load.read(), "pilot": mesh_pilot.offer()})
+        ask = {"secret": secret, "load": mesh_load.read(), "pilot": mesh_pilot.offer()}
+        held = mesh_server.offer()
+        if held is not None:
+            ask["server"] = held
+        hello = self._post(peer, ask)
         if hello.get("state") != APPROVED:
             self._note(hello.get("state"))
             return None
@@ -399,6 +422,11 @@ class Client:
                 log.info("ce PC peut être piloté depuis le VPS")
         except (OSError, ValueError) as e:
             log.warning("clé du VPS impossible à autoriser : %s", e)
+        try:
+            if held is not None and hello.get("server"):
+                log.info("serveur CCS ajouté : %s", mesh_server.receive(hello["server"]))
+        except (OSError, ValueError) as e:
+            log.warning("serveur CCS impossible à ajouter : %s", e)
         try:
             if mesh_pilot.enable_keyboard():
                 log.info("clavier et souris à distance activés")
