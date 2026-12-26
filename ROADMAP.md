@@ -89,7 +89,7 @@ version : `CHANGELOG.md` ; conceptions et plans : `docs/superpowers/`. Phases te
 - [x] Jarvis annonce un PC qui tombe ou revient (jamais la nuit ; réglable)
 - [x] Web : Jarvis remplace la conversation vocale des chats ; `hidden = true` masque une machine
 - [x] `srv-mawena-home-1` pilotable depuis la liste des sessions (26/12/2026)
-- [ ] Applis iPhone et Android : le même bouton Jarvis dans les chats
+- [x] Applis iPhone et Android : le même bouton Jarvis dans les chats (2.37.0)
 
 ## Phase 130 : `ccs-desktop` règle tout (2.36.0) (terminée)
 - [x] Toutes les dépendances installées, service CCS dès le démarrage du PC ; test qui l'impose

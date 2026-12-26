@@ -1,3 +1,10 @@
+ccs (2.37.0) noble; urgency=medium
+
+  * Jarvis dans chaque chat des applis iPhone et Android
+  * Web : Jarvis peut regarder une capture de l'écran
+
+ -- Charles GAMLIGO <gamligocharles3@gmail.com>  Sat, 26 Dec 2026 06:00:00 +0000
+
 ccs (2.36.0) noble; urgency=medium
 
   * ccs-desktop installe toutes les dépendances et rend le PC pilotable sans réglage

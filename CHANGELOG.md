@@ -5,6 +5,13 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnage
 
 ## [Non publié]
 
+## [2.37.0] - 2026-12-26
+
+### Ajouté
+
+- **Jarvis dans chaque chat, sur iPhone et Android** : le bouton vocal d'un chat ouvre Jarvis, au courant de la session, comme sur le web. Il remplace l'ancienne conversation vocale ; la dictée et la lecture à voix haute restent.
+- Web : « Montrer l'écran » de Jarvis fonctionne aussi depuis CCS.
+
 ## [2.36.0] - 2026-12-26
 
 ### Ajouté
