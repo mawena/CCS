@@ -5,6 +5,19 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnage
 
 ## [Non publié]
 
+## [2.36.0] - 2026-12-26
+
+### Ajouté
+
+- **`ccs-desktop` règle tout** : un PC accepté dans le réseau maillé est pilotable depuis CCS web et le téléphone sans aucune commande. Il autorise la clé SSH du VPS (depuis l'adresse du VPS seulement) et le VPS l'ajoute à ses machines. Réglage « Piloter ce PC depuis mes appareils », `ccs network control on|off`.
+- `ccs-desktop` installe tout ce dont CCS se sert : serveur SSH, git, rsync, son, voix, bibliothèques Python. Le service CCS tourne dès le démarrage du PC, sans session ouverte.
+
+### Corrigé
+
+- **PC impossible à piloter** : `python3-pyotp` manquait au paquet `ccs`, et le pont local ne démarrait pas. Un test vérifie maintenant que chaque bibliothèque utilisée vient avec les paquets.
+- Le message d'une machine dont CCS ne démarre pas donne la vraie cause, tout de suite au lieu de 20 secondes.
+- Web : « Connexion perdue » restait affiché dans la liste des sessions après le retour d'une machine.
+
 ## [2.35.0] - 2026-12-26
 
 ### Ajouté

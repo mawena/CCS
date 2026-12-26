@@ -11,17 +11,19 @@ import time
 from pathlib import Path
 from unittest import mock
 
-from ccs_app import account_sync, mesh_accounts as m, mesh_join, mesh_load, network
+from ccs_app import account_sync, distant, mesh_accounts as m, mesh_join, mesh_load, mesh_pilot, network
 
 from .helpers import HomeTestCase
 
 ROOT = Path(__file__).resolve().parent.parent
 SECRET = "s" * 43
+KEY = "ssh-ed25519 " + "A" * 68 + " ccs@vps"
 
 # Le PC : même code que le service, avec un faux `tailscale`.
 PC = """
 import json, sys
-from ccs_app import mesh_accounts as m
+from ccs_app import mesh_accounts as m, mesh_pilot
+mesh_pilot.offer.__defaults__ = (sys.executable,)
 c = m.Client(status=lambda: {"peers": [{"name": m.SERVER_NODE, "online": True, "ips": ["127.0.0.1"]}]},
              link=lambda: {"state": "relie", "ip": "127.0.0.2"}, port=int(sys.argv[1]))
 out = [c.step() for _ in range(int(sys.argv[2]))]
@@ -143,6 +145,7 @@ class ServiceTest(HomeTestCase):
             c = m.Client(status=mock.Mock(side_effect=AssertionError), link=lambda st=st: {"state": st, "ip": "1"})
             self.assertIsNone(c.step())
         m.set_wanted(False)
+        mesh_pilot.set_wanted(False)
         self.assertIsNone(m.Client(link=mock.Mock(side_effect=AssertionError)).step())
 
 
@@ -197,6 +200,20 @@ class ExchangeTest(HomeTestCase):
         self.step()
         self.assertEqual(set(mesh_load.recent()["srv-home"]), {*mesh_load.KEYS, "at"})
         self.assertEqual(mesh_load.recent(now=lambda: time.time() + mesh_load.FRESH_S), {})     # PC parti
+
+    def test_approved_pc_can_be_driven_without_setup(self):
+        with mock.patch.object(distant, "public_key", lambda: KEY):
+            keys = self.pc / ".ssh/authorized_keys"
+            self.step()
+            self.assertFalse(keys.exists())                                  # pas encore accepté
+            self.assertEqual(distant.load_overrides(), {})
+            m.set_state("mkey:pc", "srv-home", m.APPROVED)
+            self.step(times=2)
+        self.assertEqual(keys.read_text(), f'from="127.0.0.1" {" ".join(KEY.split()[:2])} ccs-pilotage\n')
+        self.assertEqual(keys.stat().st_mode & 0o777, 0o600)
+        conf = distant.load_overrides()["srv-home"]
+        self.assertEqual((conf["reseau"], conf["auto"], conf["pilot"]), ("srv-home", False, True))
+        self.assertTrue(conf["user"])
 
     def test_newest_token_wins_both_ways_and_deletion_follows(self):
         m.set_state("mkey:pc", "srv-home", m.APPROVED)

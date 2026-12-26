@@ -1,0 +1,131 @@
+"""Piloter un nouveau PC sans rien y configurer (sessions du web, `ccs remote`).
+
+Le PC et le VPS se parlent déjà pour les comptes (`mesh_accounts` : appareil accepté, reconnu par
+`tailscale whois`). La même demande porte le nom d'utilisateur du PC ; la réponse, la clé publique
+SSH du VPS. Le PC l'autorise, le VPS le déclare dans `machines.toml`.
+
+- La clé n'est acceptée que depuis l'adresse du VPS dans le réseau maillé (`from="100.64.x"`).
+- Une clé ou une machine déjà réglée à la main n'est jamais modifiée.
+- Réglage « Piloter ce PC depuis mes appareils » (actif par défaut) : le couper retire la clé.
+"""
+
+import contextlib
+import fcntl
+import getpass
+import ipaddress
+import os
+import re
+from pathlib import Path
+
+from . import settings
+
+MARK = "ccs-pilotage"                  # commentaire de nos lignes d'authorized_keys
+SSHD = "/usr/sbin/sshd"
+KEY_RE = re.compile(r"^(ssh-ed25519|ssh-rsa|ecdsa-sha2-nistp(?:256|384|521)) ([A-Za-z0-9+/]{60,2000}={0,2})(?: .*)?$")
+
+
+def wanted(s=None):
+    cfg = (s if s is not None else settings.load_settings()).get("network")
+    return not isinstance(cfg, dict) or cfg.get("control", True) is not False
+
+
+def set_wanted(value):
+    s = settings.load_settings()
+    cfg = s.get("network")
+    s["network"] = cfg = cfg if isinstance(cfg, dict) else {}
+    cfg["control"] = bool(value)
+    settings.save_settings(s)
+    if not value:
+        revoke()
+
+
+def offer(sshd=SSHD):
+    """Ce que le PC propose au VPS : {"user": …}, ou None (réglage coupé, pas de serveur SSH, root)."""
+    if not wanted() or not os.path.exists(sshd) or os.getuid() == 0:
+        return None
+    return {"user": getpass.getuser()}
+
+
+# ------------------------------------------------------------------ côté PC : authorized_keys
+
+def _path():
+    return Path.home() / ".ssh" / "authorized_keys"
+
+
+@contextlib.contextmanager
+def _locked():
+    d = _path().parent
+    d.mkdir(mode=0o700, exist_ok=True)
+    fd = os.open(d, os.O_RDONLY)
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX)
+        yield
+    finally:
+        os.close(fd)
+
+
+def _lines():
+    try:
+        return _path().read_text(encoding="utf-8", errors="surrogateescape").splitlines()
+    except FileNotFoundError:
+        return []
+
+
+def _write(lines):
+    path = Path(os.path.realpath(_path()))        # un lien symbolique reste un lien
+    tmp = path.with_name(f"{path.name}.{os.getpid()}.ccs")
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8", errors="surrogateescape") as f:
+            f.write("".join(line + "\n" for line in lines))
+        os.replace(tmp, path)
+    except BaseException:
+        with contextlib.suppress(OSError):
+            os.unlink(tmp)
+        raise
+
+
+def _ours(line):
+    return line.startswith('from="') and line.endswith(" " + MARK)
+
+
+def authorize(key, ip):
+    """Autorise la clé du VPS, seulement depuis `ip`. Renvoie True si le fichier a changé."""
+    m = KEY_RE.match(key) if isinstance(key, str) else None
+    if not m or not wanted():
+        return False
+    line = f'from="{ipaddress.ip_address(ip)}" {m[1]} {m[2]} {MARK}'
+    with _locked():
+        old = _lines()
+        others = [x for x in old if not _ours(x)]
+        by_hand = any(m[2] in x.split() for x in others if not x.lstrip().startswith("#"))
+        new = others if by_hand else [*others, line]
+        if new == old:
+            return False
+        _write(new)
+    return True
+
+
+def revoke():
+    with _locked():
+        old = _lines()
+        new = [x for x in old if not _ours(x)]
+        if new != old:
+            _write(new)
+            return True
+    return False
+
+
+# ------------------------------------------------------------------ côté VPS : machines.toml
+
+def receive(name, pilot):
+    """Demande d'un PC accepté : le déclare (ou l'oublie) et renvoie la clé publique à autoriser."""
+    from . import distant
+    if pilot is None:
+        distant.forget_mesh(name)
+        return None
+    user = pilot.get("user") if isinstance(pilot, dict) else None
+    if not isinstance(user, str) or user == "root" or not distant.UNIX_USER.match(user):
+        return None
+    distant.declare_mesh(name, user)
+    return distant.public_key()
