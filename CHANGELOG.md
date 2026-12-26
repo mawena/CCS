@@ -5,6 +5,12 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnage
 
 ## [Non publié]
 
+## [2.42.0] - 2026-12-26
+
+### Ajouté
+
+- **Mot de passe root d'un autre PC demandé dans CCS web** (et les applis) : quand un PC accepté lance `ccs root`, la demande s'affiche ici avec son nom et la commande. Le mot de passe est vérifié et gardé sur ce PC, jamais sur le VPS.
+
 ## [2.41.0] - 2026-12-26
 
 ### Ajouté

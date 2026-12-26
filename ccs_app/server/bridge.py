@@ -624,9 +624,9 @@ def build(user, key, local=False, chat=None, **kwargs):
               "term": bridge_term.TermHub(b), "work": bridge_work.WorkApi(b),
               "admin": bridge_admin.AdminApi(b), "git": bridge_git.GitApi(b),
               "files": bridge_files.FileOps(b), "office": bridge_office.OfficeApi(b), "machines": bridge_machines.MachinesApi(b),
-              "root": bridge_root.RootApi(b),
               "network": bridge_network.NetworkApi(b), "jarvis": bridge_jarvis.JarvisApi(b),
               "audio": bridge_audio.AudioApi(b), "input": bridge_input.InputApi(b)}
+    b.hubs["root"] = bridge_root.RootApi(b, machines=b.hubs["machines"])   # y compris celui d'un autre PC
     b.hubs["coffre"] = bridge_coffre.CoffreApi(b)        # coffre-fort de secrets, répond à `ccs root` (phase 87)
     # Jarvis aux commandes du réseau : s'appuie sur les chats et les liens vers les machines
     b.hubs["search"] = bridge_search.SearchApi(b)         # recherche globale et journal (phases 110, 111)
