@@ -20,7 +20,7 @@ from ccs_app.server.tokens import TokenStore, session_hash
 PASSWORDS = {"alice": "mot-de-passe-alice", "bob": "mot-de-passe-bob", "root": "racine"}
 ALLOWED = {"alice"}
 NOW = 1_700_000_000.0
-REFUSED = {"status": "refused", "message": "Identifiant, mot de passe ou code incorrect"}
+REFUSED = {"status": "refused", "message": "Identifiant, mot de passe ou code incorrect. Un code ne sert qu'une fois : essaie avec le suivant."}
 
 
 class Clock:

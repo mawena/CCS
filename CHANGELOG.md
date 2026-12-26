@@ -16,6 +16,7 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnage
 ### Corrigé
 
 - Une machine jointe seulement par le réseau maillé, sans tunnel Ricochet, restait grisée dans la liste des sessions.
+- Connexion refusée : le message rappelle qu'un code à 6 chiffres ne sert qu'une fois.
 
 ## [2.34.1] - 2026-12-25
 

@@ -26,7 +26,7 @@ from .tokens import TokenStore, session_hash
 
 log = logging.getLogger("ccs.auth")
 
-REFUSED = {"status": "refused", "message": "Identifiant, mot de passe ou code incorrect"}
+REFUSED = {"status": "refused", "message": "Identifiant, mot de passe ou code incorrect. Un code ne sert qu'une fois : essaie avec le suivant."}
 PENDING_TTL = 600
 WEB_GROUP = "ccs-web"
 
