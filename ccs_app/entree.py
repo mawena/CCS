@@ -10,7 +10,7 @@ libxkbcommon (ctypes), sinon dans des tables fr et us écrites ici. Un caractèr
 ignoré et signalé au journal.
 
 Droits : /dev/uinput doit être accessible en écriture (règle udev du paquet : groupe input).
-Sans ce droit, l'agent ne s'annonce pas et le dit au journal. Protocole : `docs/entree.md`.
+Sans ce droit, l'agent attend, sans s'annoncer, et le dit au journal. Protocole : `docs/entree.md`.
 """
 
 import asyncio
@@ -35,6 +35,7 @@ DEVICE_NAME = "CCS clavier-souris"
 UINPUT = "/dev/uinput"
 ANNOUNCE_EVERY = 30
 POLL_S = 2
+WAIT_S = 10                  # droit sur uinput ou serveur absent : nouvel essai
 FRAME_GAP_S = 0.003          # pause entre deux trames : certaines applis perdent des touches sinon
 MAX_PENDING = 64             # envois en attente au plus (au-delà : ignorés)
 
@@ -525,16 +526,30 @@ def _identity():
         raise EntreeError(str(e)) from None
 
 
-def run_agent():
-    """`ccs input agent` : tourne jusqu'à SIGTERM/SIGINT. Sans droit sur /dev/uinput, ne
-    s'annonce pas, le dit au journal et s'arrête sans erreur (pas de relance en boucle) ; de même
-    sans serveur CCS appairé."""
-    logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
-    ok, why = uinput_access()
-    if not ok:
-        log.error("clavier et souris à distance indisponibles : %s", why)
-        return False
+def wait_ready(sleep=time.sleep):
+    """Attend le droit sur /dev/uinput et un serveur appairé ; renvoie la liaison au serveur.
+
+    Le service part au démarrage du PC, avant l'ouverture de la session de bureau qui donne le droit
+    (`uaccess`), et parfois avant l'ajout du serveur. Chaque raison n'est dite qu'une fois."""
     from . import audio
+    told = None
+    while True:
+        ok, why = uinput_access()
+        if ok:
+            try:
+                return audio.server_transport()
+            except audio.AudioError as e:
+                why = str(e)
+        if why != told:
+            log.warning("clavier et souris à distance en attente : %s", why)
+            told = why
+        sleep(WAIT_S)
+
+
+def run_agent():
+    """`ccs input agent` : tourne jusqu'à SIGTERM/SIGINT."""
+    logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
+    transport = wait_ready()
     name = _identity()
     keymap = Keymap.load()
     log.info("disposition %s (%s)", keymap.layout, keymap.source)
@@ -543,15 +558,7 @@ def run_agent():
     except OSError as e:
         log.error("création du périphérique uinput impossible : %s (%s)", e, GROUP_HINT)
         return False
-    try:
-        agent = Agent(audio.server_transport(), name, platform.node() or name,
-                      Injector(Translator(keymap), device.write))
-    except audio.AudioError as e:
-        # Pas de serveur appairé : rien à faire tant que l'utilisateur n'appaire pas. Sortie sans
-        # erreur, sinon systemd (Restart=on-failure) relance l'agent toutes les 15 s, sans fin.
-        device.close()
-        log.error("clavier et souris à distance en attente : %s", e)
-        return False
+    agent = Agent(transport, name, platform.node() or name, Injector(Translator(keymap), device.write))
 
     async def main():
         loop = asyncio.get_running_loop()

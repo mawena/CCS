@@ -399,6 +399,11 @@ class Client:
                 log.info("ce PC peut être piloté depuis le VPS")
         except (OSError, ValueError) as e:
             log.warning("clé du VPS impossible à autoriser : %s", e)
+        try:
+            if mesh_pilot.enable_keyboard():
+                log.info("clavier et souris à distance activés")
+        except OSError as e:
+            log.warning("clavier à distance impossible à activer : %s", e)
         if not wanted():
             return None
         mine, now = signature(), self._clock()

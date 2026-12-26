@@ -124,6 +124,7 @@ DEFAULTS = {
     # Réseau maillé (`mesh_join`) : ce PC s'y relie au lancement de l'application de bureau.
     # accounts : ce PC reçoit les comptes gardés par le VPS (`mesh_accounts`).
     # control : le VPS peut ouvrir des sessions sur ce PC (`mesh_pilot`).
+    # keyboard (absent : pas encore décidé) : clavier et souris à distance (`entree`).
     "network": {"mesh": True, "accounts": True, "control": True},
     # color_scheme : auto (suit le système), light ou dark.
     "appearance": {"color_scheme": "auto", "account_colors": {}},
