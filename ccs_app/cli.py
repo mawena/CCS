@@ -1295,6 +1295,12 @@ def cmd_reseau(args):
                 print("Liaison coupée. La rétablir : ccs network join")
         elif action == "comptes":
             return _network_accounts(args)
+        elif action == "control":
+            from . import mesh_pilot
+            if args.etat:
+                mesh_pilot.set_wanted(args.etat == "on")
+            print("Ce PC peut être piloté depuis tes autres appareils." if mesh_pilot.wanted()
+                  else "Ce PC ne peut pas être piloté depuis tes autres appareils.")
         return 0
     except KeyboardInterrupt:
         return 130
@@ -1741,6 +1747,8 @@ def build_parser():
     nwa = _action(nw_sub, "accounts", "comptes", help="PC qui reçoivent les comptes du VPS ; <appareil> on|off pour changer")
     nwa.add_argument("machine", nargs="?", help="appareil (sur le VPS), ou on|off (sur un PC)")
     nwa.add_argument("etat", nargs="?", choices=["on", "off"], help="autoriser ou refuser")
+    nwd = _action(nw_sub, "control", None, help="piloter ce PC depuis tes autres appareils (on|off)")
+    nwd.add_argument("etat", nargs="?", choices=["on", "off"], help="autoriser ou couper")
     nw.set_defaults(func=cmd_reseau)
     au = _command(sub, "audio", "son partagé : envoyer le son d'un appareil vers un autre")
     au_sub = au.add_subparsers(dest="action", metavar="<action>")

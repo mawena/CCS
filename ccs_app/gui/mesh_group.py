@@ -9,7 +9,7 @@ import os
 
 from gi.repository import Adw, GLib, Gtk
 
-from .. import mesh_accounts, mesh_join, network
+from .. import mesh_accounts, mesh_join, mesh_pilot, network
 from .phone_group import qr_texture
 from .servers_group import _threaded
 
@@ -197,6 +197,11 @@ class MeshSettingsGroup(Adw.PreferencesGroup):
         self.add(self.switch)
         self.add(self.state)
         self.add(self.accounts)
+        self.control = Adw.SwitchRow(title="Piloter ce PC depuis mes appareils", use_markup=False,
+                                     subtitle="Ouvrir des sessions ici depuis CCS web et le téléphone.",
+                                     active=mesh_pilot.wanted())
+        self.control.connect("notify::active", self.on_control)
+        self.add(self.control)
         # abonné tant que le groupe est à l'écran (les Paramètres recréent leurs groupes)
         self.connect("map", lambda *_: link.listen(self.update))
         self.connect("unmap", lambda *_: link.unlisten(self.update))
@@ -215,8 +220,16 @@ class MeshSettingsGroup(Adw.PreferencesGroup):
             mesh_accounts.set_wanted(row.get_active())
             row.set_subtitle(mesh_accounts.text())
 
+    def on_control(self, row, _p):
+        if not self._updating:
+            try:
+                mesh_pilot.set_wanted(row.get_active())
+            except OSError as e:
+                self.toast(f"Réglage impossible : {e.strerror or e}")
+
     def update(self, link):
         self._updating = True
+        self.control.set_active(mesh_pilot.wanted())
         self.accounts.set_active(mesh_accounts.wanted())
         self.accounts.set_subtitle(mesh_accounts.text())
         state = (link.st or {}).get("state")

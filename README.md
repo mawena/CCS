@@ -105,6 +105,7 @@ fois, page Réseau → « Partager mes comptes ».
 ccs network accounts               # VPS : PC autorisés, en attente ; PC : état de la réception
 ccs network accounts pc-salon on   # VPS : autoriser un appareil (off : arrêter)
 ccs network accounts off           # PC : ne plus recevoir les comptes
+ccs network control off            # PC : ne plus être piloté depuis les autres appareils
 ```
 
 Arrêter le partage n'efface pas les comptes déjà reçus par le PC.
@@ -1440,8 +1441,14 @@ l'inscription et affiche « Autoriser » : le QR code ouvre CCS sur un télépho
 compare le code court puis valide. Le paquet étant public, il ne contient aucune clé : sans cet
 accord, un PC n'entre pas dans le réseau. **Paramètres → Réseau maillé** relie ce PC ou coupe la
 liaison (l'inscription est gardée). Un PC déjà relié à un autre réseau Tailscale n'est pas modifié.
-Pour lancer aussi des travaux sur ce PC depuis les autres (`ccs remote`), il faut la ligne « PC Linux »,
-qui installe en plus SSH et la clé du serveur.
+
+**Rien d'autre à régler.** Le paquet installe tout ce dont CCS se sert (serveur SSH, git, rsync, son,
+voix, bibliothèques Python) et fait tourner le service CCS de l'utilisateur dès le démarrage du PC.
+Une fois le PC accepté, il reçoit les comptes, autorise la clé SSH du VPS (seulement depuis l'adresse
+du VPS dans le réseau maillé) et apparaît dans la liste des sessions de CCS web : on le pilote de
+partout (`mesh_pilot.py`). Il n'est jamais choisi d'office pour un travail lourd (`auto = false` dans
+`machines.toml`). Pour refuser : Paramètres → Réseau maillé → « Piloter ce PC depuis mes appareils »,
+ou `ccs network control off`, qui retire la clé.
 
 **En ligne de commande** :
 

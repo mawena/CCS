@@ -6,8 +6,10 @@ Le programme distant (`REMOTE`) tourne pour de vrai, en local, à la place de `s
 import asyncio
 import os
 import shutil
+import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -322,6 +324,18 @@ class MachinesTest(unittest.IsolatedAsyncioTestCase):
         cmd = bridge_machines.remote_command()
         self.assertTrue(cmd.startswith("exec python3 -c '"))
         compile(bridge_machines.REMOTE, "remote", "exec")
+
+    def test_far_ccs_that_crashes_says_why_at_once(self):
+        ccs = self.tmp / "bin" / "ccs"
+        ccs.parent.mkdir()
+        ccs.write_text("#!/bin/sh\necho \"ModuleNotFoundError: No module named 'pyotp'\" >&2\nexit 1\n")
+        ccs.chmod(0o755)
+        env = dict(os.environ, XDG_RUNTIME_DIR=str(self.tmp / "vide"), PATH=f"{ccs.parent}:/usr/bin:/bin")
+        t = time.monotonic()
+        r = subprocess.run([sys.executable, "-c", bridge_machines.REMOTE], env=env, capture_output=True, text=True,
+                           stdin=subprocess.DEVNULL, timeout=15)
+        self.assertLess(time.monotonic() - t, 10)
+        self.assertIn("CCS ne démarre pas sur cette machine : ModuleNotFoundError: No module named 'pyotp'", r.stderr)
 
 
 if __name__ == "__main__":

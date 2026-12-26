@@ -12,7 +12,8 @@ et recommence dès qu'une connexion change d'un côté ou de l'autre.
 - Un secret créé par le PC à son premier contact évite qu'un autre utilisateur de ce PC demande les
   comptes à sa place.
 - Seuls les fichiers de connexion prévus voyagent : ni l'un ni l'autre ne peut faire écrire ailleurs.
-- La demande porte aussi la charge du PC (`mesh_load`), affichée page Réseau et par Jarvis.
+- La demande porte aussi la charge du PC (`mesh_load`), affichée page Réseau et par Jarvis, et de quoi
+  le piloter depuis le VPS (`mesh_pilot`).
 """
 
 import contextlib
@@ -29,7 +30,7 @@ import subprocess
 import threading
 import time
 
-from . import account_sync, core, mesh_join, mesh_load, network, settings
+from . import account_sync, core, mesh_join, mesh_load, mesh_pilot, network, settings
 
 log = logging.getLogger("ccs.comptes")
 
@@ -220,6 +221,11 @@ def answer(body, peer, now=time.time, on_ask=None, sync=None):
         return {"state": state}
     mesh_load.record(name, body.get("load"), now)
     out = {"state": state, "files": account_sync.shared_files()}
+    if "pilot" in body:                    # absent : CCS d'avant la 2.36.0
+        try:
+            out["pilot_key"] = mesh_pilot.receive(name, body["pilot"])
+        except Exception as e:  # noqa: BLE001 — les comptes passent avant tout
+            log.warning("pilotage de %s impossible à régler : %s", name, e)
     if "view" in body:
         out["todo"] = exchange(body["view"], name, sync)
         with _registry() as reg:
@@ -368,7 +374,7 @@ class Client:
 
     def step(self, force=False):
         """Un passage. Renvoie la liste de ce qui a été reçu, ou None s'il n'y avait rien à faire."""
-        if not wanted():
+        if not wanted() and not mesh_pilot.wanted():
             return None
         try:
             peer = self._peer()
@@ -384,9 +390,16 @@ class Client:
 
     def _sync(self, peer, force):
         secret = _secret()
-        hello = self._post(peer, {"secret": secret, "load": mesh_load.read()})
+        hello = self._post(peer, {"secret": secret, "load": mesh_load.read(), "pilot": mesh_pilot.offer()})
         if hello.get("state") != APPROVED:
             self._note(hello.get("state"))
+            return None
+        try:
+            if hello.get("pilot_key") and mesh_pilot.authorize(hello["pilot_key"], peer[0]):
+                log.info("ce PC peut être piloté depuis le VPS")
+        except (OSError, ValueError) as e:
+            log.warning("clé du VPS impossible à autoriser : %s", e)
+        if not wanted():
             return None
         mine, now = signature(), self._clock()
         if not force and self._full is not None and now - self._full < FULL_EVERY_S \

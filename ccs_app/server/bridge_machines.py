@@ -42,8 +42,10 @@ except OSError:
     ccs = shutil.which("ccs") or shutil.which("claude-accounts")
     if not ccs:
         sys.exit("CCS n'est pas installé sur cette machine")
-    subprocess.Popen([ccs, "bridge", "--local"], stdin=subprocess.DEVNULL,
-                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+    import tempfile
+    err = tempfile.TemporaryFile()
+    p = subprocess.Popen([ccs, "bridge", "--local"], stdin=subprocess.DEVNULL,
+                         stdout=subprocess.DEVNULL, stderr=err, start_new_session=True)
     for _ in range(200):
         time.sleep(0.1)
         try:
@@ -51,6 +53,10 @@ except OSError:
             break
         except OSError:
             pass
+        if p.poll() is not None:
+            err.seek(0)
+            why = [x.strip() for x in err.read().decode("utf-8", "replace").splitlines() if x.strip()]
+            sys.exit("CCS ne démarre pas sur cette machine : " + (why[-1] if why else "code %s" % p.returncode))
     else:
         sys.exit("le pont local de CCS ne démarre pas")
 def up():
