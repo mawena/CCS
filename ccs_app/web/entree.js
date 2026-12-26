@@ -6,7 +6,7 @@
 import { clear, el, toast } from "./dom.js";
 
 export const CIBLE_CLE = "ccs.entree.cible";
-export const VIDE = "Aucune machine pilotable : installez CCS sur un PC Linux et lancez le service ccs-entree";
+export const VIDE = "Aucune machine pilotable : sur le PC, installez ccs-desktop et ajoutez ce serveur dans les paramètres de CCS";
 const REFRESH_MS = 15_000;
 
 // Machines qui acceptent ce type d'entrée (`keyboard` ou `mouse`), dans l'ordre de leur nom.

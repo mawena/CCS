@@ -163,7 +163,7 @@ await settle();
 out = { vide, noTarget2: page.classList.contains("no-target"), sends: calls.filter((c) => c[0] === "input.send") };
 stop2();
 """)
-        self.assertIn("Aucune machine pilotable : installez CCS sur un PC Linux et lancez le service ccs-entree",
+        self.assertIn("Aucune machine pilotable : sur le PC, installez ccs-desktop et ajoutez ce serveur dans les paramètres de CCS",
                       out["vide"]["text"])
         self.assertTrue(out["vide"]["noTarget"])
         self.assertFalse(out["noTarget2"])

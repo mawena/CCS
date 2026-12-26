@@ -1065,6 +1065,9 @@ def cmd_input(args):
                     print(f"Clavier et souris à distance indisponibles : {why}.", file=sys.stderr)
                     return 1
             ok, err = entree.service("on" if action == "activer" else "off")
+            if ok:
+                from . import mesh_pilot
+                mesh_pilot.note_keyboard(action == "activer")
             print(("Clavier et souris à distance activés : ce PC est annoncé et peut être piloté "
                    "depuis le réseau maillé." if action == "activer"
                    else "Clavier et souris à distance désactivés.")

@@ -5,6 +5,16 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnage
 
 ## [Non publié]
 
+## [2.38.0] - 2026-12-26
+
+### Ajouté
+
+- **Clavier et souris à distance sans commande** : un PC accepté dans le réseau maillé active `ccs-entree` tout seul. « Piloter ce PC depuis mes appareils » coupe aussi le clavier ; `ccs input disable` reste respecté.
+
+### Corrigé
+
+- Après un redémarrage, le clavier à distance s'arrêtait avant l'ouverture de la session de bureau : il attend maintenant le droit d'accès, ou l'ajout du serveur.
+
 ## [2.37.0] - 2026-12-26
 
 ### Ajouté
