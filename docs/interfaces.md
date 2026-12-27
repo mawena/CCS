@@ -13,7 +13,7 @@ d'environnement · 6. Points à revoir avant le gel.
 ## 1. Commandes
 
 Règle (phase 33) : ce que Charles tape est en français. Les anciens noms (commandes, options,
-valeurs) restent acceptés pendant toute la 1.x, mais n'apparaissent plus dans l'aide ; ils sont
+valeurs) restent acceptés, mais n'apparaissent plus dans l'aide ; ils sont
 notés ci-dessous entre parenthèses, après « anciens : ».
 
 Deux points d'entrée, une seule table des noms :
@@ -548,7 +548,7 @@ numéros de ligne sont ceux de la 0.37.0.*
 Fait aussi en tâche 4 : `serveurs.json` → `servers.json` (migré), nettoyage de
 `distant-en-cours/` sous `${XDG_CACHE_HOME}`.
 
-Gelé tel quel pour la 1.x :
+Gelé tel quel :
 
 - ~~valeurs encore françaises dans des états~~ : faites (rôles des messages et des étiquettes,
   modes des bascules et des démarrages de fenêtre, genres du journal, inventaire des machines ;

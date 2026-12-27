@@ -172,12 +172,11 @@ retente comme après une coupure. Les notifications suivent la machine choisie.
 
 ## Construire
 
-On construit sur `lp-home` (JDK 17 dans `~/opt/jdk17`, SDK dans `~/Android/Sdk`, exports dans
-`~/.profile`), depuis ce dossier. `local.properties` (ignoré par git) est créé par la commande :
+On construit sur le VPS, depuis ce dossier, avec un tas Gradle limité (un seul gros travail à la fois) :
 
 ```sh
-ccs remote run --machine lp-home --fetch app/build/outputs/apk/release -- bash -lc \
-  'echo "sdk.dir=$HOME/Android/Sdk" > local.properties; nice -n 10 ./gradlew --no-daemon testReleaseUnitTest assembleRelease'
+nice -n 10 ./gradlew --no-daemon -Dorg.gradle.jvmargs="-Xmx1536m -XX:MaxMetaspaceSize=384m" \
+  -Dorg.gradle.workers.max=1 testReleaseUnitTest assembleRelease && ./gradlew --stop
 ```
 
 L'APK arrive dans `app/build/outputs/apk/release/app-release.apk`. L'émulateur de Termux vient de
@@ -192,7 +191,7 @@ toujours augmenter (33 aujourd'hui pour 0.29.0 ; l'appli Flutter 0.26.1 avait 27
 
 La version de publication doit être signée avec la clé de débogage d'origine, celle de
 l'application déjà installée (empreinte SHA-256 `4FDC76…81F5`), sinon la mise à jour ne s'installe
-pas par-dessus. Après une construction sur `lp-home`, on re-signe sur le VPS, où se trouve cette clé :
+pas par-dessus. La clé est sur le VPS :
 
 ```sh
 ~/Android/Sdk/build-tools/36.0.0/zipalign -p 4 app-release.apk app-aligne.apk
