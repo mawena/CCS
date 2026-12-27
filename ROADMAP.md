@@ -119,7 +119,7 @@ version : `CHANGELOG.md` ; conceptions et plans : `docs/superpowers/`. Phases te
 - [x] Accueil autour de Jarvis sur le web, Android et iPhone : sessions, machines, messages et brief sur un seul écran ; comptes dans leur page (2.45.0, Jarvis 0.17.0)
 - [x] Ménage : restes de lp-work et compatibilités 1.x retirés (les données et réglages déjà écrits restent lus) ; publication de la 3.0.0
 
-## Phase 134 : 3.1 (3.1.0, Jarvis 0.18.0) (en cours)
+## Phase 134 : 3.1 (3.1.0) (terminée)
 - [x] Changer d'onglet par Alt+← et Alt+→ (web et bureau)
 - [x] Bureaux : connexion refusée « origine inconnue » sur le port 443, corrigée et essayée sur les deux PC
-- [ ] « Hey Jarvis » à la française : réglage final (phase 131), puis publication et installation partout
+- [x] « Hey Jarvis » à la française sorti de la 3.1 : faux réveils encore à mesurer (branche `feature/hey-jarvis-francais`, phase 131)
