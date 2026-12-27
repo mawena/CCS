@@ -5,6 +5,18 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnage
 
 ## [Non publié]
 
+## [2.43.0] - 2026-12-27
+
+### Ajouté
+
+- **Jarvis trie tes messages (Android)** : « Lire mes messages », dans l'écran Jarvis, lui donne WhatsApp, Telegram et Gmail d'après leurs notifications. « Trie mes messages » : tant de non lus, tant à lire. Éteint au départ ; les codes de connexion sont masqués avant de quitter le téléphone ; éteindre efface tout. Demande Jarvis 0.16.0.
+- Voix de Jarvis au choix, la même sur le web et Android (Jarvis → Voix).
+
+### Corrigé
+
+- **Jarvis ne s'entend plus parler (Android)** : pendant qu'il parle, le micro ne transmet que ce qui dépasse nettement son propre écho. On peut toujours lui couper la parole.
+- Android : « Hey Jarvis » marche après une mise en veille à la main (bouton, « merci », long silence), tant que l'écran Jarvis est ouvert.
+
 ## [2.42.0] - 2026-12-26
 
 ### Ajouté

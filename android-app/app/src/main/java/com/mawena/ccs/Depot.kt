@@ -44,6 +44,9 @@ class Depot(context: Context) {
     /** Assistant vocal (Plus → Parler à Jarvis, « Hey Jarvis », raccourci d'appli). */
     val jarvis = com.mawena.ccs.jarvis.AssistantJarvis(context.applicationContext, http, client, prefs)
 
+    /** « Lire mes messages » : WhatsApp, Telegram et Gmail donnés à Jarvis, si l'utilisateur l'a demandé. */
+    val messages = com.mawena.ccs.jarvis.CollecteMessages(client, prefs, portee)
+
     /** Ce qu'un partage Android remet à un chat (chat → saisie et images), pris par son écran. */
     val remises = kotlinx.coroutines.flow.MutableStateFlow<Map<String, Remise>>(emptyMap())
 
