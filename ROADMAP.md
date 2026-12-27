@@ -102,3 +102,10 @@ version : `CHANGELOG.md` ; conceptions et plans : `docs/superpowers/`. Phases te
 - [x] PC accepté : serveur CCS ajouté sans mot de passe ni code, accès révocable (2.41.0)
 - [x] Jarvis réveille une session en veille (2.41.0, Jarvis 0.15.0)
 - [x] Mot de passe root d'un autre PC demandé dans CCS web (2.42.0)
+
+## Phase 131 : messages, voix et écho de Jarvis (2.43.0, Jarvis 0.16.0) (en cours)
+- [x] Android : WhatsApp, Telegram et Gmail lus dans les notifications, triés par Jarvis (« n non lus, n à lire »)
+- [x] Jarvis ne s'entend plus parler, web et Android ; 12 voix au choix
+- [x] Android : « Hey Jarvis » entendu après une mise en veille à la main
+- [ ] Activer « Lire mes messages » sur le Pixel et essayer l'écho au haut-parleur (Charles)
+- [ ] « Hey Jarvis » à la française : le premier modèle se réveillait trop souvent pour rien, second entraînement à finir sur `srv-mawena-home-1`

@@ -15,6 +15,7 @@ import androidx.core.content.ContextCompat
 import com.mawena.ccs.donnees.Preferences
 import com.mawena.ccs.logique.AnnonceJarvis
 import com.mawena.ccs.logique.ConfirmationJarvis
+import com.mawena.ccs.logique.GardeEcho
 import com.mawena.ccs.logique.Jarvis
 import com.mawena.ccs.logique.MessageLive
 import com.mawena.ccs.logique.OrdreRadio
@@ -107,9 +108,12 @@ class AssistantJarvis(
         get() = prefs.lire(CLE_ECOUTE) == "1"
         set(v) = prefs.ecrire(CLE_ECOUTE, if (v) "1" else null)
 
+    private var veilleEcran = false                  // conversation finie, écran encore là : « Hey Jarvis » la rouvre
     private var micro: MicroJarvis? = null
     private var eveil: MotEveil? = null
     private var voix: HautParleurJarvis? = null
+    private val garde = GardeEcho()
+    private var nomVoix: String? = null              // celle de la dernière conversation
     private var battement: Job? = null
     private var ouverture: Job? = null
     private var generation = 0
@@ -160,10 +164,7 @@ class AssistantJarvis(
 
     /** Appelée par [ServiceJarvis], une fois au premier plan. Faux si le mot d'éveil est inutilisable ici. */
     fun commencerVeille(): Boolean {
-        try {
-            if (eveil == null) eveil = MotEveil({ ctx.assets.open("jarvis/$it").use { f -> f.readBytes() } })
-        } catch (e: Throwable) {                      // UnsatisfiedLinkError : processeur sans la bibliothèque
-            Log.w(TAG, "mot d'éveil", e)
+        if (!chargerEveil()) {
             noter("« Hey Jarvis » ne marche pas sur ce téléphone : utilise le bouton.")
             return false
         }
@@ -174,11 +175,26 @@ class AssistantJarvis(
 
     fun finirVeille() {
         _veille.value = false
+        veilleEcran = false
         if (!enCours) reposer()
     }
 
+    private fun chargerEveil(): Boolean = try {
+        if (eveil == null) eveil = MotEveil({ ctx.assets.open("jarvis/$it").use { f -> f.readBytes() } })
+        true
+    } catch (e: Throwable) {                          // UnsatisfiedLinkError : processeur sans la bibliothèque
+        Log.w(TAG, "mot d'éveil", e)
+        false
+    }
+
+    /** Fin voulue ou silence : « Hey Jarvis » reste écouté tant que l'écran est là, même sans écoute permanente. */
+    private fun mettreEnVeille() {
+        if (microPermis() && chargerEveil()) veilleEcran = true
+        terminer()
+    }
+
     private fun reposer() {
-        val v = _veille.value
+        val v = _veille.value || veilleEcran
         viderEveil = true
         chercherMot = v
         _niveau.value = 0f
@@ -199,18 +215,21 @@ class AssistantJarvis(
 
     private fun microPerdu() {
         micro = null
+        veilleEcran = false
         noter("Micro indisponible (autorise-le pour CCS, ou une autre appli s'en sert).")
         if (enCours) terminer()
-        if (_veille.value) ServiceJarvis.arreter(ctx)
+        if (_veille.value) ServiceJarvis.arreter(ctx) else if (!enCours) reposer()
     }
 
     /** Fil du micro. */
     private fun surBloc(pcm: ShortArray) {
         val pourLeModele = synchronized(verrou) {
             if (captage) {
-                val m = Jarvis.son(pcm)
                 val l = lien
-                if (l != null) l.ws.send(m) else if (attente.size < 100) attente.addLast(m)
+                for (bloc in garde.filtrer(pcm, HautParleurJarvis.heure())) {      // jamais la voix de Jarvis lui-même
+                    val m = Jarvis.son(bloc)
+                    if (l != null) l.ws.send(m) else if (attente.size < 100) attente.addLast(m)
+                }
             }
             captage
         }
@@ -244,7 +263,8 @@ class AssistantJarvis(
     /** Panneau fermé ou chat quitté : la conversation sur cette session s'arrête, le contexte avec elle. */
     fun quitterSession(id: String? = _contexte.value?.id) {
         if (id == null || _contexte.value?.id != id) return
-        if (enCours && annonce == null) terminer()
+        veilleEcran = false
+        if (annonce == null) { if (enCours) terminer() else reposer() }
         _contexte.value = null
         enGrand = false
         poignee = null
@@ -252,7 +272,7 @@ class AssistantJarvis(
 
     fun basculer() {
         if (annonce != null) { terminer(); demarrer() }      // répondre à ce qu'il vient de dire
-        else if (enCours) terminer()
+        else if (enCours) mettreEnVeille()
         else demarrer()
     }
 
@@ -280,7 +300,7 @@ class AssistantJarvis(
         _etat.value = Etat.Connexion
         synchronized(verrou) { attente.clear(); captage = aAnnoncer == null }
         if (aAnnoncer == null) { chercherMot = false; ouvrirMicro() }
-        if (voix == null) voix = HautParleurJarvis()
+        if (voix == null) voix = HautParleurJarvis(garde)
         audio.requestAudioFocus(focus)
         battre()
         ouverture = portee.launch {
@@ -304,6 +324,9 @@ class AssistantJarvis(
         var erreur: Exception? = null
         for (p in if (reprise != null) listOf(reprise, null) else listOf(null)) {
             val s = session()
+            val v = s.chaine("voix")
+            if (p != null && nomVoix != null && v != nomVoix) continue      // voix changée : une reprise garderait l'ancienne
+            nomVoix = v
             silenceMs = ((s["silence_s"] as? JsonPrimitive)?.intOrNull ?: 25) * 1000L
             val modeles = (s["modeles"] as? JsonArray).orEmpty().mapNotNull { (it as? JsonPrimitive)?.contentOrNull }
             for ((i, modele) in modeles.withIndex()) {
@@ -397,12 +420,15 @@ class AssistantJarvis(
 
     /** Écran quitté sans écoute permanente : Android couperait le micro de toute façon. */
     fun quitterEcran() {
-        if (enCours && !_veille.value) terminer()
+        veilleEcran = false
+        if (_veille.value) return
+        if (enCours) terminer() else reposer()
     }
 
     /** Déconnexion de l'appli. */
     fun fermer() {
-        if (enCours) terminer()
+        veilleEcran = false
+        if (enCours) terminer() else reposer()
         arreterRadio()
         aDire.clear()
         _contexte.value = null
@@ -500,7 +526,7 @@ class AssistantJarvis(
             } catch (e: Exception) {
                 reponse = Jarvis.erreurOutil(e.message ?: "Action impossible.")
             }
-            if (o.nom == "memoriser" || o.nom == "oublier") avance = null
+            if (o.nom == "memoriser" || o.nom == "oublier" || o.nom == "changer_voix") avance = null
             if (g != generation) return@launch
             actions--
             activite = maintenant()
@@ -612,7 +638,7 @@ class AssistantJarvis(
             while (isActive) {
                 if (!enCours) {
                     direSuite()
-                    if (!_veille.value && aDire.isEmpty() && !reclame) return@launch
+                    if (!_veille.value && !veilleEcran && aDire.isEmpty() && !reclame) return@launch
                     prevoir()
                     delay(1_000)
                     continue
@@ -624,11 +650,11 @@ class AssistantJarvis(
                     if (annonce != null) {
                         if (annonceDite && !parle) terminer()
                     } else if (conge && !parle && maintenant() - congeA > 5_000) {
-                        terminer()
+                        mettreEnVeille()
                     } else {
                         _etat.value = if (actions > 0) Etat.Action else if (parle) Etat.Parle else Etat.Ecoute
                     }
-                    if (enCours && maintenant() - activite > silenceMs) terminer()
+                    if (enCours && maintenant() - activite > silenceMs) mettreEnVeille()
                 }
                 delay(200)
             }

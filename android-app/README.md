@@ -259,7 +259,8 @@ adb -s 100.64.0.3:5555 install -r app-aligne.apk
     (connexion, Portier, accueil, bilan, analyse, sessions, projet, plus).
   - `logique/Jarvis.kt` : messages de la voix en direct, sans Android ; `jarvis/` :
     `AssistantJarvis.kt` (veille, conversation, outils, annonces), `MotEveil.kt` (« Hey Jarvis »),
-    `SonJarvis.kt` (micro, haut-parleur), `ServiceJarvis.kt`, `NotifsJarvis.kt` ;
+    `SonJarvis.kt` (micro, haut-parleur), `CollecteMessages.kt` (« Lire mes messages », avec
+    `logique/MessagesTelephone.kt`), `logique/GardeEcho.kt` (Jarvis ne s'entend pas parler), `ServiceJarvis.kt`, `NotifsJarvis.kt` ;
     `ui/jarvis/EcranJarvis.kt`.
   - `ui/chat/` : `ModeleChat.kt` (ViewModel : RPC et événements du chat), `EcranChat.kt`,
     `ElementsChat.kt`, `MarkdownVue.kt`, `Saisie.kt` (saisie, options, images), `Feuilles.kt`.

@@ -9,6 +9,7 @@ import android.media.MediaRecorder
 import android.media.audiofx.AcousticEchoCanceler
 import android.os.Build
 import android.util.Log
+import com.mawena.ccs.logique.GardeEcho
 import com.mawena.ccs.logique.Jarvis
 import java.util.concurrent.LinkedBlockingQueue
 
@@ -69,8 +70,8 @@ class MicroJarvis(private val surBloc: (ShortArray) -> Unit, private val surPann
     }
 }
 
-/** Voix de Jarvis, jouée au fil de son arrivée et coupée net quand on lui parle. */
-class HautParleurJarvis : AutoCloseable {
+/** Voix de Jarvis, jouée au fil de son arrivée et coupée net quand on lui parle. [garde] apprend ce qui sort. */
+class HautParleurJarvis(private val garde: GardeEcho) : AutoCloseable {
     private class Morceau(val pcm: ByteArray, val tour: Int)
 
     private val file = LinkedBlockingQueue<Morceau>()
@@ -92,6 +93,9 @@ class HautParleurJarvis : AutoCloseable {
         )
         .build()
 
+    /** Secondes de son en attente dans la piste : ce qu'on y écrit s'entend jusque-là. */
+    private val tampon = piste.bufferSizeInFrames.toDouble() / Jarvis.FREQUENCE_VOIX
+
     private val fil = Thread({
         try {
             while (!ferme) ecrire(file.take())
@@ -111,6 +115,8 @@ class HautParleurJarvis : AutoCloseable {
         while (i < m.pcm.size && m.tour == tour && !ferme) {
             val n = piste.write(m.pcm, i, minOf(PAS, m.pcm.size - i))
             if (n <= 0) return
+            val t = heure()
+            garde.sortie(GardeEcho.niveau(m.pcm, i, n), t, t + n / 2.0 / Jarvis.FREQUENCE_VOIX + tampon)
             i += n
             synchronized(this) { if (m.tour == tour) ecrites += n / 2 }
         }
@@ -130,15 +136,21 @@ class HautParleurJarvis : AutoCloseable {
         piste.pause()
         piste.flush()
         piste.play()
+        garde.couper(heure() + SORTIE)
     }
 
     override fun close() {
         ferme = true
+        garde.couper(heure() + SORTIE)
         runCatching { piste.pause() }
         fil.interrupt()
     }
 
-    private companion object {
-        const val PAS = 1920                          // 40 ms
+    companion object {
+        private const val PAS = 1920                  // 40 ms
+        private const val SORTIE = 0.1                // déjà dans la carte son quand on coupe
+
+        /** Horloge commune à la voix et au micro, en secondes. */
+        fun heure() = android.os.SystemClock.elapsedRealtime() / 1000.0
     }
 }

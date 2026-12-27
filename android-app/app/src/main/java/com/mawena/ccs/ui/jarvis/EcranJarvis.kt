@@ -149,6 +149,7 @@ fun EcranJarvis(modele: ModeleAppli, retour: () -> Unit, ouvrirPage: () -> Unit)
             }
             Switch(veille, onCheckedChange = null)
         }
+        LireMessages(modele)
         Row(
             Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = ouvrirPage).padding(horizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp),
@@ -156,7 +157,7 @@ fun EcranJarvis(modele: ModeleAppli, retour: () -> Unit, ouvrirPage: () -> Unit)
             Column(Modifier.weight(1f)) {
                 Text("Sessions, médias et comptes", style = MaterialTheme.typography.bodyLarge)
                 Text(
-                    "Suivre et piloter Claude, relier l'agenda et les mails.",
+                    "Suivre et piloter Claude, relier l'agenda et les mails, choisir la voix.",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
@@ -182,6 +183,37 @@ fun EcranJarvis(modele: ModeleAppli, retour: () -> Unit, ouvrirPage: () -> Unit)
                 trailingIcon = { IconButton(onClick = ::envoyer, enabled = texte.isNotBlank()) { Icon(Icons.AutoMirrored.Filled.Send, "Envoyer") } },
             )
         }
+    }
+}
+
+/** WhatsApp, Telegram et Gmail pour Jarvis : éteint au départ, puis l'accès aux notifications est à accorder dans Android. */
+@Composable
+private fun LireMessages(modele: ModeleAppli) {
+    val ctx = LocalContext.current
+    val messages = modele.depot.messages
+    val lecteurs = modele.depot.son.lecteurs
+    val actif by messages.actif.collectAsStateWithLifecycle()
+    val acces by lecteurs.acces.collectAsStateWithLifecycle()
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { lecteurs.actualiser() }
+    fun changer(oui: Boolean) {
+        messages.activer(oui)
+        if (oui && !acces) lecteurs.demanderAcces(ctx)
+    }
+    Row(
+        Modifier.fillMaxWidth().toggleable(actif, role = Role.Switch, onValueChange = ::changer).padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text("Lire mes messages", style = MaterialTheme.typography.bodyLarge)
+            Text(
+                "WhatsApp, Telegram et Gmail, d'après leurs notifications. Jarvis trie et lit, sans répondre. Ce qu'il lit passe par Google.",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            if (actif && !acces) TextButton(onClick = { lecteurs.demanderAcces(ctx) }, contentPadding = PaddingValues(0.dp)) {
+                Text("Accès aux notifications à accorder", color = MaterialTheme.colorScheme.error)
+            }
+        }
+        Switch(actif, onCheckedChange = null)
     }
 }
 
