@@ -7,6 +7,7 @@ import androidx.navigation.NavBackStackEntry
 object Routes {
     const val ANALYSE = "analyse"
     const val RECHERCHE = "recherche"
+    const val JOURNAL = "journal"
     const val PROJET = "projet?cwd={cwd}"
     const val CHAT = "chat?cwd={cwd}&sid={sid}&chemin={chemin}&titre={titre}&chat={chat}&envoi={envoi}&jeton={jeton}"
     const val REGLAGES = "reglages"
@@ -37,7 +38,7 @@ object Routes {
         route.startsWith("fichier") -> Onglet.Fichiers.route
         route == RECHERCHE -> Onglet.Sessions.route
         route == ANALYSE -> Onglet.Accueil.route
-        route == REGLAGES || route == JARVIS || route == JARVIS_PAGE || route == COFFRE || route.startsWith("terminal") -> Onglet.Plus.route
+        route == REGLAGES || route == JOURNAL || route == JARVIS || route == JARVIS_PAGE || route == COFFRE || route.startsWith("terminal") -> Onglet.Plus.route
         else -> route
     }
 }

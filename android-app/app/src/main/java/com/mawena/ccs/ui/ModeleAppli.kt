@@ -184,6 +184,18 @@ class ModeleAppli(appli: Application) : AndroidViewModel(appli) {
         } ?: false
     }
 
+    /**
+     * Ouvre un chat d'une autre machine (résultat de recherche). Tient à l'appli, pas à l'écran : le
+     * changement de machine ferme l'écran qui l'a demandé.
+     */
+    fun ouvrirSurMachine(id: String, nom: String, dest: DestChat, avis: Avis) {
+        viewModelScope.launch {
+            if (id != machine.value) avis.dire("Connexion à $nom…")
+            if (piloterEtAttendre(id, nom)) demande.value = DemandeAppli.OuvrirChat(dest)
+            else avis.dire("$nom ne répond pas : conversation non ouverte.")
+        }
+    }
+
     /** Pilote `id` (vide : ce serveur) : les terminaux de l'ancienne machine sont oubliés. */
     fun choisirMachine(id: String, nom: String) {
         if (id == machine.value) return

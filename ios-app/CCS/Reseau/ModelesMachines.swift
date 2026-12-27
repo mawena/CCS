@@ -23,6 +23,8 @@ struct Machine: LisibleJSON, Codable, Equatable, Identifiable {
     var host: String? = nil
     var mesh: String? = nil
     var meshIp: String? = nil
+    /// Machine ouverte par un autre compte : jamais interrogée par la recherche ni le journal.
+    var sharedBy: String? = nil
 
     init(id: String = "", name: String = "", online: Bool = false, local: Bool = false, cores: Int = 0, load: Double = 0, tunnel: Bool = false) {
         self.id = id
@@ -51,6 +53,7 @@ struct Machine: LisibleJSON, Codable, Equatable, Identifiable {
         host = j.texteOuNul("host")
         mesh = j.texteOuNul("mesh")
         meshIp = j.texteOuNul("mesh_ip")
+        sharedBy = j.texteOuNul("shared_by")
     }
 
     /// « Places : 1/2 · 3 en attente » (bloc « calcul » du web).

@@ -42,6 +42,72 @@ data class Extrait(
     val at: Double? = null,
 )
 
+/** Un fichier trouvé par `machines.search` : par son nom (`line` absent) ou à une ligne. */
+@Serializable
+data class FichierTrouve(
+    val root: String = "",
+    val path: String = "",
+    val name: String = "",
+    val line: Int? = null,
+    val excerpt: String = "",
+    val marks: List<List<Int>> = emptyList(),
+) {
+    val chemin: String get() = "$root/$path"
+}
+
+/** Une tâche (`task`) ou un travail distant (`job`) dont le texte contient les mots. */
+@Serializable
+data class TacheTrouvee(
+    val kind: String = "",
+    val id: String = "",
+    val title: String = "",
+    val state: String? = null,
+    val at: Double? = null,
+    val cwd: String? = null,
+    @SerialName("session_id") val sessionId: String? = null,
+    val excerpt: String = "",
+    val marks: List<List<Int>> = emptyList(),
+)
+
+/** Réponse de `machines.search` : ce qu'une machine a trouvé. */
+@Serializable
+data class ResultatsMachine(
+    val conversations: List<ResultatRecherche> = emptyList(),
+    val files: List<FichierTrouve> = emptyList(),
+    val tasks: List<TacheTrouvee> = emptyList(),
+    val partial: Map<String, Boolean> = emptyMap(),
+) {
+    /** Résultats du projet et de la période choisis (un fichier n'a pas de date : toujours gardé). */
+    fun filtrer(projet: String?, periode: PeriodeRecherche, maintenant: Double = System.currentTimeMillis() / 1000.0): ResultatsMachine {
+        val seuil = Recherche.depuis(periode, maintenant)
+        return copy(
+            conversations = Recherche.filtrer(conversations, periode, maintenant).filter { projet == null || it.cwd == projet },
+            files = files.filter { projet == null || it.root == projet },
+            tasks = tasks.filter { (projet == null || it.cwd == projet) && (seuil == null || (it.at ?: 0.0) >= seuil) },
+        )
+    }
+
+    fun nombre(t: TypeResultat): Int = when (t) {
+        TypeResultat.Tout -> TypeResultat.entries.drop(1).sumOf { nombre(it) }
+        TypeResultat.Conversations -> conversations.size
+        TypeResultat.Fichiers -> files.distinctBy { it.chemin }.size
+        TypeResultat.Taches -> tasks.size
+    }
+}
+
+/** Réponse de `machines.search_task` : le journal d'une tâche trouvée. */
+@Serializable
+data class DetailTache(
+    val title: String = "",
+    val cwd: String? = null,
+    @SerialName("session_id") val sessionId: String? = null,
+    val lines: List<String> = emptyList(),
+)
+
+enum class TypeResultat(val libelle: String) {
+    Tout("Tout"), Conversations("Conversations"), Fichiers("Fichiers"), Taches("Tâches"),
+}
+
 /** Période du filtre par date, appliqué par l'appli sur `updated_at`. */
 enum class PeriodeRecherche(val libelle: String) {
     Aujourdhui("Aujourd'hui"), Semaine("7 jours"), Mois("30 jours"), Tout("Tout"),
@@ -96,6 +162,18 @@ object Recherche {
 
     /** « Vous » ou « Claude ». */
     fun role(r: String): String = if (r == "user") "Vous" else "Claude"
+
+    /** État d'une tâche dit en clair (`STATES` de `search-all.js`). */
+    fun etatTache(e: String?): String = when (e) {
+        "queued", "waiting" -> "En attente"
+        "running", "sending" -> "En cours"
+        "scheduled" -> "Programmée"
+        "done" -> "Finie"
+        "failed" -> "Échouée"
+        "cancelled" -> "Annulée"
+        "stopped" -> "Arrêtée"
+        else -> e.orEmpty()
+    }
 
     /** « 3 messages trouvés dans 2 conversations », plus la mention d'une recherche partielle. */
     fun note(r: ResultatsRecherche, montres: List<ResultatRecherche> = r.results): String {

@@ -25,6 +25,8 @@ data class Machine(
     val limit: Int = 0,
     val running: Int = 0,
     val waiting: Int = 0,
+    /** Machine ouverte par un autre compte : jamais interrogée par la recherche ni le journal. */
+    @SerialName("shared_by") val partageePar: String? = null,
 ) {
     val nom: String get() = name.ifBlank { id }
 

@@ -2,6 +2,13 @@ import SwiftUI
 import UIKit
 import WebKit
 
+/// Un fichier et l'appareil où il se trouve.
+struct FichierDistant: Equatable {
+    var appareil: String
+    var chemin: String
+    var ligne: Int?
+}
+
 /// État de l'appli : adresse du serveur, identifiants gardés, connexion, thème, avis.
 @MainActor
 @Observable
@@ -32,6 +39,8 @@ final class ModeleAppli {
     var partage: Partage? = nil
     /// Chat à ouvrir (toucher sur une notification, partage livré).
     var aOuvrir: DestChat? = nil
+    /// Fichier à ouvrir dans l'onglet Fichiers, sur l'appareil où il a été trouvé (vide : le serveur).
+    var fichierAOuvrir: FichierDistant? = nil
     /// Autres machines connues (dernière liste reçue, gardée si la connexion est coupée).
     private(set) var machines: [Machine] = ModeleAppli.lireMachines()
     /// Feuille « Machine pilotée » ouverte (bandeau, Sessions, Plus).
