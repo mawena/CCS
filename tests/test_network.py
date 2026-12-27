@@ -108,5 +108,31 @@ class DisplayTest(unittest.TestCase):
         self.assertEqual(st["peers"], [])
 
 
+class AdressesDesPairsTest(unittest.TestCase):
+    """Les clients récents ne donnent plus `Addrs` : on lit `tailscale debug netmap`."""
+
+    def apercu(self, netmap, status=STATUS):
+        run = fake(lambda argv: json.dumps(status) if argv[1] == "status" else netmap if argv[1] == "debug" else "[]")
+        return {p["name"]: p["addrs"] for p in network.overview(run=run)["peers"]}, run.calls
+
+    def test_completees_par_le_netmap(self):
+        addrs, _ = self.apercu(json.dumps({"Peers": [
+            {"Addresses": ["100.64.0.2/32", "fd7a::2/128"], "Endpoints": ["192.168.1.20:41641", "1.2.3.4:41641"]},
+            {"Addresses": ["100.64.0.3/32"], "Endpoints": None}]}))
+        self.assertEqual(addrs["laptop"], ["192.168.1.20:41641", "1.2.3.4:41641"])
+        self.assertEqual(addrs["pixel"], [])
+
+    def test_netmap_illisible_sans_effet(self):
+        for sortie in ("", "commande inconnue", "[]", '{"Peers": 3}', '{"Peers": [null]}'):
+            addrs, _ = self.apercu(sortie)
+            self.assertEqual(set(map(tuple, addrs.values())), {()}, sortie)
+
+    def test_adresses_deja_connues_gardees(self):
+        st = {**STATUS, "Peer": {"a": {**STATUS["Peer"]["a"], "Addrs": ["192.168.1.9:1"]}}}
+        addrs, calls = self.apercu("{}", st)
+        self.assertEqual(addrs["laptop"], ["192.168.1.9:1"])
+        self.assertFalse([c for c in calls if c[1] == "debug"])
+
+
 if __name__ == "__main__":
     unittest.main()
