@@ -1,3 +1,9 @@
+ccs (3.0.0) noble; urgency=medium
+
+  * Compatibilité d'avant la 1.0.0 retirée : même version de CCS sur toutes les machines
+
+ -- Charles GAMLIGO <gamligocharles3@gmail.com>  Sun, 27 Dec 2026 16:00:00 +0000
+
 ccs (2.45.0) noble; urgency=medium
 
   * Première configuration guidée ; recherche globale et Journal des actions sur le bureau et les téléphones
