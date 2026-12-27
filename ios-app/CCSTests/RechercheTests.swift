@@ -70,4 +70,48 @@ final class RechercheTests: XCTestCase {
         XCTAssertEqual(RechercheGlobale.vide("pont", ResultatsRecherche(json: json("{\"partial\":true}"))),
                        "Rien trouvé dans les conversations les plus récentes.")
     }
+
+    // MARK: toutes les machines (recherche et journal)
+
+    func testResultatsMachine() {
+        let r = ResultatsMachine(json: json("""
+        {"conversations":[{"session_id":"s1","cwd":"/p/a","path":"/x/s1.jsonl","updated_at":1000.0,"hits":[]}],
+         "files":[{"root":"/p/a","path":"src/x.py","name":"x.py"},
+                  {"root":"/p/a","path":"src/x.py","name":"x.py","line":3,"excerpt":"le pont","marks":[[3,7]]},
+                  {"root":"/p/b","path":"y.md","name":"y.md","line":1,"excerpt":"pont","marks":[[0,4]]}],
+         "tasks":[{"kind":"job","id":"7","title":"Pont","state":null,"at":null,"cwd":null},
+                  {"kind":"task","id":"8","title":"T","state":"done","at":900000.0,"cwd":"/p/a"}],
+         "partial":{"files":true}}
+        """))
+        XCTAssertTrue(r.partielle)
+        XCTAssertEqual(r.fichiers.map { $0.chemin }, ["/p/a/src/x.py", "/p/b/y.md"])
+        XCTAssertEqual(r.fichiers[0].lignes.count, 2)
+        XCTAssertEqual(r.nombre(.tout), 5)
+        XCTAssertEqual(r.filtrer(projet: "/p/a", periode: .tout).nombre(.tout), 3)
+        let recent = r.filtrer(projet: nil, periode: .semaine, maintenant: 1_000_000)
+        XCTAssertEqual(recent.conversations.count, 0)
+        XCTAssertEqual(recent.tasks.map { $0.ident }, ["8"])
+    }
+
+    func testJournal() {
+        let r = ReponseJournal(json: json("""
+        {"entries":[{"at":1798362000.0,"type":"root","action":"exécution","result":"échec (1)","machine":"vps","command":"apt"},
+                    {"at":1798275600.0,"type":"compte","action":"bascule","name":"perso","result":"ok","machine":"pc"}]}
+        """)).entries
+        let paris = TimeZone(identifier: "Europe/Paris")!
+        let jours = Journal.parJour([Array(r.reversed()), []], fuseau: paris)
+        XCTAssertEqual(jours.count, 2)
+        XCTAssertEqual(jours[0].actions.map { $0.type }, ["root"])
+        XCTAssertEqual(Journal.titre(r[1]), "bascule · perso")
+        XCTAssertEqual(Journal.ton(r[0].result), .echec)
+        XCTAssertEqual(Journal.ton("en attente"), .attente)
+        XCTAssertEqual(Journal.machines([r]), ["pc", "vps"])
+        XCTAssertEqual(Journal.parJour([r], machine: "pc", fuseau: paris).count, 1)
+    }
+
+    func testMachinesNonInterrogees() {
+        XCTAssertEqual(Parc.absente(Machine(id: "a", online: false, tunnel: true)), "hors ligne")
+        XCTAssertEqual(Parc.absente(Machine(id: "a", online: true)), "sans SSH")
+        XCTAssertNil(Parc.absente(Machine(id: "a", online: true, tunnel: true)))
+    }
 }

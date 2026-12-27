@@ -28,8 +28,11 @@ def _number(value):
 
 
 class SearchApi:
-    def __init__(self, bridge):
+    def __init__(self, bridge=None):
+        """Sans pont : appelé directement par le bureau, pour ce PC (`parc.py`)."""
         self.bridge = bridge
+        if bridge is None:
+            return
         bridge.add_handlers({"search.local": self.local, "search.task": self.task,
                              "journal.list": self.journal})
 

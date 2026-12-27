@@ -5,7 +5,8 @@ transmet les demandes des applis, déjà authentifiées par CCS (la version web 
 par Portier) :
 
 - `jarvis.live {chemin, corps}` : `session` (jeton éphémère de la voix en direct), `outil`,
-  `confirmer`, `prendre`, `messages` (notifications lues par l'appli Android). La voix ne passe pas ici : l'appli parle directement au modèle.
+  `confirmer`, `prendre`, `messages` (notifications lues par l'appli Android),
+  `accueil` (brief du jour pour la page d'accueil, sans modèle). La voix ne passe pas ici : l'appli parle directement au modèle.
 - `jarvis.page` : adresse de la page de Jarvis, pour les boutons « Parler à Jarvis ».
 - `jarvis.announce {id, titre, texte}` : appelée par Jarvis (rappel, travail terminé), diffusée aux
   appareils connectés par l'événement `jarvis.annonce`.
@@ -24,7 +25,7 @@ from . import rpc
 
 log = logging.getLogger("ccs.bridge.jarvis")
 
-CHEMINS = ("session", "outil", "confirmer", "prendre", "messages")
+CHEMINS = ("session", "outil", "confirmer", "prendre", "messages", "accueil")
 DELAI_S = 45                 # une action de Jarvis interroge parfois tout le réseau
 MAX_REPONSE = 1024 * 1024
 

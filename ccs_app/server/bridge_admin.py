@@ -14,7 +14,7 @@ import re
 import urllib.request
 from datetime import datetime, timezone
 
-from .. import account_colors, api_key, core, daemon, distant_jobs, doctor, phone, settings, task_runner, tasks
+from .. import account_colors, api_key, core, daemon, distant_jobs, doctor, phone, premiers_pas, settings, task_runner, tasks
 from ..forecast import weekly_forecast_text
 from . import rpc, totp
 
@@ -146,6 +146,7 @@ class AdminApi:
         self._urlopen = urlopen or urllib.request.urlopen
         bridge.add_handlers({
             "accounts.cards": self.cards, "quota.brief": self.quota_brief, "doctor.run": self.doctor_run,
+            "setup.state": self.setup_state, "setup.skip": self.setup_skip, "setup.done": self.setup_done,
             "tasks.log": self.task_log, "tasks.remove": self.task_remove,
             "phone.test": self.phone_test, "phone.renew": self.phone_new_topic,
             "phone.qr": self.phone_qr,
@@ -232,6 +233,27 @@ class AdminApi:
                 "errors": sum(c.statut == doctor.ERREUR for c in checks),
                 "warnings": sum(c.statut == doctor.AVERTISSEMENT for c in checks),
                 "summary": doctor.summary(checks)}
+
+    # ---- première configuration ------------------------------------------------------
+
+    async def setup_state(self, _conn, params):
+        """`opened` : l'assistant est affiché (il se rouvrira seul tant qu'il n'est pas fini)."""
+        def run():
+            if params.get("opened"):
+                premiers_pas.commencer()
+            return premiers_pas.etat()
+        return await asyncio.to_thread(run)
+
+    async def setup_skip(self, _conn, params):
+        try:
+            await asyncio.to_thread(premiers_pas.passer, params.get("step"), params.get("skipped") is not False)
+        except ValueError as e:
+            raise rpc.RpcError("invalide", str(e)) from None
+        return await asyncio.to_thread(premiers_pas.etat)
+
+    async def setup_done(self, _conn, _params):
+        await asyncio.to_thread(premiers_pas.terminer)
+        return {"done": True}
 
     # ---- tâches ----------------------------------------------------------------------
 

@@ -51,16 +51,17 @@ PAGES = ("home", "sessions", "network", "files", "jarvis", "analysis")
 # ouvre la fenêtre des réglages.
 SUBPAGES = {"accounts": ("home", "accounts"), "planning": ("home", "planning"),
             "terminals": ("sessions", None), "history": ("analysis", "history"),
-            "analysis": ("analysis", "analysis"), "prefs": ("prefs", None),
+            "analysis": ("analysis", "analysis"), "search": ("analysis", "search"), "journal": ("analysis", "journal"), "prefs": ("prefs", None),
             "home": ("home", None), "sessions": ("sessions", None),
             "network": ("network", None), "machines": ("network", None),
             # Sous-onglets de Réseau (Son était un onglet à part avant la phase 69).
             "son": ("network", "son"), "clavier": ("network", "clavier"), "souris": ("network", "souris"),
             "files": ("files", None), "jarvis": ("jarvis", None)}
-PAGE_CHOICES = ("accueil", "sessions", "reseau", "son", "clavier", "souris", "fichiers", "jarvis", "analyse", "comptes", "planning", "historique",
+PAGE_CHOICES = ("accueil", "sessions", "reseau", "son", "clavier", "souris", "fichiers", "jarvis", "analyse",
+                "comptes", "planning", "historique", "recherche", "journal",
                 "terminaux", "reglages")
 PAGE_ALIASES = {"accueil": "home", "comptes": "accounts",
-                "terminaux": "terminals", "historique": "history", "analyse": "analysis",
+                "terminaux": "terminals", "historique": "history", "recherche": "search", "analyse": "analysis",
                 "reglages": "prefs", "reseau": "network", "fichiers": "files",
                 "son": "son", "audio": "son", "keyboard": "clavier", "mouse": "souris",
                 "conversations": "sessions"}   # ancien onglet, réuni à l'onglet Sessions

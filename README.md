@@ -1097,8 +1097,8 @@ bandeau « Un problème a été détecté… — Voir le bilan » en cas d'erreu
 | **Feuille de route** | Le `ROADMAP.md` du projet dans l'onglet de session : phases, barres de progression, cases cliquables ; la case que Claude coche s'allume. |
 | **Terminal intégré** | Onglets shell (VTE) et sortie de secours des chats ; deux sessions côte à côte, messages en attente, onglets rouverts au redémarrage (chats compris), reprise après une limite (aussi quand `claude` est lancé à la main dans un onglet shell), copier/coller, liens, confirmation avant fermeture. |
 | **Conversations** | Historique de toutes les conversations du PC (onglet Sessions), recherche, aperçu, export Markdown, coût, reprise dans l'application, VS Code ou un terminal externe, renommage, projets déplacés. |
-| **Recherche globale** | Un seul champ (web) pour les conversations, les fichiers des projets (noms et contenu) et les tâches, sur toutes les machines. `.env`, clés et jetons ne sont jamais lus. |
-| **Journal des actions** | Bascules, synchronisations, commandes root, coffre et tâches, avec leur résultat, sans aucun secret (page Journal du web, `ccs journal`). |
+| **Recherche globale** | Un seul champ (web, Android, iPhone, bureau) pour les conversations, les fichiers des projets (noms et contenu) et les tâches, sur toutes les machines. `.env`, clés et jetons ne sont jamais lus. |
+| **Journal des actions** | Bascules, synchronisations, commandes root, coffre et tâches, avec leur résultat, sans aucun secret (page Journal du web, des téléphones et du bureau, `ccs journal`). |
 | **Journal des bascules** | Chaque changement de compte avec sa raison en clair, groupé par jour (partie Historique de l'onglet Analyse, `ccs log`). |
 | **Raccourcis clavier** | Raccourcis globaux GNOME, même application fermée : ouvrir, sessions, nouvelle session, compte suivant ou meilleur, pause. |
 | **Analyse** | Où part l'usage : par projet, modèle, heure et compte, avec des conseils concrets ; gros consommateurs (conversations et cause probable) ; bilan de la semaine et conseiller de formule. |
@@ -1140,7 +1140,9 @@ Elle est pensée pour le téléphone (chat en plein écran, bouton Retour du té
 revient d'un chat à la liste, confirmations par cartes, messages brefs en bas) et couvre les
 mêmes fonctions que le bureau :
 
-- **Accueil** : comptes avec rythme, prévision et statut lisible, bascule avec confirmation,
+- **Accueil** : sessions de toutes les machines (celles qui attendent d'abord), journée (rendez-vous,
+  rappels), messages à lire triés par Jarvis, machines, bouton « Parler à Jarvis ».
+- **Comptes** : comptes avec rythme, prévision et statut lisible, bascule avec confirmation,
   pause, **bilan de santé** (`ccs doctor` avec la commande qui corrige et un bouton Copier),
   **tâches de nuit** (nouvelle tâche, journal, reprise dans un chat, annulation, suppression).
 - **Sessions** : section « En cours » (la pastille « attend ta réponse » signale une

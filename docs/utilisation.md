@@ -1788,6 +1788,16 @@ CCS alerte une fois à **80 %** et une fois à **100 %**, par projet et par sema
 Le budget **ne bloque jamais rien** : ni les sessions, ni les tâches. C'est un
 repère. Les budgets sont dans `~/.claude-accounts/budgets.json`.
 
+## Première configuration
+
+Au premier lancement, CCS ouvre un assistant en quatre étapes : les **outils** (Claude Code, `jq`, git,
+service), un **compte** Claude ou Codex, le **réseau** entre tes appareils et ta **première session**.
+Les deux dernières sont facultatives. Rien n'est à cocher : chaque étape est relue sur la machine toutes
+les 5 s, et l'assistant reprend donc là où il en était. Une machine déjà réglée ne le voit jamais.
+
+Pour le rouvrir : menu principal > **Première configuration…** dans l'application, **Réglages** dans la
+version web, ou `ccs setup` dans un terminal. Il montre les commandes à lancer, sans jamais les lancer seul.
+
 ## Bilan de santé
 
 `ccs doctor` (alias `ccs doctor`, ou `claude-accounts doctor`, ou **Bilan de

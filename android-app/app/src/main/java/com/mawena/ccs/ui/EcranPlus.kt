@@ -13,9 +13,11 @@ import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.Dns
 import androidx.compose.material.icons.filled.GraphicEq
+import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Key
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Terminal
 import androidx.compose.material3.AlertDialog
@@ -42,6 +44,8 @@ fun EcranPlus(
     ouvrirTerminaux: () -> Unit = {},
     ouvrirJarvis: () -> Unit = {},
     ouvrirCoffre: () -> Unit = {},
+    ouvrirRecherche: () -> Unit = {},
+    ouvrirJournal: () -> Unit = {},
 ) {
     val identifiants by modele.identifiants.collectAsStateWithLifecycle()
     val contexte = LocalContext.current
@@ -68,6 +72,18 @@ fun EcranPlus(
             supportingContent = { Text("Assistant vocal : sessions, travaux, rappels, « Hey Jarvis » écran éteint") },
             leadingContent = { Icon(Icons.Filled.GraphicEq, null) },
             modifier = Modifier.clickable(onClick = ouvrirJarvis),
+        )
+        ListItem(
+            headlineContent = { Text("Recherche") },
+            supportingContent = { Text("Conversations, fichiers et tâches, sur toutes les machines") },
+            leadingContent = { Icon(Icons.Filled.Search, null) },
+            modifier = Modifier.clickable(onClick = ouvrirRecherche),
+        )
+        ListItem(
+            headlineContent = { Text("Journal") },
+            supportingContent = { Text("Bascules, synchronisations, commandes root, coffre, tâches déléguées") },
+            leadingContent = { Icon(Icons.Filled.History, null) },
+            modifier = Modifier.clickable(onClick = ouvrirJournal),
         )
         ListItem(
             headlineContent = { Text("Coffre-fort") },

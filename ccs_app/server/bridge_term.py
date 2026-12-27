@@ -15,26 +15,33 @@ import os
 import pwd
 import re
 import secrets
+import shutil
 import signal
 import struct
 import subprocess
 import termios
 import time
 
-from .. import core, limit_events, limit_resume, sessions, settings
+from .. import codex_engine, core, limit_events, limit_resume, sessions, settings
 from . import rpc
 from .bridge_data import safe_path
 
 CHUNK = 64 * 1024
 KEEP = 64 * 1024
 ABANDON = 12 * 3600
-COMMANDS = ("ccs add", "ccs ajouter")   # anciens noms : pages d'avant la 1.12.0
+CODEX_LOGIN = "codex login"
+COMMANDS = ("ccs add", "ccs ajouter", CODEX_LOGIN)   # anciens noms : pages d'avant la 1.12.0
 _NAME = re.compile(r"^[A-Za-z0-9_-]{1,32}$")
 
 
 def command_argv(command, name):
     if command not in COMMANDS:
         raise rpc.RpcError("refuse", "Commande non autorisée.")
+    if command == CODEX_LOGIN:             # par code : le navigateur est souvent sur un autre appareil
+        found = shutil.which(codex_engine.codex_bin())
+        if not found:
+            raise rpc.RpcError("introuvable", "Codex n'est pas installé sur cette machine.")
+        return [found, "login", "--device-auth"]
     if not isinstance(name, str) or not _NAME.match(name):
         raise rpc.RpcError("invalide", "Nom de compte invalide (lettres, chiffres, - et _).")
     return [core.ccs_bin(), "add", name]

@@ -61,6 +61,7 @@ Tout le reste (y compris les anciens noms) est passé tel quel à `claude-accoun
 | `orchestrateur` (`orch`) | `on\|off` | orchestrateur |
 | `pause` | `[1h\|4h\|demain\|manuel\|off\|etat]` (`status`), `--notifier` | suspend bascule et orchestrateur |
 | `silence` (`quiet`) | `[1h\|4h\|demain\|off\|reprendre\|etat]` (`status`), `--notifier` | ne pas déranger |
+| `setup` (`configurer`) | — | première configuration : ce qui est prêt, ce qui reste (code 1 s'il reste une étape) |
 | `bilan` (`doctor`) | — | bilan de santé (code 1 au moindre problème) |
 | `formule` (`conseil`) | — | formule conseillée |
 | `semaine` | `--precedente N` (`--precedent`) | bilan hebdomadaire |
@@ -154,6 +155,9 @@ Transport : un objet JSON par ligne (socket Unix du pont, ou WebSocket `/api/ws`
 | `settings.get` | — | réglages fusionnés |
 | `settings.set` | `path`, `value` | change un réglage (`path` pointé, ex. `chat.rights`) |
 | `doctor.run` | — | bilan de santé |
+| `setup.state` | `opened` | première configuration : `etapes [{id, titre, etat, detail, commandes, code, facultative}]`, `courante`, `reste`, `montrer` ; `opened` : l'assistant est affiché |
+| `setup.skip` | `step` (`reseau`, `session`), `skipped` | passe ou reprend une étape facultative |
+| `setup.done` | — | l'assistant ne s'ouvre plus de lui-même |
 | `phone.test` / `phone.renew` / `phone.qr` | — | essai ntfy, nouveau canal, QR du lien |
 | `analysis.report` | `days` | analyse des journaux |
 | `costs.by_project_day` | `days` (1 à 365, 7 par défaut) | dépenses par projet et par jour, abonnement et API séparés |

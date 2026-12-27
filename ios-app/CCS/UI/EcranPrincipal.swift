@@ -55,6 +55,7 @@ struct DestChat: Hashable {
 /// Écrans poussés dans la pile d'un onglet.
 enum Destination: Hashable {
     case analyse
+    case comptes
     case projet(String)
     case chat(DestChat)
     case fichier(chemin: String, ligne: Int?)
@@ -66,6 +67,7 @@ enum Destination: Hashable {
     case terminal(String)
     case jarvis
     case recherche
+    case journal
     case coffre
 }
 
@@ -151,6 +153,14 @@ struct EcranPrincipal: View {
             onglet = .reseau
             piles[.reseau] = []
         }
+        // fichier d'une machine (recherche) : onglet Fichiers, sur cet appareil
+        .onChange(of: modele.fichierAOuvrir) { _, f in
+            guard let f = f else { return }
+            modele.fichierAOuvrir = nil
+            modele.fichiers.choisir(f.appareil)
+            onglet = .fichiers
+            piles[.fichiers] = [.fichier(chemin: f.chemin, ligne: f.ligne)]
+        }
         .onChange(of: modele.aOuvrir) { _, d in
             guard let d = d else { return }
             modele.aOuvrir = nil
@@ -175,7 +185,7 @@ struct EcranPrincipal: View {
     @ViewBuilder
     private func racine(_ o: Onglet) -> some View {
         switch o {
-        case .accueil: EcranAccueil()
+        case .accueil: EcranAccueil { onglet = $0 }
         case .sessions: EcranSessions()
         case .reseau: EcranReseauOnglets()
         case .fichiers: EcranFichiersOnglet()
@@ -187,6 +197,7 @@ struct EcranPrincipal: View {
     private func destination(_ d: Destination) -> some View {
         switch d {
         case .analyse: EcranAnalyse()
+        case .comptes: EcranComptes()
         case .projet(let cwd): EcranProjet(cwd: cwd)
         case .chat(let dest): EcranChat(dest: dest)
         case .fichier(let chemin, let ligne): EcranFichier(chemin: chemin, ligne: ligne)
@@ -198,6 +209,7 @@ struct EcranPrincipal: View {
         case .terminal(let id): EcranTerminal(id: id)
         case .jarvis: EcranJarvis()
         case .recherche: EcranRecherche()
+        case .journal: EcranJournal()
         case .coffre: EcranCoffre()
         }
     }
@@ -281,6 +293,16 @@ struct EcranPlus: View {
                 }
             } footer: {
                 Text("Assistant vocal : voix, sessions, médias et comptes. Aussi dans Raccourcis : « Parler à Jarvis ».")
+            }
+            Section {
+                NavigationLink(value: Destination.recherche) {
+                    Label("Recherche", systemImage: "magnifyingglass")
+                }
+                NavigationLink(value: Destination.journal) {
+                    Label("Journal", systemImage: "clock.arrow.circlepath")
+                }
+            } footer: {
+                Text("Sur toutes les machines. Recherche : conversations, fichiers et tâches. Journal : bascules, synchronisations, commandes root, coffre et tâches déléguées.")
             }
             Section {
                 NavigationLink(value: Destination.reglages) {

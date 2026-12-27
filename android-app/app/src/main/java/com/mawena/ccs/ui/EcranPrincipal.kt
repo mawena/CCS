@@ -186,7 +186,14 @@ fun EcranPrincipal(modele: ModeleAppli) {
             NavHost(nav, startDestination = Onglet.Accueil.route, modifier = Modifier.weight(1f)) {
                 composable(Onglet.Accueil.route) {
                     EcranAccueil(
-                        modele, ouvrirAnalyse = { nav.navigate(Routes.ANALYSE) },
+                        modele, ouvrirJarvis = { nav.navigate(Routes.JARVIS) }, ouvrirComptes = { nav.navigate(Routes.COMPTES) },
+                        ouvrirSessions = { nav.navigate(Onglet.Sessions.route) { popUpTo(nav.graph.findStartDestination().id) { saveState = true }; launchSingleTop = true; restoreState = true } },
+                        ouvrirReseau = { nav.navigate(Onglet.Reseau.route) { popUpTo(nav.graph.findStartDestination().id) { saveState = true }; launchSingleTop = true; restoreState = true } },
+                    )
+                }
+                composable(Routes.COMPTES) {
+                    EcranComptes(
+                        modele, retour = { nav.popBackStack() }, ouvrirAnalyse = { nav.navigate(Routes.ANALYSE) },
                         ouvrirChat = { nav.navigate(it.route()) },
                         ouvrirTerminal = { nav.navigate(Routes.terminal(it)) },
                     )
@@ -201,7 +208,11 @@ fun EcranPrincipal(modele: ModeleAppli) {
                     )
                 }
                 composable(Routes.RECHERCHE) {
-                    EcranRecherche(modele, retour = { nav.popBackStack() }, ouvrirChat = { nav.navigate(it.route()) })
+                    EcranRecherche(
+                        modele, retour = { nav.popBackStack() },
+                        ouvrirChat = { id, nom, dest -> modele.ouvrirSurMachine(id, nom, dest, avis) },
+                        ouvrirFichier = { chemin, ligne, appareil -> nav.navigate(Routes.fichier(chemin, ligne, appareil)) },
+                    )
                 }
                 composable(Routes.PROJET, arguments = listOf(argument("cwd"))) { e ->
                     EcranProjet(
@@ -256,10 +267,13 @@ fun EcranPrincipal(modele: ModeleAppli) {
                         ouvrirTerminaux = { nav.navigate(Routes.TERMINAUX) },
                         ouvrirJarvis = { nav.navigate(Routes.JARVIS) },
                         ouvrirCoffre = { nav.navigate(Routes.COFFRE) },
+                        ouvrirRecherche = { nav.navigate(Routes.RECHERCHE) },
+                        ouvrirJournal = { nav.navigate(Routes.JOURNAL) },
                     )
                 }
                 composable(Routes.JARVIS) { com.mawena.ccs.ui.jarvis.EcranJarvis(modele, retour = { nav.popBackStack() }, ouvrirPage = { nav.navigate(Routes.JARVIS_PAGE) }) }
                 composable(Routes.JARVIS_PAGE) { com.mawena.ccs.ui.jarvis.EcranPageJarvis(modele, retour = { nav.popBackStack() }) }
+                composable(Routes.JOURNAL) { EcranJournal(modele, retour = { nav.popBackStack() }) }
                 composable(Routes.COFFRE) { EcranCoffre(modele, retour = { nav.popBackStack() }) }
                 composable(Routes.REGLAGES) { com.mawena.ccs.ui.reglages.EcranReglages(modele, retour = { nav.popBackStack() }) }
                 composable(Routes.TERMINAUX) {
