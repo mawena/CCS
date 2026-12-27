@@ -664,7 +664,9 @@ class TerminalsPage(Gtk.Box):
         self.tab_actions.add_action(unsplit)
         self.insert_action_group("tabs", self.tab_actions)
         keys = Gtk.ShortcutController(propagation_phase=Gtk.PropagationPhase.CAPTURE)
-        for accel, handler in ((SPLIT_ACCEL, self.toggle_split), (QUEUE_ACCEL, self.toggle_queue)):
+        self.view.remove_shortcuts(Adw.TabViewShortcuts.CONTROL_PAGE_UP | Adw.TabViewShortcuts.CONTROL_PAGE_DOWN)
+        for accel, handler in ((SPLIT_ACCEL, self.toggle_split), (QUEUE_ACCEL, self.toggle_queue),
+                               ("<Alt>Left", lambda: self.step_tab(-1)), ("<Alt>Right", lambda: self.step_tab(1))):
             keys.add_shortcut(Gtk.Shortcut(trigger=Gtk.ShortcutTrigger.parse_string(accel),
                                            action=Gtk.CallbackAction.new(
                                                lambda *_a, h=handler: (h(), True)[1])))
@@ -1040,6 +1042,12 @@ class TerminalsPage(Gtk.Box):
         if self.is_split():
             return self.split_view.contains(tab)
         return tab.page is not None and tab.page.get_selected()
+
+    def step_tab(self, pas):
+        """Onglet précédent (-1) ou suivant (1), en boucle."""
+        page, n = self.view.get_selected_page(), self.view.get_n_pages()
+        if page is not None and n > 1:
+            self.view.set_selected_page(self.view.get_nth_page((self.view.get_page_position(page) + pas) % n))
 
     def selected_tab(self):
         page = self.view.get_selected_page() if self.available else None

@@ -8,12 +8,16 @@ import java.nio.FloatBuffer
 /**
  * « Hey Jarvis » reconnu sur le téléphone (modèles openWakeWord, comme la page web de Jarvis) : rien
  * ne part tant qu'il n'est pas dit. Un bloc de 80 ms à la fois, sur un seul fil.
+ *
+ * Deux modèles : celui d'origine (anglais) décide seul quand il est sûr ; sinon le modèle français doit
+ * l'être, et l'autre avoir au moins un doute. Mêmes seuils dans `web/eveil.js` de Jarvis.
  */
-class MotEveil(lire: (String) -> ByteArray, private val seuil: Float = 0.5f) : AutoCloseable {
+class MotEveil(lire: (String) -> ByteArray) : AutoCloseable {
     private val env = OrtEnvironment.getEnvironment()
     private val spectre: OrtSession
     private val empreinte: OrtSession
     private val mot: OrtSession
+    private val motFr: OrtSession
 
     private val brut = FloatArray(BLOC + 480)               // le bloc et 3 trames de recouvrement
     private val trames = FloatArray(76 * 32)
@@ -28,6 +32,7 @@ class MotEveil(lire: (String) -> ByteArray, private val seuil: Float = 0.5f) : A
         spectre = env.createSession(lire("melspectrogram.onnx"), o)
         empreinte = env.createSession(lire("embedding_model.onnx"), o)
         mot = env.createSession(lire("hey_jarvis_v0.1.onnx"), o)
+        motFr = env.createSession(lire("hey_jarvis_fr.onnx"), o)
         vider()
     }
 
@@ -50,7 +55,10 @@ class MotEveil(lire: (String) -> ByteArray, private val seuil: Float = 0.5f) : A
         decaler(empreintes, 96)
         e.copyInto(empreintes, empreintes.size - 96, 0, 96)
         if (++remplies < 16) return false
-        if (calculer(mot, empreintes, longArrayOf(1, 16, 96))[0] < seuil) return false
+        val forme = longArrayOf(1, 16, 96)
+        val origine = calculer(mot, empreintes, forme)[0]
+        if (origine < DOUTE) return false
+        if (origine < SUR && calculer(motFr, empreintes, forme)[0] < SUR_FR) return false
         vider()
         return true
     }
@@ -69,9 +77,13 @@ class MotEveil(lire: (String) -> ByteArray, private val seuil: Float = 0.5f) : A
         spectre.close()
         empreinte.close()
         mot.close()
+        motFr.close()
     }
 
     companion object {
         const val BLOC = com.mawena.ccs.logique.Jarvis.BLOC
+        const val SUR = 0.9f
+        const val DOUTE = 0.05f
+        const val SUR_FR = 0.97f
     }
 }

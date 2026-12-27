@@ -32,8 +32,8 @@ class EtapesTest(HomeTestCase):
         super().setUp()
         core.paths().creds.unlink(missing_ok=True)      # machine neuve : aucune connexion Claude
 
-    def etat(self, reseau=RELIE, sessions=True, **over):
-        return pas.etat(sondes(**over), lambda: reseau, lambda: sessions)
+    def etat(self, reseau=RELIE, sessions=True, bureau=None, **over):
+        return pas.etat(sondes(**over), lambda: reseau, lambda: sessions, lambda: bureau)
 
     def etats(self, d):
         return {e["id"]: e["etat"] for e in d["etapes"]}
@@ -87,6 +87,30 @@ class EtapesTest(HomeTestCase):
         e = self.etat({"state": mesh_join.ABSENT})["etapes"][2]
         self.assertEqual(e["commandes"][0]["commande"], "sudo apt install ccs-desktop")
         self.assertEqual(self.etat({"state": mesh_join.FOREIGN})["etapes"][2]["commandes"], [])
+
+    def test_bureau_propose_sur_un_pc_seulement(self):
+        def dpkg(*paquets):
+            return lambda *a, **k: subprocess.CompletedProcess(a, 1, "".join(f"{p} installed\n" for p in paquets), "")
+        self.assertIsNone(pas._bureau(dpkg("ccs")))                       # serveur : rien à proposer
+        self.assertEqual(pas._bureau(dpkg("ccs-desktop", pas.PAQUET_BUREAU))[0], pas.FAIT)
+        propose = pas._bureau(dpkg("ccs-desktop"))
+        self.assertIn("administrateur", propose[1])                        # ce qu'on accepte est dit
+        d = self.etat(bureau=propose)
+        self.assertEqual((d["courante"], d["montrer"]), ("bureau", False))
+        self.assertIn("sudo apt install gnome-web-desktop", pas.texte(d))
+        pas.passer("bureau")
+        self.assertEqual(self.etat(bureau=propose)["reste"], 0)
+
+    def test_installation_du_bureau(self):
+        vus = []
+
+        def run(code):
+            return lambda argv, *a, **k: vus.append(argv) or subprocess.CompletedProcess(argv, code, "", "E: verrou")
+        pas.installer_bureau(run(0))
+        self.assertEqual(vus[0], ["pkexec", "apt-get", "install", "-y", "--no-remove", "gnome-web-desktop"])
+        for code, dit in ((126, "refusé"), (100, "E: verrou")):
+            with self.assertRaisesRegex(Exception, dit):
+                pas.installer_bureau(run(code))
 
     def test_codex_suffit(self):
         self.assertFalse(pas.codex_connecte())

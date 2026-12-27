@@ -1161,11 +1161,8 @@ mêmes fonctions que le bureau :
   Copier le message, Étiqueter, Lire à voix haute ; dans le terminal : Copier, Coller, Tout
   sélectionner, Effacer l'écran ; dans un champ : Couper, Copier, Coller, Tout sélectionner ; sur
   un lien ou une image : l'ouvrir ou copier son adresse. **Maj+clic droit** garde le menu du
-  navigateur. **Ctrl+PageUp / Ctrl+PageDown** passent d'un onglet de session à l'autre ; le navigateur
-  garde souvent ces touches pour ses propres onglets (Firefox, Chrome) : **Alt+PageUp /
-  Alt+PageDown** font la même chose partout. Le bouton **Plein écran** de la barre d'onglets (à
-  droite, pas F11) donne la priorité à CCS : Ctrl+PageUp / Ctrl+PageDown y marchent aussi dans
-  Firefox (vérifié sur Firefox 162) et Chrome.
+  navigateur. **Alt+← / Alt+→** passent d'un onglet de session à l'autre, sur le web comme dans
+  l'application de bureau.
   **Arbre des machines** : quand d'autres machines sont connues, la liste devient un arbre, les
   machines à la racine (la machine pilotée d'abord, dépliée ; puis « Ce serveur » et les autres).
   Déplier une machine montre ses projets et conversations ; « + » y ouvre une nouvelle session.

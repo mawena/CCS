@@ -66,16 +66,15 @@ export function mountSessions(root, api, ctx = {}) {
   // Vue partagée : deux onglets côte à côte (en colonne sur téléphone), séparés par une poignée.
   const splitBtn = el("button", { class: "flat split-toggle", "aria-label": "Vue partagée : deux onglets côte à côte",
     title: "Vue partagée (deux onglets côte à côte)", onclick: () => toggleSplit() }, svgIcon("columns", { size: 18 }));
-  // Plein écran demandé par la page (pas F11) : Firefox envoie alors Ctrl+Page suiv. / préc. à la
-  // page avant de changer ses propres onglets (`keyboardLock: "browser"`, vérifié sur Firefox 162),
-  // et Chrome les laisse passer grâce au verrouillage du clavier (navigator.keyboard.lock).
+  // Plein écran demandé par la page (pas F11) : les touches vont à la page avant le navigateur
+  // (`keyboardLock: "browser"` pour Firefox, navigator.keyboard.lock pour Chrome).
   const fsBtn = el("button", { class: "flat split-toggle fs-toggle", type: "button", onclick: () => toggleFullscreen() });
   const fsSync = () => {
     const on = !!document.fullscreenElement;
     fsBtn.replaceChildren(svgIcon(on ? "minimize" : "maximize", { size: 18 }));
     fsBtn.classList.toggle("active", on);
     fsBtn.setAttribute("aria-pressed", String(on));
-    const label = on ? "Quitter le plein écran (Échap)" : "Plein écran : Ctrl+Page suiv. / préc. changent d'onglet CCS, même dans Firefox";
+    const label = on ? "Quitter le plein écran (Échap)" : "Plein écran";
     fsBtn.title = label;
     fsBtn.setAttribute("aria-label", label);
     if (!on) navigator.keyboard?.unlock?.();
@@ -540,7 +539,7 @@ export function mountSessions(root, api, ctx = {}) {
       apiBalances && Object.keys(apiBalances).length ? el("span", { class: "subtle api-balances", title: "Crédit restant des clés API (relu toutes les 10 min)" },
         Object.entries(apiBalances).map(([k, v]) => `${k} ${v.toFixed(2)} $`).join(" · ")) : null, sort));
     const order = ordered();
-    // la barre d'onglets suit le même ordre (et Ctrl+Page préc./suiv. aussi)
+    // la barre d'onglets suit le même ordre (et Alt+← / Alt+→ aussi)
     if (order.some(([, t], i) => tabBar.children[i] !== t.tab)) for (const [, t] of order) tabBar.append(t.tab);
     const row = ([id, t]) => {
       const [label, tone] = t.term ? ["terminal", "term"] : STATES[t.state] || ["", "stopped"];
@@ -921,20 +920,17 @@ export function mountSessions(root, api, ctx = {}) {
     for (const c of conns.values()) if (c.data) loadList(c, { quiet: true });
   };
   document.addEventListener("ccs:conv-renamed", onRenamed);
-  // Ctrl+Page préc. / Ctrl+Page suiv. (ou Alt+, de secours) : onglet précédent / suivant, dans
-  // l'ordre de la barre, en boucle.
-  // Capturé avant le chat et le terminal, et toujours retenu ici. Hors plein écran, Firefox et
-  // Chrome gardent Ctrl+Page pour leurs onglets (la page ne le reçoit pas) : d'où Alt+Page, et le
-  // bouton Plein écran (fsBtn), où la page passe avant le navigateur.
+  // Alt+← / Alt+→ : onglet précédent / suivant, dans l'ordre de la barre, en boucle. Capturé avant
+  // le chat et le terminal, et toujours retenu ici : sinon le navigateur changerait de page.
   const onTabKey = (e) => {
-    if (e.ctrlKey === e.altKey || e.metaKey || e.shiftKey || (e.key !== "PageUp" && e.key !== "PageDown")) return;
+    if (!e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || (e.key !== "ArrowLeft" && e.key !== "ArrowRight")) return;
     e.preventDefault();
     e.stopPropagation();
     if (document.querySelector("dialog[open], .ctx-menu")) return;
     const order = [...tabBar.children].map((n) => [...tabs].find(([, t]) => t.tab === n)?.[0]).filter((k) => k && (!tabs.get(k).archived || k === current));
     if (order.length < 2) return;
     const i = order.indexOf(current);
-    const next = order[(i < 0 ? 0 : i + (e.key === "PageDown" ? 1 : -1) + order.length) % order.length];
+    const next = order[(i < 0 ? 0 : i + (e.key === "ArrowRight" ? 1 : -1) + order.length) % order.length];
     show(next);
     const t = tabs.get(next);
     t.tab.scrollIntoView({ block: "nearest", inline: "nearest" });

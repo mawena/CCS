@@ -1,3 +1,9 @@
+ccs (3.1.0) noble; urgency=medium
+
+  * « Hey Jarvis » à la française, bureau à distance proposé par ccs-desktop, Alt+flèches pour changer d'onglet
+
+ -- Charles GAMLIGO <gamligocharles3@gmail.com>  Sun, 27 Dec 2026 20:00:00 +0000
+
 ccs (3.0.0) noble; urgency=medium
 
   * Compatibilité d'avant la 1.0.0 retirée : même version de CCS sur toutes les machines

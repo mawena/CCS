@@ -97,11 +97,8 @@ continuent sur le serveur si on ferme la page.
   diff ; annuler un fichier ou revenir à avant un message demande une confirmation.
 - **Terminal.** Sur écran tactile ou étroit, une barre de touches complète le clavier : Échap,
   Tab, Ctrl (collant), flèches, symboles difficiles à taper, Coller, Copier et la taille du texte.
-- **Onglets au clavier.** Ctrl+Page préc. et Ctrl+Page suiv. passent à l'onglet précédent ou
-  suivant (chats et terminaux, en boucle). Dans un onglet du navigateur, celui-ci garde souvent
-  ces touches pour lui (Firefox, Chrome) : Alt+Page préc. et Alt+Page suiv. font la même chose
-  partout. En **plein écran** par le bouton de la barre d'onglets (pas F11), CCS passe avant le
-  navigateur et Ctrl+Page marche aussi dans Firefox et Chrome.
+- **Onglets au clavier.** Alt+← et Alt+→ passent à l'onglet précédent ou suivant (chats et
+  terminaux, en boucle), sur le web comme dans l'application de bureau.
 - **Fichiers.** Arbre avec marques git, recherche par nom, aperçu des images, ouverture à une
   ligne, édition simple (conflit signalé). La feuille de route garde son défilement quand
   tu coches une case ; le bouton « Faire une tâche » envoie la tâche dans ce chat, dans un
@@ -1790,13 +1787,17 @@ repère. Les budgets sont dans `~/.claude-accounts/budgets.json`.
 
 ## Première configuration
 
-Au premier lancement, CCS ouvre un assistant en quatre étapes : les **outils** (Claude Code, `jq`, git,
-service), un **compte** Claude ou Codex, le **réseau** entre tes appareils et ta **première session**.
-Les deux dernières sont facultatives. Rien n'est à cocher : chaque étape est relue sur la machine toutes
+Au premier lancement, CCS ouvre un assistant par étapes : les **outils** (Claude Code, `jq`, git,
+service), un **compte** Claude ou Codex, le **réseau** entre tes appareils, le **bureau
+à distance** (sur un PC avec `ccs-desktop`) et ta **première session**. Les trois dernières sont facultatives. Rien n'est à cocher : chaque étape est relue sur la machine toutes
 les 5 s, et l'assistant reprend donc là où il en était. Une machine déjà réglée ne le voit jamais.
 
 Pour le rouvrir : menu principal > **Première configuration…** dans l'application, **Réglages** dans la
 version web, ou `ccs setup` dans un terminal. Il montre les commandes à lancer, sans jamais les lancer seul.
+
+**Bureau à distance** installe GNOME-WEB (`gnome-web-desktop`), pour voir et piloter ce PC depuis **Réseau >
+Bureaux**. Son service tourne en administrateur : l'application le dit et attend ton accord, puis le mot de
+passe du PC. Rien n'est installé si tu passes l'étape.
 
 ## Bilan de santé
 

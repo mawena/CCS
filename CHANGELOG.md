@@ -5,6 +5,20 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnage
 
 ## [Non publié]
 
+## [3.1.0] - 2026-12-27
+
+### Ajouté
+
+- **Bureau à distance proposé à la première configuration** des PC qui ont `ccs-desktop` : GNOME-WEB s'installe en un clic, après un accord qui dit ce que son service peut faire. Rien n'est installé sans cet accord.
+
+### Modifié
+
+- **Changer d'onglet de session : Alt+← et Alt+→** (web et bureau), à la place de Ctrl+Page et Alt+Page. Dans un terminal, ces touches ne sautent donc plus d'un mot à l'autre.
+
+### Corrigé
+
+- **Réseau → Bureaux : « Requête refusée : origine inconnue »** à la connexion, sur les machines dont le bureau web écoute sur le port 443, même avec le bon mot de passe. L'écran et le son étaient refusés pour la même raison.
+
 ## [3.0.0] - 2026-12-27
 
 Tout CCS au même endroit : le bureau des machines (2.44.0), la première configuration, la recherche, le Journal et l'accueil autour de Jarvis partout (2.45.0). Cette version retire ce qui ne servait plus.

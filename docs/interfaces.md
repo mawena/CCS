@@ -156,7 +156,7 @@ Transport : un objet JSON par ligne (socket Unix du pont, ou WebSocket `/api/ws`
 | `settings.set` | `path`, `value` | change un réglage (`path` pointé, ex. `chat.rights`) |
 | `doctor.run` | — | bilan de santé |
 | `setup.state` | `opened` | première configuration : `etapes [{id, titre, etat, detail, commandes, code, facultative}]`, `courante`, `reste`, `montrer` ; `opened` : l'assistant est affiché |
-| `setup.skip` | `step` (`reseau`, `session`), `skipped` | passe ou reprend une étape facultative |
+| `setup.skip` | `step` (`reseau`, `bureau`, `session`), `skipped` | passe ou reprend une étape facultative |
 | `setup.done` | — | l'assistant ne s'ouvre plus de lui-même |
 | `phone.test` / `phone.renew` / `phone.qr` | — | essai ntfy, nouveau canal, QR du lien |
 | `analysis.report` | `days` | analyse des journaux |

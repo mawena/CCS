@@ -252,6 +252,19 @@ class SessionsPageTest(HomeTestCase):
         self.assertTrue(spin(lambda: view.get_n_pages() == 1))
         self.window.hide_terminals.assert_not_called()
 
+    def test_alt_fleches_changent_d_onglet_en_boucle(self):
+        self.chat("s-1")
+        self.chat("s-2")
+        view = self.page.view
+        n = view.get_n_pages()
+        ici = view.get_page_position(view.get_selected_page())
+        self.page.step_tab(1)
+        self.assertEqual(view.get_page_position(view.get_selected_page()), (ici + 1) % n)
+        self.page.step_tab(-1)
+        self.page.step_tab(-1)
+        self.assertEqual(view.get_page_position(view.get_selected_page()), (ici - 1) % n)
+        self.assertFalse(view.get_shortcuts() & Adw.TabViewShortcuts.CONTROL_PAGE_UP)
+
     def test_records_skip_overview_and_keep_chat_options(self):
         tab = self.page.open_claude(self.cwd, "s-1", "Export", ("--model", "opus"))
         records, selected = self.page.records()
