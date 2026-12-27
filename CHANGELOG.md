@@ -5,6 +5,12 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnage
 
 ## [Non publié]
 
+## [3.2.0] - 2026-12-27
+
+### Ajouté
+
+- **Android : « Hey Jarvis » à la française**, comme sur le web depuis Jarvis 0.18.0 : reconnu dans environ un essai sur deux (voix de synthèse avec bruit de micro), contre aucun avant, sans plus de réveils pour rien. La prononciation anglaise marche comme avant.
+
 ## [3.1.1] - 2026-12-27
 
 ### Corrigé

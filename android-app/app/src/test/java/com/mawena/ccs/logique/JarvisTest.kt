@@ -129,4 +129,13 @@ class JarvisTest {
             assertEquals(0, (0 until 60).count { mot.ajouter(ShortArray(Jarvis.BLOC)) })
         }
     }
+
+    @Test
+    fun motDEveilALaFrancaise() {     // l'ancien modèle seul ne reconnaît pas cette voix
+        val octets = javaClass.getResourceAsStream("/hey-jarvis-fr.pcm")!!.readBytes()
+        val son = ShortArray(octets.size / 2).also { ByteBuffer.wrap(octets).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer().get(it) }
+        MotEveil({ File("src/main/assets/jarvis/$it").readBytes() }).use { mot ->
+            assertEquals(1, son.toList().chunked(Jarvis.BLOC).filter { it.size == Jarvis.BLOC }.count { mot.ajouter(it.toShortArray()) })
+        }
+    }
 }
