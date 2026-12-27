@@ -24,6 +24,11 @@ class CandidatsTest(unittest.TestCase):
                           {"name": "hors", "os": "linux", "online": True, "ips": ["192.168.0.4", "169.254.169.254"]}]}
         self.assertEqual(bureaux.candidats(etat), {"vps": ["127.0.0.1", "100.64.0.1"], "pc": ["100.64.0.9"]})
 
+    def test_origine_sans_le_port_443(self):
+        """Le portail compare Origin à Host : aiohttp omet « :443 » dans Host, l'origine aussi."""
+        self.assertEqual(bureaux.adresse("100.64.0.10", 443), "https://100.64.0.10")
+        self.assertEqual(bureaux.adresse("100.64.0.10", 8443), "https://100.64.0.10:8443")
+
     def test_fiche(self):
         self.assertIsNone(bureaux.fiche({"machine": "x"}))
         self.assertIsNone(bureaux.fiche([]))

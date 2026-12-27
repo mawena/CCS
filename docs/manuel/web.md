@@ -167,11 +167,9 @@ Autres raccourcis :
 | Maj+Tab | Changer les droits |
 | 1 / 2 / 3 | Répondre à une autorisation |
 | Échap | Arrêter Claude |
-| Ctrl+PageUp / PageDown | Onglet de session précédent / suivant |
-| Alt+PageUp / PageDown | Idem, quand le navigateur garde Ctrl |
+| Alt+← / Alt+→ | Onglet de session précédent / suivant |
 | Maj + clic droit | Garder le menu du navigateur |
 
-Le bouton **Plein écran** de la barre d'onglets (pas F11) laisse CCS recevoir Ctrl+PageUp/PageDown.
 Le clic droit ouvre le menu de CCS. Le sous-onglet Réseau → Clavier sert à taper sur un
 autre PC, ce n'est pas un raccourci de l'appli.
 
@@ -185,4 +183,3 @@ autre PC, ce n'est pas un raccourci de l'appli.
 | Pas de bouton Installer | HTTPS requis ; sur iPhone, utilise Safari et Partager → Sur l'écran d'accueil. |
 | Ancienne version affichée | Recharge la page (le site prend d'abord la dernière version) ; sinon retire puis réinstalle l'appli. |
 | Pas de notification | Réglages → Téléphone : activée ? essai ? canal bien saisi dans ntfy ? |
-| Ctrl+PageUp ne change pas d'onglet | Le navigateur le garde : Alt+PageUp, ou le bouton Plein écran. |

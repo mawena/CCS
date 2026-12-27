@@ -43,6 +43,12 @@ CORPS_MAX = 16384
 INJOIGNABLE = "La machine ne répond pas. Vérifie qu'elle est allumée et dans le réseau."
 
 
+def adresse(ip, port):
+    """Origine d'un portail, écrite comme un navigateur : sans le port 443. Le portail compare
+    `Origin` à `Host`, où aiohttp l'omet aussi ; avec « :443 » il refuse tout (« origine inconnue »)."""
+    return f"https://{ip}" if port == 443 else f"https://{ip}:{port}"
+
+
 def cookie(nom):
     return "ccs_bureau_" + hashlib.sha256(nom.encode()).hexdigest()[:12]
 
@@ -182,7 +188,7 @@ class Bureaux:
 
     async def demander(self, request, qui, methode, chemin, corps=None, **options):
         nom, ip, port = await self.portail(request, qui)
-        base = f"https://{ip}:{port}"
+        base = adresse(ip, port)
         jeton = request.cookies.get(cookie(nom), "")
         entetes = {"Origin": base, **options.pop("entetes", {})}
         if JETON.fullmatch(jeton):
@@ -293,7 +299,7 @@ class Bureaux:
         if not JETON.fullmatch(jeton):
             await ws.close(code=4001, message=b"non connecte")
             return ws
-        base = f"https://{ip}:{port}"
+        base = adresse(ip, port)
         try:
             distant = await self.client().ws_connect(
                 f"{base}/{voie}{suite}", origin=base, headers={"Cookie": f"{COOKIE_DISTANT}={jeton}"},

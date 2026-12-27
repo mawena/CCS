@@ -1,4 +1,4 @@
-// Première configuration guidée (#/configuration) : quatre étapes relues sur la machine
+// Première configuration guidée (#/configuration) : les étapes relues sur la machine
 // (`setup.state`, premiers_pas.py). Une seule est ouverte, celle qui reste à faire ; dès qu'elle est
 // réglée, la suivante s'ouvre. S'ouvre seule au premier lancement, puis depuis les Réglages.
 import { clear, el, errorState, loading, toast } from "./dom.js";
@@ -57,7 +57,7 @@ export function mountPremiersPas(root, api) {
 
   // Ce qu'on peut faire dans chaque étape ; le corps des étapes prêtes reste vide, sauf les comptes.
   function corps(e) {
-    if (e.id === "outils") return e.commandes.length ? [...e.commandes.map(commande), el("div", { class: "row" }, ouvrirTerminal())] : [];
+    if (e.id === "outils" || e.id === "bureau") return e.commandes.length ? [...e.commandes.map(commande), el("div", { class: "row" }, ouvrirTerminal())] : [];
     if (e.id === "compte") {
       const erreur = el("p", { class: "form-error", role: "alert" });
       const nom = el("input", { placeholder: "perso", maxlength: 32, autocapitalize: "off", autocomplete: "off", spellcheck: "false", "aria-label": "Nom du compte Claude" });
