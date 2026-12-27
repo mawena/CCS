@@ -14,6 +14,15 @@
       "category": "developer",
       "versions": [
         {
+          "version": "2.45.0",
+          "buildVersion": "88",
+          "date": "2026-12-27",
+          "localizedDescription": "Nouvel accueil : sessions qui attendent, journée, messages à lire, machines et Jarvis sur un seul écran. Recherche et Journal sur toutes les machines.",
+          "downloadURL": "https://github.com/mawena/CCS/releases/download/v2.45.0/CCS-2.45.0.ipa",
+          "size": 3142803,
+          "minOSVersion": "17.0"
+        },
+        {
           "version": "2.37.0",
           "buildVersion": "87",
           "date": "2026-12-26",
