@@ -121,6 +121,13 @@ Plus > Parler à Jarvis : touche le bouton rond et parle. « Écouter Hey Jarvis
 l'écoute même écran éteint (une notification le montre ; « Ne plus écouter » l'arrête). Après un
 redémarrage du téléphone, ouvre CCS une fois. Pour arrêter une session, touche « Confirmer ».
 
+**Lire mes messages** (même écran) : Jarvis lit WhatsApp, Telegram et Gmail dans leurs notifications. Active
+l'interrupteur, puis accorde à CCS l'accès aux notifications dans l'écran Android qui s'ouvre. Dis ensuite « trie mes
+messages » ou « qu'est-ce que Awa m'a écrit ? ». Il ne répond à personne. Les codes de connexion sont masqués sur le
+téléphone ; éteindre l'interrupteur efface ce que le serveur a reçu.
+
+Pour couper la parole à Jarvis, parle un peu plus fort que lui, ou touche le bouton.
+
 ### Notifications
 - Fin de tour, autorisation demandée, question de Claude. **Autoriser** et **Refuser** se font
   depuis la notification. Un rappel unique arrive si la réponse tarde.

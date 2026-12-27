@@ -74,7 +74,9 @@ fun PanneauJarvis(jarvis: AssistantJarvis, idChat: String, agrandir: () -> Unit,
             ) {
                 Bouton(jarvis, etat) { if (jarvis.enCours) jarvis.basculer() else parler() }
                 Text(
-                    if (jarvis.enCours) "Parle : « dis-lui de… », « qu'est-ce qu'il a fait ? »" else "Touche le micro pour parler de cette session.",
+                    if (jarvis.enCours) "Parle : « dis-lui de… », « qu'est-ce qu'il a fait ? »" 
+                    else if (etat == AssistantJarvis.Etat.Veille) "Dis « Hey Jarvis », ou touche le micro."
+                    else "Touche le micro pour parler de cette session.",
                     Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
