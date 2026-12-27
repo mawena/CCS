@@ -11,6 +11,12 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnage
 
 - **Android : « Hey Jarvis » à la française**, comme sur le web depuis Jarvis 0.18.0 : reconnu dans environ un essai sur deux (voix de synthèse avec bruit de micro), contre aucun avant, sans plus de réveils pour rien. La prononciation anglaise marche comme avant.
 
+## [3.1.1] - 2026-12-27
+
+### Corrigé
+
+- **PC « injoignable » (« Connexion fermée »)** : la session de l'écran de connexion s'annonçait comme pilotable, et le serveur remplaçait l'utilisateur du PC par `gdm-greeter`. CCS ne démarre plus, ne relie plus et ne pilote plus rien sous ce genre de compte.
+
 ## [3.1.0] - 2026-12-27
 
 ### Ajouté
