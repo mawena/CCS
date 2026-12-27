@@ -231,7 +231,8 @@ export function mountReseau(root, api) {
   }
 
   function addrs(d) {
-    const list = (d.addrs || []).map(addrKind).filter((a) => a.kind !== "mesh");
+    const list = (d.addrs || []).map(addrKind).filter((a, i, all) =>
+      a.kind !== "mesh" && all.findIndex((b) => b.ip === a.ip) === i);   // une IP, plusieurs ports
     if (!list.length) return null;
     return el("div", { class: "net-addrs" }, ...list.map((a) =>
       el("span", { class: `net-addr ${a.kind}`, title: ADDR_LABEL[a.kind] }, el("b", {}, ADDR_LABEL[a.kind]), a.ip)));

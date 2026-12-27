@@ -208,6 +208,27 @@ def server_nodes(run=None):
     return out
 
 
+def published_addrs(run=None):
+    """{ip du réseau maillé: [adresses publiées]} de chaque pair, d'après `tailscale debug netmap`.
+
+    Les clients récents ne donnent plus `Addrs` aux pairs dans `tailscale status --json`. Commande de
+    diagnostic, sans format garanti : au moindre souci, on se passe des adresses."""
+    try:
+        data = json.loads(_run(["tailscale", "debug", "netmap"], run=run, timeout=5).stdout or "null")
+        return {str(ip).split("/")[0]: [str(e) for e in p.get("Endpoints") or []]
+                for p in data.get("Peers") or [] for ip in p.get("Addresses") or []}
+    except (NetworkError, ValueError, TypeError, AttributeError):
+        return {}
+
+
+def _fill_addrs(peers, run=None):
+    """Complète les pairs dont l'état local ne dit pas les adresses."""
+    missing = [d for d in peers if not d["addrs"]]
+    found = published_addrs(run) if missing else {}
+    for d in missing:
+        d["addrs"] = next((found[ip] for ip in d["ips"] if found.get(ip)), [])
+
+
 def is_server(run=None):
     """Cette machine héberge le réseau (headscale présent) : clés, renommage, retrait."""
     return run is not None or shutil.which("headscale") is not None
@@ -221,6 +242,7 @@ def overview(run=None):
     if out["installed"]:
         try:
             out.update(status(run=run))
+            _fill_addrs(out["peers"], run)
         except NetworkError as e:
             out["error"] = str(e)
     if out["server"]:
