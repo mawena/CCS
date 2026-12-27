@@ -466,7 +466,7 @@ def make_app(auth, bridges, config):
             name = protocol.normalize(method, {})[0] if isinstance(method, str) else ""
             if (not isinstance(method, str) or not isinstance(params, dict)
                     or name in ("hello", "machines.attach")
-                    or (shared and name.startswith(("machines.", "network.", "jarvis.", "audio.", "input.",
+                    or (shared and name.startswith(("machines.", "network.", "jarvis.", "audio.", "input.", "setup.",
                                                     "templates.")))
                     or (not is_admin and (name.startswith("network.") or name in ("sante.run", "accounts.sync", "connections.board")
                                           or name.startswith(("openai.", "menage.", "projets.", "entretien.", "moteur_local.", "couts.", "relais."))))

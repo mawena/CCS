@@ -7,6 +7,7 @@ import { machineName, machineSheet, otherMachines, pickMachine } from "./machine
 import { QuotaBadge } from "./quota-badge.js";
 import { RootWatch } from "./root.js";
 import { CoffreWatch } from "./coffre.js";
+import { proposerPremiersPas } from "./premiers-pas.js";
 import { VIEWS } from "./views.js";
 import { svgIcon } from "./icons.js";
 import { installPalette, openPalette } from "./palette.js";
@@ -227,6 +228,7 @@ function start(user, info) {
   refreshWaiting();
   offerInstall();
   offerMachines();
+  if (state.view === "accueil" && !state.api.machine && !state.api.as) proposerPremiersPas(state.api);
 }
 
 // Version du serveur : une page restée ouverte pendant une mise à jour garde l'ancien code en

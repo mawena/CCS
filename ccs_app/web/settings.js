@@ -149,7 +149,10 @@ export function mountSettings(root, api) {
   const shares = el("section", { class: "card flat" });
   const devices = el("section", { class: "card flat" });
   const grants = el("section", { class: "card flat", hidden: true });
-  wrap.append(themeGroup(), voiceGroup(), installGroup(), forms, shares, grants, devices);
+  const setup = el("section", { class: "card flat settings-group" }, el("h2", {}, "Première configuration"),
+    el("p", { class: "subtle" }, "Outils, compte, réseau et première session : ce qui est prêt et ce qui reste à faire."),
+    el("div", { class: "row" }, el("a", { class: "button small", href: "#/configuration" }, "Ouvrir l'assistant")));
+  wrap.append(themeGroup(), voiceGroup(), installGroup(), setup, forms, shares, grants, devices);
   root.append(wrap);
 
   async function loadSettings() {

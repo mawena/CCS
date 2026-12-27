@@ -11,7 +11,7 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Adw, Gio, GLib, Gtk  # noqa: E402
 
-from .. import (attention, conversations, daemon, desktop, doctor, installer, launch_options, pause,  # noqa: E402
+from .. import (attention, conversations, daemon, desktop, doctor, installer, launch_options, pause, premiers_pas,  # noqa: E402
                sessions, switch_log, terminal)
 from ..settings import load_settings, save_settings  # noqa: E402
 from ..store import Store  # noqa: E402
@@ -20,6 +20,7 @@ from .analysis_hub import AnalysisHub  # noqa: E402
 from .common import (ask_name, ask_title, cap, error_text, in_thread, install_css, load_state,  # noqa: E402
                      now_utc, refresh_data, run_ccs_async)
 from .doctor_dialog import show_doctor  # noqa: E402
+from .premiers_pas_dialog import PremiersPasDialog  # noqa: E402
 from . import phone_hub, root_prompt, style  # noqa: E402
 from .files_page import FilesPage  # noqa: E402
 from .home_page import HomePage  # noqa: E402
@@ -68,6 +69,7 @@ class Window(Adw.ApplicationWindow):
         menu = Gio.Menu()
         menu.append("Nouvelle session…", "win.new-session")
         menu.append("Parler à Jarvis…", "win.jarvis")
+        menu.append("Première configuration…", "win.setup")
         menu.append("Bilan de santé…", "win.doctor")
         menu.append("Réglages", "win.prefs")
         header.pack_end(Gtk.MenuButton(icon_name="open-menu-symbolic", menu_model=menu, primary=True,
@@ -93,6 +95,7 @@ class Window(Adw.ApplicationWindow):
         header.pack_end(self.auto_box)
         for name, handler in (("new-session", lambda *_: self.new_session()),
                               ("doctor", lambda *_: self.show_doctor()),
+                              ("setup", lambda *_: self.show_setup()),
                               ("jarvis", lambda *_: self.open_jarvis()),
                               ("prefs", lambda *_: self.show_prefs())):
             action = Gio.SimpleAction.new(name, None)
@@ -189,6 +192,7 @@ class Window(Adw.ApplicationWindow):
         self.terminals.connect("tab-state-changed", lambda *_: (self.sessions.count_waiting(),
                                                                 self.update_badge()))
         GLib.timeout_add_seconds(DOCTOR_DELAY_S, self.check_health)
+        GLib.timeout_add_seconds(1, self.check_setup)
 
     # ---- données -----------------------------------------------------------------
 
@@ -317,6 +321,34 @@ class Window(Adw.ApplicationWindow):
             self.toast("Ajoute d'abord un serveur CCS (Réglages) : Jarvis passe par sa version web")
             return
         Gtk.UriLauncher.new(url).launch(self, None, None)
+
+    def check_setup(self):
+        """Premier lancement (ou configuration laissée en route) : l'assistant s'ouvre de lui-même."""
+        def work():
+            try:
+                return premiers_pas.etat()["montrer"]
+            except Exception:  # noqa: BLE001 — jamais d'erreur au lancement pour ça
+                return False
+        in_thread(work, lambda montrer: self.show_setup() if montrer else None)
+        return False
+
+    def show_setup(self):
+        def compte():
+            ask_name(self, "Ajouter un compte", "Nom du profil (ex. pro, perso)…", "Se connecter",
+                     lambda n: add_account(self, n))
+
+        def reseau():
+            if self.mesh_link.pending:
+                ApproveDialog(self.mesh_link, self.toast).present(self)
+            else:
+                self.mesh_link.set_active(True)
+
+        def session():
+            dialog.close()
+            self.new_session()
+        dialog = PremiersPasDialog({premiers_pas.COMPTE: ("Se connecter", compte), premiers_pas.RESEAU: ("Relier", reseau),
+                                    premiers_pas.SESSION: ("Nouvelle session", session)})
+        dialog.present(self)
 
     def show_doctor(self):
         self.doctor_banner.set_revealed(False)

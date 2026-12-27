@@ -936,3 +936,39 @@ button.kpi:hover { background: var(--card); border-color: var(--line-strong); bo
 .bureau-tete { display: flex; align-items: center; gap: var(--sp-2); padding: 4px 0; }
 .bureau-tete strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .bureau-cadre { flex: 1; width: 100%; border: 1px solid var(--line); border-radius: 8px; background: #0e0e10; }
+
+/* Première configuration : une étape ouverte à la fois */
+.pas { display: grid; gap: var(--sp-4); align-content: start; }
+.pas-intro h1 { margin: 0; }
+.pas-intro p { margin: var(--sp-1) 0 var(--sp-3); }
+.pas-intro progress { display: block; width: 100%; height: 4px; appearance: none; border: 0; border-radius: 2px; overflow: hidden; background: var(--surface-2); }
+.pas-intro progress::-webkit-progress-bar { background: var(--surface-2); }
+.pas-intro progress::-webkit-progress-value { background: var(--accent); }
+.pas-intro progress::-moz-progress-bar { background: var(--accent); }
+.pas-liste { list-style: none; margin: 0; padding: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+.pas-etape + .pas-etape { border-top: 1px solid var(--line); }
+.pas-tete { display: flex; align-items: flex-start; justify-content: flex-start; gap: var(--sp-3); width: 100%; height: auto; padding: var(--sp-4); border: 0; border-radius: 0; background: none; text-align: left; white-space: normal; line-height: 1.45; font-weight: 400; }
+.pas-tete:hover { background: var(--surface-2); }
+.pas-tete .grow { min-width: 0; }
+.pas-tete strong, .pas-detail { display: block; overflow-wrap: anywhere; }
+.pas-detail { color: var(--fg-muted); font-size: var(--fs-sm); }
+.pas-ico { flex: none; color: var(--fg-muted); padding-top: 1px; }
+.pas-fait .pas-ico { color: var(--success); }
+.pas-attente .pas-ico { color: var(--warning); }
+.pas-etat { flex: none; font-size: var(--fs-sm); color: var(--fg-muted); }
+.pas-corps { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-3); padding: 0 var(--sp-4) var(--sp-4) calc(var(--sp-4) + 20px + var(--sp-3)); }
+.pas-corps > *, .pas-compte { min-width: 0; }
+.pas-corps p { margin: 0; }
+.pas-corps .health-check { border-radius: 0; }
+.pas-corps button.flat { margin-left: calc(-1 * var(--sp-3)); }
+.pas-corps .row:empty, .pas-term:empty { display: none; }
+.pas-comptes { display: grid; gap: var(--sp-5); grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); }
+.pas-compte { display: grid; gap: var(--sp-2); align-content: start; }
+.pas-compte input { flex: 1; min-width: 0; }
+.pas-code { display: flex; align-items: baseline; gap: var(--sp-3); }
+.pas-code strong { font-family: var(--mono); font-size: var(--fs-lg); letter-spacing: 0.04em; }
+.pas-fin { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3); }
+@media (max-width: 560px) {
+  .pas-corps { padding-left: var(--sp-4); }
+  .pas-etat { display: none; }
+}

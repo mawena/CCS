@@ -11,7 +11,7 @@ const SHELL = ["/", "/style.css", "/chat.css", "/sessions.css", "/pages.css", "/
   "/pages-util.js", "/pages-health.js", "/pages-entretien.js", "/pages-connections.js",
   "/pages-openai.js", "/pages-couts.js", "/pages-tasks.js", "/pages-phone.js", "/pages-fallback.js", "/chat-templates.js", "/calcul.js", "/reseau.js", "/reseau-onglets.js", "/bureaux.js", "/reseau-inscrire.js", "/market.js", "/sante.js", "/moteur-local.js", "/son.js",
   "/entree.js", "/clavier.js", "/souris.js", "/pilotage.js", "/root.js", "/coffre.js", "/projets.js", "/icons.js", "/palette.js",
-  "/jarvis.js",
+  "/jarvis.js", "/premiers-pas.js",
   "/vendor/xterm/xterm.js", "/vendor/xterm/xterm.css", "/vendor/xterm/addon-fit.js",
   "/icons/ccs.svg", "/manifest.webmanifest"];
 

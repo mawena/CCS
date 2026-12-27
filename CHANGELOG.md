@@ -5,6 +5,11 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnage
 
 ## [Non publié]
 
+### Ajouté
+
+- **Première configuration guidée** : outils, compte Claude ou Codex, réseau, première session. L'assistant s'ouvre au premier lancement (web et bureau), relit la machine toutes les 5 s et reprend où il en était. Aussi dans les Réglages, et par `ccs setup`.
+- Connexion d'un compte Codex depuis la version web, par lien et code.
+
 ## [2.44.0] - 2026-12-27
 
 Première étape de la 3.0.

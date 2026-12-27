@@ -9,6 +9,7 @@ import { mountHome } from "./home.js";
 import { mountJarvis } from "./jarvis.js";
 import { mountJournal } from "./journal.js";
 import { mountMarket } from "./market.js";
+import { mountPremiersPas } from "./premiers-pas.js";
 import { mountProjets } from "./projets.js";
 import { mountQuota } from "./quota.js";
 import { mountReseauOnglets } from "./reseau-onglets.js";
@@ -36,5 +37,6 @@ export const VIEWS = {
   coffre: { title: "Coffre", icon: "lock", mount: mountCoffre },
   journal: { title: "Journal", icon: "activity", mount: mountJournal },
   reglages: { title: "Réglages", icon: "settings", mount: mountSettings },
+  configuration: { title: "Première configuration", icon: "list-checks", mount: mountPremiersPas, hidden: true, parent: "reglages" },
   quota: { title: "Quota", icon: "gauge", mount: mountQuota, hidden: true, parent: "analyse" },
 };

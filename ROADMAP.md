@@ -21,9 +21,9 @@ version : `CHANGELOG.md` ; conceptions et plans : `docs/superpowers/`. Phases te
 - [x] Page « Journal » filtrable (type, machine, date) sur le web ; `ccs journal` en ligne de commande
 - [ ] Page « Journal » sur iPhone, Android et bureau
 
-## Phase 112 : première configuration guidée
-- [ ] Assistant au premier lancement : dépendances vérifiées (avec la commande qui corrige), compte Claude ou Codex connecté, machine ajoutée au réseau maillé, première session
-- [ ] Relançable depuis les Réglages ; reprend où il s'était arrêté
+## Phase 112 : première configuration guidée (terminée)
+- [x] Assistant au premier lancement (web, bureau, `ccs setup`) : outils avec la commande qui corrige, compte Claude ou Codex, réseau maillé, première session
+- [x] Relançable depuis les Réglages ; relit la machine, donc reprend où il s'était arrêté
 
 ## Phase 120 : conversation vocale façon ChatGPT (en cours)
 - [x] Web : écran plein cadre, envoi au silence, lecture de la réponse, réécoute, coupure de parole, micro coupé (2.24.0)
@@ -114,11 +114,11 @@ version : `CHANGELOG.md` ; conceptions et plans : `docs/superpowers/`. Phases te
 - [x] Bureau séparé d'une machine dans CCS, relayé par le réseau maillé (interface servie par CCS, données seulement)
 - [x] Écran réel de la machine : vu, piloté, verrouillé et déverrouillé ; partage coupé en quittant
 - [x] Capture complète du clavier en plein écran, Ctrl+Alt+Q pour quitter
-- [ ] Essai réel sur `srv-mawena-home-1` (hors ligne le 27/12/2026 ; essayé en conteneur Ubuntu 26.04)
+- [x] Essai réel sur `srv-mawena-home-1` : écran 1920×1080 reçu, première image en 0,3 s, partage arrêté seul (27/12/2026)
 - [ ] Proposer GNOME-WEB à l'installation de `ccs-desktop` (avec accord : son service tourne en root)
 
 ## Phase 133 : suite de la 3.0
-- [ ] Première configuration guidée : tâches de la phase 112
+- [x] Première configuration guidée (phase 112)
 - [ ] Mêmes fonctions partout : recherche globale et Journal sur iPhone, Android et bureau (phases 110 et 111)
 - [ ] Accueil autour de Jarvis : sessions, machines, messages et brief du matin sur un seul écran
 - [ ] Ménage : restes de lp-work, anciens réglages et compatibilités 1.x retirés, puis publication de la 3.0.0

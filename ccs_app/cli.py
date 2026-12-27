@@ -539,6 +539,13 @@ def cmd_pause(args):
     return 0
 
 
+def cmd_setup(_args):
+    from . import premiers_pas
+    d = premiers_pas.etat()
+    print(premiers_pas.texte(d))
+    return 1 if d["reste"] else 0
+
+
 def cmd_doctor(_args):
     from . import doctor
     return doctor.main()
@@ -1648,6 +1655,8 @@ def build_parser():
     jo.set_defaults(func=cmd_journal)
     _command(sub, "doctor", "bilan de santé (code de sortie 1 au moindre problème)", old=["bilan"]).set_defaults(
         func=cmd_doctor)
+    _command(sub, "setup", "première configuration : ce qui est prêt, ce qui reste à faire",
+             old=["configurer"]).set_defaults(func=cmd_setup)
     mj = _command(sub, "update", "installe la dernière version de CCS (paquet .deb de GitHub)",
                   old=["mise-a-jour", "maj"])
     mj.add_argument("--check", dest="verifier", action="store_true", help="indique seulement s'il y a une nouvelle version")
