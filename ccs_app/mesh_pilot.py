@@ -17,6 +17,7 @@ import fcntl
 import getpass
 import ipaddress
 import os
+import pwd
 import re
 from pathlib import Path
 
@@ -24,7 +25,23 @@ from . import audio, entree, settings
 
 MARK = "ccs-pilotage"                  # commentaire de nos lignes d'authorized_keys
 SSHD = "/usr/sbin/sshd"
+# Comptes de l'écran de connexion : leur session lance aussi les services utilisateur.
+GREETERS = frozenset({"gdm", "gdm-greeter", "gnome-initial-setup", "lightdm", "sddm"})
 KEY_RE = re.compile(r"^(ssh-ed25519|ssh-rsa|ecdsa-sha2-nistp(?:256|384|521)) ([A-Za-z0-9+/]{60,2000}={0,2})(?: .*)?$")
+
+
+def system_account(user=None):
+    """Compte sans session de travail (écran de connexion…) : CCS n'y relie ni ne pilote rien.
+    Sans `user` : le compte courant, reconnu aussi à son shell (`nologin`)."""
+    if user is None:
+        try:
+            pw = pwd.getpwuid(os.getuid())
+        except KeyError:
+            return False
+        if os.path.basename(pw.pw_shell) in ("nologin", "false"):
+            return True
+        user = pw.pw_name
+    return user in GREETERS or user.startswith("gdm-")
 
 
 def wanted(s=None):
@@ -167,10 +184,12 @@ def revoke():
 def receive(name, pilot):
     """Demande d'un PC accepté : le déclare (ou l'oublie) et renvoie la clé publique à autoriser."""
     from . import distant
+    user = pilot.get("user") if isinstance(pilot, dict) else None
+    if isinstance(user, str) and system_account(user):
+        return None                      # l'écran de connexion d'un PC pas encore à jour
     if pilot is None:
         distant.forget_mesh(name)
         return None
-    user = pilot.get("user") if isinstance(pilot, dict) else None
     if not isinstance(user, str) or user == "root" or not distant.UNIX_USER.match(user):
         return None
     distant.declare_mesh(name, user)

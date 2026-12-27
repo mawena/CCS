@@ -2,6 +2,11 @@
 Description=CCS — son partagé sur le réseau maillé (annonce, sorties virtuelles, RTP/Opus)
 Documentation=man:ccs(1)
 After=graphical-session.target pipewire-pulse.service
+# pas dans la session de l'écran de connexion
+ConditionUser=!@system
+ConditionUser=!gdm
+ConditionUser=!gdm-greeter
+ConditionUser=!gnome-initial-setup
 
 [Service]
 Type=simple

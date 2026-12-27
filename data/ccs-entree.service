@@ -2,6 +2,11 @@
 Description=CCS — clavier et souris à distance (annonce, périphérique uinput)
 Documentation=man:ccs(1)
 After=graphical-session.target
+# pas dans la session de l'écran de connexion
+ConditionUser=!@system
+ConditionUser=!gdm
+ConditionUser=!gdm-greeter
+ConditionUser=!gnome-initial-setup
 
 [Service]
 Type=simple
