@@ -245,3 +245,41 @@ out = { text, prevDisabled: !!by("Précédent").disabled, ctl: calls.filter((c) 
             {"device": "lp-work", "player": "vlc", "command": "toggle"},
             {"device": "lp-work", "player": "vlc", "command": "seek", "value": 10},
             {"device": "lp-work", "player": "vlc", "command": "volume", "value": 70}])
+
+
+@unittest.skipUnless(NODE, "node absent")
+class BureauxWebTest(unittest.TestCase):
+    def test_classement_et_adresse(self):
+        out = run(r"""
+const B = await import("./bureaux.js");
+const d = (name, o = {}) => ({ name, os: "linux", online: true, ...o });
+const c = B.classer({ self: d("vps"), peers: [d("pc"), d("sans"), d("loin", { online: false }), d("pixel", { os: "android" }), d("../x")] },
+  { pc: { systeme: "Ubuntu" }, vps: { systeme: "Ubuntu" }, pixel: {} });
+out = { prets: c.prets.map((x) => x.name), sans: c.sans.map((x) => x.name), eteints: c.eteints.map((x) => x.name),
+  noms: ["bureaux/pc", "bureaux", "bureaux/..", "bureaux/PC", ""].map(B.nomDansAdresse) };
+""")
+        self.assertEqual(out, {"prets": ["vps", "pc"], "sans": ["sans"], "eteints": ["loin"], "noms": ["pc", "", "", "", ""]})
+
+    def test_ouvrir_et_revenir(self):
+        out = run(r"""
+globalThis.location = { hash: "", replace(h) { this.hash = h; } };
+globalThis.window ||= globalThis; window.scrollY = 0;
+globalThis.fetch = async () => ({ ok: true, json: async () => ({ bureaux: { pc: { systeme: "Ubuntu <b>", ecran_reel: true } } }) });
+const B = await import("./bureaux.js");
+const root = document.createElement("div");
+const api = { call: async () => ({ self: null, peers: [{ name: "pc", os: "linux", online: true }] }) };
+const v = B.mountBureaux(root, api, { sub: "bureaux" });
+await settle();
+const carte = root.querySelector(".bureau-carte");
+const texte = carte.textContent;
+carte.click();
+const src = root.querySelector("iframe").getAttribute("src");
+const adresse = location.hash;
+v.route("bureaux");
+await settle();
+out = { texte, src, adresse, retour: Boolean(root.querySelector(".bureau-carte")), cadre: Boolean(root.querySelector("iframe")) };
+v.cleanup();
+""")
+        self.assertIn("Ubuntu <b>", out["texte"])
+        self.assertEqual((out["src"], out["adresse"]), ("/bureau/pc/", "#/reseau/bureaux/pc"))
+        self.assertEqual((out["retour"], out["cadre"]), (True, False))

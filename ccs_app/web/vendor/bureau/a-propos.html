@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#f7f7f8" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0e0e10" media="(prefers-color-scheme: dark)">
+<title>À propos · Bureau web</title>
+<link rel="icon" href="favicon.ico" sizes="32x32">
+<link rel="icon" href="statique/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="statique/apple-touch-icon.png">
+<link rel="manifest" href="statique/manifest.webmanifest">
+<link rel="stylesheet" href="statique/style.css">
+</head>
+<body class="page-texte">
+<nav class="menu" aria-label="Sommaire">
+  <a class="marque" href="./"><img src="statique/favicon.svg" alt="" width="22" height="22">Bureau web</a>
+  <a href="#application">L’application</a>
+  <a href="#donnees">Données traitées</a>
+  <a href="#cookie">Cookie</a>
+  <a href="#conditions">Conditions</a>
+  <a href="#editeur">Éditeur</a>
+  <a href="./"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg>Retour</a>
+</nav>
+<main class="contenu">
+  <header>
+    <h1>À propos et confidentialité</h1>
+    <p class="discret">Ce que fait cette application et ce qu’elle fait de vos données.</p>
+  </header>
+  <div class="grille">
+    <section class="bloc" id="application">
+      <h2>L’application</h2>
+      <p>Bureau web (paquet <code>gnome-web-desktop</code>) ouvre depuis un navigateur un bureau GNOME complet sur cette machine, avec votre compte Linux habituel.</p>
+      <p>Le bureau continue de tourner quand vous fermez l’onglet ou vous déconnectez. Il ne s’arrête que si vous fermez la session.</p>
+    </section>
+    <section class="bloc" id="donnees">
+      <h2>Données traitées</h2>
+      <ul>
+        <li><strong>Identifiants</strong> : vérifiés par le système d’authentification de la machine (PAM). Le mot de passe n’est jamais enregistré par l’application.</li>
+        <li><strong>Nom d’utilisateur</strong> : le dernier utilisé est mémorisé dans votre navigateur pour préremplir le champ, avec vos réglages d’affichage.</li>
+        <li><strong>Journaux</strong> : le système de la machine consigne les connexions (date, compte, adresse réseau, réussite ou échec).</li>
+        <li><strong>Contenu du bureau</strong> : écran, frappes et presse-papiers circulent entre votre navigateur et la machine, par une liaison chiffrée (HTTPS).</li>
+        <li><strong>Double authentification</strong> : la clé partagée avec votre application est enregistrée sur la machine, lisible par son administrateur seulement ; les codes de secours n’y sont gardés que sous forme d’empreintes.</li>
+        <li><strong>Son et fichiers</strong> : le son n’est transmis que si vous l’activez, et n’est pas enregistré. Les fichiers échangés vont directement de votre navigateur à votre dossier personnel, et inversement.</li>
+      </ul>
+      <p>Aucune ressource externe, aucune mesure d’audience, aucune publicité.</p>
+    </section>
+    <section class="bloc" id="cookie">
+      <h2>Cookie</h2>
+      <p>Un seul cookie, de session, strictement nécessaire : il prouve que vous êtes connecté. Aucun suivi, c’est pourquoi aucun bandeau de consentement n’est affiché.</p>
+    </section>
+    <section class="bloc" id="conditions">
+      <h2>Conditions d’utilisation</h2>
+      <ul>
+        <li>L’accès est réservé aux personnes autorisées par l’administrateur de la machine.</li>
+        <li>Gardez votre mot de passe confidentiel et déconnectez-vous sur un appareil partagé.</li>
+        <li>Utilisez la machine dans le respect de la loi et des règles fixées par son administrateur.</li>
+        <li>Le logiciel est fourni en l’état, sans garantie.</li>
+      </ul>
+    </section>
+    <section class="bloc" id="editeur">
+      <h2>Éditeur et exploitant</h2>
+      <p>Logiciel édité par <strong>Charles Gamligo / Mawena</strong>.</p>
+      <p>Cette machine est exploitée par son administrateur, responsable des comptes, des journaux et des données qui s’y trouvent. Adressez-lui vos demandes d’accès ou de suppression.</p>
+    </section>
+  </div>
+</main>
+</body>
+</html>

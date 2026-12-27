@@ -5,6 +5,15 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnage
 
 ## [Non publié]
 
+## [2.44.0] - 2026-12-27
+
+Première étape de la 3.0.
+
+### Ajouté
+
+- **Réseau → Bureaux : le bureau d'une machine dans CCS**, avec clavier, souris, son et fichiers, par GNOME-WEB 0.4.0. Au choix, un bureau séparé ou l'écran de la machine, tel qu'il est affiché. En plein écran, Super et Alt+Tab partent aussi vers la machine ; Ctrl+Alt+Q pour quitter.
+- Tout passe par le réseau maillé : aucun port à ouvrir. On s'y connecte avec son compte Linux. Réservé aux super-administrateurs de CCS.
+
 ## [2.43.0] - 2026-12-27
 
 ### Ajouté

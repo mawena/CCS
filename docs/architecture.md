@@ -986,6 +986,18 @@ un fil, à la racine du dépôt, une commande à la fois par dépôt, sans jamai
 passe ; le diff est tronqué à 2 000 lignes. `bridge_admin` copie les quelques fonctions de
 texte de `gui/accounts.py`, qui dépend de GTK et qu'un serveur sans écran ne peut pas importer.
 
+### Bureaux des machines (`server/bureaux.py`)
+
+`/bureau/<machine>/` affiche GNOME-WEB dans un cadre de l'onglet Réseau (`web/bureaux.js`). `ccs-web` sert
+l'interface (`web/vendor/bureau`, copiée par `scripts/copier-gnome-web.sh`, et `web/vendor/novnc`) et ne
+relaie vers la machine que `api/*`, `ws` (écran) et `son`, par son adresse du réseau maillé (8443 puis 443).
+- Une machine compromise ne peut pas exécuter de code dans l'origine de CCS : type de contenu imposé,
+  JSON relu, fichiers toujours téléchargés, CSP `sandbox` sur les données.
+- Super-administrateurs seulement, revérifié à chaque requête ; la fin de la session de CCS coupe l'écran.
+- Le jeton de la machine est un cookie `HttpOnly` limité à `/bureau/<machine>/` ; ceux de CCS ne partent jamais.
+- Le certificat autosigné du portail n'est pas vérifié : WireGuard chiffre et prouve l'adresse. Seules les
+  adresses 100.64.0.0/10 annoncées par `network.status` sont jointes, sans suivre de redirection.
+
 ### Interface web (`ccs_app/web/`)
 
 JavaScript sans bundler, modules chargés par `index.html`. `app.js` gère la navigation par

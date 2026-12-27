@@ -113,7 +113,7 @@ Arbre du projet, images, recherche par nom, ouverture à une ligne, édition sim
 pull et push. Le push forcé demande une confirmation.
 
 ### Réseau
-Cinq sous-onglets, le dernier choisi est retenu :
+Sept sous-onglets (Bureaux et Pilotage compris), le dernier choisi est retenu :
 1. **Réseau** : carte des appareils reliés, fiche par appareil (adresse, trafic, ping),
    « Ajouter un appareil ».
 2. **Santé** : bilan du parc (`ccs sante`) : disque, RAM, réseau maillé, machines de calcul,
@@ -122,6 +122,10 @@ Cinq sous-onglets, le dernier choisi est retenu :
 3. **Son** : jouer sur un appareil le son d'un autre.
 4. **Clavier** et 5. **Souris** : taper et pointer sur un PC à distance (machine cible à
    choisir ; il faut `ccs-entree` sur ce PC).
+
+**Bureaux** : ouvre le bureau d'une machine dans CCS. Choisir la machine, entrer son compte Linux, puis
+« Bureau séparé » (invisible sur place) ou « Écran de la machine » (ce qui y est affiché ; il faut y être déjà
+connecté). La poignée à droite donne plein écran, son, fichiers et presse-papiers ; Ctrl+Alt+Q quitte le plein écran.
 
 ### Analyse
 Période de 24 heures, 7, 30 ou 90 jours, avec les gros consommateurs. Dépenses par projet et

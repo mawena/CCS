@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#f7f7f8" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0e0e10" media="(prefers-color-scheme: dark)">
+<title>Bureau · Bureau web</title>
+<link rel="icon" href="favicon.ico" sizes="32x32">
+<link rel="icon" href="statique/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="statique/apple-touch-icon.png">
+<link rel="manifest" href="statique/manifest.webmanifest">
+<link rel="stylesheet" href="statique/style.css">
+<script type="module" src="statique/bureau.js"></script>
+</head>
+<body class="page-bureau">
+<h1 class="sr">Bureau à distance</h1>
+<main id="ecran" aria-label="Écran du bureau distant"></main>
+
+<div class="voile" id="voile">
+  <div class="carte">
+    <span class="rotation" id="voile-rotation"></span>
+    <h2 id="voile-titre" role="status">Connexion au bureau…</h2>
+    <p class="discret" id="voile-texte"></p>
+    <button class="bouton principal" id="voile-bouton" type="button" hidden>Se reconnecter</button>
+    <button class="bouton" id="voile-retour" type="button" hidden>Retour à la connexion</button>
+  </div>
+</div>
+
+<div class="bandeau" id="bandeau" role="alert" hidden>
+  <svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2 20h20L12 3z"/><path d="M12 10v4M12 17h.01"/></svg>
+  <span id="bandeau-texte"></span>
+  <button class="bouton" type="button" id="reessayer">Réessayer maintenant</button>
+</div>
+
+<button class="poignee" id="poignee" type="button" aria-expanded="false" aria-controls="panneau" aria-label="Menu du bureau (Ctrl+Alt+Maj+M)" title="Menu (Ctrl+Alt+Maj+M)">
+  <svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg>
+</button>
+
+<aside class="panneau" id="panneau" aria-labelledby="panneau-titre" hidden>
+  <header>
+    <div>
+      <h2 id="panneau-titre">Menu du bureau</h2>
+      <p class="discret" id="qui">&nbsp;</p>
+    </div>
+    <button class="bouton carre" type="button" id="fermer-panneau" aria-label="Fermer le menu"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+  </header>
+
+  <section>
+    <h3>Affichage</h3>
+    <button class="bouton" type="button" id="plein-ecran"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8V3h5M16 3h5v5M21 16v5h-5M8 21H3v-5"/></svg><span id="plein-libelle">Plein écran</span></button>
+    <p class="discret" id="plein-aide">Toutes les touches partent vers le bureau, même Super et Alt+Tab. Ctrl+Alt+Q pour quitter.</p>
+    <h3 id="taille-titre">Taille du texte</h3>
+    <div class="rangee" id="tailles" role="group" aria-labelledby="taille-titre">
+      <button class="bouton" type="button" data-taille="auto" aria-pressed="false">Auto</button>
+      <button class="bouton" type="button" data-taille="1" aria-pressed="false">Grand</button>
+      <button class="bouton" type="button" data-taille="1.5" aria-pressed="false">Moyen</button>
+      <button class="bouton" type="button" data-taille="2" aria-pressed="false">Petit</button>
+    </div>
+    <h3 id="qualite-titre">Qualité de l’image</h3>
+    <div class="rangee" role="group" aria-labelledby="qualite-titre">
+      <button class="bouton" type="button" data-qualite="fluide" aria-pressed="false">Fluide</button>
+      <button class="bouton" type="button" data-qualite="equilibre" aria-pressed="false">Équilibré</button>
+      <button class="bouton" type="button" data-qualite="net" aria-pressed="false">Net</button>
+    </div>
+  </section>
+
+  <section id="section-son" hidden>
+    <h3>Son</h3>
+    <button class="bouton" type="button" id="son" aria-pressed="false"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a9 9 0 0 1 0 12"/></svg><span id="son-libelle">Activer le son</span></button>
+    <p class="discret" id="son-etat" role="status"></p>
+  </section>
+
+  <section id="section-fichiers" hidden>
+    <h3>Fichiers</h3>
+    <div class="rangee">
+      <button class="bouton" type="button" id="fichiers-envoyer"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M4 20h16"/></svg>Envoyer</button>
+      <button class="bouton" type="button" id="fichiers-recuperer"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v12M7 11l5 5 5-5M4 20h16"/></svg>Récupérer</button>
+    </div>
+    <p class="discret">Les fichiers envoyés arrivent dans votre dossier Téléchargements. Sur ordinateur, vous pouvez aussi les déposer sur le bureau.</p>
+    <input type="file" id="fichiers-choix" multiple hidden>
+  </section>
+
+  <section>
+    <h3>Clavier</h3>
+    <div class="rangee">
+      <button class="bouton" type="button" data-touche="super">Super</button>
+      <button class="bouton" type="button" data-touche="alt-tab">Alt+Tab</button>
+      <button class="bouton" type="button" data-touche="echap">Échap</button>
+      <button class="bouton" type="button" data-touche="tab">Tab</button>
+    </div>
+    <button class="bouton" type="button" id="clavier"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/></svg>Clavier virtuel</button>
+  </section>
+
+  <section>
+    <h3><label for="presse">Presse-papiers</label></h3>
+    <p class="discret" id="presse-etat" role="status"></p>
+    <button class="bouton" type="button" id="presse-activer" hidden>Activer la synchronisation</button>
+    <textarea id="presse" placeholder="Collez ici un texte à envoyer au bureau. Le texte copié dans le bureau apparaît aussi ici." spellcheck="false"></textarea>
+    <div class="rangee">
+      <button class="bouton" type="button" id="presse-envoyer">Envoyer au bureau</button>
+      <button class="bouton" type="button" id="presse-copier">Copier</button>
+    </div>
+  </section>
+
+  <section id="section-securite" hidden>
+    <h3>Sécurité</h3>
+    <p class="discret" id="securite-etat"></p>
+    <button class="bouton" type="button" id="securite" hidden></button>
+  </section>
+
+  <section>
+    <h3>Session</h3>
+    <button class="bouton" type="button" id="verrouiller" hidden>Verrouiller l’écran de la machine</button>
+    <button class="bouton" type="button" id="deconnexion">Se déconnecter (le bureau reste ouvert)</button>
+    <button class="bouton danger" type="button" id="fermer-session">Fermer la session</button>
+    <p class="discret" id="session-erreur" role="alert"></p>
+    <p class="discret"><a href="a-propos" target="_blank" rel="noopener">À propos et confidentialité</a></p>
+  </section>
+</aside>
+
+<button class="flottant" type="button" id="clavier-rapide" aria-label="Ouvrir le clavier"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/></svg></button>
+<div class="touches" id="touches" role="toolbar" aria-label="Touches du bureau" hidden>
+  <button type="button" data-frappe="echap">Échap</button>
+  <button type="button" data-frappe="tab">Tab</button>
+  <button type="button" data-modif="ctrl" aria-pressed="false">Ctrl</button>
+  <button type="button" data-modif="alt" aria-pressed="false">Alt</button>
+  <button type="button" data-frappe="super">Super</button>
+  <button type="button" data-frappe="gauche" aria-label="Gauche">←</button>
+  <button type="button" data-frappe="haut" aria-label="Haut">↑</button>
+  <button type="button" data-frappe="bas" aria-label="Bas">↓</button>
+  <button type="button" data-frappe="droite" aria-label="Droite">→</button>
+  <button type="button" id="clavier-ferme" aria-label="Fermer le clavier">✕</button>
+</div>
+<div class="depot" id="depot" hidden><p>Déposez pour envoyer dans Téléchargements</p></div>
+<div class="envois" id="envois" role="status" hidden></div>
+
+<dialog id="explorateur" class="large" aria-labelledby="explorateur-titre">
+  <header>
+    <h2 id="explorateur-titre">Récupérer un fichier</h2>
+    <button class="bouton carre" type="button" id="explorateur-fermer" aria-label="Fermer"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+  </header>
+  <nav class="fil" id="fil" aria-label="Dossier affiché"></nav>
+  <ul class="entrees" id="entrees"></ul>
+  <p class="discret" id="explorateur-etat" role="status"></p>
+</dialog>
+
+<dialog id="double-auth" aria-labelledby="da-titre">
+  <h2 id="da-titre">Double authentification</h2>
+  <form id="da-form" class="etape">
+    <div id="da-configurer" class="etape" hidden>
+      <p class="discret">Ajoutez ce compte à une application d’authentification, puis saisissez le code affiché.</p>
+      <a class="bouton" id="da-lien">Ouvrir mon application</a>
+      <img id="da-qr" class="qr" alt="QR code à scanner avec l’application d’authentification" width="180" height="180">
+      <code class="cle" id="da-cle"></code>
+    </div>
+    <div class="champ">
+      <label for="da-code">Code à 6 chiffres</label>
+      <input id="da-code" type="text" autocomplete="one-time-code" autocapitalize="none" spellcheck="false" maxlength="12">
+    </div>
+    <p class="message" id="da-erreur" role="alert"></p>
+    <div class="rangee">
+      <button class="bouton" type="button" id="da-annuler">Annuler</button>
+      <button class="bouton principal" type="submit" id="da-valider">Valider</button>
+    </div>
+  </form>
+  <div id="da-secours" class="etape" hidden>
+    <p class="discret">Codes de secours, à garder en lieu sûr : chacun remplace une fois le code du téléphone. Ils ne seront plus affichés.</p>
+    <pre class="cle" id="da-codes"></pre>
+    <button class="bouton principal" type="button" id="da-fin">Codes notés</button>
+  </div>
+</dialog>
+<textarea id="saisie" aria-label="Saisie au clavier virtuel" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" tabindex="-1"></textarea>
+
+<dialog id="confirmation" aria-labelledby="confirmation-titre">
+  <h2 id="confirmation-titre">Fermer la session ?</h2>
+  <p>Le bureau et toutes ses applications seront arrêtés. Le travail non enregistré sera perdu.</p>
+  <form method="dialog" class="rangee">
+    <button class="bouton" value="non" autofocus>Annuler</button>
+    <button class="bouton danger" value="oui">Fermer la session</button>
+  </form>
+</dialog>
+<noscript><p class="bandeau">JavaScript est nécessaire pour afficher le bureau.</p></noscript>
+</body>
+</html>
