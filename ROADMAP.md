@@ -106,15 +106,20 @@ version : `CHANGELOG.md` ; conceptions et plans : `docs/superpowers/`. Phases te
 - [ ] Activer « Lire mes messages » sur le Pixel et essayer l'écho au haut-parleur (Charles)
 - [ ] « Hey Jarvis » à la française : le premier modèle se réveillait trop souvent pour rien, second entraînement à finir sur `srv-mawena-home-1`
 
-## Phase 132 : bureaux des machines dans Réseau, première étape de la 3.0 (2.44.0, GNOME-WEB 0.4.0) (en cours)
+## Phase 132 : bureaux des machines dans Réseau, première étape de la 3.0 (2.44.0, GNOME-WEB 0.4.0) (terminée)
 - [x] Bureau séparé d'une machine dans CCS, relayé par le réseau maillé (interface servie par CCS, données seulement)
 - [x] Écran réel de la machine : vu, piloté, verrouillé et déverrouillé ; partage coupé en quittant
 - [x] Capture complète du clavier en plein écran, Ctrl+Alt+Q pour quitter
 - [x] Essai réel sur `srv-mawena-home-1` : écran 1920×1080 reçu, première image en 0,3 s, partage arrêté seul (27/12/2026)
-- [ ] Proposer GNOME-WEB à l'installation de `ccs-desktop` (avec accord : son service tourne en root)
+- [x] Proposer GNOME-WEB à l'installation de `ccs-desktop` (avec accord : son service tourne en root) (3.1.0)
 
 ## Phase 133 : suite de la 3.0 (3.0.0) (terminée)
 - [x] Première configuration guidée (phase 112)
 - [x] Mêmes fonctions partout (2.45.0) : recherche globale et Journal sur iPhone, Android et bureau (phases 110 et 111)
 - [x] Accueil autour de Jarvis sur le web, Android et iPhone : sessions, machines, messages et brief sur un seul écran ; comptes dans leur page (2.45.0, Jarvis 0.17.0)
 - [x] Ménage : restes de lp-work et compatibilités 1.x retirés (les données et réglages déjà écrits restent lus) ; publication de la 3.0.0
+
+## Phase 134 : 3.1 (3.1.0) (terminée)
+- [x] Changer d'onglet par Alt+← et Alt+→ (web et bureau)
+- [x] Bureaux : connexion refusée « origine inconnue » sur le port 443, corrigée et essayée sur les deux PC
+- [x] « Hey Jarvis » à la française sorti de la 3.1 : faux réveils encore à mesurer (branche `feature/hey-jarvis-francais`, phase 131)

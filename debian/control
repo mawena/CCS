@@ -101,6 +101,7 @@ Depends: ${misc:Depends},
          python3-qrcode,
          python3-setproctitle,
          python3-typing-extensions
+Suggests: gnome-web-desktop
 Description: CCS on a PC: desktop application and private mesh network
  Installs the CCS desktop application (ccs-bureau) and the mesh network
  client, and lets the installing user drive it. On first launch, CCS asks to

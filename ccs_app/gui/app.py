@@ -336,6 +336,8 @@ class Window(Adw.ApplicationWindow):
         in_thread(work, lambda montrer: self.show_setup() if montrer else None)
         return False
 
+    installe_bureau = False
+
     def show_setup(self):
         def compte():
             ask_name(self, "Ajouter un compte", "Nom du profil (ex. pro, perso)…", "Se connecter",
@@ -347,10 +349,38 @@ class Window(Adw.ApplicationWindow):
             else:
                 self.mesh_link.set_active(True)
 
+        def installer(_d, reponse):
+            if reponse != "ok" or self.installe_bureau:
+                return
+            self.installe_bureau = True
+            dialog.toasts.add_toast(Adw.Toast(title="Installation du bureau à distance…"))
+
+            def work():
+                try:
+                    premiers_pas.installer_bureau()
+                except Exception as e:  # noqa: BLE001 — affiché
+                    return str(e)
+                return "Bureau à distance installé."
+
+            def fini(message):
+                self.installe_bureau = False
+                self.toast(message)
+                dialog.relire()
+            in_thread(work, fini)
+
+        def bureau():
+            d = Adw.AlertDialog(heading="Installer le bureau à distance ?", body=premiers_pas.ACCORD_BUREAU)
+            d.add_response("cancel", "Annuler")
+            d.add_response("ok", "Installer")
+            d.set_response_appearance("ok", Adw.ResponseAppearance.SUGGESTED)
+            d.connect("response", installer)
+            d.present(dialog)
+
         def session():
             dialog.close()
             self.new_session()
         dialog = PremiersPasDialog({premiers_pas.COMPTE: ("Se connecter", compte), premiers_pas.RESEAU: ("Relier", reseau),
+                                    premiers_pas.BUREAU: ("Installer…", bureau),
                                     premiers_pas.SESSION: ("Nouvelle session", session)})
         dialog.present(self)
 

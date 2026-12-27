@@ -8,13 +8,18 @@ fait de l'avoir commencé ou terminé, et les étapes facultatives passées.
 
 from dataclasses import asdict, dataclass, field
 
-from . import core, doctor, mesh_join
+from . import core, doctor, mesh_join, network
 
 FAIT, A_FAIRE, ATTENTE, PASSEE = "fait", "a_faire", "attente", "passee"
-OUTILS, COMPTE, RESEAU, SESSION = ETAPES = ("outils", "compte", "reseau", "session")
-FACULTATIVES = (RESEAU, SESSION)
+OUTILS, COMPTE, RESEAU, BUREAU, SESSION = ETAPES = ("outils", "compte", "reseau", "bureau", "session")
+FACULTATIVES = (RESEAU, BUREAU, SESSION)
 TITRES = {OUTILS: "Outils nécessaires", COMPTE: "Compte Claude ou Codex",
-          RESEAU: "Réseau entre tes appareils", SESSION: "Première session"}
+          RESEAU: "Réseau entre tes appareils", BUREAU: "Bureau à distance",
+          SESSION: "Première session"}
+
+PAQUET_BUREAU = "gnome-web-desktop"
+ACCORD_BUREAU = ("GNOME-WEB sera installé. Il ajoute un service qui tourne en administrateur sur ce PC, "
+                 "protégé par le mot de passe de ta session.")
 
 
 @dataclass
@@ -109,13 +114,43 @@ def _reseau(st):
     return A_FAIRE, texte + ("" if texte.endswith(".") else "."), commande if commande.startswith("sudo ") else "", ""
 
 
+def _installes(run=None):
+    r = network._run(["dpkg-query", "-W", "-f", "${Package} ${db:Status-Status}\n", "ccs-desktop", PAQUET_BUREAU],
+                     run=run, timeout=10)
+    return {ln.split()[0] for ln in (r.stdout or "").splitlines() if ln.endswith(" installed")}
+
+
+def _bureau(run=None):
+    """Proposé seulement sur un PC (`ccs-desktop`), jamais installé d'office : service administrateur."""
+    try:
+        paquets = _installes(run)
+    except network.NetworkError:            # pas de dpkg : rien à proposer
+        return None
+    if PAQUET_BUREAU in paquets:
+        return FAIT, "Le bureau de ce PC s'ouvre depuis CCS : Réseau, puis Bureaux.", []
+    if "ccs-desktop" not in paquets:
+        return None
+    return A_FAIRE, "Pour voir et piloter ce PC depuis tes autres appareils. " + ACCORD_BUREAU, [
+        {"nom": "", "detail": "", "commande": f"sudo apt install {PAQUET_BUREAU}"}]
+
+
+def installer_bureau(run=None):
+    """Installe GNOME-WEB, après l'accord donné à l'écran (fenêtre de mot de passe du système)."""
+    r = network._run(["pkexec", "apt-get", "install", "-y", "--no-remove", PAQUET_BUREAU], run=run, timeout=1800)
+    if r.returncode in (126, 127):
+        raise network.NetworkError("Mot de passe refusé ou demande fermée : rien n'a été installé.")
+    if r.returncode:
+        fin = " ".join(((r.stderr or "") or (r.stdout or "")).strip().splitlines()[-2:])[:300]
+        raise network.NetworkError(f"L'installation a échoué. {fin}".strip())
+
+
 def a_des_sessions():
     from . import codex_history
     racine = core.paths().config_dir / "projects"
     return next(racine.glob("*/*.jsonl"), None) is not None or next(iter(codex_history.rollouts()), None) is not None
 
 
-def etat(probes=None, reseau=None, sessions=None):
+def etat(probes=None, reseau=None, sessions=None, bureau=None):
     """{etapes, courante, reste, termine, montrer}. `montrer` : à ouvrir de soi-même au lancement."""
     p = probes or doctor.Probes()
     garde = lire()
@@ -125,6 +160,9 @@ def etat(probes=None, reseau=None, sessions=None):
     r_etat, r_detail, r_cmd, code = _reseau((reseau or mesh_join.read)())
     etapes.append(Etape(RESEAU, TITRES[RESEAU], r_etat, r_detail, code=code, facultative=True,
                         commandes=[{"nom": "", "detail": "", "commande": r_cmd}] if r_cmd else []))
+    b = (bureau or _bureau)()
+    if b:
+        etapes.append(Etape(BUREAU, TITRES[BUREAU], *b, facultative=True))
     faite = (sessions or a_des_sessions)()
     etapes.append(Etape(SESSION, TITRES[SESSION], FAIT if faite else A_FAIRE,
                         "Tu as déjà des conversations." if faite
