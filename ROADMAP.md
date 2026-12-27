@@ -123,3 +123,6 @@ version : `CHANGELOG.md` ; conceptions et plans : `docs/superpowers/`. Phases te
 - [x] Changer d'onglet par Alt+← et Alt+→ (web et bureau)
 - [x] Bureaux : connexion refusée « origine inconnue » sur le port 443, corrigée et essayée sur les deux PC
 - [x] « Hey Jarvis » à la française sorti de la 3.1 : faux réveils encore à mesurer (branche `feature/hey-jarvis-francais`, phase 131)
+
+## Phase 135 : PC injoignable (3.1.1) (terminée)
+- [x] L'écran de connexion (`gdm-greeter`) ne lance plus CCS et ne remplace plus l'utilisateur du PC
