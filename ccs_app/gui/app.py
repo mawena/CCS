@@ -69,6 +69,8 @@ class Window(Adw.ApplicationWindow):
         menu = Gio.Menu()
         menu.append("Nouvelle session…", "win.new-session")
         menu.append("Parler à Jarvis…", "win.jarvis")
+        menu.append("Rechercher partout…", "win.search")
+        menu.append("Journal des actions", "win.journal")
         menu.append("Première configuration…", "win.setup")
         menu.append("Bilan de santé…", "win.doctor")
         menu.append("Réglages", "win.prefs")
@@ -96,6 +98,8 @@ class Window(Adw.ApplicationWindow):
         for name, handler in (("new-session", lambda *_: self.new_session()),
                               ("doctor", lambda *_: self.show_doctor()),
                               ("setup", lambda *_: self.show_setup()),
+                              ("search", lambda *_: self.show_page("search")),
+                              ("journal", lambda *_: self.show_page("journal")),
                               ("jarvis", lambda *_: self.open_jarvis()),
                               ("prefs", lambda *_: self.show_prefs())):
             action = Gio.SimpleAction.new(name, None)

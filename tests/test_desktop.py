@@ -154,7 +154,7 @@ class PageNameTest(unittest.TestCase):
 
     def test_names_shown_to_the_user(self):
         self.assertEqual(desktop.PAGE_CHOICES, ("accueil", "sessions", "reseau", "son", "clavier", "souris", "fichiers", "jarvis",
-                                                "analyse", "comptes", "planning", "historique",
+                                                "analyse", "comptes", "planning", "historique", "recherche", "journal",
                                                 "terminaux", "reglages"))
         for text in desktop.PAGE_CHOICES:
             self.assertIn(desktop.page_name(text)[0], desktop.PAGES + ("prefs",))

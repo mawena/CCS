@@ -3,12 +3,15 @@
 Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnage
 [SemVer](https://semver.org/lang/fr/).
 
-## [Non publié]
+## [2.45.0] - 2026-12-27
+
+Deuxième étape de la 3.0.
 
 ### Ajouté
 
 - **Première configuration guidée** : outils, compte Claude ou Codex, réseau, première session. L'assistant s'ouvre au premier lancement (web et bureau), relit la machine toutes les 5 s et reprend où il en était. Aussi dans les Réglages, et par `ccs setup`.
 - Connexion d'un compte Codex depuis la version web, par lien et code.
+- **Recherche globale et Journal des actions sur Android, iPhone et le bureau**, comme sur le web : conversations, fichiers et tâches de toutes les machines ; bascules, synchronisations, commandes root et coffre, filtrés par type, machine et date. Téléphones : menu Plus. Bureau : onglet Analyse, menu principal, ou `ccs gui --page recherche` et `--page journal`.
 
 ## [2.44.0] - 2026-12-27
 

@@ -11,15 +11,11 @@ version : `CHANGELOG.md` ; conceptions et plans : `docs/superpowers/`. Phases te
 - [x] Codex comme moteur de chat : fournisseur « codex » (`codex_engine.py`, `codex exec --json`), dans tous les clients
 - [x] Historique d'un fil Codex relu depuis `~/.codex/sessions` (après redémarrage du pont) ; fils Codex dans la liste des sessions (2.33.0)
 
-## Phase 110 : recherche globale (2.33.0) (en cours)
-- [x] Web : une seule recherche dans les sessions, les fichiers des projets et les résultats des tâches, sur toutes les machines du réseau maillé
-- [x] Web : résultats groupés par type et par machine, ouverture directe (session, fichier, tâche)
-- [ ] iPhone, Android et bureau : la même recherche (aujourd'hui, conversations seulement)
+## Phase 110 : recherche globale (2.33.0, 2.45.0) (terminée)
+- [x] Une seule recherche dans les sessions, les fichiers des projets et les tâches de toutes les machines, avec ouverture directe : web, Android, iPhone, bureau
 
-## Phase 111 : journal commun des actions (2.33.0) (en cours)
-- [x] Un journal unique (sans aucun secret) : bascules de comptes, synchronisations, commandes root, accès au coffre, tâches déléguées, avec leur résultat
-- [x] Page « Journal » filtrable (type, machine, date) sur le web ; `ccs journal` en ligne de commande
-- [ ] Page « Journal » sur iPhone, Android et bureau
+## Phase 111 : journal commun des actions (2.33.0, 2.45.0) (terminée)
+- [x] Un journal unique, sans aucun secret, filtrable par type, machine et date : web, Android, iPhone, bureau, `ccs journal`
 
 ## Phase 112 : première configuration guidée (terminée)
 - [x] Assistant au premier lancement (web, bureau, `ccs setup`) : outils avec la commande qui corrige, compte Claude ou Codex, réseau maillé, première session
@@ -119,6 +115,6 @@ version : `CHANGELOG.md` ; conceptions et plans : `docs/superpowers/`. Phases te
 
 ## Phase 133 : suite de la 3.0
 - [x] Première configuration guidée (phase 112)
-- [ ] Mêmes fonctions partout : recherche globale et Journal sur iPhone, Android et bureau (phases 110 et 111)
+- [x] Mêmes fonctions partout (2.45.0) : recherche globale et Journal sur iPhone, Android et bureau (phases 110 et 111)
 - [ ] Accueil autour de Jarvis : sessions, machines, messages et brief du matin sur un seul écran
 - [ ] Ménage : restes de lp-work, anciens réglages et compatibilités 1.x retirés, puis publication de la 3.0.0
