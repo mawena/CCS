@@ -12,7 +12,7 @@ MANUAL_OVERRIDE = 99.5
 # `detail.mode` des bascules dans l'historique : « auto », « early » (orchestrateur, quota sur le
 # point d'expirer), « blocked » (hook StopFailure), « manual », « initial ».
 EARLY, BLOCKED = "early", "blocked"
-# modes d'avant la 1.0.0, relus : compatibilité 1.x, à retirer en 2.0
+# modes d'avant la 1.0.0, encore présents dans l'historique
 OLD_MODES = {"anticipee": EARLY, "blocage": BLOCKED}
 
 

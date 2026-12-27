@@ -27,7 +27,7 @@ import time
 from contextlib import contextmanager
 from pathlib import Path
 
-from . import action_log, core, migrate
+from . import action_log, core
 
 ACTIVE = ("waiting", "scheduled", "sending", "running")
 WAITING = ("waiting", "scheduled")
@@ -43,8 +43,7 @@ ID_RE = re.compile(r"^[0-9a-f]{6,16}$")
 
 
 def jobs_dir():
-    cache = core.ccs_dir("cache")
-    d = migrate.renamed(cache / "machines" / "jobs", cache / "distant" / "travaux")
+    d = core.ccs_dir("cache") / "machines" / "jobs"
     d.mkdir(mode=0o700, parents=True, exist_ok=True)
     return d
 
@@ -99,12 +98,6 @@ def _read(job_id):
 def label(state):
     """État d'un travail en français, pour l'affichage (`ccs remote jobs`, pages)."""
     return LABELS.get(state, state or "?")
-
-
-def legacy_view(job):
-    """Le travail avec l'ancien état français (anciens clients du pont). Compatibilité 1.x,
-    à retirer en 2.0."""
-    return dict(job, state=LABELS.get(job.get("state"), job.get("state")))
 
 
 def _write(job):

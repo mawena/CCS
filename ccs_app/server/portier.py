@@ -9,7 +9,7 @@ Configuration dans `/etc/ccs/web.json`, clé `portier` :
                  "url": "https://portier.mawena.cloud",
                  "logout": "https://portier.mawena.cloud/"}}
 `logout` est facultative (par défaut `<url>/`). Les clés d'avant la 1.0.0 (`actif`,
-`utilisateurs`, `deconnexion`) sont encore lues quand la nouvelle est absente (à retirer en 2.0).
+`utilisateurs`, `deconnexion`) sont encore lues quand la nouvelle est absente.
 
 `ccs-web` et `ccs-auth` lisent tous deux ce fichier (à root, 0644) : `ccs-auth` revérifie
 l'option et la liste avant de signer un ticket, `ccs-web` ne peut donc pas s'en passer.
@@ -23,7 +23,7 @@ from . import paths
 HEADER = "X-Portier-Utilisateur"
 LOCAL = ("127.0.0.1", "::1")
 DISABLED = {"enabled": False, "users": (), "url": "", "logout": ""}
-# anciennes clés françaises de `web.json` → nouvelles (lues pendant toute la 1.x)
+# anciennes clés françaises de `web.json` → nouvelles (configurations déjà en place)
 OLD_KEYS = {"actif": "enabled", "utilisateurs": "users", "deconnexion": "logout"}
 
 

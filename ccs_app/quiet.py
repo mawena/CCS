@@ -24,7 +24,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 
-from . import core, migrate, orchestrator, pause
+from . import core, orchestrator, pause
 
 CHOICES = ("1h", "4h", "demain")
 RESUME = ("off", "reprendre")
@@ -62,7 +62,7 @@ def quiet_path():
 
 
 def held_path():
-    return migrate.store_file("quiet-held.json", "quiet_held.json")
+    return core.paths().store / "quiet-held.json"
 
 
 @contextmanager

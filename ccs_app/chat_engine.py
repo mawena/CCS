@@ -15,7 +15,7 @@ import threading
 import time
 from dataclasses import dataclass
 
-from . import (avancement, chat_options, chat_protocol as proto, core, distant, migrate, root_keeper, sessions,
+from . import (avancement, chat_options, chat_protocol as proto, core, distant, root_keeper, sessions,
                task_runner, token_use)
 from .chat_options import ChatOptions
 
@@ -39,7 +39,6 @@ SETTLE_S = 3.0
 CLEAR_COMMAND = "/clear"
 CLEAR_TRIGGER = "ccs_auto"
 CLEAR_TOKEN_VAR = "CCS_CHAT_TOKEN"
-OLD_CLEAR_TOKEN_VAR = "CCS_CHAT_JETON"   # lue encore (chats lancés avant la 1.0.0), à retirer en 2.0
 # Chat riche : toujours donné (docs/chat-riche.md). Court : il part à chaque lancement.
 RICH_HINT = (
     "Affichage riche : ce chat tourne dans CCS (bureau, web, téléphone). Les images Markdown "
@@ -69,8 +68,7 @@ CLEAR_HINT = (
 
 def clear_requests_dir():
     """Dossier des demandes d'effacement (une par jeton de chat)."""
-    cache = core.ccs_dir("cache")
-    return migrate.renamed(cache / "clear", cache / "effacer")
+    return core.ccs_dir("cache") / "clear"
 
 
 def request_clear(token):
@@ -288,7 +286,6 @@ class ChatSession:
         if askpass:
             env["SUDO_ASKPASS"] = askpass
         env.pop(CLEAR_TOKEN_VAR, None)
-        env.pop(OLD_CLEAR_TOKEN_VAR, None)
         if self._auto_clear_on():
             env[CLEAR_TOKEN_VAR] = self._clear_token     # pour `ccs chat clear`
         return env

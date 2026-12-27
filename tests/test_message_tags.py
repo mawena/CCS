@@ -44,8 +44,6 @@ class MessageTagsTest(unittest.TestCase):
         self.assertEqual(mt.load("s1")["u-1"]["role"], "user")
         self.assertEqual(mt.set_tags("s1", "u-2", ["b"], "y", "utilisateur")["role"], "user")
         self.assertEqual(mt.set_tags("s1", "u-3", ["b"], "y", "n'importe quoi")["role"], "")
-        self.assertEqual(mt.legacy_entry(mt.load("s1")["u-2"])["role"], "utilisateur")
-        self.assertEqual(mt.legacy_entry({"role": "assistant"}), {"role": "assistant"})
 
     def test_long_excerpt_is_shortened(self):
         e = mt.set_tags("s1", "u-1", ["x"], "mot " * 200, "user")

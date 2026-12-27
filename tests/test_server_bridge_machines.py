@@ -77,14 +77,12 @@ class MachinesTest(unittest.IsolatedAsyncioTestCase):
         self.spawned.append(proc)
         return proc
 
-    async def client(self, proto=protocol.PROTOCOL):
-        """Client du socket ; `proto=0` : ancien client (aucune version déclarée)."""
+    async def client(self):
         c = rpc.RpcClient()
         await c.connect_unix(self.sock)
         self.addAsyncCleanup(c.close)
         t, h = ticket()
-        extra = {"protocol": proto} if proto else {}
-        self.hello = await c.call("hello", ticket=t, session_hash=h, **extra)
+        self.hello = await c.call("hello", ticket=t, session_hash=h, protocol=protocol.PROTOCOL)
         return c
 
     async def test_list_shows_the_machines(self):
@@ -286,28 +284,7 @@ class MachinesTest(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(rpc.RpcError):
             await c.call("machines.add", machine=3, user="charles")
 
-    async def test_old_client_keeps_old_names(self):
-        """Applis d'avant la 1.0.0 : anciens noms de méthode, de paramètre, d'événement et
-        d'état (compatibilité 1.x)."""
-        from ccs_app import distant_jobs
-        c = await self.client(proto=0)
-        self.assertEqual(await c.call("machines.configure", relais="https://r.example", jeton="j"), {"ok": True})
-        self.assertEqual(await c.call("machines.limit", machine="pc", limite=3), {"ok": True})
-        s = await c.call("machines.settings")
-        self.assertEqual((s["relais"], s["jeton_defini"], s["limites"]), ("https://r.example", True, {"pc": 3}))
-        jid = distant_jobs.create(["x"], self.tmp, pid=0)
-        distant_jobs.finish(jid, "done", 0)
-        self.assertEqual([j["state"] for j in (await c.call("machines.jobs"))["jobs"]], ["fini"])
-        events = []
-        c.on_event = lambda n, d: events.append(n)
-        self.assertEqual(await c.call("machine.attach", machine="pc"), {"machine": "pc", "name": "PC"})
-        for _ in range(100):
-            if events:
-                break
-            await asyncio.sleep(0.02)
-        self.assertEqual(events, ["machine.ready"])
-
-    async def test_new_client_gets_english_job_states(self):
+    async def test_job_states(self):
         from ccs_app import distant_jobs
         c = await self.client()
         jid = distant_jobs.create(["x"], self.tmp, pid=0)

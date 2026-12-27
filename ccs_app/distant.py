@@ -34,7 +34,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from . import core, distant_jobs, distant_modal, migrate, network
+from . import core, distant_jobs, distant_modal, network
 
 # Outils cherchés d'office sur chaque machine (les autres le sont à la demande).
 TOOLS = ("flutter", "dart", "cargo", "node", "npm", "pnpm", "yarn", "bun", "go", "java",
@@ -100,11 +100,10 @@ def client_path():
 
 
 def overrides_path():
-    d = core.ccs_dir("config")
-    return migrate.renamed(d / "machines.toml", d / "distant.toml")
+    return core.ccs_dir("config") / "machines.toml"
 
 
-# anciennes clés de `[machines.<id>]` (avant la 1.0.0), lues encore : à retirer en 2.0
+# anciennes clés de `[machines.<id>]` (avant la 1.0.0), encore présentes dans des `machines.toml`
 OLD_OVERRIDE_KEYS = {"utilisateur": "user", "limite": "limit"}
 
 
@@ -383,8 +382,7 @@ def _ssh(machine, overrides, command, run=None, **kw):
 # ------------------------------------------------------------------ inventaire
 
 def _inventory_file():
-    d = _cache_dir()
-    return migrate.renamed(d / "machines.json", d / "distant.json")
+    return _cache_dir() / "machines.json"
 
 
 def _load_inventory():
@@ -979,10 +977,7 @@ def client_settings():
             limits[mid] = value
     relay, token_set, path = str(data.get("relais", "")), bool(data.get("jeton")), str(client_path())
     return {"relay": relay, "token_set": token_set, "path": path, "default_limit": DEFAULT_LIMIT,
-            "limits": limits, "operator_set": bool(data.get("jeton_operateur")),
-            # compatibilité 1.x (appli iPhone), à retirer en 2.0
-            "relais": relay, "jeton_defini": token_set, "chemin": path,
-            "limite_defaut": DEFAULT_LIMIT, "limites": limits}
+            "limits": limits, "operator_set": bool(data.get("jeton_operateur"))}
 
 
 def save_client(relay=None, token=None):

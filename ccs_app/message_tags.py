@@ -20,16 +20,15 @@ import tempfile
 import threading
 import time
 
-from . import migrate
+from . import core
 
 MAX_TAGS = 10            # par message
 MAX_TAG_CHARS = 40
 EXCERPT_CHARS = 160
 USER, ASSISTANT = "user", "assistant"
 ROLES = (USER, ASSISTANT)
-# rôle d'avant la 1.0.0 (fichiers déjà écrits, anciens clients) : compatibilité 1.x, à retirer en 2.0
+# rôle d'avant la 1.0.0 (étiquettes déjà écrites)
 OLD_ROLES = {"utilisateur": USER}
-LEGACY_ROLES = {new: old for old, new in OLD_ROLES.items()}
 
 _SESSION_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,127}")
 _MSG_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9_:.-]{0,127}")
@@ -37,7 +36,7 @@ _lock = threading.Lock()
 
 
 def folder():
-    return migrate.store_file("labels", "etiquettes")
+    return core.paths().store / "labels"
 
 
 def valid_session(session_id):
@@ -88,14 +87,6 @@ def clean_role(value):
     "" pour une valeur inconnue."""
     value = OLD_ROLES.get(value, value) if isinstance(value, str) else ""
     return value if value in ROLES else ""
-
-
-def legacy_entry(entry):
-    """L'entrée avec l'ancien rôle français (anciens clients du pont). Compatibilité 1.x, à
-    retirer en 2.0."""
-    if not isinstance(entry, dict) or entry.get("role") not in LEGACY_ROLES:
-        return entry
-    return dict(entry, role=LEGACY_ROLES[entry["role"]])
 
 
 def _entry(raw):

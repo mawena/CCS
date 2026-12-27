@@ -16,7 +16,7 @@ Jamais : états passagers (`state.json`, `pause.json`, `quiet*.json`, `terminals
 Noms dans l'archive (format 2, 1.0.0) : `MANIFEST.json` {format, created, profiles, files,
 shortcuts}, `profiles/<nom>/{oauth,account}.json`, `settings/<fichier>`, `shortcuts.json`. Une
 sauvegarde au format 1 (noms français `profils/`, `reglages/`, `raccourcis.json`, `cree`, et
-`reglages/projects.json`) reste lisible pendant toute la 1.x (`_new_name`, à retirer en 2.0).
+`reglages/projects.json`) reste lisible (`_new_name`).
 
 L'archive est un tar construit en mémoire, chiffré par
 `gpg --symmetric --cipher-algo AES256` : la phrase de passe est saisie dans la fenêtre de
@@ -42,10 +42,10 @@ import time
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from . import core, migrate, shortcuts
+from . import core, shortcuts
 
 FORMAT = 2
-READ_FORMATS = (1, 2)       # 1 : noms français d'avant la 1.0.0, à retirer en 2.0
+READ_FORMATS = (1, 2)       # 1 : noms français d'avant la 1.0.0
 MANIFEST = "MANIFEST.json"
 SHORTCUTS = "shortcuts.json"
 PROFILES = "profiles/"
@@ -53,9 +53,8 @@ SETTINGS = "settings/"
 PROFILE_FILES = ("oauth.json", "account.json")
 # Fichiers du dossier de comptes sauvegardés tels quels (noms relatifs au dossier).
 STORE_FILES = ("settings.json", "project-accounts.json", "budgets.json")
-# Format 1 → format 2 : préfixes et noms renommés (lus pendant toute la 1.x).
+# Format 1 → format 2 : préfixes et noms renommés (vieilles sauvegardes, toujours lisibles).
 _OLD_PREFIXES = {"profils/": PROFILES, "reglages/": SETTINGS}
-_OLD_STORE_FILES = {"project-accounts.json": "projects.json"}   # migrés avant lecture
 _OLD_NAMES = {"raccourcis.json": SHORTCUTS, "settings/projects.json": "settings/project-accounts.json"}
 SUFFIX = ".gpg"
 
@@ -176,8 +175,7 @@ def collect(backend=None):
                 for f, content in files.items():
                     entries[f"{PROFILES}{d.name}/{f}"] = content
         for name in STORE_FILES:
-            old = _OLD_STORE_FILES.get(name)
-            content = _read(migrate.store_file(name, old) if old else store / name)
+            content = _read(store / name)
             if content is not None:
                 entries[f"{SETTINGS}{name}"] = content
     sc = _shortcuts_snapshot(backend)
@@ -274,7 +272,7 @@ def _valid_member(name):
 
 
 def _new_name(name):
-    """Nom d'un élément d'une sauvegarde au format 1 dans le format actuel (à retirer en 2.0)."""
+    """Nom d'un élément d'une sauvegarde au format 1 dans le format actuel."""
     for old, new in _OLD_PREFIXES.items():
         if name.startswith(old):
             name = new + name[len(old):]

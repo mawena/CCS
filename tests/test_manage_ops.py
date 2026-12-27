@@ -62,7 +62,7 @@ class LocalOpsTest(unittest.TestCase):
         self.assertFalse(j.exists())
         items, _e = call(self.ops, "trash.list")
         self.assertEqual([i["title"] for i in items["items"]], ["T"])
-        _r, e = call(self.ops, "trash.restore", tid=r["tid"])
+        _r, e = call(self.ops, "trash.restore", trash_id=r["trash_id"])
         self.assertIsNone(e)
         self.assertTrue(j.exists())
 

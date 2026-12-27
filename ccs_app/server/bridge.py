@@ -6,7 +6,6 @@ Toute connexion commence par `hello` : le ticket remis par `ccs-auth` (HMAC de l
 la session par la clé du pont) est vérifié ; en mode local, le socket est en 0600 dans le
 dossier de l'utilisateur et `hello` suffit. `hello {protocol}` déclare la version du protocole que
 le client connaît (absente : ancien client) ; la réponse donne celle du pont et la version de CCS.
-Les anciens noms de méthode et de paramètre sont acceptés (`protocol.py`).
 
 Mise à jour de CCS : le pont (local ou service `ccs-bridge@` du serveur) relit chaque minute la
 version installée ; si elle a changé et qu'aucun travail ne tourne (chat au travail, relais, limite
@@ -202,9 +201,7 @@ class Bridge:
     async def start(self, socket_path):
         self.socket_path = str(socket_path)
         self._server = rpc.RpcServer(self.handlers(), on_connect=self._on_connect,
-                                     on_close=self._on_close, keep_local=self.keeps_local,
-                                     normalize=protocol.normalize,
-                                     downgrade=protocol.downgrade_result)
+                                     on_close=self._on_close, keep_local=self.keeps_local)
         await self._server.start_unix(socket_path, 0o600 if self.local else 0o660)
 
     async def prepare(self):
@@ -322,8 +319,7 @@ class Bridge:
             if conn.peer.get("forward") and not self.reaches_relayed(event):
                 continue
             if conn.peer.get("ok"):
-                # anciennes valeurs pour un ancien client : compatibilité 1.x, à retirer en 2.0
-                await conn.push(event, protocol.event_data(conn, event, data))
+                await conn.push(event, data)
 
     # ---- comptes et réglages ---------------------------------------------------------
 

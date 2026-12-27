@@ -7,9 +7,7 @@ programme Python qui branche l'entrée et la sortie de `ssh` sur le pont local d
 chats sont donc partagés avec elle). Ensuite, tout ce que la connexion demande part là-bas, sauf
 `hello` et `machines.*` (voir `Bridge.keeps_local`) ; les événements de là-bas reviennent sur la
 connexion. Une fois le lien prêt, le pont pousse lui-même l'événement `machines.ready` sur la
-connexion. Si le lien tombe, la connexion est fermée : le web se reconnecte. Un pont distant plus
-ancien (son `hello` ne donne pas `protocol`) reçoit les anciens noms (`protocol.to_legacy`).
-"""
+connexion. Si le lien tombe, la connexion est fermée : le web se reconnecte."""
 
 import asyncio
 import logging
@@ -149,11 +147,8 @@ class MachinesApi:
     async def list(self, _conn, _params):
         return await asyncio.to_thread(distant.machines_overview, self._fetch)
 
-    async def jobs(self, conn, _params):
+    async def jobs(self, _conn, _params):
         jobs = await asyncio.to_thread(distant_jobs.list_jobs)
-        if protocol.legacy(conn):
-            # anciens états français pour les applis déjà installées : compatibilité 1.x, à retirer en 2.0
-            jobs = [distant_jobs.legacy_view(j) for j in jobs]
         return {"jobs": jobs}
 
     async def stop(self, _conn, params):
@@ -299,12 +294,8 @@ class MachinesApi:
             out = {"id": m.id, "name": m.name or m.id}
             link = None
             try:
-                _machine, link, remote = await self.connect(m.id, CHATS_TIMEOUT)
-                if not (isinstance(remote, dict) and remote.get("protocol")):
-                    name, p = protocol.to_legacy("chat.list", {})
-                    r = protocol.upgrade_result("chat.list", await link.client.call(name, **p))
-                else:
-                    r = await asyncio.wait_for(link.client.call("chat.list"), CHATS_TIMEOUT)
+                _machine, link, _remote = await self.connect(m.id, CHATS_TIMEOUT)
+                r = await asyncio.wait_for(link.client.call("chat.list"), CHATS_TIMEOUT)
                 out["chats"] = list((r or {}).get("chats") or [])
             except rpc.RpcError as e:
                 out["error"] = e.message
@@ -369,28 +360,18 @@ class MachinesApi:
             raise rpc.RpcError("invalide", "Machine invalide.")
         if conn in self.links:
             raise rpc.RpcError("conflit", "Connexion déjà relayée.")
-        machine, link, remote = await self.connect(mid)
+        machine, link, _remote = await self.connect(mid)
         client = link.client
         if conn.closed:
             await link.close()
             raise rpc.RpcError("interne", "Connexion fermée.")
 
-        old_remote = not (isinstance(remote, dict) and remote.get("protocol"))
-
         def on_event(name, data):
             if not conn.closed:
-                # noms et valeurs : compatibilité 1.x, à retirer en 2.0
-                if old_remote:
-                    data = protocol.upgrade_event(name, data)
-                name = protocol.event_for(conn, name)
-                data = protocol.event_data(conn, protocol.EVENT_ALIASES.get(name, name), data)
                 asyncio.ensure_future(conn.push(name, data))
         client.on_event = on_event
 
         async def forward(method, p):
-            if old_remote:          # pont d'avant la 1.0.0 : compatibilité 1.x, à retirer en 2.0
-                name, p = protocol.to_legacy(method, p)
-                return protocol.upgrade_result(method, await client.call(name, **p))
             return await client.call(method, **p)
 
         async def watch():
@@ -403,8 +384,7 @@ class MachinesApi:
         link.watch = asyncio.ensure_future(watch())
         log.info("connexion relayée vers %s", mid)
         ready = {"machine": mid, "name": machine.name or mid}
-        # `machine.ready` pour un ancien client : compatibilité 1.x, à retirer en 2.0
-        await conn.push(protocol.event_for(conn, "machines.ready"), ready)
+        await conn.push("machines.ready", ready)
         return ready
 
     @staticmethod
