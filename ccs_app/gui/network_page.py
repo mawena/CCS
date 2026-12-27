@@ -113,7 +113,7 @@ def published(d):
         ip, kind = network.addr_kind(a)
         if kind != "mesh":
             lines.append(f"{network.ADDR_LABELS[kind]} : {ip}")
-    return "\n".join(lines)
+    return "\n".join(dict.fromkeys(lines))      # une IP peut avoir plusieurs ports
 
 
 def _flat(label, icon=None, tooltip=None, css=None):

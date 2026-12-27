@@ -5,6 +5,12 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnage
 
 ## [Non publié]
 
+## [3.2.1] - 2026-12-27
+
+### Corrigé
+
+- **Réseau : les adresses IP de toutes les machines sont de nouveau affichées**, pas seulement celles du serveur. Les versions récentes de Tailscale ne les donnent plus dans leur état habituel ; CCS les lit autrement.
+
 ## [3.2.0] - 2026-12-27
 
 ### Ajouté

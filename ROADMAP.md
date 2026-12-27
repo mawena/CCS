@@ -127,3 +127,6 @@ version : `CHANGELOG.md` ; conceptions et plans : `docs/superpowers/`. Phases te
 
 ## Phase 135 : PC injoignable (3.1.1) (terminée)
 - [x] L'écran de connexion (`gdm-greeter`) ne lance plus CCS et ne remplace plus l'utilisateur du PC
+
+## Phase 136 : adresses des machines dans Réseau (3.2.1) (terminée)
+- [x] Adresses IP de chaque machine affichées de nouveau (plus données par les clients Tailscale récents)
