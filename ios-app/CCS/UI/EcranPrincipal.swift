@@ -55,6 +55,7 @@ struct DestChat: Hashable {
 /// Écrans poussés dans la pile d'un onglet.
 enum Destination: Hashable {
     case analyse
+    case comptes
     case projet(String)
     case chat(DestChat)
     case fichier(chemin: String, ligne: Int?)
@@ -184,7 +185,7 @@ struct EcranPrincipal: View {
     @ViewBuilder
     private func racine(_ o: Onglet) -> some View {
         switch o {
-        case .accueil: EcranAccueil()
+        case .accueil: EcranAccueil { onglet = $0 }
         case .sessions: EcranSessions()
         case .reseau: EcranReseauOnglets()
         case .fichiers: EcranFichiersOnglet()
@@ -196,6 +197,7 @@ struct EcranPrincipal: View {
     private func destination(_ d: Destination) -> some View {
         switch d {
         case .analyse: EcranAnalyse()
+        case .comptes: EcranComptes()
         case .projet(let cwd): EcranProjet(cwd: cwd)
         case .chat(let dest): EcranChat(dest: dest)
         case .fichier(let chemin, let ligne): EcranFichier(chemin: chemin, ligne: ligne)

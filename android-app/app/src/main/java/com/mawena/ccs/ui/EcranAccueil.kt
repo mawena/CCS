@@ -1,7 +1,5 @@
 package com.mawena.ccs.ui
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -10,183 +8,117 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.BarChart
-import androidx.compose.material.icons.filled.ExpandLess
-import androidx.compose.material.icons.filled.ExpandMore
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.SwapHoriz
+import androidx.compose.material.icons.filled.GraphicEq
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExposedDropdownMenuBox
-import androidx.compose.material3.ExposedDropdownMenuDefaults
-import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.MenuAnchorType
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalUriHandler
-import androidx.compose.ui.text.input.KeyboardCapitalization
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
-import com.mawena.ccs.BuildConfig
-import com.mawena.ccs.logique.Format
-import com.mawena.ccs.reseau.Carte
+import com.mawena.ccs.reseau.Accueil
+import com.mawena.ccs.reseau.BriefAccueil
 import com.mawena.ccs.reseau.Cartes
-import com.mawena.ccs.reseau.EtatCleApi
-import com.mawena.ccs.reseau.EtatComptes
+import com.mawena.ccs.reseau.CodecRpc
 import com.mawena.ccs.reseau.EtatConnexion
-import com.mawena.ccs.reseau.EtatSecours
-import com.mawena.ccs.reseau.Jauge
-import com.mawena.ccs.reseau.ResultatBascule
-import com.mawena.ccs.reseau.ResultatTestCle
-import com.mawena.ccs.reseau.secondes
+import com.mawena.ccs.reseau.EtatParc
+import com.mawena.ccs.reseau.SessionParc
 import com.mawena.ccs.reseau.texte
-import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+import java.time.LocalDateTime
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+
+private val Bon = Color(0xFF2E9E5B)
+private const val BRIEF_MS = 300_000L
 
 /**
- * Accueil (`home.js`) : compte actif et meilleur compte, cartes des comptes (jauges, statut,
- * détails repliables, bascule avec confirmation), actualisation, pause, bilan de santé, accès à
- * l'analyse. Relu chaque minute tant que l'écran est visible, et à chaque reconnexion.
+ * Accueil (`accueil.js`) : sessions de toutes les machines (celles qui attendent d'abord), journée,
+ * messages à lire triés par Jarvis, machines. Deux lectures indépendantes, `jarvis.state` et le brief
+ * de Jarvis : l'une en panne n'empêche pas l'autre. Comptes et entretien : `EcranComptes`.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun EcranAccueil(
     modele: ModeleAppli,
-    ouvrirAnalyse: () -> Unit,
-    ouvrirChat: (DestChat) -> Unit = {},
-    ouvrirTerminal: (String) -> Unit = {},
+    ouvrirJarvis: () -> Unit,
+    ouvrirComptes: () -> Unit,
+    ouvrirSessions: () -> Unit,
+    ouvrirReseau: () -> Unit,
 ) {
     val etat by modele.etat.collectAsStateWithLifecycle()
-    val identifiants by modele.identifiants.collectAsStateWithLifecycle()
     val client = modele.depot.client
     val avis = LocalAvis.current
     val portee = rememberCoroutineScope()
     val cycle = LocalLifecycleOwner.current.lifecycle
-    var comptes by remember { mutableStateOf<EtatComptes?>(null) }
-    var cartes by remember { mutableStateOf<Cartes?>(null) }
-    var erreur by remember { mutableStateOf<String?>(null) }
-    var charge by remember { mutableStateOf(false) }
-    var actualisation by remember { mutableStateOf(false) }
-    var version by remember { mutableStateOf<String?>(null) }
-    val ouverts = remember { mutableStateListOf<String>() }   // « Détails » ouverts
-    var aBasculer by remember { mutableStateOf<Carte?>(null) }
-    var bascule by remember { mutableStateOf<String?>(null) }  // compte en cours de bascule
-    var cleApi by remember { mutableStateOf<EtatCleApi?>(null) }  // null : carte masquée (pont ancien)
-    var secours by remember { mutableStateOf<EtatSecours?>(null) }  // null : section masquée (pont ancien)
-    var releves by remember { mutableIntStateOf(0) }  // relu à chaque chargement : relit aussi les connexions
+    var parc by remember { mutableStateOf<EtatParc?>(null) }
+    var brief by remember { mutableStateOf<BriefAccueil?>(null) }
+    var compte by remember { mutableStateOf<String?>(null) }
+    var erreurParc by remember { mutableStateOf<String?>(null) }
+    var erreurBrief by remember { mutableStateOf<String?>(null) }
+    var lecture by remember { mutableStateOf(false) }
+    var briefLu by remember { mutableStateOf(0L) }
     val connecte = etat is EtatConnexion.Connecte
 
-    suspend fun charger() {
-        charge = true
-        try {
-            coroutineScope {
-                val e = async { client.appeler("accounts.state", EtatComptes.serializer()) }
-                val c = async { client.appeler("accounts.cards", Cartes.serializer()) }
-                comptes = e.await()
-                cartes = c.await()
-            }
-            erreur = null
-        } catch (e: Exception) {
-            erreur = "Comptes indisponibles : ${e.texte()}"
-        } finally {
-            charge = false
-        }
-        // Clé d'API Anthropic : un pont qui ne connaît pas `apikey.state` masque simplement la carte.
-        cleApi = try {
-            client.appeler("apikey.state", EtatCleApi.serializer())
-        } catch (e: Exception) {
-            null
-        }
-        // Chaîne de secours : même règle, un pont sans `fallback.state` masque la section.
-        secours = try {
-            client.appeler("fallback.state", EtatSecours.serializer())
-        } catch (e: Exception) {
-            null
-        }
-        releves++
-        if (version == null) {
-            val serveur = identifiants?.serveur ?: modele.adresse.value
-            version = runCatching { modele.depot.api.sante(serveur).version }.getOrNull()
-        }
-    }
-
-    fun basculer(c: Carte) {
-        portee.launch {
-            bascule = c.name
+    suspend fun lire(frais: Boolean) = coroutineScope {
+        lecture = true
+        launch {
             try {
-                val r = client.appeler("accounts.switch", ResultatBascule.serializer(), buildJsonObject { put("name", c.name) })
-                if (!r.ok) throw IllegalStateException("La bascule a échoué.")
-                avis.dire("Compte actif : ${c.name}.")
+                parc = client.appeler("jarvis.state", EtatParc.serializer())
+                erreurParc = null
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
-                avis.dire(e.message ?: "La bascule a échoué.", action = "Réessayer") { basculer(c) }
-            } finally {
-                bascule = null
+                erreurParc = e.texte()
             }
-            charger()
+            lecture = false
         }
-    }
-
-    fun actualiser() {
-        portee.launch {
-            actualisation = true
+        launch {
+            runCatching { client.appeler("accounts.cards", Cartes.serializer()) }.getOrNull()?.let { c -> compte = c.cards.find { it.active }?.name ?: "aucun" }
+        }
+        val maintenant = System.currentTimeMillis()
+        if (frais || brief == null || maintenant - briefLu >= BRIEF_MS) launch {
             try {
-                client.appeler("accounts.refresh")
+                val corps = buildJsonObject { put("chemin", "accueil"); put("corps", buildJsonObject { put("frais", frais) }) }
+                brief = CodecRpc.json.decodeFromJsonElement(BriefAccueil.serializer(), client.appeler("jarvis.live", corps, 45_000))
+                briefLu = maintenant
+                erreurBrief = null
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
-                actualisation = false
-                avis.dire(e.texte(), action = "Réessayer") { actualiser() }
-                return@launch
+                erreurBrief = e.texte()
             }
-            avis.dire("Actualisation demandée : les chiffres arrivent dans quelques secondes.")
-            delay(4000)
-            charger()
-            actualisation = false
-            avis.dire("Comptes actualisés.")
         }
     }
 
@@ -194,461 +126,143 @@ fun EcranAccueil(
         if (!connecte) return@LaunchedEffect
         cycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             while (true) {
-                charger()
+                lire(false)
                 delay(60_000)
             }
         }
     }
 
-    PullToRefreshBox(
-        isRefreshing = charge && cartes != null,
-        onRefresh = { portee.launch { charger() } },
-        modifier = Modifier.fillMaxSize(),
-    ) {
-        LazyColumn(
-            Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            val c = cartes
-            val e = comptes
-            if (c == null || e == null) {
-                item { if (erreur != null) EtatErreur(erreur!!) { portee.launch { charger() } } else Chargement("Chargement des comptes…") }
-            } else {
-                erreur?.let { m -> item { Text(m, color = MaterialTheme.colorScheme.error) } }
-                item { LigneEtat(e, c, actualisation) { actualiser() } }
-                if (c.cards.isEmpty()) {
-                    item { EtatVide("Aucun compte enregistré : ajoute-en un avec « ccs add » dans un terminal.") }
-                }
-                items(c.cards, key = { it.name }) { carte ->
-                    CarteCompte(
-                        carte,
-                        ouvert = carte.name in ouverts,
-                        basculeEnCours = bascule == carte.name,
-                        surDetails = { if (carte.name in ouverts) ouverts.remove(carte.name) else ouverts.add(carte.name) },
-                        surBasculer = { aBasculer = carte },
-                    )
-                }
-                cleApi?.let { k -> item(key = "cle-api") { CarteCleApi(modele, k) { cleApi = it } } }
-                secours?.let { f -> item(key = "secours") { CarteSecours(modele, f) { secours = it } } }
-                item(key = "connexions") { CarteConnexions(modele, releves) }
-                item(key = "openai") { CarteOpenai(modele, releves) }
-                item { CartePause(modele, e) { portee.launch { charger() } } }
-            }
-            item { CarteBilan(modele) }
-            item { com.mawena.ccs.ui.travail.SectionTaches(modele, comptes?.home.orEmpty(), ouvrirChat) }
-            item { CarteAjoutCompte(modele, comptes?.home.orEmpty(), ouvrirTerminal) }
+    fun ouvrir(s: SessionParc) {
+        // Une session de terminal tourne déjà ailleurs : la reprendre ici en ouvrirait une seconde.
+        if (s.kind != "chat") { ouvrirSessions(); return }
+        val dest = DestChat(s.cwd, sessionId = s.sessionId.ifEmpty { null }, titre = s.title.ifEmpty { s.name }, chatId = s.chatId)
+        modele.ouvrirSurMachine(if (s.ici) "" else s.machine.orEmpty(), s.nomMachine ?: s.machine ?: "Ce serveur", dest, avis)
+    }
+
+    PullToRefreshBox(isRefreshing = lecture && parc != null, onRefresh = { portee.launch { lire(true) } }, modifier = Modifier.fillMaxSize()) {
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             item {
-                Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
-                    ListItem(
-                        headlineContent = { Text("Analyse") },
-                        supportingContent = { Text("Usage par projet, modèle, compte et heure") },
-                        leadingContent = { Icon(Icons.Filled.BarChart, null) },
-                        trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null) },
-                        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                        modifier = Modifier.clickable(onClick = ouvrirAnalyse),
-                    )
-                }
-            }
-            item {
-                Text(
-                    "Serveur ${version ?: "…"} · appli ${BuildConfig.VERSION_NAME} · ${identifiants?.utilisateur.orEmpty()}" +
-                        if (identifiants?.portier == true) " (Portier)" else "",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
-                )
-            }
-        }
-    }
-
-    aBasculer?.let { carte ->
-        val n = cartes?.chatsEnCours ?: 0
-        Confirmation(
-            titre = "Basculer sur « ${carte.name} » ?",
-            texte = if (n > 0) "$n chat(s) tournent en ce moment : ils risquent d'être perturbés par le changement de compte."
-            else "Les nouveaux chats et le terminal utiliseront ce compte.",
-            confirmer = "Basculer",
-            surOui = { aBasculer = null; basculer(carte) },
-            surNon = { aBasculer = null },
-        )
-    }
-}
-
-/** « Compte actif : X » ; meilleur compte, décision de la bascule automatique, date du relevé. */
-@Composable
-private fun LigneEtat(e: EtatComptes, c: Cartes, enCours: Boolean, actualiser: () -> Unit) {
-    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
-        Row(Modifier.padding(start = 16.dp, top = 12.dp, bottom = 12.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text("Compte actif : ${e.active ?: "aucun"}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                val meilleur = c.best.texte("name")?.let { n -> "Meilleur compte : $n" + (c.best.texte("reason")?.let { " ($it)" } ?: "") }
-                val decision = c.bascule.texte("decision", "reason")?.let { "Bascule automatique : $it" }
-                val maj = c.misAJour.secondes()?.let { "mis à jour ${Format.ilYA(it)}" }
-                val sous = listOfNotNull(meilleur, decision, maj).joinToString(" · ")
-                if (sous.isNotEmpty()) {
-                    Text(sous, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            }
-            if (enCours) {
-                CircularProgressIndicator(Modifier.padding(12.dp).size(20.dp), strokeWidth = 2.dp)
-            } else {
-                TextButton(onClick = actualiser) {
-                    Icon(Icons.Filled.Refresh, null, Modifier.size(18.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text("Actualiser")
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun Badge(texte: String, fond: Color, encre: Color) {
-    Surface(color = fond, contentColor = encre, shape = RoundedCornerShape(50)) {
-        Text(texte, Modifier.padding(horizontal = 10.dp, vertical = 3.dp), style = MaterialTheme.typography.labelMedium)
-    }
-}
-
-@Composable
-private fun CarteCompte(
-    c: Carte,
-    ouvert: Boolean,
-    basculeEnCours: Boolean,
-    surDetails: () -> Unit,
-    surBasculer: () -> Unit,
-) {
-    val teinte = couleurDe(c.color)
-    Card(
-        Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-        border = if (c.active) BorderStroke(2.dp, teinte) else null,
-    ) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Pastille(teinte, 12.dp)
-                Column(Modifier.weight(1f)) {
-                    Text(c.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                    val sous = listOf(c.email, c.org).filter { it.isNotBlank() }.joinToString(" · ")
-                    if (sous.isNotEmpty()) {
-                        Text(sous, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                val maintenant = LocalDateTime.now()
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(maintenant.format(DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.FRENCH)).replaceFirstChar { it.uppercase() },
+                        style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(Accueil.salut(maintenant.hour), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold)
+                    Accueil.phrase(parc, brief).takeIf { it.isNotEmpty() }?.let {
+                        Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                }
-                if (c.plan.isNotBlank()) Badge(c.plan, MaterialTheme.colorScheme.surfaceContainerHighest, MaterialTheme.colorScheme.onSurface)
-                if (c.active) Badge("Actif", teinte, Color.White)
-            }
-            c.main.forEach { JaugeCompte(it, teinte) }
-            if (!c.donnees && c.status == null) {
-                Text("Pas encore de relevé pour ce compte.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            c.status?.let { s ->
-                Text(
-                    s.text,
-                    color = when (s.kind) {
-                        "error" -> MaterialTheme.colorScheme.error
-                        "warning" -> Avertissement
-                        "success" -> Reussite
-                        else -> MaterialTheme.colorScheme.onSurface
-                    },
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-            }
-            val aDesDetails = c.others.isNotEmpty() || c.details.isNotEmpty() || c.erreur != null
-            if (aDesDetails) {
-                Row(
-                    Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = surDetails).padding(vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(if (ouvert) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore, null, tint = MaterialTheme.colorScheme.primary)
-                    Text("Détails", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
-                }
-                AnimatedVisibility(ouvert) {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        c.others.forEach { JaugeCompte(it, teinte) }
-                        c.details.forEach {
-                            Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                        c.erreur?.let {
-                            Text("Message d'origine : $it", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
+                    Button(onClick = ouvrirJarvis, Modifier.fillMaxWidth().padding(top = 10.dp).heightIn(min = 48.dp)) {
+                        Icon(Icons.Filled.GraphicEq, null, Modifier.size(20.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text("Parler à Jarvis")
                     }
                 }
             }
-            if (!c.active) {
-                FilledTonalButton(onClick = surBasculer, enabled = !basculeEnCours, modifier = Modifier.fillMaxWidth()) {
-                    if (basculeEnCours) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-                    else Icon(Icons.Filled.SwapHoriz, null, Modifier.size(18.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text("Basculer sur ce compte")
+            item(key = "sessions") {
+                Bloc("Sessions", "Toutes", ouvrirSessions) {
+                    val p = parc
+                    if (p == null) {
+                        erreurParc?.let { e -> EtatErreur("Sessions indisponibles : $e") { portee.launch { lire(false) } } } ?: Chargement()
+                    } else {
+                        val r = Accueil.ranger(p.sessions)
+                        if (r.montrees.isEmpty()) Discret("Aucune session active.")
+                        r.montrees.forEachIndexed { i, s ->
+                            if (i > 0) HorizontalDivider()
+                            Ligne(
+                                s.name,
+                                listOfNotNull(s.project.takeIf { it.isNotEmpty() && it != s.name }, s.nomMachine,
+                                    s.sousAgents.takeIf { it > 0 }?.let { Accueil.pluriel(it, "sous-agent") }).joinToString(" · "),
+                                s.etat, point = when (s.state) { "waiting" -> Avertissement; "working" -> Bon; else -> MaterialTheme.colorScheme.outlineVariant },
+                            ) { ouvrir(s) }
+                        }
+                        if (r.reste > 0) Discret("${Accueil.pluriel(r.reste, "autre")} en veille ou au repos.")
+                        p.errors.forEach { Text("${it.machine} : ${it.message}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
+                    }
                 }
             }
+            item(key = "journee") { Bloc("Ta journée") { Journee(brief, erreurBrief) { portee.launch { lire(true) } } } }
+            item(key = "messages") { Bloc("Messages à lire") { Messages(brief, erreurBrief) } }
+            item(key = "machines") {
+                Bloc("Machines", "Réseau", ouvrirReseau) {
+                    parc?.machines?.forEachIndexed { i, m ->
+                        if (i > 0) HorizontalDivider()
+                        Ligne(m.name ?: m.id, Accueil.charge(m), point = if (m.online) Bon else MaterialTheme.colorScheme.outlineVariant)
+                    } ?: Discret(if (erreurParc != null) "Machines indisponibles." else "Lecture…")
+                }
+            }
+            item(key = "comptes") {
+                Bloc("Comptes") { Ligne("Compte Claude : ${compte ?: "…"}", "Quotas, bascule, moteurs et entretien", onClick = ouvrirComptes) }
+            }
         }
     }
 }
 
 @Composable
-private fun JaugeCompte(j: Jauge, teinte: Color) {
-    val pct = Format.pourcent(j.percent)
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Row {
-            Text(j.label, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-            Text("$pct %", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
-        }
-        LinearProgressIndicator(
-            progress = { pct / 100f },
-            modifier = Modifier.fillMaxWidth().height(8.dp),
-            color = when {
-                pct >= 90 -> MaterialTheme.colorScheme.error
-                pct >= 70 -> Avertissement
-                else -> teinte
-            },
-            trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-            gapSize = 0.dp,
-            drawStopIndicator = {},
-        )
-        if (j.reset.isNotBlank()) {
-            Text(j.reset, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
+private fun Journee(b: BriefAccueil?, erreur: String?, reessayer: () -> Unit) {
+    if (b == null) {
+        if (erreur != null) EtatErreur(erreur, reessayer) else Chargement()
+        return
     }
+    val moments = Accueil.journee(b)
+    if (moments.isEmpty()) Discret(if ("agenda" in b.pasRelie) "Agenda : à relier dans Jarvis, Comptes." else "Rien de prévu aujourd'hui.")
+    moments.forEachIndexed { i, m ->
+        if (i > 0) HorizontalDivider()
+        Ligne(m.titre, m.detail.orEmpty(), heure = m.heure.ifEmpty { "Journée" })
+    }
+    if (b.terminees.isNotEmpty() || b.travaux.isNotEmpty()) {
+        Text("Depuis hier soir", Modifier.padding(top = 8.dp), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        b.terminees.forEach { Ligne(it, etat = "finie", point = Bon) }
+        b.travaux.forEach { Ligne(it.projet.ifEmpty { "Travail planifié" }, etat = it.etat, point = if (it.etat == "fini") Bon else MaterialTheme.colorScheme.error) }
+    }
+    b.erreurs.forEach { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
 }
 
-/**
- * « API Anthropic » (`home.js`) : la clé d'API gérée comme un profil, en secours des comptes
- * Claude. La clé n'est jamais relue : le serveur n'en renvoie que la fin (`hint`).
- */
 @Composable
-private fun CarteCleApi(modele: ModeleAppli, k: EtatCleApi, maj: (EtatCleApi) -> Unit) {
-    val avis = LocalAvis.current
-    val portee = rememberCoroutineScope()
-    val uri = LocalUriHandler.current
-    val client = modele.depot.client
-    var cle by remember { mutableStateOf("") }
-    var occupe by remember { mutableStateOf(false) }
-    var aSupprimer by remember { mutableStateOf(false) }
-    // Valeur affichée de l'interrupteur : suit le serveur, revient en arrière si l'appel échoue.
-    var secours by remember(k.fallback) { mutableStateOf(k.fallback) }
-
-    /** Appel qui renvoie l'état de la clé ; `fait` s'affiche en cas de succès. */
-    fun changer(methode: String, params: kotlinx.serialization.json.JsonObject, fait: String, apres: () -> Unit = {}, siErreur: () -> Unit = {}) {
-        portee.launch {
-            occupe = true
-            try {
-                maj(client.appeler(methode, EtatCleApi.serializer(), params))
-                apres()
-                avis.dire(fait)
-            } catch (e: Exception) {
-                siErreur()
-                avis.dire(e.texte(), long = true)
-            } finally {
-                occupe = false
-            }
-        }
+private fun Messages(b: BriefAccueil?, erreur: String?) {
+    if (b == null) {
+        if (erreur != null) Discret("Messages indisponibles.") else Chargement()
+        return
     }
-
-    fun tester() {
-        portee.launch {
-            occupe = true
-            try {
-                val r = client.appeler("apikey.test", ResultatTestCle.serializer())
-                avis.dire(r.text, long = true)
-            } catch (e: Exception) {
-                avis.dire(e.texte(), action = "Réessayer") { tester() }
-            } finally {
-                occupe = false
-            }
-        }
+    if (b.messages.isEmpty()) Discret(if ("boîte mail" in b.pasRelie && b.nonLus == 0) "Boîte mail : à relier dans Jarvis, Comptes." else "Rien qui demande ton attention.")
+    b.messages.forEachIndexed { i, m ->
+        if (i > 0) HorizontalDivider()
+        if (m.par == "courriel") Ligne(m.sujet?.ifEmpty { null } ?: "Sans objet", listOfNotNull(Accueil.expediteur(m.de), m.boite?.ifEmpty { null }).joinToString(" · "), "Courriel")
+        else Ligne(m.de, m.messages.lastOrNull()?.texte.orEmpty(), m.par)
     }
+    val n = b.ecartes.values.sum()
+    if (n > 0) Discret("${Accueil.pluriel(n, "message")} sans urgence ${if (n > 1) "écartés" else "écarté"}.")
+}
 
+@Composable
+private fun Bloc(titre: String, lien: String? = null, suivre: () -> Unit = {}, contenu: @Composable () -> Unit) {
     Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Pastille(if (k.configured) Reussite else MaterialTheme.colorScheme.outline, 12.dp)
-                Column(Modifier.weight(1f)) {
-                    Text("API Anthropic", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                    Text("Clé d'API, en secours des comptes Claude", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                if (occupe) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-                if (k.configured && k.fallback) Badge("Secours", MaterialTheme.colorScheme.surfaceContainerHighest, MaterialTheme.colorScheme.onSurface)
-            }
-            val probleme = k.problem?.takeIf { it.isNotBlank() }
-            Text(
-                probleme ?: if (k.configured) "Clé enregistrée (${k.hint}), payée au jeton."
-                else "Aucune clé : colle une clé créée sur la Console Anthropic.",
-                color = if (probleme != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
-                style = MaterialTheme.typography.bodyMedium,
-            )
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(
-                    cle, { cle = it }, Modifier.weight(1f), singleLine = true,
-                    label = { Text(if (k.configured) "Nouvelle clé" else "Clé d'API (sk-ant-…)") },
-                    visualTransformation = PasswordVisualTransformation(),
-                    keyboardOptions = KeyboardOptions(
-                        capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false, keyboardType = KeyboardType.Password,
-                    ),
-                    enabled = !occupe,
-                )
-                FilledTonalButton(
-                    onClick = {
-                        changer(
-                            "apikey.set", buildJsonObject { put("key", cle.trim()) },
-                            "Clé d'API enregistrée.", apres = { cle = "" },
-                        )
-                    },
-                    enabled = !occupe && cle.isNotBlank(),
-                ) { Text(if (k.configured) "Remplacer" else "Enregistrer") }
-            }
+        Column(Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    "Quand aucun compte n'est libre, continuer les chats sur l'API",
-                    Modifier.weight(1f).padding(end = 8.dp), style = MaterialTheme.typography.bodyMedium,
-                )
-                Switch(
-                    checked = secours,
-                    onCheckedChange = { v ->
-                        secours = v
-                        changer(
-                            "apikey.fallback", buildJsonObject { put("on", v) },
-                            if (v) "Secours par l'API activé." else "Secours par l'API désactivé.",
-                            siErreur = { secours = !v },
-                        )
-                    },
-                    enabled = k.configured && !occupe,
-                )
+                Text(titre, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                lien?.let { TextButton(onClick = suivre) { Text(it) } }
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (k.configured) {
-                    OutlinedButton(onClick = { tester() }, enabled = !occupe) { Text("Tester la clé") }
-                }
-                if (k.console.isNotBlank()) {
-                    TextButton(onClick = { runCatching { uri.openUri(k.console) } }) { Text("Console") }
-                }
-                Spacer(Modifier.weight(1f))
-                if (k.configured) {
-                    TextButton(onClick = { aSupprimer = true }, enabled = !occupe) {
-                        Text("Supprimer", color = MaterialTheme.colorScheme.error)
-                    }
-                }
-            }
-        }
-    }
-
-    if (aSupprimer) {
-        Confirmation(
-            titre = "Supprimer la clé d'API ?",
-            texte = "Le secours par l'API sera coupé ; les comptes Claude ne sont pas touchés.",
-            confirmer = "Supprimer",
-            danger = true,
-            surOui = {
-                aSupprimer = false
-                changer("apikey.remove", kotlinx.serialization.json.JsonObject(emptyMap()), "Clé d'API supprimée.")
-            },
-            surNon = { aSupprimer = false },
-        )
-    }
-}
-
-/** Pause de la bascule et de l'orchestrateur (`pause.set`). */
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun CartePause(modele: ModeleAppli, e: EtatComptes, relire: () -> Unit) {
-    val avis = LocalAvis.current
-    val portee = rememberCoroutineScope()
-    var occupe by remember { mutableStateOf(false) }
-    val choix = e.choix
-    var choisi by remember(choix) { mutableStateOf(choix.firstOrNull()) }
-    var menu by remember { mutableStateOf(false) }
-
-    fun appliquer(valeur: String, fait: String) {
-        portee.launch {
-            occupe = true
-            try {
-                modele.depot.client.appeler("pause.set", buildJsonObject { put("choice", valeur) })
-                avis.dire(fait)
-            } catch (x: Exception) {
-                avis.dire(x.texte())
-            }
-            occupe = false
-            relire()
-        }
-    }
-
-    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            val p = e.pause
-            Text(
-                if (p != null) "En pause ${p.label}" else "Bascule et orchestrateur actifs",
-                style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold,
-            )
-            if (p != null) {
-                FilledTonalButton(onClick = { appliquer("off", "Pause levée.") }, enabled = !occupe) { Text("Reprendre") }
-            } else if (choix.isNotEmpty()) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    ExposedDropdownMenuBox(expanded = menu, onExpandedChange = { menu = it }, modifier = Modifier.weight(1f)) {
-                        OutlinedTextField(
-                            value = choisi?.second.orEmpty(), onValueChange = {}, readOnly = true, singleLine = true,
-                            label = { Text("Mettre en pause") },
-                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(menu) },
-                            modifier = Modifier.menuAnchor(MenuAnchorType.PrimaryNotEditable).fillMaxWidth(),
-                        )
-                        ExposedDropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                            choix.forEach { c ->
-                                DropdownMenuItem(text = { Text(c.second) }, onClick = { choisi = c; menu = false })
-                            }
-                        }
-                    }
-                    FilledTonalButton(
-                        onClick = { choisi?.let { appliquer(it.first, "Bascule et orchestrateur en pause.") } },
-                        enabled = !occupe && choisi != null,
-                    ) { Text("Pause") }
-                }
-            }
+            contenu()
         }
     }
 }
 
-/**
- * « Ajouter un compte Claude » (`home.js`) : `ccs add <nom>` dans un terminal ; on y ouvre le lien
- * de connexion puis on colle le code.
- */
 @Composable
-private fun CarteAjoutCompte(modele: ModeleAppli, home: String, ouvrirTerminal: (String) -> Unit) {
-    val avis = LocalAvis.current
-    val portee = rememberCoroutineScope()
-    var nom by remember { mutableStateOf("") }
-    var erreur by remember { mutableStateOf<String?>(null) }
-    var occupe by remember { mutableStateOf(false) }
-    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Ajouter un compte Claude", style = MaterialTheme.typography.titleMedium)
-            Text(
-                "Lance « ccs add » dans un terminal : ouvre le lien de connexion sur ton téléphone ou ton PC, puis colle le code dans le terminal.",
-                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            androidx.compose.material3.OutlinedTextField(
-                nom, { nom = it; erreur = null }, Modifier.fillMaxWidth(), singleLine = true,
-                label = { Text("Nom du compte (ex. perso2)") }, isError = erreur != null,
-                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
-                    capitalization = androidx.compose.ui.text.input.KeyboardCapitalization.None, autoCorrectEnabled = false,
-                ),
-            )
-            erreur?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
-            androidx.compose.material3.OutlinedButton(
-                onClick = {
-                    if (!Regex("^[A-Za-z0-9_-]{1,32}$").matches(nom)) { erreur = "Nom : lettres, chiffres, - et _ seulement."; return@OutlinedButton }
-                    occupe = true
-                    portee.launch {
-                        try {
-                            val s = com.mawena.ccs.ui.terminal.ouvrirTerminal(modele, home.ifEmpty { "~" }, "ccs add", nom)
-                            ouvrirTerminal(s.id)
-                        } catch (e: Exception) {
-                            avis.dire("Terminal impossible : ${e.texte()}")
-                        } finally {
-                            occupe = false
-                        }
-                    }
-                },
-                enabled = !occupe,
-            ) { Text("Ouvrir le terminal") }
+private fun Discret(texte: String) {
+    Text(texte, Modifier.padding(vertical = 6.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+}
+
+@Composable
+private fun Ligne(titre: String, detail: String = "", etat: String = "", heure: String? = null, point: Color? = null, onClick: (() -> Unit)? = null) {
+    val discret = MaterialTheme.colorScheme.onSurfaceVariant
+    Row(
+        Modifier.fillMaxWidth().then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier).heightIn(min = 48.dp).padding(vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        if (heure != null) Text(heure, style = MaterialTheme.typography.labelLarge) else if (point != null) Pastille(point, 8.dp)
+        Column(Modifier.weight(1f)) {
+            Text(titre, style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            if (detail.isNotEmpty()) Text(detail, style = MaterialTheme.typography.bodySmall, color = discret, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
+        if (etat.isNotEmpty()) Text(etat, style = MaterialTheme.typography.labelMedium, color = discret)
+        if (onClick != null) Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = discret)
     }
 }

@@ -7,6 +7,7 @@ import androidx.navigation.NavBackStackEntry
 object Routes {
     const val ANALYSE = "analyse"
     const val RECHERCHE = "recherche"
+    const val COMPTES = "comptes"
     const val JOURNAL = "journal"
     const val PROJET = "projet?cwd={cwd}"
     const val CHAT = "chat?cwd={cwd}&sid={sid}&chemin={chemin}&titre={titre}&chat={chat}&envoi={envoi}&jeton={jeton}"
@@ -31,13 +32,13 @@ object Routes {
     fun terminal(id: String) = "terminal?id=${Uri.encode(id)}"
     fun commit(cwd: String, id: String) = "git-commit?cwd=${Uri.encode(cwd)}&id=${Uri.encode(id)}"
 
-    /** Onglet à allumer pour une route (Projet et Chat sont sous Sessions, Analyse sous Accueil). */
+    /** Onglet à allumer pour une route (Projet et Chat sont sous Sessions, Analyse et Comptes sous Accueil). */
     fun onglet(route: String?): String? = when {
         route == null -> null
         route.startsWith("projet") || route.startsWith("chat") || route.startsWith("git") -> Onglet.Sessions.route
         route.startsWith("fichier") -> Onglet.Fichiers.route
         route == RECHERCHE -> Onglet.Sessions.route
-        route == ANALYSE -> Onglet.Accueil.route
+        route == ANALYSE || route == COMPTES -> Onglet.Accueil.route
         route == REGLAGES || route == JOURNAL || route == JARVIS || route == JARVIS_PAGE || route == COFFRE || route.startsWith("terminal") -> Onglet.Plus.route
         else -> route
     }

@@ -186,7 +186,14 @@ fun EcranPrincipal(modele: ModeleAppli) {
             NavHost(nav, startDestination = Onglet.Accueil.route, modifier = Modifier.weight(1f)) {
                 composable(Onglet.Accueil.route) {
                     EcranAccueil(
-                        modele, ouvrirAnalyse = { nav.navigate(Routes.ANALYSE) },
+                        modele, ouvrirJarvis = { nav.navigate(Routes.JARVIS) }, ouvrirComptes = { nav.navigate(Routes.COMPTES) },
+                        ouvrirSessions = { nav.navigate(Onglet.Sessions.route) { popUpTo(nav.graph.findStartDestination().id) { saveState = true }; launchSingleTop = true; restoreState = true } },
+                        ouvrirReseau = { nav.navigate(Onglet.Reseau.route) { popUpTo(nav.graph.findStartDestination().id) { saveState = true }; launchSingleTop = true; restoreState = true } },
+                    )
+                }
+                composable(Routes.COMPTES) {
+                    EcranComptes(
+                        modele, retour = { nav.popBackStack() }, ouvrirAnalyse = { nav.navigate(Routes.ANALYSE) },
                         ouvrirChat = { nav.navigate(it.route()) },
                         ouvrirTerminal = { nav.navigate(Routes.terminal(it)) },
                     )
