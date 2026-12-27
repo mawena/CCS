@@ -921,3 +921,18 @@ button.kpi:hover { background: var(--card); border-color: var(--line-strong); bo
   .market-fiche .market-photo { width: 112px; min-width: 112px; aspect-ratio: auto; align-self: stretch; min-height: 130px; }
   .market-corps { flex: 1; min-width: 0; }
 }
+
+/* Réseau → Bureaux : le bureau d'une machine prend toute la place restante */
+.bureaux { display: grid; gap: var(--sp-4); align-content: start; }
+.bureaux-titre { display: flex; align-items: center; gap: var(--sp-2); }
+.bureaux-grille { display: grid; gap: var(--sp-3); grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); }
+.bureau-carte { display: flex; align-items: center; gap: var(--sp-3); padding: var(--sp-4); text-align: left; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; height: auto; white-space: normal; line-height: 1.45; }
+.bureau-carte .grow { min-width: 0; }
+.bureau-carte small { margin-top: 2px; font-weight: 400; }
+.bureau-carte:hover { border-color: var(--line-strong); background: var(--surface-2); }
+.bureau-carte strong, .bureau-carte small { display: block; overflow-wrap: anywhere; }
+.bureau-ouvrir { font-weight: 600; }
+.bureaux.ouvert { display: flex; flex-direction: column; gap: 0; height: calc(100dvh - var(--bureau-haut, 120px)); min-height: 320px; }
+.bureau-tete { display: flex; align-items: center; gap: var(--sp-2); padding: 4px 0; }
+.bureau-tete strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bureau-cadre { flex: 1; width: 100%; border: 1px solid var(--line); border-radius: 8px; background: #0e0e10; }

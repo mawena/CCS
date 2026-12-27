@@ -6,6 +6,7 @@ aucun secret : session et appareil sont des cookies `HttpOnly`, `Secure`, `SameS
 """
 
 import asyncio
+import contextlib
 import hashlib
 import json
 import logging
@@ -15,7 +16,7 @@ from pathlib import Path
 from aiohttp import WSMsgType, web
 
 from .. import __version__
-from . import paths, portier, protocol, rpc, share_page
+from . import bureaux, paths, portier, protocol, rpc, share_page
 from .tokens import DEVICE_AGE, MAX_AGE, session_hash
 
 log = logging.getLogger("ccs.web")
@@ -160,7 +161,10 @@ def make_app(auth, bridges, config):
             response.headers["X-Robots-Tag"] = "noindex, nofollow"
             response.headers["Cache-Control"] = "no-store"
             return
-        response.headers["Content-Security-Policy"] = csp
+        if request.path.startswith(bureaux.PREFIXE):
+            response.headers.setdefault("Content-Security-Policy", bureaux.CSP)     # affichable dans CCS seulement
+        else:
+            response.headers["Content-Security-Policy"] = csp
         if isinstance(response, web.FileResponse):
             # fichiers de l'interface : revalidés à chaque chargement (ETag, Last-Modified → 304)
             response.headers.setdefault("Cache-Control", "no-cache")
@@ -575,6 +579,44 @@ def make_app(auth, bridges, config):
     async def index(_request):
         return web.FileResponse(WEB_DIR / "index.html", headers={"Cache-Control": "no-cache"})
 
+    # --- bureaux des machines (GNOME-WEB) : super-administrateurs seulement, comme le réseau maillé
+    async def bureaux_acces(request):
+        who = await identify(request)
+        if who is None:
+            raise web.HTTPUnauthorized(text=json.dumps({"erreur": "Ta session CCS a expiré : recharge la page."}),
+                                       content_type="application/json")
+        try:
+            admin = bool((await auth.call("users", **who_params(request))).get("admin"))
+        except (OSError, rpc.RpcError):
+            admin = False
+        if not admin:
+            raise web.HTTPForbidden(text=json.dumps({"erreur": "Réservé aux super-administrateurs."}),
+                                    content_type="application/json")
+        return who
+
+    async def bureaux_reseau(_request, who):
+        user, ticket, token, _kind = who
+        try:
+            bridge = await bridges.connect(user, ticket, session_hash(token))
+            try:
+                return await bridge.call("network.status")
+            finally:
+                await bridge.close()
+        except (OSError, rpc.RpcError):
+            return {}
+
+    @contextlib.asynccontextmanager
+    async def bureaux_suivre(ws, who):
+        stop = asyncio.Event()
+        open_ws.setdefault(who[2], {})[ws] = stop
+        watcher = asyncio.ensure_future(recheck(ws, who, stop))
+        try:
+            yield stop
+        finally:
+            watcher.cancel()
+            forget_ws(who[2], ws)
+
+    bureaux.Bureaux(WEB_DIR, bureaux_acces, origin_ok, bureaux_reseau, bureaux_suivre).installer(app)
     app.router.add_get("/api/health", health)
     app.router.add_post("/api/login", login)
     app.router.add_post("/api/enroll", enroll)

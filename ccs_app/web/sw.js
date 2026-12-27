@@ -9,7 +9,7 @@ const SHELL = ["/", "/style.css", "/chat.css", "/sessions.css", "/pages.css", "/
   "/chat-search.js", "/voice.js",
   "/project.js", "/install.js", "/machines.js", "/sessions-conv.js", "/sessions-new.js", "/sessions-manage.js", "/sessions-order.js", "/progress.js", "/sessions-tree.js",
   "/pages-util.js", "/pages-health.js", "/pages-entretien.js", "/pages-connections.js",
-  "/pages-openai.js", "/pages-couts.js", "/pages-tasks.js", "/pages-phone.js", "/pages-fallback.js", "/chat-templates.js", "/calcul.js", "/reseau.js", "/reseau-onglets.js", "/reseau-inscrire.js", "/market.js", "/sante.js", "/moteur-local.js", "/son.js",
+  "/pages-openai.js", "/pages-couts.js", "/pages-tasks.js", "/pages-phone.js", "/pages-fallback.js", "/chat-templates.js", "/calcul.js", "/reseau.js", "/reseau-onglets.js", "/bureaux.js", "/reseau-inscrire.js", "/market.js", "/sante.js", "/moteur-local.js", "/son.js",
   "/entree.js", "/clavier.js", "/souris.js", "/pilotage.js", "/root.js", "/coffre.js", "/projets.js", "/icons.js", "/palette.js",
   "/jarvis.js",
   "/vendor/xterm/xterm.js", "/vendor/xterm/xterm.css", "/vendor/xterm/addon-fit.js",
@@ -28,7 +28,7 @@ self.addEventListener("activate", (e) => {
 self.addEventListener("fetch", (e) => {
   const url = new URL(e.request.url);
   if (e.request.method !== "GET" || url.origin !== location.origin || url.pathname.startsWith("/api/")
-      || url.pathname.startsWith("/partage/")) return;
+      || url.pathname.startsWith("/partage/") || url.pathname.startsWith("/bureau/")) return;
   // réseau d'abord (toujours la dernière version), cache si hors ligne
   e.respondWith(fetch(e.request)
     .then((r) => { if (r.ok) { const copy = r.clone(); caches.open(CACHE).then((c) => c.put(e.request, copy)); } return r; })

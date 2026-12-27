@@ -1,9 +1,10 @@
-// Onglet Réseau de la version web, en six sous-onglets : Réseau (machines et liens, reseau.js), Santé (sante.js, `ccs sante`),
+// Onglet Réseau de la version web, en sept sous-onglets : Réseau (machines et liens, reseau.js), Bureaux (bureaux.js, GNOME-WEB), Santé (sante.js, `ccs sante`),
 // Son (son.js, ancien onglet principal), Pilotage (pilotage.js, clavier et souris ensemble), Clavier (clavier.js) et Souris (souris.js).
 // Adresses : #/reseau, #/reseau/son, #/reseau/clavier, #/reseau/souris ; #/son y mène aussi
 // (app.js). Le dernier sous-onglet choisi est retenu et rouvert par #/reseau seul.
 // Un seul sous-onglet est monté à la fois : celui qu'on quitte est nettoyé (minuteries arrêtées).
 import { clear, el } from "./dom.js";
+import { mountBureaux } from "./bureaux.js";
 import { mountClavier } from "./clavier.js";
 import { icon, mountReseau } from "./reseau.js";
 import { mountPilotage } from "./pilotage.js";
@@ -15,6 +16,7 @@ import { proposerInscription } from "./reseau-inscrire.js";
 export const ONGLET_CLE = "ccs.reseau.onglet";
 export const SOUS_ONGLETS = [
   { key: "reseau", title: "Réseau", icon: "globe", mount: mountReseau },
+  { key: "bureaux", title: "Bureaux", icon: "desktop", mount: mountBureaux },
   { key: "sante", title: "Santé", icon: "pulse", mount: mountSante },
   { key: "son", title: "Son", icon: "sound", mount: mountSon },
   { key: "pilotage", title: "Pilotage", icon: "monitor", mount: mountPilotage },
@@ -45,6 +47,7 @@ export function mountReseauOnglets(root, api, ctx = {}) {
   const boutons = {};
   let actuel = "";
   let nettoyer = null;
+  let suivre = null;                 // sous-onglet qui a ses propres sous-adresses (Bureaux)
 
   for (const o of SOUS_ONGLETS) {
     const b = el("button", { type: "button", class: "net-tab", role: "tab", id: `net-subtab-${o.key}`, "aria-selected": "false" },
@@ -64,10 +67,11 @@ export function mountReseauOnglets(root, api, ctx = {}) {
     boutons[next].focus();
   });
 
-  function afficher(key) {
-    if (key === actuel) return;
+  function afficher(key, sub) {
+    if (key === actuel) { suivre?.(sub); return; }
     if (nettoyer) { try { nettoyer(); } catch (err) { console.error(err); } }
     nettoyer = null;
+    suivre = null;
     actuel = key;
     for (const [k, b] of Object.entries(boutons)) {
       b.setAttribute("aria-selected", String(k === key));
@@ -76,16 +80,17 @@ export function mountReseauOnglets(root, api, ctx = {}) {
     panel.setAttribute("aria-labelledby", `net-subtab-${key}`);
     clear(panel);
     const o = SOUS_ONGLETS.find((x) => x.key === key);
-    const out = o.mount(panel, api, ctx);
+    const out = o.mount(panel, api, { ...ctx, sub });
+    suivre = out?.route || null;
     nettoyer = typeof out === "function" ? out : out?.cleanup || null;
   }
 
   // Choix d'un sous-onglet : retenu, affiché, et l'adresse suit (sans entrée d'historique).
-  function choisir(key) {
+  function choisir(key, sub = "") {
     retenir(key);
-    afficher(key);
+    afficher(key, sub);
     const loc = globalThis.location;
-    const voulu = adresseSousOnglet(key);
+    const voulu = sub.startsWith(`${key}/`) && suivre ? `#/reseau/${sub}` : adresseSousOnglet(key);
     if (loc && loc.hash !== voulu) {
       try { loc.replace(voulu); } catch { loc.hash = voulu; }
     }
@@ -100,10 +105,10 @@ export function mountReseauOnglets(root, api, ctx = {}) {
     proposerInscription(api, decodeURIComponent(cle.join("/")));
     return true;
   }
-  if (!inscription(ctx.sub)) choisir(sousOnglet(ctx.sub, retenu()));
+  if (!inscription(ctx.sub)) choisir(sousOnglet(ctx.sub, retenu()), String(ctx.sub || ""));
 
   return {
     cleanup() { if (nettoyer) nettoyer(); nettoyer = null; },
-    route(sub) { if (!inscription(sub)) choisir(sousOnglet(sub, retenu())); },
+    route(sub) { if (!inscription(sub)) choisir(sousOnglet(sub, retenu()), String(sub || "")); },
   };
 }
