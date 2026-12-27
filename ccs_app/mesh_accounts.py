@@ -400,7 +400,7 @@ class Client:
 
     def step(self, force=False):
         """Un passage. Renvoie la liste de ce qui a été reçu, ou None s'il n'y avait rien à faire."""
-        if not wanted() and not mesh_pilot.wanted():
+        if mesh_pilot.system_account() or not (wanted() or mesh_pilot.wanted()):
             return None
         try:
             peer = self._peer()
@@ -469,7 +469,8 @@ class Client:
 
 def ring(client=None, installed=network.installed, is_server=network.is_server):
     """Prévient le VPS que ce PC demande le mot de passe root. False si rien n'est parti."""
-    if os.environ.get("CCS_NO_ACCOUNT_SYNC") == "1" or not mesh_pilot.wanted() \
+    if os.environ.get("CCS_NO_ACCOUNT_SYNC") == "1" or mesh_pilot.system_account() \
+            or not mesh_pilot.wanted() \
             or not installed() or is_server():
         return False
     client = client or Client()

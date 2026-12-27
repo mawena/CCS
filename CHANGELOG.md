@@ -5,6 +5,12 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnage
 
 ## [Non publié]
 
+## [3.1.1] - 2026-12-27
+
+### Corrigé
+
+- **PC « injoignable » (« Connexion fermée »)** : la session de l'écran de connexion s'annonçait comme pilotable, et le serveur remplaçait l'utilisateur du PC par `gdm-greeter`. CCS ne démarre plus, ne relie plus et ne pilote plus rien sous ce genre de compte.
+
 ## [3.1.0] - 2026-12-27
 
 ### Ajouté

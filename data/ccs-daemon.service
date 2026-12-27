@@ -2,6 +2,11 @@
 Description=CCS — collecte d'usage et bascule automatique des comptes Claude Code
 Documentation=man:ccs(1)
 After=graphical-session.target
+# pas dans la session de l'écran de connexion
+ConditionUser=!@system
+ConditionUser=!gdm
+ConditionUser=!gdm-greeter
+ConditionUser=!gnome-initial-setup
 
 [Service]
 Type=simple

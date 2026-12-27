@@ -116,6 +116,25 @@ class PlayersTest(HomeTestCase):
         self.assertTrue(p.enable_players("/dev/null"))
 
 
+class GreeterTest(HomeTestCase):
+    def test_login_screen_accounts(self):
+        for name in ("gdm", "gdm-greeter", "gdm-greeter-2", "lightdm", "sddm"):
+            self.assertTrue(p.system_account(name), name)
+        self.assertFalse(p.system_account("mawena"))
+
+    def test_nologin_shell(self):
+        pw = mock.Mock(pw_shell="/usr/sbin/nologin", pw_name="x")
+        with mock.patch.object(p.pwd, "getpwuid", return_value=pw):
+            self.assertTrue(p.system_account())
+
+    def test_greeter_never_replaces_the_user(self):
+        with mock.patch.object(distant, "declare_mesh") as declare, \
+                mock.patch.object(distant, "forget_mesh") as forget:
+            self.assertIsNone(p.receive("pc", {"user": "gdm-greeter"}))
+        declare.assert_not_called()
+        forget.assert_not_called()
+
+
 class DeclareTest(HomeTestCase):
     def setUp(self):
         super().setUp()
