@@ -104,7 +104,8 @@ version : `CHANGELOG.md` ; conceptions et plans : `docs/superpowers/`. Phases te
 - [x] Jarvis ne s'entend plus parler, web et Android ; 12 voix au choix
 - [x] Android : « Hey Jarvis » entendu après une mise en veille à la main
 - [ ] Activer « Lire mes messages » sur le Pixel et essayer l'écho au haut-parleur (Charles)
-- [ ] « Hey Jarvis » à la française : le premier modèle se réveillait trop souvent pour rien, second entraînement à finir sur `srv-mawena-home-1`
+- [x] « Hey Jarvis » à la française : web (Jarvis 0.18.0) et Android (3.2.0), un essai sur deux reconnu, sans plus de faux réveils
+- [ ] L'essayer avec sa vraie voix (Charles)
 
 ## Phase 132 : bureaux des machines dans Réseau, première étape de la 3.0 (2.44.0, GNOME-WEB 0.4.0) (terminée)
 - [x] Bureau séparé d'une machine dans CCS, relayé par le réseau maillé (interface servie par CCS, données seulement)
@@ -122,7 +123,7 @@ version : `CHANGELOG.md` ; conceptions et plans : `docs/superpowers/`. Phases te
 ## Phase 134 : 3.1 (3.1.0) (terminée)
 - [x] Changer d'onglet par Alt+← et Alt+→ (web et bureau)
 - [x] Bureaux : connexion refusée « origine inconnue » sur le port 443, corrigée et essayée sur les deux PC
-- [x] « Hey Jarvis » à la française sorti de la 3.1 : faux réveils encore à mesurer (branche `feature/hey-jarvis-francais`, phase 131)
+- [x] « Hey Jarvis » à la française reporté à la 3.2.0 (phase 131)
 
 ## Phase 135 : PC injoignable (3.1.1) (terminée)
 - [x] L'écran de connexion (`gdm-greeter`) ne lance plus CCS et ne remplace plus l'utilisateur du PC
