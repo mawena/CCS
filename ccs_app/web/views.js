@@ -1,5 +1,6 @@
 // Écrans de la version web. Chaque écran : { title, icon, mount(container, api, ctx) → nettoyage }.
 // `hidden` : absent de la barre de navigation ; `parent` : l'onglet allumé quand il est ouvert.
+import { mountAccueil } from "./accueil.js";
 import { mountAnalysis } from "./analysis.js";
 import { mountCoffre } from "./coffre.js";
 import { mountCouts } from "./pages-couts.js";
@@ -23,13 +24,14 @@ function placeholder(title) {
 
 // icon : nom d'une icône d'icons.js (svgIcon).
 export const VIEWS = {
-  accueil: { title: "Accueil", icon: "house", mount: mountHome },
+  accueil: { title: "Accueil", icon: "house", mount: mountAccueil },
   sessions: { title: "Sessions", icon: "messages", mount: mountSessions },
   recherche: { title: "Recherche", icon: "search", mount: mountSearchAll },
   // Sous-onglets Réseau, Son, Clavier et Souris (#/reseau/son…) ; #/son y mène (app.js).
   reseau: { title: "Réseau", icon: "globe", mount: mountReseauOnglets },
   fichiers: { title: "Fichiers", icon: "folder", mount: mountFiles },
   jarvis: { title: "Jarvis", icon: "mic", mount: mountJarvis },
+  comptes: { title: "Comptes", icon: "users", mount: mountHome },
   analyse: { title: "Analyse", icon: "chart-column", mount: mountAnalysis },
   couts: { title: "Coûts", icon: "gauge", mount: mountCouts },
   projets: { title: "Projets", icon: "git-branch", mount: mountProjets },

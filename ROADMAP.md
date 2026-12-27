@@ -116,5 +116,6 @@ version : `CHANGELOG.md` ; conceptions et plans : `docs/superpowers/`. Phases te
 ## Phase 133 : suite de la 3.0
 - [x] Première configuration guidée (phase 112)
 - [x] Mêmes fonctions partout (2.45.0) : recherche globale et Journal sur iPhone, Android et bureau (phases 110 et 111)
-- [ ] Accueil autour de Jarvis : sessions, machines, messages et brief du matin sur un seul écran
+- [x] Accueil autour de Jarvis sur le web : sessions, machines, messages et brief sur un seul écran ; comptes dans leur page (2.45.0, Jarvis 0.17.0)
+- [ ] Le même accueil sur Android et iPhone
 - [ ] Ménage : restes de lp-work, anciens réglages et compatibilités 1.x retirés, puis publication de la 3.0.0

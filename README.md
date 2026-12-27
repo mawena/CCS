@@ -1140,7 +1140,9 @@ Elle est pensée pour le téléphone (chat en plein écran, bouton Retour du té
 revient d'un chat à la liste, confirmations par cartes, messages brefs en bas) et couvre les
 mêmes fonctions que le bureau :
 
-- **Accueil** : comptes avec rythme, prévision et statut lisible, bascule avec confirmation,
+- **Accueil** : sessions de toutes les machines (celles qui attendent d'abord), journée (rendez-vous,
+  rappels), messages à lire triés par Jarvis, machines, bouton « Parler à Jarvis ».
+- **Comptes** : comptes avec rythme, prévision et statut lisible, bascule avec confirmation,
   pause, **bilan de santé** (`ccs doctor` avec la commande qui corrige et un bouton Copier),
   **tâches de nuit** (nouvelle tâche, journal, reprise dans un chat, annulation, suppression).
 - **Sessions** : section « En cours » (la pastille « attend ta réponse » signale une

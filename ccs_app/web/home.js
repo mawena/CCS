@@ -1,4 +1,4 @@
-// Accueil, de haut en bas : en-tête (actualiser, synchroniser), tuiles de synthèse (compte Claude
+// Comptes (#/comptes), de haut en bas : en-tête (actualiser, synchroniser), tuiles de synthèse (compte Claude
 // actif, Codex, API OpenAI, connexions, bascule automatique avec pause), comptes Claude (jauges,
 // statut, détails repliables, bascule, ajout), OpenAI et Codex, relais par clés API Anthropic,
 // machines et connexions, entretien (bilan de santé, tâches de nuit). Rafraîchi chaque minute.
@@ -57,14 +57,14 @@ function sparkline(values) {
   return svg;
 }
 
-// Tuile de synthèse : un clic mène au bloc détaillé. kind : ok | warn | error | "" (pastille d'état).
+// Tuile de synthèse : un clic mène au bloc détaillé (`target` : le bloc, ou une fonction). kind : ok | warn | error | "" (pastille d'état).
 // trend(valeurs, formater[, court]) ajoute la courbe des 7 jours (rien si tout est à zéro).
-function tile(label, target) {
+export function tile(label, target) {
   const value = el("strong", { class: "kpi-value" }, "—");
   const sub = el("span", { class: "kpi-sub" });
   const spark = el("span", { class: "kpi-trend" });
   const node = el("button", { type: "button", class: "kpi", hidden: true,
-    onclick: () => target.scrollIntoView({ behavior: "smooth", block: "start" }) },
+    onclick: () => (typeof target === "function" ? target() : target.scrollIntoView({ behavior: "smooth", block: "start" })) },
   el("span", { class: "kpi-label" }, label), value, sub, spark);
   let text = "", trendText = "";
   const describe = () => node.setAttribute("aria-label",
@@ -120,7 +120,7 @@ export function mountHome(root, api) {
   const heroSub = el("p", { class: "subtle" });
   const heroActions = el("div", { class: "home-hero-actions" });
   const hero = el("header", { class: "home-hero" },
-    el("div", { class: "grow" }, el("h1", {}, "Accueil"), heroSub), heroActions);
+    el("div", { class: "grow" }, el("h1", {}, "Comptes"), heroSub), heroActions);
   const accounts = el("div", { class: "accounts" });
   const addBox = el("article", { class: "card flat account-add" });
   const addTermBox = el("div");

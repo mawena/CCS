@@ -692,8 +692,44 @@ h2.job-cmd { font-size: 1em; white-space: normal; overflow-wrap: anywhere; }
 .menage-row button { flex: none; min-height: 40px; }
 .sante-cmd { justify-self: start; max-width: 100%; overflow-wrap: anywhere; user-select: all; padding: 2px var(--sp-2); border-radius: var(--radius-sm); background: var(--surface-2); font-size: var(--fs-xs); }
 
+/* Accueil : la journée sur un seul écran (accueil.js) */
+.jour-date { margin: 0; color: var(--fg-muted); font-size: var(--fs-sm); }
+.jour-date::first-letter { text-transform: uppercase; }
+.jour-colonne { display: grid; gap: var(--sp-4); align-content: start; }
+.jour-bloc { min-width: 0; padding: var(--sp-4); scroll-margin-top: var(--sp-4); }
+.jour-tete { display: flex; align-items: baseline; justify-content: space-between; gap: var(--sp-3); margin-bottom: var(--sp-2); }
+.jour-tete h2 { margin: 0; font-size: var(--fs-lg); font-weight: 600; letter-spacing: -0.01em; color: var(--fg); text-transform: none; }
+.jour-tete a, .jour-reste { font-size: var(--fs-sm); }
+.jour-liste h3 { margin: var(--sp-3) 0 var(--sp-1); font-size: var(--fs-sm); font-weight: 600; color: var(--fg-muted); text-transform: none; letter-spacing: 0; }
+.jour .jour-ligne {
+  display: flex; align-items: center; gap: var(--sp-3); width: 100%; min-height: 48px; padding: var(--sp-2) 0;
+  text-align: left; font: inherit; color: var(--fg); border: 0; border-top: 1px solid var(--line); border-radius: 0; background: none;
+}
+.jour .jour-ligne:first-child, .jour .jour-liste h3 + .jour-ligne { border-top: 0; }
+.jour-point { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--line-strong); }
+.jour-point[data-kind="ok"] { background: var(--success); }
+.jour-point[data-kind="warn"] { background: var(--warning); }
+.jour-point[data-kind="error"] { background: var(--error); }
+.jour-heure { flex: none; min-width: 48px; font-variant-numeric: tabular-nums; font-weight: 600; font-size: var(--fs-sm); }
+.jour-texte { flex: 1; min-width: 0; display: grid; }
+.jour-texte > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.jour-texte strong { font-weight: 500; }
+.jour-texte .subtle, .jour-etat { font-size: var(--fs-sm); }
+.jour-etat { flex: none; color: var(--fg-muted); }
+.jour-ligne > svg { flex: none; color: var(--subtle); }
+.jour-vide { margin: var(--sp-2) 0; }
+@media (max-width: 719px) {
+  /* téléphone : ce qui demande une action d'abord, les machines en dernier */
+  .jour-duo { display: flex; flex-direction: column; }
+  .jour-colonne { display: contents; }
+  .jour-duo .jour-bloc { width: 100%; }
+  .jour-machines { order: 1; }
+  .jour-texte strong { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+}
+.jour-reste { display: block; padding: var(--sp-3) 0 0; border-top: 1px solid var(--line); }
+
 /* =========================================================================================
-   Accueil : en-tête, tuiles de synthèse, blocs titrés (titre + phrase d'aide hors carte).
+   Comptes : en-tête, tuiles de synthèse, blocs titrés (titre + phrase d'aide hors carte).
    ========================================================================================= */
 .home-hero { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--sp-3) var(--sp-4); }
 .home-hero .grow { flex: 1; min-width: 220px; }
@@ -774,7 +810,7 @@ button.kpi:hover { background: var(--card); border-color: var(--line-strong); bo
   .home-head > div:first-child { flex-basis: 100%; }
 }
 @media (min-width: 1100px) {
-  .home-kpis:not(:has(.kpi[hidden])) { grid-template-columns: repeat(4, minmax(0, 1fr)) minmax(0, 1.5fr); }
+  .home-kpis:has(.kpi-pause):not(:has(.kpi[hidden])) { grid-template-columns: repeat(4, minmax(0, 1fr)) minmax(0, 1.5fr); }
   .kpi-pause .kpi-sub { -webkit-line-clamp: 1; }
 }
 
