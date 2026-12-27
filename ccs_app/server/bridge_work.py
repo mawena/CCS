@@ -15,7 +15,7 @@ import re
 import threading
 
 from .. import chat_quote, context_alert, file_history, saved_messages, sessions, settings, shell_command
-from . import protocol, rpc
+from . import rpc
 from .bridge_chat import BUSY
 from .bridge_data import safe_path
 
@@ -268,8 +268,7 @@ class WorkApi:
             self.shell_done.popitem(last=False)
         for c in {conn, *chat.conns}:
             if not c.closed:
-                # `work.shell` pour un ancien client : compatibilité 1.x, à retirer en 2.0
-                asyncio.ensure_future(c.push(protocol.event_for(c, "shell.done"), data))
+                asyncio.ensure_future(c.push("shell.done", data))
 
     async def shell_stop(self, _conn, params):
         run = self.shells.get(params.get("run_id"))

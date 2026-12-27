@@ -264,15 +264,13 @@ class DataApi:
             tid = await asyncio.to_thread(trash.put, path, session_id, cwd, title[:200])
         except trash.TrashError as e:
             raise rpc.RpcError("introuvable", str(e)) from None
-        # `tid` : compatibilité 1.x (applis mobiles), à retirer en 2.0
-        return {"trash_id": tid, "tid": tid}
+        return {"trash_id": tid}
 
     async def trash_list(self, _conn, _params):
         items = await asyncio.to_thread(trash.items)
-        # `tid` et `id` : compatibilité 1.x (applis mobiles), à retirer en 2.0
         return {"items": [{"trash_id": m.get("tid"), "session_id": m.get("id"),
                            "cwd": m.get("cwd"), "title": m.get("title"),
-                           "trashed_at": m.get("trashed_at"), "tid": m.get("tid"), "id": m.get("id")}
+                           "trashed_at": m.get("trashed_at")}
                           for m in items], "days": trash.DAYS}
 
     async def restore(self, _conn, params):

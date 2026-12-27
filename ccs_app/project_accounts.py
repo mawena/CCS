@@ -21,7 +21,7 @@ import re
 from contextlib import contextmanager
 from dataclasses import dataclass
 
-from . import core, migrate
+from . import core
 
 FILE_VERSION = 1
 NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
@@ -37,7 +37,7 @@ class Association:
 
 
 def path():
-    return migrate.store_file("project-accounts.json", "projects.json")
+    return core.paths().store / "project-accounts.json"
 
 
 def normalize(cwd):

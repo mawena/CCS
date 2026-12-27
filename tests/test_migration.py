@@ -1,5 +1,5 @@
-"""Migration des anciens noms (1.0.0) : fichiers renommés au premier usage, anciennes clés et
-variables encore lues. Tout se passe dans un HOME temporaire."""
+"""Chemins de CCS, et données d'avant la 1.0.0 encore lues (clés de `machines.toml` et de
+`web.json`, réglages, sauvegardes au format 1). Tout se passe dans un HOME temporaire."""
 
 import io
 import json
@@ -10,8 +10,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from ccs_app import (backup, chat_engine, core, distant, distant_jobs, message_tags, migrate,
-                     project_accounts, quiet, settings)
+from ccs_app import (backup, chat_engine, core, distant, distant_jobs, settings)
 from ccs_app.server import portier
 
 
@@ -34,47 +33,6 @@ class HomeCase(unittest.TestCase):
         return path
 
 
-class RenamedTest(HomeCase):
-    def test_old_file_is_renamed_when_new_is_missing(self):
-        old = self.put(self.home / "a" / "vieux.json", '{"v": 1}')
-        new = migrate.renamed(self.home / "b" / "neuf.json", old)
-        self.assertEqual(new.read_text(), '{"v": 1}')
-        self.assertFalse(old.exists())
-
-    def test_new_file_wins_and_old_is_kept(self):
-        old = self.put(self.home / "vieux.json", "ancien")
-        new = self.put(self.home / "neuf.json", "nouveau")
-        self.assertEqual(migrate.renamed(new, old).read_text(), "nouveau")
-        self.assertEqual(old.read_text(), "ancien")
-
-    def test_nothing_to_migrate(self):
-        new = migrate.renamed(self.home / "neuf.json", self.home / "vieux.json")
-        self.assertFalse(new.exists())
-        self.assertFalse(new.parent.joinpath("vieux.json").exists())
-
-    def test_folders_move_with_their_content(self):
-        self.put(self.store / "etiquettes" / "s1.json")
-        self.assertEqual(message_tags.folder(), self.store / "labels")
-        self.assertTrue((self.store / "labels" / "s1.json").is_file())
-        self.assertFalse((self.store / "etiquettes").exists())
-
-
-class StoreFilesTest(HomeCase):
-    def test_every_renamed_store_file(self):
-        cases = [(quiet.held_path, "quiet_held.json", "quiet-held.json"),
-                 (project_accounts.path, "projects.json", "project-accounts.json")]
-        for fn, old, new in cases:
-            self.put(self.store / old, json.dumps({"old": old}))
-            self.assertEqual(fn(), self.store / new)
-            self.assertEqual(json.loads((self.store / new).read_text()), {"old": old})
-            self.assertFalse((self.store / old).exists())
-
-    def test_project_accounts_are_read_from_the_old_file(self):
-        self.put(self.store / "projects.json", json.dumps(
-            {"version": 1, "projects": {"/home/u/App": {"profile": "pro"}}}))
-        self.assertEqual(project_accounts.get("/home/u/App/src").profile, "pro")
-
-
 class XdgTest(HomeCase):
     def test_defaults_under_home(self):
         self.assertEqual(core.ccs_dir("config"), self.home / ".config" / "ccs")
@@ -93,25 +51,16 @@ class XdgTest(HomeCase):
 
 
 class MachinesTest(HomeCase):
-    def test_old_toml_is_renamed_and_its_keys_read(self):
-        self.put(self.home / ".config" / "ccs" / "distant.toml",
+    def test_old_toml_keys_are_read(self):
+        self.put(self.home / ".config" / "ccs" / "machines.toml",
                  '[machines.pc]\nutilisateur = "charles"\nlimite = 3\n')
         over = distant.load_overrides()
         self.assertEqual(over["pc"], {"user": "charles", "limit": 3})
         self.assertEqual(distant.limit_for("pc", over), 3)
-        self.assertTrue((self.home / ".config" / "ccs" / "machines.toml").is_file())
         distant.set_limit("pc", 2)
         text = distant.overrides_path().read_text()
         self.assertIn("limit = 2", text)
         self.assertNotIn("limite", text)
-
-    def test_old_jobs_folder_and_inventory_are_renamed(self):
-        cache = self.home / ".cache" / "ccs"
-        self.put(cache / "distant" / "travaux" / "abc123.json")
-        self.put(cache / "distant.json", '{"pc": {"quand": 1}}')
-        self.assertTrue((distant_jobs.jobs_dir() / "abc123.json").is_file())
-        self.assertEqual(distant._inventory_file(), cache / "machines.json")
-        self.assertTrue((cache / "machines.json").is_file())
 
     def test_tool_lines_old_and_new(self):
         path, tools = distant.parse_inventory(
@@ -135,15 +84,6 @@ class KeysTest(HomeCase):
         self.put(self.store / "settings.json", '{"appearance": {"color_scheme": "sombre"}}')
         self.assertEqual(settings.load_settings()["appearance"]["color_scheme"], "dark")
         self.assertEqual(settings.problems(), [])
-
-    def test_clear_token_variable(self):
-        self.assertEqual(chat_engine.CLEAR_TOKEN_VAR, "CCS_CHAT_TOKEN")
-        from ccs_app import cli
-        env = {"XDG_CACHE_HOME": str(self.home / "c"), chat_engine.CLEAR_TOKEN_VAR: "",
-               chat_engine.OLD_CLEAR_TOKEN_VAR: "ab12"}
-        with mock.patch.dict(os.environ, env), mock.patch("sys.stdout", io.StringIO()):
-            self.assertEqual(cli.main(["chat", "effacer"]), 0)
-        self.assertTrue((self.home / "c" / "ccs" / "clear" / "ab12").exists())
 
 
 class BackupFormat1Test(unittest.TestCase):

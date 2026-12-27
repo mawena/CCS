@@ -841,7 +841,7 @@ ccs coffre ajouter root@vps --type root          # la valeur est demandée, jama
 ccs coffre ajouter facebook --type identifiants --identifiant moi@exemple.org
 ccs coffre lister                                # noms, types, derniers usages (jamais les valeurs)
 ccs coffre lancer --env MDP=facebook -- ./script.sh   # le secret entre dans l'environnement
-ccs coffre lancer --stdin root@lp-home -- ssh lp-home sudo -S true
+ccs coffre lancer --stdin root@pc-salon -- ssh pc-salon sudo -S true
 ccs coffre demander github.com --type jeton --note "publier"   # valeur saisie sur un appareil, puis rangée
 ccs coffre journal                               # qui a utilisé quoi, quand
 ccs coffre fermer
@@ -859,7 +859,7 @@ ccs coffre fermer
   ni par les journaux, les avis ou les arguments. Les mots de passe root restent demandés par `ccs root`.
 - **Coffre d'une autre machine** (réseau maillé) : `ccs coffre lancer --depuis vps …` prend les
   secrets dans le coffre ouvert du VPS, par SSH. Réglage `coffre.distant` (par exemple `vps` sur
-  lp-home) : `ccs root` y cherche `root@<machine>` quand le coffre local ne l'a pas. La valeur
+  pc-salon) : `ccs root` y cherche `root@<machine>` quand le coffre local ne l'a pas. La valeur
   `lp-work` est ignorée.
 - **Connexion à un site** dans le navigateur de test : `ccs coffre remplir facebook --cdp 9222`
   remplit l'identifiant et le mot de passe de l'onglet ouvert (Chrome lancé avec
@@ -1314,7 +1314,7 @@ nginx vérifie l'identité auprès de Portier et transmet le nom dans l'en-tête
 | `logout` | facultatif : où renvoie « Déconnexion » (par défaut `<url>/`) |
 
 Les anciennes clés (`actif`, `utilisateurs`, `deconnexion`, avant la 1.0.0) sont encore lues
-pendant toute la 1.x.
+dans les configurations déjà en place.
 
 Puis `sudo systemctl restart ccs-auth ccs-web`. Une requête (HTTP ou WebSocket) est alors
 authentifiée sans la page de CCS **seulement si** elle arrive de nginx (`127.0.0.1` / `::1`) et
@@ -1459,7 +1459,7 @@ ou `ccs network control off`, qui retire la clé.
 ccs network join            # relier cette machine (lien et QR code à valider)
 ccs network leave           # couper la liaison sans désinscrire la machine
 ccs network                 # appareils et chemin de chaque liaison
-ccs network ping lp-home  # chemin et latence réels
+ccs network ping pc-salon  # chemin et latence réels
 ccs network key --name pc-x  # clé jetable et lignes d'inscription (sur le VPS)
 ccs network server         # appareils connus du serveur
 ```
@@ -1492,11 +1492,11 @@ Protocole : [`docs/audio.md`](docs/audio.md).
   ±10 s, volume. Un PC accepté dans le réseau maillé les annonce sans rien régler, son partagé éteint.
 
 ```bash
-ccs audio players lp-home      # lecteurs d'un appareil (sans nom : ce PC)
-ccs audio control --device lp-home vlc toggle   # ou : seek -10, volume 40, next, prev
+ccs audio players pc-salon      # lecteurs d'un appareil (sans nom : ce PC)
+ccs audio control --device pc-salon vlc toggle   # ou : seek -10, volume 40, next, prev
 ccs audio list                    # appareils annoncés et flux en cours
 ccs audio send here iphone       # le son de ce PC vers l'iPhone
-ccs audio send pixel lp-home   # télécommande : du Pixel vers lp-home
+ccs audio send pixel pc-salon   # télécommande : du Pixel vers pc-salon
 ccs audio stop                   # arrête les flux de ce PC (ou : ccs audio stop a3)
 ccs audio receive                  # sans le service : au premier plan, pour essayer
 ccs audio status                   # diagnostic : outils, serveur de son, sorties, service
@@ -1505,7 +1505,7 @@ ccs audio disable
 
 **Clavier et souris à distance** : un téléphone, le web ou un autre PC du réseau maillé tape et
 pilote la souris d'un PC Linux (service `ccs-entree`, uinput ; accès donné à l'utilisateur connecté) :
-sur le web, Réseau → Pilotage réunit les deux et capture même Super et Alt+Tab (Ctrl+Alt+Q pour quitter) ; activé d'office avec `ccs-desktop`, sinon `ccs input enable` ; `ccs input send lp-home --text "bonjour" --key Enter`, `ccs input status`.
+sur le web, Réseau → Pilotage réunit les deux et capture même Super et Alt+Tab (Ctrl+Alt+Q pour quitter) ; activé d'office avec `ccs-desktop`, sinon `ccs input enable` ; `ccs input send pc-salon --text "bonjour" --key Enter`, `ccs input status`.
 Protocole : [`docs/entree.md`](docs/entree.md).
 
 **Bureau d'une machine dans CCS** : sur le web, Réseau → Bureaux ouvre le bureau GNOME d'une machine du
@@ -1623,7 +1623,7 @@ longue suite de tests tourne ailleurs pendant que le VPS reste tranquille.
 ```sh
 ccs remote machines                       # machines en ligne, charge, outils trouvés
 ccs remote run -- flutter build apk    # la machine qui a flutter, la moins chargée
-ccs remote run --machine lp-home --fetch build/app/outputs -- flutter build apk
+ccs remote run --machine pc-salon --fetch build/app/outputs -- flutter build apk
 ```
 
 `ccs remote run`, depuis le dossier du projet :
@@ -1644,7 +1644,7 @@ ccs remote run --machine lp-home --fetch build/app/outputs -- flutter build apk
 **Par le réseau maillé d'abord** : si la machine est en ligne dans le réseau maillé (voir
 « Réseau » plus haut), SSH va directement à son adresse 100.64.x, par le réseau local quand les
 deux machines y sont ensemble ; sinon le tunnel Ricochet sert comme avant. Nom cherché dans le
-réseau : `reseau = "lp-home"` dans `[machines.<id>]` de `machines.toml` (`reseau = false` pour
+réseau : `reseau = "pc-salon"` dans `[machines.<id>]` de `machines.toml` (`reseau = false` pour
 toujours passer par Ricochet), puis l'identifiant de la machine. `ccs remote machines` affiche
 le chemin pris.
 
@@ -1741,7 +1741,7 @@ empreinte dans `jeton_operateur_sha256` de `/etc/ricochet/serveur.toml`).
   `distant.toml` avec `utilisateur` et `limite`, renommé et lu tout seul)
 
 ```toml
-[machines.lp-home]
+[machines.pc-salon]
 user = "charles"
 port = 22
 limit = 3         # travaux à la fois sur cette machine (1 à 8, 2 par défaut)

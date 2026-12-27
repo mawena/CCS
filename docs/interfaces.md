@@ -13,7 +13,7 @@ d'environnement · 6. Points à revoir avant le gel.
 ## 1. Commandes
 
 Règle (phase 33) : ce que Charles tape est en français. Les anciens noms (commandes, options,
-valeurs) restent acceptés pendant toute la 1.x, mais n'apparaissent plus dans l'aide ; ils sont
+valeurs) restent acceptés, mais n'apparaissent plus dans l'aide ; ils sont
 notés ci-dessous entre parenthèses, après « anciens : ».
 
 Deux points d'entrée, une seule table des noms :
@@ -303,51 +303,12 @@ du proxy OpenAI, en $) ont la même forme `{total, by_project {projet: $}, by_da
 {projet: $}}, responses, unknown}`. `by_day` a une clé par date de `dates` (objet vide si rien).
 `unknown` : au moins une réponse sans tarif connu (comptée 0 $).
 
-### 2.3 Compatibilité (toute la 1.x, `ccs_app/server/protocol.py`)
+### 2.3 Version du protocole (`ccs_app/server/protocol.py`)
 
-Le pont accepte encore les anciens noms, ramenés aux nouveaux avant tout traitement :
-
-| Ancien nom (accepté) | Nouveau nom |
-|---|---|
-| `machine.attach` | `machines.attach` |
-| `conversation.messages` / `.rename` / `.cost` / `.trash` | `conversations.messages` / `.rename` / `.cost` / `.trash` |
-| `conversation.trash_list` | `trash.list` |
-| `conversation.restore {tid}` | `trash.restore {trash_id}` |
-| `roadmap.task_prompt` | `roadmap.prompt` |
-| `phone.new_topic` | `phone.renew` |
-| `work.saved.list` / `.save` / `.delete` | `saved.list` / `.save` / `.delete` |
-| `work.shell.run` / `.poll` / `.stop` | `shell.run` / `.poll` / `.stop` |
-| `work.undo_file` | `work.undo` |
-| `work.rewind_plan` / `work.rewind_apply` | `rewind.plan` / `rewind.apply` |
-| `machines.limit {limite}` | `machines.limit {limit}` |
-| `machines.configure {relais, jeton}` | `machines.configure {relay, token}` |
-
-Un **ancien client** (aucun `protocol` déclaré) reçoit en plus les anciennes valeurs là où elles
-ont changé : événements `machine.ready` et `work.shell`, états des travaux en français dans
-`machines.jobs` (`attente`, `programmé`, `envoi`, `en cours`, `fini`, `échec`, `arrêté`), rôles
-`utilisateur` et `outil` dans `conversations.messages`, `utilisateur` dans `chat.tags`, `chat.tag`
-et l'événement `chat.tags` (`downgrade_result`, `event_data`). Les
-réponses gardent aussi les anciennes clés à côté des nouvelles : `tid` (et `id` dans
-`trash.list`), et `relais, jeton_defini, chemin, limite_defaut, limites` dans
-`machines.settings`. Les travaux enregistrés sur disque avec un état français sont lus avec
-l'état anglais. Vers le pont d'une autre machine plus ancien (son `hello` ne renvoie pas
-`protocol`), `machines.attach` relaie avec les anciens noms et l'ancien rôle `utilisateur` de
-`chat.tag`, et ramène ses réponses et événements aux nouvelles valeurs (rôles des messages et des
-étiquettes). Tout cela sera retiré en 2.0.
-
-Valeurs d'état relues sous leur nouveau nom (fichiers et historique écrits avant la 1.0.0) :
-
-| Où | Ancienne valeur (lue) | Nouvelle valeur |
-|---|---|---|
-| `$STORE/labels/<session>.json`, `role` | `utilisateur` | `user` |
-| `history.db`, `detail.mode` des bascules (`switch`, `error`) | `anticipee`, `blocage` | `early`, `blocked` |
-| `history.db`, `detail.mode` des démarrages de fenêtre (`warmup`) | `creneau`, `orchestrateur` | `slot`, `orchestrator` |
-| `$CACHE/ccs/machines.json` (inventaire, cache) | `outils`, `quand` | `tools`, `checked_at` (entrée ancienne : périmée, relevée à nouveau) |
-
-Les genres du journal des bascules (`switch_log.KINDS`, en mémoire seulement, lus par le bureau)
-sont `auto`, `early`, `blocked`, `manual`, `initial`, `failed`, `limit`, `window`.
-
----
+Un client déclare `protocol: 1` (`hello` sur le socket, `?protocol=1` sur `/api/ws`), et le pont
+renvoie le sien. Les noms de méthode, de paramètre, d'événement et les valeurs d'avant la 1.0.0 ont
+été retirés en 3.0.0 : un ancien nom reçoit l'erreur `introuvable`. Toutes les machines du réseau
+doivent donc avoir CCS 1.0.0 ou plus (en pratique la même version).
 
 ## 3. Routes HTTP (`ccs-web`, `ccs_app/server/web.py`)
 
@@ -363,10 +324,10 @@ en-tête `X-Portier-Utilisateur` (venant de nginx en local seulement). Les POST 
 | `POST /api/pair` | `user, password, code, name` | appairage d'un appareil (jeton) |
 | `POST /api/logout` | — | déconnexion |
 | `GET /api/session` | — | `user` (+ `portier`) |
-| `GET /api/portier` | — | `enabled, login` (+ `actif, connexion`, anciennes clés gardées en 1.x) |
+| `GET /api/portier` | — | `enabled, login` |
 | `GET /api/tokens` | — | jetons d'appareil |
 | `POST /api/revoke` | `token_id` | révoque un jeton |
-| `POST /api/apptoken` | `name` | jeton durable pour les applications mobiles (ancienne route `/api/app-token` acceptée en 1.x) |
+| `POST /api/apptoken` | `name` | jeton durable pour les applications mobiles |
 | `GET /api/ws` | `?protocol=1`, `?machine=ID` (facultatifs) | WebSocket du pont (§ 2) |
 | `GET /partage/{jeton}` | — | page publique, sans connexion, d'une conversation partagée (lecture seule) : `X-Robots-Tag: noindex, nofollow`, `Cache-Control: no-store`, CSP stricte ; 404 identique si le jeton est invalide, expiré ou révoqué |
 | `GET /` et fichiers statiques | — | interface web (`ccs_app/web`) |
@@ -391,14 +352,9 @@ Codes de fermeture de la WebSocket : 4001 (session expirée ou révoquée), 1012
 `${XDG_DATA_HOME:-~/.local/share}` (variable prise si c'est un chemin absolu ; calcul unique :
 `core.xdg_home`, `core.ccs_dir`).
 
-Noms en anglais, mots séparés par `-`. **Compatibilité 1.x** (`ccs_app/migrate.py`, à retirer
-en 2.0) : un fichier renommé l'est tout seul au premier usage, si le nouveau nom n'existe pas
-encore (sinon le nouveau est gardé et l'ancien laissé tel quel) ; les anciennes clés et valeurs
-sont lues et converties. Anciens noms : `projects.json` → `project-accounts.json`,
-`quiet_held.json` → `quiet-held.json`, `etiquettes/` → `labels/`, `~/.config/ccs/distant.toml`
-→ `$CONFIG/ccs/machines.toml`, `~/.cache/ccs/distant.json` → `$CACHE/ccs/machines.json`,
-`~/.cache/ccs/distant/travaux/` → `$CACHE/ccs/machines/jobs/`, `~/.cache/ccs/effacer/` →
-`$CACHE/ccs/clear/`.
+Noms en anglais, mots séparés par `-`. Les fichiers aux noms d'avant la 1.0.0 ne sont plus renommés
+depuis la 3.0.0. Restent lus : les clés françaises de `machines.toml` (`utilisateur`, `limite`) et de
+la section `portier` de `web.json`, les rôles et modes déjà écrits, les sauvegardes au format 1.
 
 ### 4.1 Configuration (modifiable par l'utilisateur)
 
@@ -472,7 +428,7 @@ sont lues et converties. Anciens noms : `projects.json` → `project-accounts.js
 | `CLAUDE_CONFIG_DIR` | dossier de Claude Code (comme Claude Code) |
 | `CCS_VIA` | origine d'une bascule pour le journal (`bin/ccs`) |
 | `CCS_BIN` | chemin de `claude-accounts` à relancer |
-| `CCS_CHAT_TOKEN` | jeton du chat, posé par CCS pour `ccs chat clear` (l'ancienne `CCS_CHAT_JETON` est encore lue, plus posée) |
+| `CCS_CHAT_TOKEN` | jeton du chat, posé par CCS pour `ccs chat clear` |
 | `CCS_SERVER_ROOT` | racine des chemins du serveur (tests) |
 | `CCS_APP_ID` | identifiant d'application distinct (essais) |
 | `CCS_NO_VTE` | force le terminal externe (essais) |
@@ -572,7 +528,6 @@ numéros de ligne sont ceux de la 0.37.0.*
 
 *Réglé par la phase 33, tâche 2 (voir § 3).*
 
-- `/api/app-token` utilise un tiret ; les autres routes sont des mots simples (`server/web.py:370`).
 - `/api/portier` répond en français (`actif`, `connexion`, `web.py:193`), les autres routes
   en anglais (`user`, `status`, `token`).
 
@@ -593,7 +548,7 @@ numéros de ligne sont ceux de la 0.37.0.*
 Fait aussi en tâche 4 : `serveurs.json` → `servers.json` (migré), nettoyage de
 `distant-en-cours/` sous `${XDG_CACHE_HOME}`.
 
-Gelé tel quel pour la 1.x :
+Gelé tel quel :
 
 - ~~valeurs encore françaises dans des états~~ : faites (rôles des messages et des étiquettes,
   modes des bascules et des démarrages de fenêtre, genres du journal, inventaire des machines ;

@@ -218,7 +218,7 @@ CHOICES = {
     "stuck_chat.action": ("notify", "nudge"),
     "appearance.color_scheme": ("auto", "light", "dark"),
 }
-# Anciennes valeurs (avant la 1.0.0), converties à la lecture : à retirer en 2.0.
+# Anciennes valeurs (avant la 1.0.0), converties à la lecture.
 OLD_VALUES = {"appearance.color_scheme": {"clair": "light", "sombre": "dark"}}
 _COLOR = re.compile(r"^#[0-9a-fA-F]{6}$")
 _HHMM = re.compile(r"^(\d{1,2}):(\d{2})$")

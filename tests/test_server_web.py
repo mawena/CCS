@@ -206,16 +206,12 @@ class WebTest(AioHTTPTestCase):
     async def test_ws_machine_relays_through_the_bridge(self):
         await self.login()
         ws = await self.client.ws_connect("/api/ws?machine=pc", headers={"Origin": ORIGIN})
-        ready = await ws.receive_json(timeout=5)
-        # pont d'avant la 1.0.0 (il ne pousse rien) : ccs-web envoie l'ancien nom à un ancien client
-        self.assertEqual(ready, {"event": "machine.ready", "data": {"echo": {"machine": "pc"}}})
         await ws.send_json({"id": 1, "method": "chat.list", "params": {}})
         self.assertEqual((await ws.receive_json(timeout=5))["id"], 1)
         bridge = self.bridges.connected[0][3]
         self.assertEqual(bridge.calls[0], ("machines.attach", {"machine": "pc"}))
-        for i, name in enumerate(("machine.attach", "machines.attach")):
-            await ws.send_json({"id": 2 + i, "method": name, "params": {"machine": "x"}})
-            self.assertEqual((await ws.receive_json(timeout=5))["error"]["code"], "refuse")
+        await ws.send_json({"id": 2, "method": "machines.attach", "params": {"machine": "x"}})
+        self.assertEqual((await ws.receive_json(timeout=5))["error"]["code"], "refuse")
         await ws.close()
 
     async def test_ws_machine_ready_comes_from_the_bridge(self):
@@ -228,12 +224,6 @@ class WebTest(AioHTTPTestCase):
         self.assertEqual((await ws.receive_json(timeout=5)), {"id": 1, "result": {"echo": {}}})
         await ws.close()
 
-    async def test_ws_old_bridge_new_client_gets_new_ready_name(self):
-        await self.login()
-        ws = await self.client.ws_connect("/api/ws?protocol=1&machine=pc", headers={"Origin": ORIGIN})
-        ready = await ws.receive_json(timeout=5)
-        self.assertEqual(ready["event"], "machines.ready")
-        await ws.close()
 
     async def test_ws_machine_down_closes_with_the_reason(self):
         await self.login()
@@ -448,7 +438,6 @@ class ShareWebTest(AioHTTPTestCase):
         self.assertEqual((await ws.receive_json(timeout=5))["error"]["code"], "refuse")
         await ws.close()
         ws = await self.client.ws_connect("/api/ws?machine=pc", headers={"Origin": ORIGIN})
-        await ws.receive_json(timeout=5)                     # machines.ready
         await ws.send_json({"id": 2, "method": "share.list", "params": {}})
         self.assertEqual((await ws.receive_json(timeout=5))["error"]["code"], "refuse")
         await ws.close()

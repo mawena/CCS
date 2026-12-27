@@ -278,9 +278,7 @@ def make_app(auth, bridges, config):
         """Pour la page de connexion : bouton « Se connecter via Portier » si le mode est actif."""
         enabled = bool(portier_cfg["enabled"])
         login_url = portier.login_url(portier_cfg, config["origin"])
-        # `actif`, `connexion` : compatibilité 1.x (applis mobiles), à retirer en 2.0
-        return web.json_response({"enabled": enabled, "login": login_url,
-                                  "actif": enabled, "connexion": login_url})
+        return web.json_response({"enabled": enabled, "login": login_url})
 
     def who_params(request, app=True):
         """Identité transmise à ccs-auth : jeton d'appareil (Bearer, sauf `app=False`), Portier
@@ -418,11 +416,8 @@ def make_app(auth, bridges, config):
             log.warning("pont de %s injoignable", user)
             await ws.close(code=1011, message=b"pont injoignable")
             return ws
-        ready_sent = []
 
         def on_event(name, data):
-            if name in ("machines.ready", "machine.ready"):
-                ready_sent.append(name)
             if not ws.closed:
                 asyncio.ensure_future(ws.send_json({"event": name, "data": data}))
         bridge.on_event = on_event
@@ -431,16 +426,12 @@ def make_app(auth, bridges, config):
             # le pont relaie cette connexion vers le pont CCS de l'autre machine (tunnel Ricochet)
             # et pousse lui-même `machines.ready`
             try:
-                ready = await bridge.call("machines.attach", machine=machine)
+                await bridge.call("machines.attach", machine=machine)
             except (OSError, rpc.RpcError) as e:
                 why = e.message if isinstance(e, rpc.RpcError) else "pont injoignable"
                 await bridge.close()
                 await ws.close(code=MACHINE_DOWN, message=why.encode("utf-8")[:120].decode("utf-8", "ignore").encode("utf-8"))
                 return ws
-            if not ready_sent:
-                # pont pas encore redémarré depuis la mise à jour : compatibilité 1.x, à retirer en 2.0
-                await ws.send_json({"event": "machines.ready" if client_protocol else "machine.ready",
-                                    "data": ready})
 
         async def share_call(name, params):
             """Liens de partage : tenus par ccs-auth, pour le compte connecté seulement (ni
@@ -463,7 +454,7 @@ def make_app(auth, bridges, config):
         async def handle(msg):
             mid = msg.get("id")
             method, params = msg.get("method"), msg.get("params") or {}
-            name = protocol.normalize(method, {})[0] if isinstance(method, str) else ""
+            name = method if isinstance(method, str) else ""
             if (not isinstance(method, str) or not isinstance(params, dict)
                     or name in ("hello", "machines.attach")
                     or (shared and name.startswith(("machines.", "network.", "jarvis.", "audio.", "input.", "setup.",
@@ -627,7 +618,6 @@ def make_app(auth, bridges, config):
     app.router.add_get("/api/tokens", tokens)
     app.router.add_post("/api/revoke", revoke)
     app.router.add_post("/api/apptoken", app_token)
-    app.router.add_post("/api/app-token", app_token)   # compatibilité 1.x (applis mobiles), à retirer en 2.0
     app.router.add_get("/api/grants", grants_get)
     app.router.add_post("/api/grants", grants_post)
     app.router.add_get("/api/ws", ws_handler)

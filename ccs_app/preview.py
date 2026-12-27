@@ -24,9 +24,8 @@ from pathlib import Path
 from . import archive, core, sessions
 
 USER, ASSISTANT, TOOL, NOTE = "user", "assistant", "tool", "note"
-# rôles d'avant la 1.0.0 (pont plus ancien, anciens clients) : compatibilité 1.x, à retirer en 2.0
+# rôles d'avant la 1.0.0 (aperçus déjà écrits)
 OLD_ROLES = {"utilisateur": USER, "outil": TOOL}
-LEGACY_ROLES = {new: old for old, new in OLD_ROLES.items()}
 
 
 def normalize_role(value):

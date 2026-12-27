@@ -460,8 +460,8 @@ class ProjectsAndTrashBridgeTest(DataBridgeTest):
                               cwd=str(self.project))
         self.assertFalse(j.exists())
         items = (await self.c.call("trash.list"))["items"]
-        self.assertEqual([(i["tid"], i["title"]) for i in items], [(r["tid"], "T")])
-        await self.c.call("trash.restore", tid=r["tid"])
+        self.assertEqual([(i["trash_id"], i["title"]) for i in items], [(r["trash_id"], "T")])
+        await self.c.call("trash.restore", trash_id=r["trash_id"])
         self.assertTrue(j.is_file())
 
     async def test_trash_refused_while_running(self):

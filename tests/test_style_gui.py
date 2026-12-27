@@ -13,8 +13,6 @@ class StyleGuiTest(unittest.TestCase):
         sm = Adw.StyleManager.get_default()
         for value, expected in (("dark", Adw.ColorScheme.FORCE_DARK),
                                 ("light", Adw.ColorScheme.FORCE_LIGHT),
-                                ("sombre", Adw.ColorScheme.FORCE_DARK),
-                                ("clair", Adw.ColorScheme.FORCE_LIGHT),
                                 ("auto", Adw.ColorScheme.DEFAULT)):
             style.apply_color_scheme(value)
             self.assertEqual(sm.get_color_scheme(), expected)

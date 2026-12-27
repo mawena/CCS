@@ -52,7 +52,7 @@ class GpgCase(HomeTestCase):
 
     def fill_store(self):
         write(self.store / "settings.json", {"auto_switch": {"enabled": False}})
-        write(self.store / "projects.json", {"version": 1, "projects": {}})
+        write(self.store / "project-accounts.json", {"version": 1, "projects": {}})
         write(self.store / "budgets.json", {"version": 1, "budgets": {}})
         # À ne jamais sauvegarder
         write(self.store / "state.json", {"x": 1})
@@ -79,8 +79,6 @@ class CollectTest(GpgCase):
             "settings/settings.json", "shortcuts.json"])
         self.assertEqual(json.loads(entries["shortcuts.json"]), {"actions": {"suivant": "<Super><Alt>x"}})
         self.assertIn(b"RT-perso", entries["profiles/perso/oauth.json"])  # jetons compris
-        # l'ancien `projects.json` du store a été renommé avant d'être lu
-        self.assertFalse((self.store / "projects.json").exists())
 
     def test_incomplete_profile_and_foreign_names_are_skipped(self):
         write(self.store / "orphelin" / "oauth.json", oauth_for("perso"))   # sans account.json

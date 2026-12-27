@@ -147,7 +147,7 @@ class ShellTest(WorkTest):
         r = self.run_shell("pwd")
         self.assertTrue(r["run_id"])
         name, data = self.conn.pushed[0]
-        self.assertEqual(name, "work.shell")      # ancien client : ancien nom (compatibilité 1.x)
+        self.assertEqual(name, "shell.done")
         self.assertEqual(data["code"], 0)
         self.assertEqual(data["output"].strip(), str(self.project))
         self.assertEqual(data["chat_id"], "c1")

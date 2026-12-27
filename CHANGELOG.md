@@ -5,6 +5,19 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnage
 
 ## [Non publié]
 
+## [3.0.0] - 2026-12-27
+
+Tout CCS au même endroit : le bureau des machines (2.44.0), la première configuration, la recherche, le Journal et l'accueil autour de Jarvis partout (2.45.0). Cette version retire ce qui ne servait plus.
+
+### Incompatible
+
+- **Toutes les machines doivent avoir la même version de CCS** (au minimum 1.0.0) : les noms de méthodes, d'événements et de valeurs d'avant la 1.0.0 ne sont plus acceptés entre machines, ni par les très vieilles applis.
+- La route `/api/app-token` (remplacée par `/api/apptoken`), la variable `CCS_CHAT_JETON` et le renommage automatique des fichiers d'avant la 1.0.0 sont retirés.
+
+### Inchangé
+
+- Les commandes en français, les vieilles sauvegardes, l'historique, les étiquettes et les réglages déjà en place restent lus.
+
 ## [2.45.0] - 2026-12-27
 
 Deuxième étape de la 3.0.

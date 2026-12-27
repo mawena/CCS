@@ -113,8 +113,8 @@ version : `CHANGELOG.md` ; conceptions et plans : `docs/superpowers/`. Phases te
 - [x] Essai réel sur `srv-mawena-home-1` : écran 1920×1080 reçu, première image en 0,3 s, partage arrêté seul (27/12/2026)
 - [ ] Proposer GNOME-WEB à l'installation de `ccs-desktop` (avec accord : son service tourne en root)
 
-## Phase 133 : suite de la 3.0
+## Phase 133 : suite de la 3.0 (3.0.0) (terminée)
 - [x] Première configuration guidée (phase 112)
 - [x] Mêmes fonctions partout (2.45.0) : recherche globale et Journal sur iPhone, Android et bureau (phases 110 et 111)
 - [x] Accueil autour de Jarvis sur le web, Android et iPhone : sessions, machines, messages et brief sur un seul écran ; comptes dans leur page (2.45.0, Jarvis 0.17.0)
-- [ ] Ménage : restes de lp-work, anciens réglages et compatibilités 1.x retirés, puis publication de la 3.0.0
+- [x] Ménage : restes de lp-work et compatibilités 1.x retirés (les données et réglages déjà écrits restent lus) ; publication de la 3.0.0

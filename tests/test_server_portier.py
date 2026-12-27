@@ -107,7 +107,7 @@ class HeaderAcceptedTest(PortierWebTest):
     async def test_login_page_offers_portier(self):
         r = await self.client.get("/api/portier")
         url = portier.login_url(CFG, ORIGIN)
-        self.assertEqual(await r.json(), {"enabled": True, "login": url, "actif": True, "connexion": url})
+        self.assertEqual(await r.json(), {"enabled": True, "login": url})
 
     async def test_tokens_use_portier_identity(self):
         await self.client.get("/api/tokens", headers=HEADER)
@@ -119,7 +119,7 @@ class HeaderAcceptedTest(PortierWebTest):
         self.assertIn(("app_token", {"name": "Pixel 4 XL", "portier": "charles"}), self.auth.calls)
 
     async def test_device_token_refused_from_another_site(self):
-        r = await self.client.post("/api/app-token", json={}, headers={**HEADER, "Origin": "https://evil.example"})
+        r = await self.client.post("/api/apptoken", json={}, headers={**HEADER, "Origin": "https://evil.example"})
         self.assertEqual(r.status, 403)
 
     async def test_device_lists_and_revokes_with_its_token(self):
@@ -128,7 +128,7 @@ class HeaderAcceptedTest(PortierWebTest):
         await self.client.post("/api/revoke", json={"token_id": "abc"}, headers=bearer)
         self.assertIn(("tokens", {"app": "APP-1"}), self.auth.calls)
         self.assertIn(("revoke", {"token_id": "abc", "app": "APP-1"}), self.auth.calls)
-        r = await self.client.post("/api/app-token", json={}, headers={**HEADER, **bearer})
+        r = await self.client.post("/api/apptoken", json={}, headers={**HEADER, **bearer})
         self.assertEqual(r.status, 403)
 
     async def test_app_token_wins_over_header(self):
@@ -141,7 +141,7 @@ class HeaderAcceptedTest(PortierWebTest):
         self.assertEqual(r.status, 401)
 
     async def test_device_token_needs_an_identity(self):
-        r = await self.client.post("/api/app-token", json={"name": "x"})
+        r = await self.client.post("/api/apptoken", json={"name": "x"})
         self.assertEqual(r.status, 401)
 
 
@@ -171,7 +171,7 @@ class OptionDisabledTest(PortierWebTest):
         self.assertEqual(r.status, 401)
         self.assertEqual(self.portier_calls(), [])
         r = await self.client.get("/api/portier")
-        self.assertEqual(await r.json(), {"enabled": False, "login": "", "actif": False, "connexion": ""})
+        self.assertEqual(await r.json(), {"enabled": False, "login": ""})
 
     async def test_no_portier_key_at_all(self):
         app = web.make_app(self.auth, self.bridges, {"listen": "127.0.0.1:8420", "origin": ORIGIN})

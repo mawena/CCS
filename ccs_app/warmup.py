@@ -17,7 +17,7 @@ from .forecast import window_open
 
 # `detail.mode` des démarrages de fenêtre : créneau de warm-up réglé, ou orchestrateur
 SLOT, ORCHESTRATOR = "slot", "orchestrator"
-# modes d'avant la 1.0.0, relus : compatibilité 1.x, à retirer en 2.0
+# modes d'avant la 1.0.0, encore présents dans l'historique
 OLD_MODES = {"creneau": SLOT, "orchestrateur": ORCHESTRATOR}
 
 

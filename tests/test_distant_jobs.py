@@ -98,7 +98,6 @@ class TestRegistry(JobsCase):
         path.write_text(json.dumps(data), encoding="utf-8")
         self.assertEqual(jobs.get(jid)["state"], "failed")
         self.assertEqual(jobs.label("failed"), "échec")
-        self.assertEqual(jobs.legacy_view(jobs.get(jid))["state"], "échec")
         jobs.update(jid, state="en cours")   # un ancien appelant
         self.assertEqual(json.loads(path.read_text(encoding="utf-8"))["state"], "running")
 
@@ -370,9 +369,7 @@ class TestClientSettings(JobsCase):
         s = distant.client_settings()
         new = {"relay": "https://r.example/", "token_set": True, "path": str(distant.client_path()),
                "default_limit": 2, "limits": {"lp-work": 3}, "operator_set": False}
-        old = {"relais": "https://r.example/", "jeton_defini": True, "chemin": str(distant.client_path()),
-               "limite_defaut": 2, "limites": {"lp-work": 3}}   # compatibilité 1.x
-        self.assertEqual(s, {**new, **old})
+        self.assertEqual(s, new)
         self.assertNotIn("secret", json.dumps(s))
 
     def test_save_client_keeps_the_missing_value_and_mode_600(self):

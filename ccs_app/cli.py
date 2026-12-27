@@ -1125,8 +1125,7 @@ def cmd_chat(args):
         overall = f", global {p['overall']} %" if p["overall"] is not None else ""
         print(f"Avancement noté : tâche {p['task']} %{overall}.")
         return 0
-    token = (os.environ.get(chat_engine.CLEAR_TOKEN_VAR)
-             or os.environ.get(chat_engine.OLD_CLEAR_TOKEN_VAR, ""))
+    token = os.environ.get(chat_engine.CLEAR_TOKEN_VAR, "")
     if not token:
         print("Pas dans un chat de CCS (ou effacement automatique désactivé dans les réglages) : "
               "rien à effacer.", file=sys.stderr)

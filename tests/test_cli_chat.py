@@ -27,8 +27,7 @@ class ChatEffacerTest(unittest.TestCase):
 
     def test_outside_a_chat(self):
         with tempfile.TemporaryDirectory() as tmp:
-            env = {"XDG_CACHE_HOME": tmp, chat_engine.CLEAR_TOKEN_VAR: "",
-                   chat_engine.OLD_CLEAR_TOKEN_VAR: ""}
+            env = {"XDG_CACHE_HOME": tmp, chat_engine.CLEAR_TOKEN_VAR: ""}
             code, _out, err = self.run_cli(env)
             self.assertEqual(code, 1)
             self.assertIn("Pas dans un chat de CCS", err)
