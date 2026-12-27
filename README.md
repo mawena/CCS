@@ -1506,6 +1506,11 @@ pilote la souris d'un PC Linux (service `ccs-entree`, uinput ; accès donné à 
 sur le web, Réseau → Pilotage réunit les deux et capture même Super et Alt+Tab (Ctrl+Alt+Q pour quitter) ; activé d'office avec `ccs-desktop`, sinon `ccs input enable` ; `ccs input send lp-home --text "bonjour" --key Enter`, `ccs input status`.
 Protocole : [`docs/entree.md`](docs/entree.md).
 
+**Bureau d'une machine dans CCS** : sur le web, Réseau → Bureaux ouvre le bureau GNOME d'une machine du
+réseau maillé, à part ou tel qu'affiché sur son écran, avec son et fichiers. La machine doit avoir
+[GNOME-WEB](https://github.com/mawena/GNOME-WEB) (paquet `gnome-web-desktop` de https://apt.mawena.cloud) ;
+on s'y connecte avec son compte Linux. Réservé aux super-administrateurs.
+
 ## Chat riche
 
 Dans le chat (web et bureau), les réponses de Claude peuvent contenir :

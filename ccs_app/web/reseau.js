@@ -276,6 +276,9 @@ export function mountReseau(root, api) {
         renderList();
       })));
     }
+    if (d.online && d.os === "linux" && !d.meshless) {
+      actions.append(iconButton("desktop", "Bureau", () => { location.hash = `#/reseau/bureaux/${d.name}`; }));
+    }
     if (st.server && !d.meshless) {
       actions.append(iconButton("edit", "Renommer", async () => {
         const name = await promptSheet({ title: `Renommer ${d.name}`, value: d.name, label: "Nouveau nom",

@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#f7f7f8" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0e0e10" media="(prefers-color-scheme: dark)">
+<title>Connexion · Bureau web</title>
+<link rel="icon" href="favicon.ico" sizes="32x32">
+<link rel="icon" href="statique/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="statique/apple-touch-icon.png">
+<link rel="manifest" href="statique/manifest.webmanifest">
+<link rel="stylesheet" href="statique/style.css">
+<script src="statique/connexion.js" defer></script>
+</head>
+<body class="page-connexion">
+<header class="barre-haute">
+  <a class="marque" href="./"><img src="statique/favicon.svg" alt="" width="22" height="22">Bureau web</a>
+  <time id="horloge"></time>
+</header>
+<main class="scene">
+  <div class="carte">
+    <div class="identite">
+      <div class="avatar" aria-hidden="true">
+        <svg class="icone" id="avatar-icone" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>
+        <span id="avatar-lettre" hidden></span>
+      </div>
+      <h1 id="machine">Connexion</h1>
+      <p class="discret" id="systeme">&nbsp;</p>
+    </div>
+    <noscript><p class="message">JavaScript est nécessaire pour ouvrir le bureau.</p></noscript>
+    <form id="formulaire" method="post" novalidate>
+      <div class="champ">
+        <label for="utilisateur">Nom d’utilisateur</label>
+        <input id="utilisateur" name="username" type="text" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required>
+      </div>
+      <div class="champ">
+        <label for="mot-de-passe">Mot de passe</label>
+        <div class="avec-bouton">
+          <input id="mot-de-passe" name="password" type="password" autocomplete="current-password" autocapitalize="none" autocorrect="off" spellcheck="false" required>
+          <button type="button" id="voir" aria-pressed="false" aria-label="Afficher le mot de passe" aria-controls="mot-de-passe">
+            <svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.500 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path class="barre-oeil" d="M4 4l16 16"/></svg>
+          </button>
+        </div>
+        <p class="alerte avertissement" id="maj" role="status" hidden><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2 20h20L12 3z"/><path d="M12 10v4M12 17h.01"/></svg><span>Verrouillage des majuscules activé.</span></p>
+      </div>
+      <fieldset class="choix" id="choix-ecran" hidden>
+        <legend>Que voulez-vous ouvrir ?</legend>
+        <label><input type="radio" name="ecran" value="bureau" checked><span><strong>Bureau séparé</strong><small>Invisible sur la machine</small></span></label>
+        <label><input type="radio" name="ecran" value="reel"><span><strong>Écran de la machine</strong><small>Ce qui y est affiché</small></span></label>
+      </fieldset>
+      <div role="alert" aria-live="assertive"><p class="message" id="erreur"></p></div>
+      <button class="bouton principal" id="ouvrir" type="submit" disabled><span class="rotation" id="rotation" hidden></span><span id="libelle">Ouvrir le bureau</span></button>
+      <p class="discret attente" id="etat" role="status" aria-live="polite"></p>
+    </form>
+    <form id="formulaire-code" method="post" novalidate hidden>
+      <div id="configurer" class="etape" hidden>
+        <h2>Protégez votre compte</h2>
+        <p class="discret">Un code à 6 chiffres sera demandé à chaque connexion. Ajoutez ce compte à une application d’authentification (Google Authenticator, Aegis, Mots de passe d’Apple…).</p>
+        <a class="bouton" id="lien-appli">Ouvrir mon application d’authentification</a>
+        <img id="qr" class="qr" alt="QR code à scanner avec l’application d’authentification" width="180" height="180">
+        <p class="discret">Ou saisissez cette clé :</p>
+        <code class="cle" id="cle"></code>
+      </div>
+      <div class="champ">
+        <label for="code">Code à 6 chiffres</label>
+        <input id="code" name="code" type="text" inputmode="numeric" autocomplete="one-time-code" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="12" aria-describedby="code-aide" required>
+        <p class="discret" id="code-aide"></p>
+      </div>
+      <div role="alert" aria-live="assertive"><p class="message" id="erreur-code"></p></div>
+      <button class="bouton principal" id="valider" type="submit"><span class="rotation" id="rotation-code" hidden></span><span id="libelle-code">Valider</span></button>
+      <button class="bouton" id="annuler" type="button">Changer de compte</button>
+    </form>
+    <div id="secours" class="etape" hidden>
+      <h2 id="secours-titre" tabindex="-1">Vos codes de secours</h2>
+      <p class="discret">Chacun remplace une fois le code du téléphone, si vous le perdez. Gardez-les en lieu sûr : ils ne seront plus affichés.</p>
+      <pre class="cle" id="codes-secours"></pre>
+      <button class="bouton" type="button" id="copier-secours">Copier les codes</button>
+      <a class="bouton principal" href="bureau">Codes notés, ouvrir le bureau</a>
+    </div>
+  </div>
+</main>
+<footer class="barre-basse">
+  <span>Le bureau continue de tourner quand vous fermez l’onglet.</span>
+  <a href="a-propos">À propos et confidentialité</a>
+</footer>
+</body>
+</html>

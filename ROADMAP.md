@@ -109,3 +109,16 @@ version : `CHANGELOG.md` ; conceptions et plans : `docs/superpowers/`. Phases te
 - [x] Android : « Hey Jarvis » entendu après une mise en veille à la main
 - [ ] Activer « Lire mes messages » sur le Pixel et essayer l'écho au haut-parleur (Charles)
 - [ ] « Hey Jarvis » à la française : le premier modèle se réveillait trop souvent pour rien, second entraînement à finir sur `srv-mawena-home-1`
+
+## Phase 132 : bureaux des machines dans Réseau, première étape de la 3.0 (2.44.0, GNOME-WEB 0.4.0) (en cours)
+- [x] Bureau séparé d'une machine dans CCS, relayé par le réseau maillé (interface servie par CCS, données seulement)
+- [x] Écran réel de la machine : vu, piloté, verrouillé et déverrouillé ; partage coupé en quittant
+- [x] Capture complète du clavier en plein écran, Ctrl+Alt+Q pour quitter
+- [ ] Essai réel sur `srv-mawena-home-1` (hors ligne le 27/12/2026 ; essayé en conteneur Ubuntu 26.04)
+- [ ] Proposer GNOME-WEB à l'installation de `ccs-desktop` (avec accord : son service tourne en root)
+
+## Phase 133 : suite de la 3.0
+- [ ] Première configuration guidée : tâches de la phase 112
+- [ ] Mêmes fonctions partout : recherche globale et Journal sur iPhone, Android et bureau (phases 110 et 111)
+- [ ] Accueil autour de Jarvis : sessions, machines, messages et brief du matin sur un seul écran
+- [ ] Ménage : restes de lp-work, anciens réglages et compatibilités 1.x retirés, puis publication de la 3.0.0
