@@ -5,6 +5,8 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnage
 
 ## [Non publié]
 
+## [3.3.0] - 2026-12-28
+
 ### Ajouté
 
 - **Épingler et marquer important, pour les projets et les sessions** : une punaise garde en tête de liste, une étoile signale ce qui compte. Sur le web, le bureau, Android et iPhone, avec les mêmes marques partout.
