@@ -4,7 +4,7 @@ recherche et un filtre d'origine communs.
 
 - `build(convs, found, …)` → `View` : entrées de la liste des projets (« Tous les
   projets » en tête), entrée choisie, sessions ouvertes et conversations à afficher.
-- Tri des projets : ceux qui ont une session ouverte d'abord, puis par dernière activité
+- Tri des projets : les épinglés d'abord (`project_marks`), puis ceux qui ont une session ouverte d'abord, puis par dernière activité
   (dernière écriture d'une conversation, dernier changement d'état d'une session).
 - Recherche (titre, demandes, projet, dossier ; sans accents ni casse) et origine
   (« vscode », « terminal ») s'appliquent aux conversations, aux sessions ouvertes et à
@@ -16,7 +16,7 @@ recherche et un filtre d'origine communs.
 import os
 from dataclasses import dataclass
 
-from . import attention, conversations, project_accounts, project_list, sessions
+from . import attention, conversations, project_accounts, project_list, session_marks, sessions
 
 ALL = None                       # entrée « Tous les projets »
 ALL_LABEL = "Tous les projets"
@@ -35,6 +35,8 @@ class ProjectEntry:
     exists: bool = True      # dossier présent sur le disque
     moved_to: str | None = None   # dossier probable d'un projet déplacé
     profile: str | None = None    # compte associé (au dossier ou à un dossier parent)
+    pinned: float = 0        # heure de l'épinglage (0 : non épinglé)
+    important: bool = False
 
     @property
     def activity(self):
@@ -49,7 +51,7 @@ class View:
     entries: list            # ProjectEntry, « Tous les projets » en tête
     selected: ProjectEntry   # entrée choisie (« Tous » si le projet demandé a disparu)
     sessions: list           # sessions ouvertes affichées
-    conversations: list      # conversations affichées, de la plus récente à la plus ancienne
+    conversations: list      # conversations affichées, épinglées puis de la plus récente à la plus ancienne
     total: int               # conversations de l'entrée choisie, sans recherche ni origine
     filtering: bool          # recherche ou filtre d'origine actif
     projects: int = 0        # nombre de projets, sans recherche ni origine (dossier inconnu exclu)
@@ -106,18 +108,32 @@ def _labels(cwds, home):
 
 
 def build(convs, found, selected=ALL, query="", origin=None, titles=None, suggestions=None,
-          associations=(), home=None, listing=None):
+          associations=(), home=None, listing=None, marks=None, session_marked=None,
+          important=False):
     """Tout ce que l'onglet affiche, d'après l'historique (`convs`, de conversations.scan),
     les sessions ouvertes (`found`) et le projet choisi (dossier, ou ALL). `listing` :
-    (ajoutés, retirés) de `project_list.load()`."""
+    (ajoutés, retirés) de `project_list.load()`. `marks` (`project_marks.load()`) et
+    `session_marked` (`session_marks.load()`) : épinglés en tête ; `important` : ne montrer que
+    les projets et les sessions marqués importants."""
+    marks, session_marked = marks or {}, session_marked or {}
     suggestions = suggestions or {}
     added, removed = listing or ({}, {})
     gone = project_list.hidden(removed, convs, found)
     if gone:
         convs = [c for c in convs if c.cwd not in gone]
-    filtering = bool(query.strip()) or bool(origin)
+    filtering = bool(query.strip()) or bool(origin) or important
     shown_convs = filter_conversations(convs, query, origin)
     shown_sessions = filter_sessions(found, query, origin, titles=titles)
+
+    def starred(cwd):
+        return bool((marks.get(cwd) or {}).get("important"))
+    if important:            # une session d'un projet important n'est pas importante pour autant
+        shown_convs, shown_sessions = (
+            [x for x in items if (session_marked.get(x.session_id) or {}).get("important")]
+            for items in (shown_convs, shown_sessions))
+    shown_convs, shown_sessions = (
+        session_marks.pinned_first(items, session_marked, lambda x: x.session_id)
+        for items in (shown_convs, shown_sessions))
 
     stats = {}   # dossier -> [conversations affichées, total, ouvertes, en attente, dernière activité]
     exists, moved = {}, {}
@@ -147,13 +163,14 @@ def build(convs, found, selected=ALL, query="", origin=None, titles=None, sugges
     labels = _labels(list(stats), home)
     entries = []
     for cwd, (shown, total, opened, waiting, last) in stats.items():
-        if filtering and not (shown or opened) and cwd != selected:
+        if filtering and not (shown or opened) and cwd != selected and not (important and starred(cwd)):
             continue
         a = project_accounts.resolve(cwd, associations) if cwd else None
         entries.append(ProjectEntry(cwd=cwd, name=labels[cwd], conversations=shown, total=total, open=opened,
                                     waiting=waiting, last=last, exists=exists.get(cwd, True),
-                                    moved_to=moved.get(cwd), profile=a.profile if a else None))
-    entries.sort(key=lambda e: (e.open == 0, -e.last, e.name))
+                                    moved_to=moved.get(cwd), profile=a.profile if a else None,
+                                    pinned=(marks.get(cwd) or {}).get("pinned", 0), important=starred(cwd)))
+    entries.sort(key=lambda e: (not e.pinned, e.pinned, e.open == 0, -e.last, e.name))
     everything = ProjectEntry(cwd=ALL, name=ALL_LABEL, conversations=len(shown_convs), total=len(convs),
                               open=len(shown_sessions),
                               waiting=sum(1 for s in shown_sessions if s.state == "waiting"),
@@ -216,4 +233,4 @@ def count_text(shown, total):
 def entries_signature(entries):
     """Ce qui change l'affichage de la liste des projets (pas de re-rendu sinon)."""
     return tuple((e.cwd, e.name, e.conversations, e.open, e.waiting, e.exists, e.moved_to is not None,
-                  e.profile) for e in entries)
+                  e.profile, e.pinned, e.important) for e in entries)

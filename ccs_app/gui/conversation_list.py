@@ -11,9 +11,9 @@ from dataclasses import replace
 
 from gi.repository import Adw, Gdk, Gio, GLib, Gtk, Pango
 
-from .. import conversations, costs, project_accounts, sessions, terminal
+from .. import conversations, costs, project_accounts, session_marks, sessions, terminal
 from .. import session_hub as hub
-from .common import (cap, caption, clear, empty_state, error_text, existing_parent, in_thread, short_path,
+from .common import (cap, caption, clear, empty_state, error_text, existing_parent, in_thread, mark_labels, mark_signs, short_path,
                      tag_account)
 from .project_account_dialog import confirm_switch
 
@@ -109,7 +109,8 @@ class ConversationList(Gtk.Box):
                      len(convs), total, filtering, show_project, compact, empty_all,
                      frozenset(c.session_id for c in shown if c.session_id in opened),
                      tuple(sorted((c.session_id, suggestions[c.session_id]) for c in shown
-                                  if c.session_id in suggestions)))
+                                  if c.session_id in suggestions)),
+                     tuple(tuple(self.mark(c).values()) for c in shown))
         if not force and signature == self.signature and not self.stale():
             return
         self.signature = signature
@@ -136,7 +137,9 @@ class ConversationList(Gtk.Box):
             self.results.append(page)
             return
         code = conversations.vscode_bin()
-        for label, group in conversations.group_by_day(shown):
+        pinned = [c for c in shown if self.mark(c)["pinned"]]
+        groups = conversations.group_by_day([c for c in shown if not self.mark(c)["pinned"]])
+        for label, group in ([("Épinglées", pinned)] if pinned else []) + groups:
             self.results.append(Gtk.Label(label=label, xalign=0, css_classes=["heading"], margin_top=6))
             listbox = Gtk.ListBox(selection_mode=Gtk.SelectionMode.NONE, activate_on_single_click=False,
                                   css_classes=["boxed-list"])
@@ -152,6 +155,9 @@ class ConversationList(Gtk.Box):
             more.connect("clicked", self.on_more)
             self.results.append(more)
         self.load_costs(shown)
+
+    def mark(self, c):
+        return self.page.session_marked.get(c.session_id) or session_marks.NONE
 
     def on_more(self, *_):
         self.limit += PAGE_SIZE
@@ -205,6 +211,9 @@ class ConversationList(Gtk.Box):
             info.set_margin_start(2)
             tag_account(info, assoc.profile)
         top = Gtk.Box(spacing=8)
+        mark = self.mark(c)
+        for sign in mark_signs(**mark):
+            top.append(sign)
         top.append(Gtk.Label(label=c.title, xalign=0, ellipsize=Pango.EllipsizeMode.END))
         if c.session_id in opened:
             top.append(Gtk.Label(label="ouverte", valign=Gtk.Align.CENTER, css_classes=["badge", "active"]))
@@ -253,6 +262,8 @@ class ConversationList(Gtk.Box):
             entries.append(("Reprendre dans un terminal externe", "conv.external"))
         entries.append(("Ouvrir le dossier", "conv.folder") if c.folder_exists
                        else ("Reprendre depuis un autre dossier…", "conv.relocate"))
+        pin, star = mark_labels(**mark)
+        entries += [(pin, "conv.pin"), (star, "conv.important")]
         entries.append(("Renommer…", "conv.rename"))
         entries.append(("Partager…", "conv.share"))
         if tab is None:

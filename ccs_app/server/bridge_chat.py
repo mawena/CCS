@@ -57,7 +57,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from .. import api_costs, avancement, core, chat_engine, chat_options, conversations, providers, chat_protocol as proto, context_alert, free_quota, limit_events, \
-    limit_resume, markdown_render, message_tags, notify, phone, sessions, settings, stuck_chat, subagents
+    limit_resume, markdown_render, message_tags, notify, phone, session_marks, sessions, settings, stuck_chat, subagents
 from ..alerts import Alert
 from .. import codex_engine, codex_history, codex_relay, preview
 from ..codex_engine import make_session as ChatSession   # Claude ou Codex selon le fournisseur
@@ -296,6 +296,11 @@ class ChatHub:
             self._record(chat, events.Notice(*note))
         sid = getattr(chat.engine, "session_id", None)
         if isinstance(ev, chat_engine.StateChanged) or sid != chat.saved_sid:
+            if sid and chat.saved_sid and sid != chat.saved_sid:
+                try:
+                    session_marks.follow(chat.saved_sid, sid)      # `/clear` : l'épingle suit le chat
+                except OSError:
+                    log.warning("épingle de session non déplacée", exc_info=True)
             chat.saved_sid = sid
             self._persist()       # état ou conversation changés
 
@@ -391,7 +396,9 @@ class ChatHub:
         spent = {}
 
         def titles():
+            marked = session_marks.load()
             for c in chats:
+                c.update(marked.get(c["session_id"] or "", session_marks.NONE))
                 c["title"] = journal_title(c["path"])
                 c["progress"] = avancement.read(c["path"]) if progress else None
             try:

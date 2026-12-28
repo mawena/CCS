@@ -1,5 +1,6 @@
-// Projets épinglés, couleur et étiquette (page Sessions). Gardés par CCS (« projects.mark »),
-// donc les mêmes sur tous les appareils ; la liste « projects.list » les rend dans `marks`.
+// Projets et sessions épinglés ou importants, couleur et étiquette d'un projet (page Sessions).
+// Gardés par CCS (« projects.mark », « conversations.mark »), donc les mêmes sur tous les appareils.
+// « projects.list » rend les marques des projets dans `marks`, celles d'une session sur sa ligne.
 
 import { choiceSheet, el, promptSheet, toast } from "./dom.js";
 import { svgIcon } from "./icons.js";
@@ -20,6 +21,7 @@ export function markSigns(mark) {
   const out = [];
   if (mark.pinned) out.push(el("span", { class: "project-pin", title: "Épinglé", "aria-label": "Épinglé" },
     svgIcon("pin", { size: 14 })));
+  if (mark.important) out.push(el("span", { class: "mark-star", title: "Important", "aria-label": "Important" }, svgIcon("star", { size: 14 })));
   if (COLORS[mark.color]) out.push(el("span", { class: `project-dot dot-${mark.color}`, title: mark.color, "aria-label": `Couleur ${mark.color}` }));
   if (mark.label) out.push(el("span", { class: "project-label" }, mark.label));
   return out;
@@ -38,8 +40,31 @@ async function send(api, cwd, change, onDone) {
 export function markItems(api, p, mark = {}, onDone) {
   return [
     { label: mark.pinned ? "Désépingler" : "Épingler en haut", run: () => send(api, p.cwd, { pinned: !mark.pinned }, onDone) },
+    { label: mark.important ? "Ne plus marquer important" : "Marquer important", run: () => send(api, p.cwd, { important: !mark.important }, onDone) },
     { label: "Couleur…", run: () => askColor(api, p, mark, onDone) },
     { label: "Étiquette…", run: () => askLabel(api, p, mark, onDone) },
+  ];
+}
+
+// ---- sessions ---------------------------------------------------------------------------------
+
+// Change la marque d'une session ({ pinned } ou { important }), puis prévient les écrans ouverts
+// (« ccs:conv-marked » : liste, onglets, écran Projet).
+export async function markSession(api, sessionId, change) {
+  let mark;
+  try { mark = (await api.call("conversations.mark", { session_id: sessionId, ...change })).mark; } catch (e) {
+    toast(e.message || "Modification impossible.", { kind: "error" });
+    return;
+  }
+  document.dispatchEvent(new CustomEvent("ccs:conv-marked", { detail: { session_id: sessionId, mark } }));
+}
+
+// Entrées du menu d'une session ; s : { pinned, important }, sessionId absent : pas encore de conversation.
+export function sessionMarkItems(api, sessionId, s = {}) {
+  return [
+    { label: s.pinned ? "Désépingler" : "Épingler en haut", disabled: !sessionId, run: () => markSession(api, sessionId, { pinned: !s.pinned }) },
+    { label: s.important ? "Ne plus marquer importante" : "Marquer importante", disabled: !sessionId,
+      run: () => markSession(api, sessionId, { important: !s.important }) },
   ];
 }
 

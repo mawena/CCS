@@ -16,6 +16,9 @@ data class Projet(
     val exists: Boolean = true,
     @SerialName("moved_to") val deplaceVers: String? = null,
     val profile: String? = null,
+    /** Heure de l'épinglage (0 : non épinglé) ; `important` nul : serveur d'avant la 3.3.0. */
+    val pinned: Double = 0.0,
+    val important: Boolean? = null,
 )
 
 /** Une conversation de l'historique (`Conversation` de `conversations.py`). */
@@ -35,6 +38,8 @@ data class Conversation(
     val size: Long = 0,
     @SerialName("folder_exists") val dossierExiste: Boolean = true,
     val archived: Boolean = false,
+    val pinned: Double = 0.0,
+    val important: Boolean? = null,
 ) {
     val titre: String get() = title.ifBlank { premiereDemande.ifBlank { "(sans titre)" } }
 }
@@ -72,6 +77,8 @@ data class ChatOuvert(
     @SerialName("history_before") val historiqueAvant: Double? = null,
     /** Avancement (`ccs chat avancement` ou liste de tâches) ; absent des anciens serveurs. */
     val progress: Avancement? = null,
+    val pinned: Double = 0.0,
+    val important: Boolean? = null,
 )
 
 /**

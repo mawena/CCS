@@ -11,6 +11,7 @@ from .. import session_hub as hub
 from ..remote import engine as remote_engine
 from ..remote.manage import RemoteOps, message
 from . import manage_dialogs
+from .common import mark_labels, mark_signs
 
 REFRESH_S = 8                 # relecture des chats en cours tant que la vue est affichée
 STATES = {"busy": "Claude travaille", "starting": "démarre", "permission": "attend une autorisation",
@@ -154,13 +155,15 @@ class RemoteMachineView(Gtk.Box):
 
     def chats_loaded(self, result, error):
         chats = [] if error is not None else (result.get("chats") or [])
-        signature = [(c["chat_id"], c.get("state"), c.get("session_id"), progress_key(c.get("progress")))
-                     for c in chats]
+        signature = [(c["chat_id"], c.get("state"), c.get("session_id"), progress_key(c.get("progress")),
+                      bool(c.get("pinned")), bool(c.get("important"))) for c in chats]
+        signature += [(x.get("cwd"), x.get("session_id"), bool(x.get("pinned")), bool(x.get("important")))
+                      for x in self.projects + self.convs]
         if error is None and signature == getattr(self, "_sig", None) and self.groups:
             self.loaded()
             return
         self._sig = signature
-        self.chats = chats
+        self.chats = sorted(chats, key=lambda c: (not c.get("pinned"), c.get("pinned") or 0))
         self.render(error)
         self.loaded()
 
@@ -181,6 +184,35 @@ class RemoteMachineView(Gtk.Box):
         b.connect("clicked", lambda _b: fn())
         return b
 
+    def add_marks(self, row, item, method, **target):
+        """Punaise et étoile devant la ligne, et leur menu ; rien si le serveur est trop ancien."""
+        if "important" not in item:
+            return
+        pinned, important = bool(item.get("pinned")), bool(item.get("important"))
+        signs = Gtk.Box(spacing=4)
+        for sign in mark_signs(pinned, important):
+            signs.append(sign)
+        if pinned or important:
+            row.add_prefix(signs)
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        popover = Gtk.Popover(child=box, css_classes=["menu"])
+
+        def done(_result, error):
+            if error is not None:
+                self.notify(message(error))
+            self.refresh()
+
+        def change(what, value):
+            popover.popdown()
+            self.conn.call(method, {**target, what: value}, callback=done)
+        labels = mark_labels(pinned, important, feminine=method == "conversations.mark")
+        for label, what, on in zip(labels, ("pinned", "important"), (pinned, important)):
+            b = Gtk.Button(label=label, css_classes=["flat"])
+            b.connect("clicked", lambda _b, w=what, v=not on: change(w, v))
+            box.append(b)
+        row.add_suffix(Gtk.MenuButton(icon_name="view-more-symbolic", popover=popover, valign=Gtk.Align.CENTER,
+                                      css_classes=["flat"], tooltip_text="Épingler, marquer important"))
+
     def render(self, error=None):
         for g in self.groups:
             self.page.remove(g)
@@ -200,6 +232,8 @@ class RemoteMachineView(Gtk.Box):
                 bars = progress_box(c.get("progress"))
                 if bars is not None:
                     row.add_suffix(bars)
+                if c.get("session_id"):
+                    self.add_marks(row, c, "conversations.mark", session_id=c["session_id"])
                 row.add_suffix(self.button("Rejoindre", lambda c=c, t=title: self.join(c, t),
                                            "Suivre et piloter ce chat en direct", "suggested-action"))
                 g.add(row)
@@ -210,6 +244,7 @@ class RemoteMachineView(Gtk.Box):
         for p in projects[:40]:
             name = p.get("name") or os.path.basename(p["cwd"].rstrip("/"))
             row = Adw.ActionRow(use_markup=False, title=name, subtitle=p["cwd"])
+            self.add_marks(row, p, "projects.mark", cwd=p["cwd"])
             row.add_suffix(self.button("Chat", lambda c=p["cwd"]: self.terms.open_remote_chat(self.server, c)))
             row.add_suffix(self.button("Terminal", lambda c=p["cwd"]: self.terms.open_remote_shell(self.server, c)))
             rm = Gtk.Button(icon_name="list-remove-symbolic", valign=Gtk.Align.CENTER, css_classes=["flat"],
@@ -225,6 +260,7 @@ class RemoteMachineView(Gtk.Box):
                 title = c.get("title") or c.get("first_prompt") or "(sans titre)"
                 row = Adw.ActionRow(use_markup=False, title=title, subtitle=os.path.basename(c["cwd"].rstrip("/")))
                 row.set_title_lines(1)
+                self.add_marks(row, c, "conversations.mark", session_id=c["session_id"])
                 row.add_suffix(self.button("Reprendre", lambda c=c, t=title: self.terms.open_remote_chat(
                     self.server, c["cwd"], c["session_id"], t, c.get("path"))))
                 rm = Gtk.Button(icon_name="user-trash-symbolic", valign=Gtk.Align.CENTER, css_classes=["flat"],

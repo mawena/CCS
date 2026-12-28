@@ -18,7 +18,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from .. import (conv_search, conversations, core, costs, file_tree, pause, preview, project_accounts,
-               project_list, project_marks, project_rename, roadmap, session_hub, sessions, tasks,
+               project_list, project_marks, project_rename, roadmap, session_hub, session_marks, sessions, tasks,
                transcripts, trash)
 from ..store import Store
 from . import rpc
@@ -130,7 +130,7 @@ class DataApi:
             "files.search": self.files_search, "conversations.rename": self.rename,
             "conversations.cost": self.cost, "roadmap.prompt": self.roadmap_task_prompt,
             "conversations.search_all": self.search_all,
-            "projects.mark": self.project_mark,
+            "projects.mark": self.project_mark, "conversations.mark": self.conversation_mark,
         })
 
     # ---- projets et conversations ----------------------------------------------------
@@ -142,12 +142,16 @@ class DataApi:
         def work():
             convs = conversations.scan()
             found = sessions.list_sessions()
+            marks, marked = project_marks.load(), session_marks.load()
             view = session_hub.build(convs, found, selected=selected, query=query,
-                                     listing=project_list.load())
+                                     listing=project_list.load(), marks=marks, session_marked=marked)
+            # une conversation marquée reste dans la liste, même au-delà du plafond
+            shown = view.conversations[:MAX_CONVERSATIONS] + [
+                c for c in view.conversations[MAX_CONVERSATIONS:] if c.session_id in marked]
             return {"entries": _plain(view.entries), "sessions": _plain(view.sessions),
-                    "conversations": _plain(view.conversations[:MAX_CONVERSATIONS]),
+                    "conversations": [{**_plain(c), **marked.get(c.session_id, session_marks.NONE)} for c in shown],
                     "total": view.total, "projects": view.projects,
-                    "marks": project_marks.load(), "colors": list(project_marks.COLORS)}
+                    "marks": marks, "colors": list(project_marks.COLORS)}
         return await asyncio.to_thread(work)
 
     async def project_add(self, _conn, params):
@@ -183,7 +187,7 @@ class DataApi:
         return {"cwd": await asyncio.to_thread(project_list.add, str(target))}
 
     async def project_mark(self, _conn, params):
-        """Épingler un projet, lui donner une couleur ou une étiquette (absent : inchangé).
+        """Épingler un projet, le marquer important, lui donner une couleur ou une étiquette (absent : inchangé).
         Gardé par CCS : tous les appareils connectés voient la même chose."""
         cwd = params.get("cwd")
         if not isinstance(cwd, str) or not os.path.isabs(cwd):
@@ -193,12 +197,26 @@ class DataApi:
         label = params.get("label")
         if pinned is not None and not isinstance(pinned, bool):
             raise rpc.RpcError("invalide", "Épinglage invalide.")
+        important = params.get("important")
+        if important is not None and not isinstance(important, bool):
+            raise rpc.RpcError("invalide", "Marque « important » invalide.")
         if color is not None and (not isinstance(color, str) or (color and color not in project_marks.COLORS)):
             raise rpc.RpcError("invalide", "Couleur inconnue.")
         if label is not None and (not isinstance(label, str) or len(label) > 200):
             raise rpc.RpcError("invalide", "Étiquette invalide.")
-        mark = await asyncio.to_thread(project_marks.set_mark, cwd, pinned=pinned, color=color, label=label)
+        mark = await asyncio.to_thread(project_marks.set_mark, cwd, pinned=pinned, color=color, label=label,
+                                       important=important)
         return {"cwd": os.path.normpath(cwd), "mark": mark}
+
+    async def conversation_mark(self, _conn, params):
+        """Épingler une session ou la marquer importante (absent : inchangé)."""
+        sid, pinned, important = params.get("session_id"), params.get("pinned"), params.get("important")
+        if not session_marks.valid_id(sid):
+            raise rpc.RpcError("invalide", "Session invalide.")
+        if any(v is not None and not isinstance(v, bool) for v in (pinned, important)):
+            raise rpc.RpcError("invalide", "Marque invalide.")
+        mark = await asyncio.to_thread(session_marks.set_mark, sid, pinned=pinned, important=important)
+        return {"session_id": sid, "mark": {**session_marks.NONE, **mark}}
 
     async def project_remove(self, _conn, params):
         """Retiré de la liste seulement : le dossier et les conversations restent."""

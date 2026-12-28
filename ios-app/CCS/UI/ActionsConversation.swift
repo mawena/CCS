@@ -38,6 +38,18 @@ final class EtatActions {
     var exporte: FichierLocal? = nil
     /// Conversation dont on crée un lien public de partage (`share.create`).
     var partager: Conversation? = nil
+    /// Change à chaque marque posée ou retirée : les listes sont relues.
+    var marquee = 0
+
+    /// Épingle ou marque importante une session (`conversations.mark`).
+    func marquer(_ c: Conversation, _ cle: String, _ valeur: Bool, modele: ModeleAppli) async {
+        do {
+            _ = try await modele.client.appeler("conversations.mark", ["session_id": .chaine(c.sessionId), cle: .de(valeur)])
+            marquee += 1
+        } catch {
+            modele.avis.dire(texteErreur(error))
+        }
+    }
 
     func demanderRenommage(_ c: Conversation) {
         nouveauTitre = c.titre
@@ -86,6 +98,7 @@ struct LigneConversation: View {
             } label: {
                 VStack(alignment: .leading, spacing: 3) {
                     HStack(spacing: 6) {
+                        Marques(epingle: c.epingle, important: c.important == true)
                         Text(c.titre)
                             .lineLimit(2)
                             .foregroundStyle(c.dossierExiste ? Color.primary : Color.secondary)
@@ -126,6 +139,43 @@ struct LigneConversation: View {
     }
 }
 
+/// Punaise (épinglé) et étoile (important) devant un nom ; rien sans marque.
+struct Marques: View {
+    let epingle: Bool
+    let important: Bool
+
+    var body: some View {
+        if epingle {
+            Image(systemName: "pin.fill").font(.caption).foregroundStyle(.secondary).accessibilityLabel("Épinglé")
+        }
+        if important {
+            Image(systemName: "star.fill").font(.caption).foregroundStyle(Color.avertissement).accessibilityLabel("Important")
+        }
+    }
+}
+
+/// « Épingler en haut » et « Marquer important » (ou l'inverse) ; `faire(clé, valeur)`.
+struct EntreesMarques: View {
+    let epingle: Bool
+    let important: Bool
+    let feminin: Bool
+    let faire: (String, Bool) -> Void
+
+    var body: some View {
+        Button {
+            faire("pinned", !epingle)
+        } label: {
+            Label(epingle ? "Désépingler" : "Épingler en haut", systemImage: epingle ? "pin.slash" : "pin")
+        }
+        Button {
+            faire("important", !important)
+        } label: {
+            Label((important ? "Ne plus marquer important" : "Marquer important") + (feminin ? "e" : ""),
+                  systemImage: important ? "star.slash" : "star")
+        }
+    }
+}
+
 /// Menu « ⋯ » d'une conversation (`convMenu` de `sessions-conv.js`).
 @MainActor
 struct MenuConversation: View {
@@ -146,6 +196,11 @@ struct MenuConversation: View {
             actions.apercu = c
         } label: {
             Label("Aperçu", systemImage: "eye")
+        }
+        if let imp = c.important {
+            EntreesMarques(epingle: c.epingle, important: imp, feminin: true) { cle, v in
+                Task { await actions.marquer(c, cle, v, modele: modele) }
+            }
         }
         Button {
             actions.demanderRenommage(c)
@@ -193,6 +248,7 @@ struct ModificateurActions: ViewModifier {
 
     func body(content: Content) -> some View {
         content
+            .onChange(of: actions.marquee) { changee() }
             .safeAreaInset(edge: .top, spacing: 0) {
                 if let t = actions.export {
                     BandeauTravail(texte: t).background(.bar)

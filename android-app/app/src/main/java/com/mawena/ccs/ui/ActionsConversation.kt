@@ -18,7 +18,9 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.PictureAsPdf
+import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -121,6 +123,17 @@ fun ActionsConversation(
         }
     }
 
+    fun marquer(c: Conversation, cle: String, valeur: Boolean) {
+        portee.launch {
+            try {
+                client.appeler("conversations.mark", buildJsonObject { put("session_id", c.sessionId); put(cle, valeur) })
+                changee()
+            } catch (e: Exception) {
+                avis.dire(e.texte())
+            }
+        }
+    }
+
     etat.menu?.let { c ->
         ModalBottomSheet(onDismissRequest = { etat.menu = null }) {
             Column(Modifier.navigationBarsPadding().padding(bottom = 8.dp)) {
@@ -138,6 +151,11 @@ fun ActionsConversation(
                 }
                 Action("Reprendre", Icons.AutoMirrored.Filled.OpenInNew, actif = c.dossierExiste) { ouvrir(c) }
                 Action("Aperçu", Icons.Filled.Visibility) { etat.apercu = c }
+                c.important?.let { important ->          // absent : serveur trop ancien
+                    val epingle = c.pinned > 0
+                    Action(if (epingle) "Désépingler" else "Épingler en haut", Icons.Filled.PushPin) { marquer(c, "pinned", !epingle) }
+                    Action(if (important) "Ne plus marquer importante" else "Marquer importante", Icons.Filled.Star) { marquer(c, "important", !important) }
+                }
                 Action("Renommer", Icons.Filled.Edit) { etat.renommer = c }
                 Action("Exporter en Markdown", Icons.Filled.Description, actif = etat.export == null) { exporter(c, Export.Format.Markdown) }
                 Action("Exporter en PDF", Icons.Filled.PictureAsPdf, actif = etat.export == null) { exporter(c, Export.Format.Pdf) }

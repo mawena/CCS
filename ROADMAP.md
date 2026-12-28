@@ -130,3 +130,8 @@ version : `CHANGELOG.md` ; conceptions et plans : `docs/superpowers/`. Phases te
 
 ## Phase 136 : adresses des machines dans Réseau (3.2.1) (terminée)
 - [x] Adresses IP de chaque machine affichées de nouveau (plus données par les clients Tailscale récents)
+
+## Phase 137 : épingler et marquer important (3.3.0) (terminée)
+- [x] Projets et sessions épinglés en tête ou marqués importants, partagés entre tous les appareils
+- [x] Filtre « Importants » sur le web, le bureau, Android et iPhone
+- [x] Épingle conservée après un `/clear`

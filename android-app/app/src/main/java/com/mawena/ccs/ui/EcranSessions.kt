@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
@@ -21,11 +22,14 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.FolderOff
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -119,6 +123,7 @@ fun EcranSessions(
     var ajouter by remember { mutableStateOf(false) }
     var corbeille by remember { mutableStateOf(false) }
     var aRetirer by remember { mutableStateOf<Projet?>(null) }
+    var importants by rememberSaveable { mutableStateOf(false) }     // filtre « Importants »
     var aFermer by remember { mutableStateOf<ChatOuvert?>(null) }
     val actions = remember { EtatActions() }
     val demandes = remember { Demandes() }
@@ -127,7 +132,7 @@ fun EcranSessions(
     val ctxWidget = androidx.compose.ui.platform.LocalContext.current.applicationContext
     suspend fun chargerChats() {
         runCatching { client.appeler("chat.list", ListeChats.serializer()) }.onSuccess {
-            chats = it.chats
+            chats = it.chats.sortedWith(compareBy<ChatOuvert>({ c -> c.pinned <= 0 }, { c -> c.pinned }))   // épinglés d'abord
             etats.clear()
             // Widget d'écran d'accueil : mêmes sessions, aussitôt (phase 71).
             com.mawena.ccs.widget.WidgetAvancement.publier(ctxWidget, it.chats)
@@ -159,6 +164,18 @@ fun EcranSessions(
                 chargerChats()
             } catch (e: RpcException) {
                 avis.dire(Renommage.message(e.code, e.message), long = true)
+            } catch (e: Exception) {
+                avis.dire(e.texte())
+            }
+        }
+    }
+
+    fun marquer(methode: String, cible: String, id: String, cle: String, valeur: Boolean) {
+        portee.launch {
+            try {
+                client.appeler(methode, buildJsonObject { put(cible, id); put(cle, valeur) })
+                chargerChats()
+                charger()
             } catch (e: Exception) {
                 avis.dire(e.texte())
             }
@@ -233,7 +250,9 @@ fun EcranSessions(
                 if (chats.isNotEmpty()) {
                     item { TitreSection("En cours", Modifier.padding(horizontal = 16.dp)) }
                     items(chats, key = { "chat-" + it.chatId }) { ch ->
-                        LigneChat(ch, etats[ch.chatId] ?: ch.state, surFermer = { aFermer = ch }) {
+                        LigneChat(ch, etats[ch.chatId] ?: ch.state, surFermer = { aFermer = ch }, surMarquer = { cle, v ->
+                            ch.sessionId?.let { marquer("conversations.mark", "session_id", it, cle, v) }
+                        }) {
                             ouvrirChat(destChat(ch))
                         }
                     }
@@ -277,6 +296,13 @@ fun EcranSessions(
                     }
                     else -> {
                         erreur?.let { m -> item { Text(m, Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.error) } }
+                        if (importants || l.projets.any { it.important == true } || l.conversations.any { it.important == true }) item {
+                            FilterChip(
+                                selected = importants, onClick = { importants = !importants }, label = { Text("Importants") },
+                                leadingIcon = { Icon(Icons.Filled.Star, null, Modifier.size(18.dp)) },
+                                modifier = Modifier.padding(horizontal = 16.dp),
+                            )
+                        }
                         item {
                             TitreSection("Projets", Modifier.padding(start = 16.dp, end = 8.dp)) {
                                 TextButton(onClick = { ajouter = true }) {
@@ -285,7 +311,7 @@ fun EcranSessions(
                                 }
                             }
                         }
-                        val projets = l.projets
+                        val projets = l.projets.filter { !importants || it.important == true }
                         if (projets.isEmpty()) item { Text("Aucun projet ne correspond.", Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant) }
                         items(projets.take(montresProjets), key = { "projet-" + it.cwd }) { p ->
                             LigneProjet(
@@ -294,6 +320,7 @@ fun EcranSessions(
                                 surNouveauChat = { nouvelleDans = p.cwd!!; nouvelle = true },
                                 surRetirer = { aRetirer = p },
                                 surRenommer = { renommer(p) },
+                                surMarquer = { cle, v -> marquer("projects.mark", "cwd", p.cwd!!, cle, v) },
                             )
                         }
                         if (projets.size > montresProjets) item {
@@ -302,7 +329,7 @@ fun EcranSessions(
                             }
                         }
                         item { TitreSection("Conversations récentes", Modifier.padding(horizontal = 16.dp)) }
-                        val convs = l.conversations
+                        val convs = l.conversations.filter { !importants || it.important == true }
                         if (convs.isEmpty()) item {
                             Text(
                                 if (recherche.isNotBlank()) "Aucune conversation ne correspond." else "Aucune conversation.",
@@ -420,10 +447,15 @@ private fun destChat(ch: ChatOuvert) = DestChat(ch.cwd, ch.sessionId, ch.path, F
 
 /** Un chat ouvert dans un pont (« En cours » ou une autre machine) ; sans `surFermer` : pas de bouton. */
 @Composable
-private fun LigneChat(ch: ChatOuvert, etat: String, surFermer: (() -> Unit)?, surOuvrir: () -> Unit) {
+private fun LigneChat(ch: ChatOuvert, etat: String, surFermer: (() -> Unit)?, surMarquer: ((String, Boolean) -> Unit)? = null, surOuvrir: () -> Unit) {
     val e = EtatChat.de(etat)
     ListItem(
-        headlineContent = { Text(Format.base(ch.cwd), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        headlineContent = {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Marques(ch.pinned > 0, ch.important == true)
+                Text(Format.base(ch.cwd), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        },
         supportingContent = {
             Column {
                 Text("${e.libelle} · ${Format.base(ch.cwd)}")
@@ -432,7 +464,18 @@ private fun LigneChat(ch: ChatOuvert, etat: String, surFermer: (() -> Unit)?, su
         },
         leadingContent = { Pastille(couleurEtat(e.ton), 12.dp) },
         trailingContent = surFermer?.let { f ->
-            { IconButton(onClick = f) { Icon(Icons.Filled.Close, "Fermer ${Format.base(ch.cwd)}") } }
+            {
+                Row {
+                    if (surMarquer != null && ch.sessionId != null && ch.important != null) Box {
+                        var menu by remember { mutableStateOf(false) }
+                        IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, "Actions pour ${Format.base(ch.cwd)}") }
+                        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                            EntreesMarques(ch.pinned > 0, ch.important, feminin = true) { cle, v -> menu = false; surMarquer(cle, v) }
+                        }
+                    }
+                    IconButton(onClick = f) { Icon(Icons.Filled.Close, "Fermer ${Format.base(ch.cwd)}") }
+                }
+            }
         },
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
         modifier = Modifier.clickable(onClick = surOuvrir),
@@ -469,12 +512,27 @@ private fun BarreAvancement(nom: String, valeur: Int, modifier: Modifier) {
     }
 }
 
+/** « Épingler en haut » et « Marquer important » (ou l'inverse) ; `faire(clé, valeur)`. */
 @Composable
-private fun LigneProjet(p: Projet, surOuvrir: () -> Unit, surNouveauChat: () -> Unit, surRetirer: () -> Unit, surRenommer: () -> Unit) {
+private fun EntreesMarques(epingle: Boolean, important: Boolean, feminin: Boolean, faire: (String, Boolean) -> Unit) {
+    val e = if (feminin) "e" else ""
+    DropdownMenuItem(
+        text = { Text(if (epingle) "Désépingler" else "Épingler en haut") },
+        leadingIcon = { Icon(Icons.Filled.PushPin, null) }, onClick = { faire("pinned", !epingle) },
+    )
+    DropdownMenuItem(
+        text = { Text(if (important) "Ne plus marquer important$e" else "Marquer important$e") },
+        leadingIcon = { Icon(Icons.Filled.Star, null) }, onClick = { faire("important", !important) },
+    )
+}
+
+@Composable
+private fun LigneProjet(p: Projet, surOuvrir: () -> Unit, surNouveauChat: () -> Unit, surRetirer: () -> Unit, surRenommer: () -> Unit, surMarquer: (String, Boolean) -> Unit) {
     var menu by remember { mutableStateOf(false) }
     ListItem(
         headlineContent = {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Marques(p.pinned > 0, p.important == true)
                 Text(p.name, Modifier.weight(1f, fill = false), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 p.profile?.let { Etiquette(it) }
             }
@@ -491,6 +549,7 @@ private fun LigneProjet(p: Projet, surOuvrir: () -> Unit, surNouveauChat: () -> 
                 Box {
                     IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, "Actions pour ${p.name}") }
                     DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                        if (p.important != null) EntreesMarques(p.pinned > 0, p.important, feminin = false) { cle, v -> menu = false; surMarquer(cle, v) }
                         if (p.exists && p.cwd != null) DropdownMenuItem(text = { Text("Renommer") }, onClick = { menu = false; surRenommer() })
                         DropdownMenuItem(text = { Text("Retirer de la liste") }, onClick = { menu = false; surRetirer() })
                     }

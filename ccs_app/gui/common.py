@@ -288,3 +288,23 @@ def ask_title(window, heading, initial, callback, max_length=0):
     d.connect("response", on_response)
     d.present(window)
     entry.grab_focus()
+
+
+def mark_signs(pinned, important):
+    """Signes d'un projet ou d'une session : punaise (épinglé), étoile (important)."""
+    out = []
+    for on, icon, tip, css in ((pinned, "view-pin-symbolic", "Épinglé", "dim-label"),
+                               (important, "starred-symbolic", "Important", "warning")):
+        if on:
+            image = Gtk.Image(icon_name=icon, pixel_size=14, valign=Gtk.Align.CENTER, tooltip_text=tip,
+                              css_classes=[css])
+            image.update_property([Gtk.AccessibleProperty.LABEL], [tip])
+            out.append(image)
+    return out
+
+
+def mark_labels(pinned, important, feminine=True):
+    """Libellés des deux entrées de menu, selon l'état."""
+    e = "e" if feminine else ""
+    return ("Désépingler" if pinned else "Épingler en haut",
+            f"Ne plus marquer important{e}" if important else f"Marquer important{e}")

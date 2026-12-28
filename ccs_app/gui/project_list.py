@@ -7,7 +7,7 @@ si une session attend une réponse), son nombre de conversations, son compte ass
 from gi.repository import Gtk, Pango
 
 from .. import session_hub as hub
-from .common import short_path
+from .common import mark_signs, short_path
 
 ACTIVITY_TIPS = {"attention": "Une session attend ta réponse", "ouverte": "Session ouverte"}
 
@@ -79,7 +79,15 @@ class ProjectList(Gtk.ScrolledWindow):
         name = Gtk.Label(label=entry.name, xalign=0, ellipsize=Pango.EllipsizeMode.END)
         if entry.cwd is hub.ALL:
             name.add_css_class("heading")
-        texts.append(name)
+        signs = mark_signs(entry.pinned, entry.important)
+        if signs:
+            line = Gtk.Box(spacing=5)
+            for sign in signs:
+                line.append(sign)
+            line.append(name)
+            texts.append(line)
+        else:
+            texts.append(name)
         detail, error = hub.entry_detail(entry)
         if detail:
             texts.append(Gtk.Label(label=detail, xalign=0, ellipsize=Pango.EllipsizeMode.END,

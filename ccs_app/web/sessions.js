@@ -17,7 +17,7 @@ import { progressView } from "./progress.js";
 import { newSession } from "./sessions-new.js";
 import { getMode, isArchived, MODES, move, setArchived, setMode, sortEntries } from "./sessions-order.js";
 import { HANDOFF } from "./search-all.js";
-import { COLORS, markItems, markSigns, sortPinned } from "./project-marks.js";
+import { COLORS, markItems, markSigns, sessionMarkItems, sortPinned } from "./project-marks.js";
 import { canonMachine, isOpen, loadTree, parseProject, projectSub, roots, saveTree, splitKey, tabKey } from "./sessions-tree.js";
 import { TerminalView } from "./terminal.js";
 import { svgIcon } from "./icons.js";
@@ -384,6 +384,7 @@ export function mountSessions(root, api, ctx = {}) {
     contextMenu(e, [
       { label: "Renommer…", run: () => renameTab(id) },
       null,
+      ...(t.term ? [] : [...sessionMarkItems(t.conn.api, t.sessionId, t), null]),
       { label: "Ouvrir à côté", disabled: !current || id === current || Boolean(pair?.includes(id) && pair.includes(current)), run: () => openBeside(id) },
       { label: "Fermer la vue partagée", disabled: !pair, run: () => closeSplit() },
       null,
@@ -420,12 +421,13 @@ export function mountSessions(root, api, ctx = {}) {
     const closeBtn = el("button", { class: "flat tab-close", "aria-label": `Fermer ${title || base(cwd)}`, title: "Fermer l'onglet",
       onclick: (e) => { e.stopPropagation(); closeTab(chatId); } }, svgIcon("x", { size: 16 }));
     const label = el("span", {}, (isTerm ? "▸ " : "") + (title || base(cwd)));
+    const signs = el("span", { class: "tab-signs", hidden: true });      // épingle, étoile (takeMarks)
     // badge de la machine quand ce n'est pas la machine pilotée
     const badge = c.id !== P ? machineBadge(c.id, "tab-machine") : null;
     const tab = el("div", { class: `tab${isTerm ? " term-tab" : ""}`, role: "tab", tabindex: "0", onclick: () => { show(chatId); if (isTerm) view.resize(); },
-      oncontextmenu: (e) => tabMenu(e, chatId), ...dragProps(chatId, "x") }, badge, label, closeBtn);
+      oncontextmenu: (e) => tabMenu(e, chatId), ...dragProps(chatId, "x") }, badge, signs, label, closeBtn);
     tabBar.append(tab);
-    const rec = { tab, label, closeBtn, view, holder, term: isTerm, cwd, title: title || base(cwd), state: isTerm ? "term" : (meta.state || "starting"), activeAt: Date.now(),
+    const rec = { tab, label, signs, closeBtn, view, holder, term: isTerm, cwd, title: title || base(cwd), state: isTerm ? "term" : (meta.state || "starting"), activeAt: Date.now(),
       sessionId: meta.session_id || null, path: typeof history === "string" ? history : null, m: c.id, rid, conn: c };
     if (isArchived(chatId, rec)) { rec.archived = true; tab.classList.add("archived"); }
     tabs.set(chatId, rec);
@@ -478,6 +480,16 @@ export function mountSessions(root, api, ctx = {}) {
   }
 
   // ---- « En cours » ----------------------------------------------------------------------------
+
+  // Marques d'une session (`chat.list`, ou réponse de « conversations.mark ») : gardées sur son
+  // onglet, qui les montre ; la ligne « En cours » les relit à son prochain dessin.
+  function takeMarks(t, x) {
+    if (Boolean(t.pinned) === Boolean(x.pinned) && Boolean(t.important) === Boolean(x.important)) return;
+    t.pinned = x.pinned || 0;
+    t.important = Boolean(x.important);
+    clear(t.signs).append(...markSigns({ pinned: t.pinned, important: t.important }));
+    t.signs.hidden = !(t.pinned || t.important);
+  }
 
   function setState(chatId, state) {
     const t = tabs.get(chatId);
@@ -546,7 +558,7 @@ export function mountSessions(root, api, ctx = {}) {
       return el("div", { class: `item run${id === current ? " active" : ""}`, oncontextmenu: (e) => tabMenu(e, id), ...dragProps(id, "y") },
         el("button", { class: "run-main", onclick: () => { show(id, { push: true }); if (t.term) t.view.resize(); } },
           el("span", { class: `dot ${tone}`, "aria-hidden": "true" }),
-          el("span", { class: "grow run-text" }, el("strong", {}, (t.term ? "▸ " : "") + t.title),
+          el("span", { class: "grow run-text" }, el("span", { class: "run-title" }, ...markSigns({ pinned: t.pinned, important: t.important }), el("strong", {}, (t.term ? "▸ " : "") + t.title)),
             el("span", { class: "subtle" }, t.m !== P ? machineBadge(t.m, "run-machine") : null,
               `${label} · ${base(t.cwd) || ""}${t.cost ? ` · ${usd(t.cost)}` : ""}`),
             progressView(t.progress))),
@@ -717,6 +729,7 @@ export function mountSessions(root, api, ctx = {}) {
     return el("span", { class: "project-meta", "aria-label": `${n ? `${n} conversation${n > 1 ? "s" : ""}` : "Aucune conversation"}${p.open ? `, ${p.open} ouverte${p.open > 1 ? "s" : ""}` : ""}` }, ...out);
   }
 
+  let onlyImportant = false;               // filtre « Importants », le même pour toutes les machines
   function renderList(c) {
     const body = c.body;
     clear(body);
@@ -724,8 +737,20 @@ export function mountSessions(root, api, ctx = {}) {
     const capi = c.api;
     const m = c.id;
     const marks = c.data.marks || {};
-    const projects = sortPinned((c.data.entries || []).filter((p) => p.cwd), marks);
-    const convs = c.data.conversations || [];
+    let projects = sortPinned((c.data.entries || []).filter((p) => p.cwd), marks);
+    let convs = c.data.conversations || [];
+    // « Importants » : proposé dès qu'un projet ou une session l'est, ou pour quitter le filtre
+    const starred = projects.some((p) => marks[p.cwd]?.important) || convs.some((x) => x.important);
+    if (starred || onlyImportant) {
+      body.append(el("div", { class: "list-filter" }, el("button", { class: "small flat star-filter", "aria-pressed": String(onlyImportant),
+        onclick: () => { onlyImportant = !onlyImportant; for (const x of conns.values()) if (x.data) renderList(x); } },
+        svgIcon("star", { size: 14 }), "Importants")));
+    }
+    if (onlyImportant) {
+      projects = projects.filter((p) => marks[p.cwd]?.important);
+      convs = convs.filter((x) => x.important);
+      if (!projects.length && !convs.length) { body.append(emptyState(query ? `Rien d'important pour « ${query} ».` : "Rien n'est marqué important ici.")); return; }
+    }
     const reload = () => loadList(c, { quiet: true });
     if (!projects.length && !convs.length) {
       body.append(query ? emptyState(`Rien trouvé pour « ${query} ».`, el("button", { onclick: () => { search.value = ""; reloadAll(); } }, "Effacer la recherche"))
@@ -741,24 +766,25 @@ export function mountSessions(root, api, ctx = {}) {
         onclick: () => addProject(capi, { folders: projects.map((p) => p.cwd), onDone: reload }) }, svgIcon("plus", { size: 14 }), "Ajouter")));
     if (!foldP && !projects.length) body.append(el("p", { class: "subtle" }, "Aucun projet ne correspond."));
     for (const p of foldP ? [] : projects.slice(0, c.shownProjects)) {
-      body.append(el("div", { class: `item project-item${marks[p.cwd]?.pinned ? " pinned" : ""}${isActiveProject(m, p.cwd) ? " active" : ""}`, "data-cwd": p.cwd, oncontextmenu: (e) => contextMenu(e, [
+      const menu = (e) => contextMenu(e, [
         { label: "Ouvrir le projet", run: () => showProject(m, p.cwd, { push: true }) },
         { label: "Nouveau chat", disabled: !p.exists, run: () => askNewSession(m, p.cwd) },
         { label: "Terminal", disabled: !p.exists, run: () => openTerm(c, p.cwd) },
         { label: "Copier le chemin", run: () => copy(p.cwd) },
         null,
-        { label: "Renommer…", disabled: !p.exists, run: () => renameProject(capi, p, { onDone: reload }) },
         ...markItems(capi, p, marks[p.cwd], reload),
         null,
+        { label: "Renommer…", disabled: !p.exists, run: () => renameProject(capi, p, { onDone: reload }) },
         { label: "Retirer de la liste…", danger: true, run: () => removeProject(capi, p, { onDone: reload }) },
-      ]) },
+      ]);
+      body.append(el("div", { class: `item project-item${marks[p.cwd]?.pinned ? " pinned" : ""}${isActiveProject(m, p.cwd) ? " active" : ""}`, "data-cwd": p.cwd, oncontextmenu: menu },
         el("button", { class: "project-open-btn grow", "aria-label": `Ouvrir le projet ${p.name}`, onclick: () => showProject(m, p.cwd, { push: true }) },
           el("span", { class: "project-row" }, projectAvatar(p, marks[p.cwd]),
             el("span", { class: "project-text" }, el("span", { class: "project-name" }, ...markSigns(marks[p.cwd]), el("strong", {}, p.name)), projectMeta(p)))),
         p.exists ? el("button", { class: "small flat icon-btn", title: "Nouveau chat", "aria-label": `Nouveau chat dans ${p.name}`, onclick: () => askNewSession(m, p.cwd) }, svgIcon("plus", { size: 18 })) : null,
         p.exists ? el("button", { class: "small flat icon-btn", title: "Terminal dans ce projet", "aria-label": `Terminal dans ${p.name}`, onclick: () => openTerm(c, p.cwd) }, svgIcon("terminal", { size: 18 })) : null,
-        el("button", { class: "small flat icon-btn", title: "Retirer de la liste", "aria-label": `Retirer ${p.name} de la liste`,
-          onclick: () => removeProject(capi, p, { onDone: reload }) }, svgIcon("x", { size: 18 }))));
+        el("button", { class: "small flat icon-btn", title: "Actions : épingler, important, renommer, retirer…", "aria-label": `Actions pour ${p.name}`,
+          "aria-haspopup": "menu", onclick: menu }, svgIcon("ellipsis", { size: 18 }))));
     }
     if (!foldP && projects.length > c.shownProjects) body.append(el("button", { class: "flat more", onclick: () => { c.shownProjects += PROJECTS_STEP; renderList(c); } },
       `Voir plus de projets (${projects.length - c.shownProjects})`));
@@ -804,10 +830,10 @@ export function mountSessions(root, api, ctx = {}) {
       for (const x of r.chats || []) {
         const key = tabKey(P, c.id, x.chat_id);
         const t = tabs.get(key);
-        if (t) { if (ACTIVE.has(x.state) && x.state !== t.state) t.activeAt = Date.now(); t.state = x.state || t.state; t.sessionId = x.session_id || t.sessionId; t.path = x.path || t.path; t.progress = x.progress || null; t.cost = x.cost || null; setTitle(key, x.title); continue; }
+        if (t) { if (ACTIVE.has(x.state) && x.state !== t.state) t.activeAt = Date.now(); t.state = x.state || t.state; t.sessionId = x.session_id || t.sessionId; t.path = x.path || t.path; t.progress = x.progress || null; t.cost = x.cost || null; takeMarks(t, x); setTitle(key, x.title); continue; }
         addTab(c, x.chat_id, x.cwd, x.title || base(x.cwd), x.path || null, null, { state: x.state, session_id: x.session_id, options: x.options, silent: true });
         const added = tabs.get(key);
-        if (added) { added.progress = x.progress || null; added.cost = x.cost || null; }
+        if (added) { added.progress = x.progress || null; added.cost = x.cost || null; takeMarks(added, x); }
       }
       apiToday = r.api_today || null; apiBalances = r.api_balances || null;
     }
@@ -920,6 +946,14 @@ export function mountSessions(root, api, ctx = {}) {
     for (const c of conns.values()) if (c.data) loadList(c, { quiet: true });
   };
   document.addEventListener("ccs:conv-renamed", onRenamed);
+  // session épinglée ou marquée importante (onglet, liste, écran Projet)
+  const onMarked = (e) => {
+    const { session_id: sid, mark } = e.detail || {};
+    for (const t of tabs.values()) if (!t.term && sid && t.sessionId === sid) takeMarks(t, mark || {});
+    renderRunning();
+    for (const c of conns.values()) if (c.data) loadList(c, { quiet: true });
+  };
+  document.addEventListener("ccs:conv-marked", onMarked);
   // Alt+← / Alt+→ : onglet précédent / suivant, dans l'ordre de la barre, en boucle. Capturé avant
   // le chat et le terminal, et toujours retenu ici : sinon le navigateur changerait de page.
   const onTabKey = (e) => {
@@ -949,6 +983,7 @@ export function mountSessions(root, api, ctx = {}) {
       t.path = x.path || t.path;
       t.progress = x.progress || null;
       t.cost = x.cost || null;
+      takeMarks(t, x);
       setTitle(key, x.title);
     }
     apiToday = r.api_today || null; apiBalances = r.api_balances || null;
@@ -1007,6 +1042,7 @@ export function mountSessions(root, api, ctx = {}) {
       }
       document.removeEventListener("ccs:new-chat", onNewChat);
       document.removeEventListener("ccs:conv-renamed", onRenamed);
+      document.removeEventListener("ccs:conv-marked", onMarked);
       window.removeEventListener("keydown", onTabKey, true);
       document.removeEventListener("fullscreenchange", fsSync);
       document.body.classList.remove("chat-mode");

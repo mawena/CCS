@@ -12,6 +12,8 @@ struct Projet: LisibleJSON, Identifiable, Equatable {
     var exists = true
     var deplaceVers: String?
     var profile: String?
+    var epingle = false
+    var important: Bool?                 // nul : serveur d'avant la 3.3.0
 
     var id: String { return cwd ?? "" }
 
@@ -26,6 +28,8 @@ struct Projet: LisibleJSON, Identifiable, Equatable {
         exists = j.bool("exists", true)
         deplaceVers = j.texteOuNul("moved_to")
         profile = j.texteOuNul("profile")
+        epingle = j.double("pinned") > 0
+        important = j["important"] == nil ? nil : j.bool("important")
     }
 }
 
@@ -45,6 +49,8 @@ struct Conversation: LisibleJSON, Identifiable, Equatable, Hashable {
     var size = 0
     var dossierExiste = true
     var archived = false
+    var epingle = false
+    var important: Bool?
 
     var id: String { return path.isEmpty ? sessionId : path }
 
@@ -69,6 +75,8 @@ struct Conversation: LisibleJSON, Identifiable, Equatable, Hashable {
         size = j.entier("size")
         dossierExiste = j.bool("folder_exists", true)
         archived = j.bool("archived")
+        epingle = j.double("pinned") > 0
+        important = j["important"] == nil ? nil : j.bool("important")
     }
 }
 
@@ -145,6 +153,8 @@ struct ChatOuvert: LisibleJSON, Identifiable, Equatable {
     var path: String?
     var historiqueAvant: Double?
     var progress: Avancement?
+    var pinned = 0.0
+    var important: Bool?
 
     var id: String { return chatId }
 
@@ -158,6 +168,8 @@ struct ChatOuvert: LisibleJSON, Identifiable, Equatable {
         path = j.texteOuNul("path")
         historiqueAvant = j.doubleOuNul("history_before")
         progress = Avancement(json: j["progress"])
+        pinned = j.double("pinned")
+        important = j["important"] == nil ? nil : j.bool("important")
     }
 }
 
