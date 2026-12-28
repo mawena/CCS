@@ -4,9 +4,12 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.PushPin
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
@@ -38,6 +41,13 @@ fun Etiquette(texte: String, fond: Color = MaterialTheme.colorScheme.secondaryCo
     Surface(color = fond, contentColor = encre, shape = RoundedCornerShape(50)) {
         Text(texte, Modifier.padding(horizontal = 8.dp, vertical = 2.dp), style = MaterialTheme.typography.labelSmall, maxLines = 1)
     }
+}
+
+/** Punaise (épinglé) et étoile (important) devant un nom ; rien sans marque. */
+@Composable
+fun Marques(epingle: Boolean, important: Boolean) {
+    if (epingle) Icon(Icons.Filled.PushPin, "Épinglé", Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+    if (important) Icon(Icons.Filled.Star, "Important", Modifier.size(16.dp), tint = Avertissement)
 }
 
 /**
@@ -72,6 +82,7 @@ fun LigneConversation(
     ListItem(
         headlineContent = {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Marques(c.pinned > 0, c.important == true)
                 Text(c.titre, Modifier.weight(1f, fill = false), maxLines = 2, overflow = TextOverflow.Ellipsis)
                 if (ouverte) Etiquette("ouverte")
             }

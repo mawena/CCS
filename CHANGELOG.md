@@ -5,6 +5,18 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnage
 
 ## [Non publié]
 
+## [3.3.0] - 2026-12-28
+
+### Ajouté
+
+- **Épingler et marquer important, pour les projets et les sessions** : une punaise garde en tête de liste, une étoile signale ce qui compte. Sur le web, le bureau, Android et iPhone, avec les mêmes marques partout.
+- **Filtre « Importants »** : ne montre que les projets et les sessions marqués d'une étoile.
+- Une session épinglée reste en tête de « En cours » et des onglets, quel que soit le tri ; son épingle la suit après un `/clear`.
+
+### Modifié
+
+- **Web : bouton « ⋯ » sur chaque projet**, à la place de la croix : épingler, important, couleur, étiquette, renommer, retirer de la liste.
+
 ## [3.2.1] - 2026-12-27
 
 ### Corrigé

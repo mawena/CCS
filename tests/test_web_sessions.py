@@ -189,6 +189,8 @@ class SessionsWebTest(unittest.TestCase):
     def test_sessions_page_uses_order(self):
         text = source("sessions.js")
         self.assertIn("sortEntries([...tabs])", text)
+        # `t.label` est un élément de l'onglet : passé à markSigns, il quitterait l'onglet
+        self.assertNotIn("markSigns(t)", text)
         self.assertIn('dragProps(chatId, "x")', text)
         self.assertIn('dragProps(id, "y")', text)
         self.assertIn('"/sessions-order.js"', source("sw.js"))

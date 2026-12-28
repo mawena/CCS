@@ -29,10 +29,10 @@ import time
 
 from gi.repository import Adw, Gio, GLib, GObject, Gtk, Pango
 
-from .. import attention, context_alert, conversations, core, project_accounts, session_memory, sessions, \
+from .. import attention, context_alert, conversations, core, project_accounts, project_marks, session_marks, session_memory, sessions, \
     terminal
 from .. import session_hub as hub
-from .common import caption, clear, in_thread, short_path, string_factory
+from .common import caption, clear, in_thread, mark_labels, short_path, string_factory
 from .conversation_list import ConversationList
 from .project_account_dialog import MENU_LABEL, account_action, account_label, confirm_switch, \
     load_associations, paused_now
@@ -75,6 +75,7 @@ class SessionsPage(Adw.BreakpointBin):
         self.header_signature = None
         # Sessions ouvertes (None tant que la première lecture n'est pas finie).
         self.found = None
+        self.project_marked, self.session_marked = {}, {}      # épinglés, importants
         self.usage, self.titles, self.stamps, self.assocs = {}, {}, {}, []
         self.memory, self.contexts, self.heavy_tokens = {}, {}, None
         self.loading_sessions = False
@@ -123,6 +124,11 @@ class SessionsPage(Adw.BreakpointBin):
                                         factory=string_factory(True), list_factory=string_factory(False))
         self.origin_drop.connect("notify::selected", self.on_filter)
         bar.append(self.origin_drop)
+        self.star_btn = Gtk.ToggleButton(icon_name="starred-symbolic", valign=Gtk.Align.CENTER,
+                                         tooltip_text="Ne montrer que les projets et les sessions importants")
+        self.star_btn.connect("toggled", lambda *_: self.view is not None and (self.conv_list.reset(),
+                                                                               self.update(force=True)))
+        bar.append(self.star_btn)
         tip = "Nouvelle session : dossier, compte, modèle et permissions au choix"
         self.new_btn = Gtk.Button(label="Nouvelle session…", css_classes=["suggested-action"],
                                   valign=Gtk.Align.CENTER, tooltip_text=tip)
@@ -200,6 +206,8 @@ class SessionsPage(Adw.BreakpointBin):
                 ("folder", "s", lambda v: sessions.open_folder(v.get_string())),
                 ("rename", "(ss)", lambda v: self.rename(*v.unpack())),
                 ("preview", "(ss)", lambda v: self.preview(*v.unpack())),
+                ("pin", "s", lambda v: self.mark_session(v.get_string(), "pinned")),
+                ("important", "s", lambda v: self.mark_session(v.get_string(), "important")),
                 ("new", "s", lambda v: self.window.new_session(v.get_string())),
                 ("remove", "s", lambda v: self.remove_project(v.get_string())),
                 ("rename-project", "s", lambda v: self.rename_project(v.get_string()))):
@@ -217,6 +225,8 @@ class SessionsPage(Adw.BreakpointBin):
                               ("folder", cl.open_folder), ("relocate", cl.choose_folder),
                               ("rename", cl.rename), ("external", lambda c: cl.resume(c, "external")),
                               ("trash", self.trash_conversation),
+                              ("pin", lambda c: self.mark_session(c.session_id, "pinned")),
+                              ("important", lambda c: self.mark_session(c.session_id, "important")),
                               ("share", lambda c: share_conversation(self.window, c))):
             a = Gio.SimpleAction.new(name, GLib.VariantType.new("s"))
             a.connect("activate", lambda _a, v, h=handler: self.with_conv(v.get_string(), h))
@@ -408,6 +418,7 @@ class SessionsPage(Adw.BreakpointBin):
         self.filter_state = ("", None)
         self.search.set_text("")
         self.origin_drop.set_selected(0)
+        self.star_btn.set_active(False)
 
     def choose(self, cwd):
         """Choisit un projet sans redessiner (le rendu suit)."""
@@ -444,8 +455,10 @@ class SessionsPage(Adw.BreakpointBin):
         if self.found is None and self.convs is None:
             return
         query, origin = self.filter_state
+        self.project_marked, self.session_marked = project_marks.load(), session_marks.load()
         self.view = hub.build(self.convs or [], self.found or [], self.selected, query, origin, self.titles,
-                              self.suggestions, self.assocs)
+                              self.suggestions, self.assocs, marks=self.project_marked,
+                              session_marked=self.session_marked, important=self.star_btn.get_active())
         self.selected = self.view.selected.cwd
         self.vte_hint.set_visible(not self.window.terminals.available)
         self.projects.show(self.view.entries, self.selected)
@@ -453,6 +466,7 @@ class SessionsPage(Adw.BreakpointBin):
         self.render_header()
         if cards and self.found is not None and not (quiet and self.cards.busy()):
             self.cards.in_bridge = self.in_bridge
+            self.cards.session_marked = self.session_marked
             card = self.cards.render(self.view.sessions, self.usage, self.titles, self.stamps,
                                      self.view.selected.cwd is hub.ALL, self.highlight_target(), self.compact,
                                      memory=self.memory, contexts=self.contexts, on_close=self.close_session,
@@ -636,6 +650,23 @@ class SessionsPage(Adw.BreakpointBin):
             self.load_history()
         manage_dialogs.rename_project(self, self.local_ops, self.window.toast, cwd, name, done)
 
+    def mark_session(self, session_id, what):
+        """Épingle (`pinned`) ou marque importante (`important`) une session, ou l'inverse."""
+        mark = session_marks.load().get(session_id) or session_marks.NONE
+        self.save_mark(lambda: session_marks.set_mark(session_id, **{what: not mark[what]}))
+
+    def mark_project(self, cwd, what):
+        mark = project_marks.load().get(cwd) or {}
+        self.save_mark(lambda: project_marks.set_mark(cwd, **{what: not mark.get(what)}))
+
+    def save_mark(self, write):
+        try:
+            write()
+        except (OSError, ValueError) as e:
+            self.window.toast(f"Modification impossible : {getattr(e, 'strerror', None) or e}")
+            return
+        self.update(force=True)
+
     def trash_conversation(self, conv):
         title = self.titles.get(conv.session_id) or conv.title or conv.first_prompt or ""
         manage_dialogs.trash_conversation(self, self.local_ops, self.window.toast,
@@ -659,7 +690,7 @@ class SessionsPage(Adw.BreakpointBin):
         else:
             paused = paused_now() if self.assocs else False
             account = project_accounts.card_text(e.cwd, active, paused, self.assocs) if e.cwd else None
-            signature = ("projet", e.cwd, e.name, e.exists, e.moved_to, account, active, embedded)
+            signature = ("projet", e.cwd, e.name, e.exists, e.moved_to, account, active, embedded, e.pinned, e.important)
         if signature == self.header_signature:
             return
         self.header_signature = signature
@@ -677,6 +708,13 @@ class SessionsPage(Adw.BreakpointBin):
         titles.append(Gtk.Label(label=where, xalign=0, ellipsize=Pango.EllipsizeMode.MIDDLE,
                                 css_classes=["caption", "dim-label"], tooltip_text=e.cwd or None))
         if e.cwd:
+            for icon, tip, what, on in zip(("view-pin-symbolic", "starred-symbolic"),
+                                           mark_labels(e.pinned, e.important, feminine=False),
+                                           ("pinned", "important"), (e.pinned, e.important)):
+                b = Gtk.ToggleButton(icon_name=icon, tooltip_text=tip, active=bool(on), valign=Gtk.Align.CENTER,
+                                     css_classes=["flat"])
+                b.connect("clicked", lambda _b, w=what: self.mark_project(e.cwd, w))
+                top.append(b)
             top.append(self.new_session_button(e, embedded))
         if not e.exists:
             text = "Dossier introuvable"

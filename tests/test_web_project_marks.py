@@ -61,12 +61,34 @@ out = { signs, labels: items.map((i) => i.label), calls, reloaded, none: M.markS
   colors: Object.keys(M.COLORS), max: M.LABEL_MAX };
 """)
         self.assertEqual(out["signs"], [["project-pin", ""], ["project-dot dot-rouge", ""], ["project-label", "client"]])
-        self.assertEqual(out["labels"], ["Désépingler", "Couleur…", "Étiquette…"])
+        self.assertEqual(out["labels"], ["Désépingler", "Marquer important", "Couleur…", "Étiquette…"])
         self.assertEqual(out["calls"], [["projects.mark", {"cwd": "/p", "pinned": False}]])
         self.assertEqual((out["reloaded"], out["none"]), (1, 0))
         # même palette et même longueur que le serveur
         self.assertEqual(out["colors"], list(project_marks.COLORS))
         self.assertEqual(out["max"], project_marks.LABEL_MAX)
+
+    def test_session_marks_menu_and_order(self):
+        out = run(r"""
+globalThis.CustomEvent ??= class extends Event { constructor(t, o) { super(t); this.detail = o?.detail; } };
+const calls = [], heard = [];
+document.addEventListener("ccs:conv-marked", (e) => heard.push(e.detail));
+const api = { call: async (m, p) => { calls.push([m, p]); return { mark: { pinned: 0, important: true } }; } };
+const items = M.sessionMarkItems(api, "s1", { pinned: 4, important: false });
+items[1].run();
+await settle();
+const O = await import("./sessions-order.js");
+const tabs = [["a", { title: "a" }], ["b", { title: "b" }], ["d", { title: "d", pinned: 9 }], ["c", { title: "c", pinned: 2 }]];
+out = { labels: items.map((i) => i.label), calls, heard, off: M.sessionMarkItems(api, null, {}).every((i) => i.disabled),
+  star: M.markSigns({ important: true }).map((n) => n.className),
+  nom: O.sortEntries(tabs, "nom").map(([id]) => id), manuel: O.sortEntries(tabs, "manuel").map(([id]) => id) };
+""")
+        self.assertEqual(out["labels"], ["Désépingler", "Marquer importante"])
+        self.assertEqual(out["calls"], [["conversations.mark", {"session_id": "s1", "important": True}]])
+        self.assertEqual(out["heard"], [{"session_id": "s1", "mark": {"pinned": 0, "important": True}}])
+        self.assertTrue(out["off"])
+        self.assertEqual(out["star"], ["mark-star"])
+        self.assertEqual((out["nom"], out["manuel"]), (["c", "d", "a", "b"], ["d", "c", "a", "b"]))
 
 
 if __name__ == "__main__":

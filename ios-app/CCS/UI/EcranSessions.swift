@@ -32,6 +32,7 @@ struct EcranSessions: View {
     @State private var corbeille = false
     @State private var aRetirer: Projet? = nil
     @State private var aFermer: ChatOuvert? = nil
+    @State private var importants = false                     // filtre « Importants »
     @State private var actions = EtatActions()
     @State private var demandes = Demandes()
 
@@ -163,6 +164,11 @@ struct EcranSessions: View {
                 if let m = erreur {
                     Section { Text(m).foregroundStyle(.red) }
                 }
+                if importants || l.projets.contains(where: { $0.important == true }) || l.conversations.contains(where: { $0.important == true }) {
+                    Section {
+                        Toggle(isOn: $importants) { Label("Importants seulement", systemImage: "star") }
+                    }
+                }
                 sectionProjets(l)
                 sectionConversations(l)
                 Section {
@@ -187,6 +193,13 @@ struct EcranSessions: View {
             etiquetteChat(ch, etat: etats[ch.chatId] ?? ch.state)
         }
         .buttonStyle(.plain)
+        .contextMenu {
+            if let sid = ch.sessionId, let imp = ch.important {
+                EntreesMarques(epingle: ch.pinned > 0, important: imp, feminin: true) { cle, v in
+                    marquer("conversations.mark", ["session_id": .chaine(sid), cle: .de(v)])
+                }
+            }
+        }
         .swipeActions(edge: .trailing) {
             Button("Fermer") { aFermer = ch }.tint(.red)
         }
@@ -201,7 +214,10 @@ struct EcranSessions: View {
         return HStack(spacing: 12) {
             Pastille(couleur: couleurEtat(e.ton), taille: 12)
             VStack(alignment: .leading, spacing: 2) {
-                Text(Format.base(ch.cwd)).foregroundStyle(.primary).lineLimit(1)
+                HStack(spacing: 6) {
+                    Marques(epingle: ch.pinned > 0, important: ch.important == true)
+                    Text(Format.base(ch.cwd)).foregroundStyle(.primary).lineLimit(1)
+                }
                 Text("\(e.libelle) · \(Format.base(ch.cwd))").font(.footnote).foregroundStyle(.secondary)
                 if let a = ch.progress { VueAvancement(avancement: a).padding(.top, 2) }
             }
@@ -246,7 +262,7 @@ struct EcranSessions: View {
     }
 
     private func sectionProjets(_ l: ListeProjets) -> some View {
-        let projets = l.projets
+        let projets = l.projets.filter { !importants || $0.important == true }
         return Section {
             if projets.isEmpty {
                 Text("Aucun projet ne correspond.").foregroundStyle(.secondary)
@@ -255,7 +271,9 @@ struct EcranSessions: View {
                 LigneProjet(p: p, surNouveauChat: {
                     nouvelleDans = p.cwd ?? ""
                     nouvelle = true
-                }, surRetirer: { aRetirer = p }, surRenommer: { renommer(p) })
+                }, surRetirer: { aRetirer = p }, surRenommer: { renommer(p) }, surMarquer: { cle, v in
+                    marquer("projects.mark", ["cwd": .de(p.cwd), cle: .de(v)])
+                })
             }
             if projets.count > montresProjets {
                 Button("Voir plus de projets (\(projets.count - montresProjets))") { montresProjets += 40 }
@@ -276,7 +294,7 @@ struct EcranSessions: View {
     }
 
     private func sectionConversations(_ l: ListeProjets) -> some View {
-        let convs = l.conversations
+        let convs = l.conversations.filter { !importants || $0.important == true }
         let ouvertes = Set(chats.compactMap { $0.sessionId })
         return Section("Conversations récentes") {
             if convs.isEmpty {
@@ -314,7 +332,8 @@ struct EcranSessions: View {
 
     private func chargerChats() async {
         if let r = try? await client.appeler("chat.list", en: ListeChats.self) {
-            chats = r.chats
+            // épinglés d'abord, dans l'ordre où ils l'ont été ; le reste garde son ordre
+            chats = r.chats.filter { $0.pinned > 0 }.sorted { $0.pinned < $1.pinned } + r.chats.filter { $0.pinned <= 0 }
             etats = [:]
             PartageWidget.publier(r.chats)
         }
@@ -333,6 +352,19 @@ struct EcranSessions: View {
             erreur = nil
         } catch {
             erreur = texteErreur(error)
+        }
+    }
+
+    /// Épingle ou marque important un projet ou une session, puis relit les listes.
+    private func marquer(_ methode: String, _ params: [String: JSON]) {
+        Task { @MainActor in
+            do {
+                _ = try await client.appeler(methode, params)
+                await chargerChats()
+                await charger()
+            } catch {
+                modele.avis.dire(texteErreur(error))
+            }
         }
     }
 
@@ -384,6 +416,7 @@ private struct LigneProjet: View {
     let surNouveauChat: () -> Void
     let surRetirer: () -> Void
     let surRenommer: () -> Void
+    let surMarquer: (String, Bool) -> Void
 
     var body: some View {
         HStack(spacing: 12) {
@@ -394,6 +427,7 @@ private struct LigneProjet: View {
                     Image(systemName: p.exists ? "folder" : "folder.badge.questionmark").foregroundStyle(Color.accentCcs)
                     VStack(alignment: .leading, spacing: 2) {
                         HStack(spacing: 6) {
+                            Marques(epingle: p.epingle, important: p.important == true)
                             Text(p.name).foregroundStyle(.primary).lineLimit(1)
                             if let prof = p.profile { Etiquette(texte: prof) }
                         }
@@ -413,6 +447,9 @@ private struct LigneProjet: View {
             }
         }
         .contextMenu {
+            if let imp = p.important {
+                EntreesMarques(epingle: p.epingle, important: imp, feminin: false, faire: surMarquer)
+            }
             if p.exists && p.cwd != nil {
                 Button(action: surRenommer) {
                     Label("Renommer", systemImage: "pencil")

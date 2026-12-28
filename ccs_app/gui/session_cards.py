@@ -17,9 +17,9 @@ import time
 
 from gi.repository import Adw, GLib, Gtk, Pango
 
-from .. import context_alert, core, costs, session_memory, sessions, transcripts
+from .. import context_alert, core, costs, session_marks, session_memory, sessions, transcripts
 from ..session_hub import plural
-from .common import caption, card_box, clear, menu_button, sync_accounts
+from .common import caption, card_box, clear, mark_labels, mark_signs, menu_button, sync_accounts
 
 STATE_CLASSES = {"busy": "warning", "waiting": "accent", "idle": "dim-label"}
 
@@ -52,6 +52,7 @@ class SessionCards(Gtk.Box):
         self.memory, self.contexts, self.on_close = {}, {}, None
         self.heavy_tokens = context_alert.DEFAULTS["threshold_tokens"]
         self.in_bridge = set()           # conversations tenues par le pont local (rejoignables)
+        self.session_marked = {}         # sessions épinglées ou importantes (`session_marks.load()`)
         self.cost_loader = costs.Loader()
         self.known_costs = {}            # journal -> (empreinte, Cost) : affichés sans attendre
         self.cost_labels = {}            # journal -> [(libellé, texte sans le coût)]
@@ -146,6 +147,9 @@ class SessionCards(Gtk.Box):
         info = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2, hexpand=True)
         title = Gtk.Box(spacing=8)
         name = titles.get(s.session_id) or s.name
+        mark = self.session_marked.get(s.session_id) or session_marks.NONE
+        for sign in mark_signs(**mark):
+            title.append(sign)
         title.append(Gtk.Label(label=name, css_classes=["heading"], xalign=0, ellipsize=Pango.EllipsizeMode.END,
                                tooltip_text=name))
         state = sessions.state_label(s)
@@ -207,6 +211,9 @@ class SessionCards(Gtk.Box):
         if self.window.terminals.available:
             entries.append(("Terminal externe ici", "sess.shell", GLib.Variant.new_string(s.cwd)))
         if s.session_id:
+            sid = GLib.Variant.new_string(s.session_id)
+            pin, star = mark_labels(**mark)
+            entries += [(pin, "sess.pin", sid), (star, "sess.important", sid)]
             entries.append(("Renommer…", "sess.rename", pair(s.cwd, s.session_id)))
         if entries:
             more = menu_button(entries)

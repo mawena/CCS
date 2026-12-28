@@ -98,6 +98,17 @@
 .project-name { display: flex; align-items: center; gap: 6px; max-width: 100%; min-width: 0; }
 .project-name strong { min-width: 0; }
 .project-pin { flex: none; display: inline-flex; align-items: center; color: var(--fg-muted); margin-right: 2px; }
+.mark-star { flex: none; display: inline-flex; align-items: center; color: var(--warning); }
+.mark-star svg, .star-filter[aria-pressed="true"] svg { fill: currentColor; }
+.tab-signs { flex: none; display: inline-flex; align-items: center; gap: 2px; }
+.tab-signs[hidden] { display: none; }
+.run-title { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.run-title strong { min-width: 0; }
+.list-filter { display: flex; }
+.star-filter { gap: 6px; min-height: 32px; padding: 0 var(--sp-3); border-radius: var(--radius-pill); color: var(--fg-muted); }
+.star-filter[aria-pressed="true"] { background: var(--surface-2); color: var(--fg); }
+.star-filter[aria-pressed="true"] svg { color: var(--warning); }
+@media (hover: none) { .star-filter { min-height: 44px; } }
 .project-dot { flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--subtle); }
 .dot-rouge { background: var(--error); }
 .dot-orange { background: color-mix(in srgb, var(--error) 45%, var(--warning)); }
@@ -108,7 +119,7 @@
 .dot-gris { background: var(--subtle); }
 .project-label { flex: none; max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-xs); font-weight: 500;
   padding: 1px var(--sp-2); border-radius: var(--radius-pill); background: var(--surface-2); color: var(--fg-muted); }
-.project-item.pinned::before { content: ""; position: absolute; left: 0; top: 14px; bottom: 14px; width: 3px; border-radius: var(--radius-pill); background: var(--fg); }
+.project-item.pinned::before, .item.conv.pinned::before { content: ""; position: absolute; left: 0; top: 14px; bottom: 14px; width: 3px; border-radius: var(--radius-pill); background: var(--fg); }
 .item.conv { position: relative; flex-direction: row; padding: 0; gap: 0; align-items: stretch; border-radius: var(--radius); transition: background var(--dur) var(--ease); }
 .item.conv:hover, .item.conv:focus-within { background: var(--soft); }
 .item.conv.active { background: var(--surface-2); }

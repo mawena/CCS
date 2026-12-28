@@ -1149,8 +1149,10 @@ mêmes fonctions que le bureau :
   autorisation en attente), écran **Projet** (conversations, fichiers, feuille de route, Git,
   nouveau chat, terminal), **nouvelle session** complète (dossiers récents, dépôts du disque,
   compte, modèle, droits), conversations avec aperçu, renommage, coût et « voir plus ».
-  **Projets** : « + Ajouter » (dossier existant ou nouveau, `git init` en option), « ✕ » retire
-  un projet de la liste sans rien effacer. **Supprimer** (menu « ⋯ » d'une conversation) la met
+  **Projets** : « + Ajouter » (dossier existant ou nouveau, `git init` en option), « ⋯ » permet
+  de l'**épingler en haut**, de le **marquer important** (étoile), de lui donner une couleur ou une
+  étiquette, de le renommer ou de le retirer de la liste sans rien effacer. Les sessions s'épinglent
+  et se marquent de même (menu « ⋯ » ou clic droit) ; « Importants » ne montre que les étoiles. **Supprimer** (menu « ⋯ » d'une conversation) la met
   à la **Corbeille** (en bas de la liste) : restaurable 30 jours, puis effacée.
   **Clic droit** (grand écran) sur un onglet ou une ligne « En cours » : Renommer, nouveau chat
   ou terminal dans le projet, ouvrir le projet, copier le chemin, fermer, fermer les autres ;

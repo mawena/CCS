@@ -30,7 +30,7 @@ class FakeWindow:
 
 
 class FakePage:
-    opened, suggestions, assocs = set(), {}, []
+    opened, suggestions, assocs, session_marked = set(), {}, [], {}
 
     def __init__(self):
         self.window = FakeWindow()
@@ -67,6 +67,28 @@ class ConversationListEmptyTest(HomeTestCase):
         self.assertEqual([p.get_title() for p in pages], ["Aucune conversation"])
         pages[0].button.emit("clicked")
         self.assertEqual(page.window.new, 1)
+
+    def test_pinned_group_first_with_signs(self):
+        from ccs_app.gui.conversation_list import ConversationList
+        from tests.test_session_hub import CONVS
+        page = FakePage()
+        page.window.terminals.find = lambda **_kw: None
+        page.session_marked = {"c3": {"pinned": 5, "important": True}}
+        lst = ConversationList(page)
+        lst.load_costs = lambda shown: None
+        lst.render([CONVS[2], CONVS[0]], 2, False, True, False)
+        self.assertEqual(lst.results.get_first_child().get_label(), "Épinglées")
+        icons = []
+
+        def walk(w):
+            if isinstance(w, Gtk.Image):
+                icons.append(w.get_icon_name())
+            child = w.get_first_child()
+            while child is not None:
+                walk(child)
+                child = child.get_next_sibling()
+        walk(lst.results)
+        self.assertEqual((icons.count("view-pin-symbolic"), icons.count("starred-symbolic")), (1, 1))
 
     def test_filtered_empty_offers_to_clear_the_filter(self):
         page, pages = self.render(filtering=True)

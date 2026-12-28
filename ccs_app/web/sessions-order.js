@@ -48,8 +48,14 @@ const collator = new Intl.Collator("fr", { sensitivity: "base", numeric: true })
 const base = (p) => (p || "").replace(/\/+$/, "").split("/").pop() || p || "";
 
 // entries : [[id, t], …] dans l'ordre d'ouverture → nouvel ordre selon le mode.
-// Ordre manuel : les sessions déjà placées d'abord, les nouvelles à la fin (ordre d'ouverture).
+// Les sessions épinglées passent toujours devant, rangées entre elles selon le même mode.
 export function sortEntries(entries, mode = getMode()) {
+  const list = byMode(entries, mode);
+  return list.filter(([, t]) => t.pinned).concat(list.filter(([, t]) => !t.pinned));
+}
+
+// Ordre manuel : les sessions déjà placées d'abord, les nouvelles à la fin (ordre d'ouverture).
+function byMode(entries, mode) {
   const opened = new Map(entries.map(([id], i) => [id, i]));
   const tie = (a, b) => opened.get(a[0]) - opened.get(b[0]);
   const list = [...entries];

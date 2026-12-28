@@ -1,5 +1,6 @@
 """Pont : projets, fichiers, feuille de route, analyse et tâches ; chemins limités."""
 
+import json
 import asyncio
 import datetime
 import os
@@ -415,6 +416,33 @@ class ProjectsAndTrashBridgeTest(DataBridgeTest):
         listed = await self.c.call("projects.list")
         self.assertNotIn(str(self.home / "neuf"), [e["cwd"] for e in listed["entries"]])
         self.assertTrue((self.home / "neuf").is_dir())          # rien n'est effacé
+
+    async def test_session_marks_and_important_project(self):
+        cwd = str(self.project)
+        d = self.home / ".claude" / "projects" / "-p"
+        d.mkdir(parents=True)
+        for i, sid in enumerate(("vieille", "recente")):
+            (d / f"{sid}.jsonl").write_text(json.dumps({"type": "user", "cwd": cwd, "sessionId": sid, "uuid": sid,
+                "timestamp": "2026-11-15T10:00:00Z", "message": {"role": "user", "content": sid}}) + "\n")
+            os.utime(d / f"{sid}.jsonl", (1.8e9 + i, 1.8e9 + i))
+        r = await self.c.call("projects.mark", cwd=cwd, important=True)
+        self.assertTrue(r["mark"]["important"])
+        listed = await self.c.call("projects.list")
+        self.assertTrue(next(e for e in listed["entries"] if e["cwd"] == cwd)["important"])
+        sid = listed["conversations"][-1]["session_id"]
+        self.assertFalse(listed["conversations"][-1]["important"])
+        r = await self.c.call("conversations.mark", session_id=sid, pinned=True, important=True)
+        self.assertTrue(r["mark"]["pinned"])
+        first = (await self.c.call("projects.list"))["conversations"][0]
+        self.assertEqual((first["session_id"], first["important"]), (sid, True))
+        r = await self.c.call("conversations.mark", session_id=sid, pinned=False, important=False)
+        self.assertEqual(r["mark"], {"pinned": 0, "important": False})
+        for bad in ({"session_id": "../x", "pinned": True}, {"session_id": sid, "pinned": 1}, {"pinned": True},
+                    {"session_id": sid, "important": "oui"}):
+            with self.assertRaises(rpc.RpcError):
+                await self.c.call("conversations.mark", **bad)
+        with self.assertRaises(rpc.RpcError):
+            await self.c.call("projects.mark", cwd=cwd, important="oui")
 
     async def test_project_marks_are_shared_in_the_list(self):
         cwd = str(self.project)

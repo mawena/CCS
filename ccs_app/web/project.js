@@ -38,7 +38,9 @@ export class ProjectScreen {
           el("button", { onclick: () => host.openTerm(cwd) }, "Terminal"))),
       tabs, this.body);
     container.append(this.node);
-    this.offs = [api.on("reconnected", () => this.reload())];
+    const onMarked = () => { if (this.convBox) this.loadConversations(); };
+    document.addEventListener("ccs:conv-marked", onMarked);
+    this.offs = [api.on("reconnected", () => this.reload()), () => document.removeEventListener("ccs:conv-marked", onMarked)];
     this.select("conversations");
   }
 

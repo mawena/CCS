@@ -14,6 +14,15 @@
       "category": "developer",
       "versions": [
         {
+          "version": "3.3.0",
+          "buildVersion": "89",
+          "date": "2026-12-28",
+          "localizedDescription": "Épingler et marquer important les projets et les sessions, avec un filtre « Importants ».",
+          "downloadURL": "https://github.com/mawena/CCS/releases/download/v3.3.0/CCS-3.3.0.ipa",
+          "size": 3156777,
+          "minOSVersion": "17.0"
+        },
+        {
           "version": "2.45.0",
           "buildVersion": "88",
           "date": "2026-12-27",

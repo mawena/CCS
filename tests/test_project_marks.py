@@ -19,7 +19,7 @@ class ProjectMarksTest(unittest.TestCase):
     def test_pin_color_label_are_kept_and_cleaned(self):
         self.assertEqual(project_marks.load(), {})
         m = project_marks.set_mark("/p/a/", pinned=True, now=10)
-        self.assertEqual(m, {"pinned": 10, "color": "", "label": ""})
+        self.assertEqual(m, {"pinned": 10, "important": False, "color": "", "label": ""})
         project_marks.set_mark("/p/a", pinned=True, now=99)          # déjà épinglé : l'heure reste
         project_marks.set_mark("/p/a", color="vert", label="  client   urgent " + "x" * 40)
         got = project_marks.load()["/p/a"]
@@ -42,7 +42,7 @@ class ProjectMarksTest(unittest.TestCase):
         project_marks.path().parent.mkdir(parents=True, exist_ok=True)
         core.atomic_write_json(project_marks.path(), {"version": 1, "marks": {
             "relatif": {"pinned": 1}, "/ok": {"pinned": True, "color": "fuchsia", "label": "a"}, "/rien": {}}})
-        self.assertEqual(project_marks.load(), {"/ok": {"pinned": 0, "color": "", "label": "a"}})
+        self.assertEqual(project_marks.load(), {"/ok": {"pinned": 0, "important": False, "color": "", "label": "a"}})
         core.atomic_write_json(project_marks.path(), {"version": 2, "marks": {"/ok": {"label": "a"}}})
         self.assertEqual(project_marks.load(), {})
 
