@@ -1015,3 +1015,4 @@ button.kpi:hover { background: var(--card); border-color: var(--line-strong); bo
 .temp-page .net-h2 { margin: 0; }
 .temp-tete { display: flex; align-items: center; gap: var(--sp-3); flex-wrap: wrap; }
 .temp-fin { padding: 10px 12px; border-radius: var(--radius); background: var(--surface-2); }
+.net-state.attente i { background: var(--fg-muted); }

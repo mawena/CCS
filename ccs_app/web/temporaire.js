@@ -58,7 +58,7 @@ export function mountTemporaire(root, api) {
     vu = cle;
     const on = e.state === "online";
     const texte = on ? "Connectée" : e.state === "offline" ? "Ne répond plus" : "En attente";
-    const quitter = el("button", { type: "button", class: "danger net-btn" }, icon("trash", 16), el("span", {}, e.state === "waiting" ? "Annuler" : "Retirer maintenant"));
+    const quitter = el("button", { type: "button", class: "small flat net-btn danger" }, icon("trash", 16), el("span", {}, e.state === "waiting" ? "Annuler" : "Retirer maintenant"));
     quitter.addEventListener("click", async () => {
       if (e.state !== "waiting" && !await confirmSheet({ title: `Retirer ${e.name} du réseau ?`, danger: true, confirm: "Retirer",
         body: "La machine perd l'accès tout de suite." })) return;
@@ -69,7 +69,7 @@ export function mountTemporaire(root, api) {
       });
     });
     const tete = el("div", { class: "temp-tete" }, el("strong", { class: "grow" }, e.name),
-      el("span", { class: `net-state ${on ? "on" : "off"}`, role: "status" }, el("i", {}), texte));
+      el("span", { class: `net-state ${on ? "on" : e.state === "waiting" ? "attente" : "off"}`, role: "status" }, el("i", {}), texte));
     const corps = e.state === "waiting"
       ? acces.ligne
         ? [el("p", {}, "Colle cette ligne dans un terminal de la machine (valable 10 minutes, une seule machine) :"),
