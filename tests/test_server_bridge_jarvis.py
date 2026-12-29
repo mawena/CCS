@@ -39,7 +39,8 @@ class JarvisTest(unittest.IsolatedAsyncioTestCase):
             return web.json_response({})
         app = web.Application()
         app.router.add_post("/api/outil", outil)
-        app.router.add_post("/api/messages", messages)
+        for chemin in ("messages", "contexte", "echange"):
+            app.router.add_post(f"/api/{chemin}", messages)
         app.router.add_post("/api/session", session)
         self.runner = web.AppRunner(app)
         await self.runner.setup()
