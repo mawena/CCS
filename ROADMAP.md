@@ -138,4 +138,5 @@ version : `CHANGELOG.md` ; conceptions et plans : `docs/superpowers/`. Phases te
 
 ## Phase 138 : Jarvis se souvient (3.4.0, Jarvis 0.20.0) (en cours)
 - [x] Mémoire des échanges commune à tous les appareils ; listes, météo et Claude en renfort
-- [ ] APK et paquets publiés, Pixel et serveur à jour
+- [x] APK et paquets publiés ; serveur à jour
+- [ ] Pixel à mettre à jour (CCS-3.4.0.apk)
