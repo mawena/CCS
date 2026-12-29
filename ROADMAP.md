@@ -140,3 +140,9 @@ version : `CHANGELOG.md` ; conceptions et plans : `docs/superpowers/`. Phases te
 - [x] Mémoire des échanges commune à tous les appareils ; listes, météo et Claude en renfort
 - [x] APK et paquets publiés ; serveur à jour
 - [x] Pixel à jour ; IPA 3.4.0 publiée
+
+## Phase 139 : onglets dans Firefox (3.4.1) (terminée)
+- [x] Déplacer un onglet ou une session pendant que d'autres travaillent ; lâché à côté, la page reste
+
+## Phase 140 : accès temporaire au réseau maillé (à venir)
+- [ ] Page qui relie un appareil au réseau maillé tant qu'elle reste ouverte, et le retire à la fermeture (demande de Charles, 29/12/2026)

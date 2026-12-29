@@ -5,6 +5,13 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnage
 
 ## [Non publié]
 
+## [3.4.1] - 2026-12-29
+
+### Corrigé
+
+- **Web, Firefox : déplacer un onglet ou une session marche de nouveau à tous les coups.** Le geste était perdu dès qu'une session changeait d'état, et la page restait bloquée.
+- **Un onglet lâché à côté ne fait plus quitter CCS** : Firefox partait chercher son identifiant sur Google.
+
 ## [3.4.0] - 2026-12-29
 
 ### Corrigé
