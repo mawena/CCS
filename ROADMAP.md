@@ -135,3 +135,7 @@ version : `CHANGELOG.md` ; conceptions et plans : `docs/superpowers/`. Phases te
 - [x] Projets et sessions épinglés en tête ou marqués importants, partagés entre tous les appareils
 - [x] Filtre « Importants » sur le web, le bureau, Android et iPhone
 - [x] Épingle conservée après un `/clear`
+
+## Phase 138 : Jarvis se souvient (3.4.0, Jarvis 0.20.0) (en cours)
+- [x] Mémoire des échanges commune à tous les appareils ; listes, météo et Claude en renfort
+- [ ] APK et paquets publiés, Pixel et serveur à jour

@@ -61,6 +61,11 @@ class JarvisTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(r, {"reponse": {"ok": True}})
         self.assertEqual(self.recus, [("1", {"nom": "etat_du_reseau"})])
 
+    async def test_conversation_memory_is_relayed(self):
+        for chemin in ("contexte", "echange"):
+            await self.call("jarvis.live", chemin=chemin, corps={})
+        self.assertEqual(len(self.recus), 2)
+
     async def test_phone_messages_are_relayed(self):
         self.assertEqual(await self.call("jarvis.live", chemin="messages", corps={"lus": ["a"]}), {})
         self.assertEqual(self.recus, [("1", {"lus": ["a"]})])
