@@ -9,7 +9,7 @@ serveur du réseau, compte dans le groupe `headscale`) crée les clés et gère 
 import asyncio
 import time
 
-from .. import mesh_load, network
+from .. import mesh_load, mesh_temp, network
 from . import rpc
 
 KEY_TTL_S = 15 * 60
@@ -20,14 +20,19 @@ def _err(e):
 
 
 class NetworkApi:
-    def __init__(self, bridge, run=None):
+    def __init__(self, bridge, run=None, temp=None):
         self.bridge = bridge
         self._run = run
+        self.temp = temp or mesh_temp.TempAccess(run=run)
+        bridge.close_hooks.append(self.temp.forget)
+        bridge.start_hooks.append(self.temp.watch)
         bridge.add_handlers({
             "network.status": self.status, "network.ping": self.ping, "network.key": self.key,
             "network.rename": self.rename, "network.remove": self.remove,
             "network.register": self.register, "network.accounts": self.accounts,
             "network.loads": self.loads,
+            "network.temp_start": self.temp_start, "network.temp_state": self.temp_state,
+            "network.temp_stop": self.temp_stop,
             "sante.run": self.sante})
 
     def _server(self):
@@ -76,6 +81,31 @@ class NetworkApi:
             raise _err(e) from None
         return {"key": k, "url": network.SERVER_URL, "expires_at": time.time() + KEY_TTL_S,
                 "linux": network.join_lines(k, host)}
+
+    # Accès temporaire (`mesh_temp`) : tenu par la connexion de la page qui l'a ouvert.
+    async def temp_start(self, conn, params):
+        if not self._server():
+            raise rpc.RpcError("introuvable", "Ce serveur n'héberge pas le réseau (headscale absent).")
+        name = params.get("name") or None
+        if name is not None and not network.NAME_RE.match(str(name)):
+            raise rpc.RpcError("invalide", "Nom invalide : lettres minuscules, chiffres et tirets.")
+        try:
+            return await self.temp.start(conn, name)
+        except network.NetworkError as e:
+            raise _err(e) from None
+
+    async def temp_state(self, conn, params):
+        try:
+            return await self.temp.state(conn, self._name(params, "id"))
+        except network.NetworkError as e:
+            raise _err(e) from None
+
+    async def temp_stop(self, _conn, params):
+        try:
+            await self.temp.stop(self._name(params, "id"))
+        except network.NetworkError as e:
+            raise _err(e) from None
+        return {"ok": True}
 
     async def rename(self, _conn, params):
         try:

@@ -211,7 +211,7 @@ out = { nomme: O.sousOnglet("clavier", "son"), retenu: O.sousOnglet("", "souris"
   inconnu: O.sousOnglet("bidon", "son"), profond: O.sousOnglet("son/x"), mauvaisRetenu: O.sousOnglet("", "zzz"),
   adresses: O.SOUS_ONGLETS.map((o) => O.adresseSousOnglet(o.key)), cles: O.SOUS_ONGLETS.map((o) => o.key) };
 """)
-        self.assertEqual(out["cles"], ["reseau", "bureaux", "sante", "son", "pilotage", "clavier", "souris"])
+        self.assertEqual(out["cles"], ["reseau", "bureaux", "sante", "son", "pilotage", "clavier", "souris", "temporaire"])
         self.assertEqual(out["nomme"], "clavier")
         self.assertEqual(out["retenu"], "souris")
         self.assertEqual(out["rien"], "reseau")
@@ -219,7 +219,7 @@ out = { nomme: O.sousOnglet("clavier", "son"), retenu: O.sousOnglet("", "souris"
         self.assertEqual(out["profond"], "son")
         self.assertEqual(out["mauvaisRetenu"], "reseau")
         self.assertEqual(out["adresses"], ["#/reseau", "#/reseau/bureaux", "#/reseau/sante", "#/reseau/son", "#/reseau/pilotage",
-                                           "#/reseau/clavier", "#/reseau/souris"])
+                                           "#/reseau/clavier", "#/reseau/souris", "#/reseau/temporaire"])
 
     def test_montage(self):
         # Montage, changement de sous-onglet (un seul monté à la fois), mémoire et nettoyage.
@@ -242,7 +242,7 @@ const etape3 = { souris: Boolean(root.querySelector(".mouse-pad")), clavier: Boo
 v.cleanup();
 out = { etape1, etape2, etape3 };
 """)
-        self.assertEqual(out["etape1"], {"son": True, "selected": 1, "tabs": 7})
+        self.assertEqual(out["etape1"], {"son": True, "selected": 1, "tabs": 8})
         self.assertEqual(out["etape2"], {"son": False, "clavier": True, "memoire": "clavier"})
         self.assertEqual(out["etape3"], {"souris": True, "clavier": False, "memoire": "souris"})
 

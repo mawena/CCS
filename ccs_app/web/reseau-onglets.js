@@ -1,5 +1,5 @@
-// Onglet Réseau de la version web, en sept sous-onglets : Réseau (machines et liens, reseau.js), Bureaux (bureaux.js, GNOME-WEB), Santé (sante.js, `ccs sante`),
-// Son (son.js, ancien onglet principal), Pilotage (pilotage.js, clavier et souris ensemble), Clavier (clavier.js) et Souris (souris.js).
+// Onglet Réseau de la version web, en huit sous-onglets : Réseau (machines et liens, reseau.js), Bureaux (bureaux.js, GNOME-WEB), Santé (sante.js, `ccs sante`),
+// Son (son.js, ancien onglet principal), Pilotage (pilotage.js, clavier et souris ensemble), Clavier (clavier.js), Souris (souris.js) et Temporaire (temporaire.js, machine de passage).
 // Adresses : #/reseau, #/reseau/son, #/reseau/clavier, #/reseau/souris ; #/son y mène aussi
 // (app.js). Le dernier sous-onglet choisi est retenu et rouvert par #/reseau seul.
 // Un seul sous-onglet est monté à la fois : celui qu'on quitte est nettoyé (minuteries arrêtées).
@@ -11,6 +11,7 @@ import { mountPilotage } from "./pilotage.js";
 import { mountSante } from "./sante.js";
 import { mountSon } from "./son.js";
 import { mountSouris } from "./souris.js";
+import { mountTemporaire } from "./temporaire.js";
 import { proposerInscription } from "./reseau-inscrire.js";
 
 export const ONGLET_CLE = "ccs.reseau.onglet";
@@ -22,6 +23,7 @@ export const SOUS_ONGLETS = [
   { key: "pilotage", title: "Pilotage", icon: "monitor", mount: mountPilotage },
   { key: "clavier", title: "Clavier", icon: "keyboard", mount: mountClavier },
   { key: "souris", title: "Souris", icon: "mouse", mount: mountSouris },
+  { key: "temporaire", title: "Temporaire", icon: "plug", mount: mountTemporaire },
 ];
 const CLES = new Set(SOUS_ONGLETS.map((o) => o.key));
 

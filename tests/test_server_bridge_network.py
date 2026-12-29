@@ -11,6 +11,7 @@ from tests.test_network import STATUS
 class FakeBridge:
     def __init__(self):
         self.handlers = {}
+        self.close_hooks, self.start_hooks = [], []
 
     def add_handlers(self, h):
         self.handlers.update(h)

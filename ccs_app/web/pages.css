@@ -1008,3 +1008,10 @@ button.kpi:hover { background: var(--card); border-color: var(--line-strong); bo
   .pas-corps { padding-left: var(--sp-4); }
   .pas-etat { display: none; }
 }
+
+/* Réseau → Temporaire */
+.temp-page { display: grid; gap: var(--sp-3); }
+.temp-page p { margin: 0; }
+.temp-page .net-h2 { margin: 0; }
+.temp-tete { display: flex; align-items: center; gap: var(--sp-3); flex-wrap: wrap; }
+.temp-fin { padding: 10px 12px; border-radius: var(--radius); background: var(--surface-2); }

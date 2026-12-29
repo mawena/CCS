@@ -182,6 +182,28 @@ def auth_key(user=DEFAULT_USER, ttl=KEY_TTL, run=None):
     return key
 
 
+def temp_key(ttl_s, run=None):
+    """Clé jetable d'un appareil éphémère : (identifiant, clé). Voir `mesh_temp`."""
+    data = _headscale(["preauthkeys", "create", "--user", user_id(run=run), "--ephemeral",
+                       "--expiration", f"{int(ttl_s)}s"], run=run) or {}
+    if not data.get("key") or not data.get("id"):
+        raise NetworkError("headscale n'a pas rendu de clé.")
+    return str(data["id"]), data["key"]
+
+
+def node_of_key(key_id, run=None):
+    """Appareil inscrit avec cette clé, ou None."""
+    return next((n for n in server_nodes(run=run) if n["key_id"] == str(key_id)), None)
+
+
+def drop_key(key_id, run=None):
+    """Annule la clé d'abord (plus personne ne peut entrer), puis retire l'appareil entré avec elle."""
+    _headscale(["preauthkeys", "expire", "--id", str(key_id)], run=run)
+    node = node_of_key(key_id, run=run)
+    if node:
+        _headscale(["nodes", "delete", "--identifier", str(node["id"]), "--force"], run=run)
+
+
 def join_lines(key, hostname=None):
     """Commandes shell qui installent tailscale et inscrivent la machine (root)."""
     up = f"tailscale up --login-server {SERVER_URL} --authkey {key} --accept-dns=false"
@@ -204,6 +226,7 @@ def server_nodes(run=None):
             "last_seen": (n.get("last_seen") or {}).get("seconds"),
             "created": (n.get("created_at") or {}).get("seconds"),
             "mkey": n.get("machine_key") or "",
+            "key_id": str((n.get("pre_auth_key") or {}).get("id") or ""),
         })
     return out
 
