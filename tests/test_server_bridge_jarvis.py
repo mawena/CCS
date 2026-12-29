@@ -39,7 +39,8 @@ class JarvisTest(unittest.IsolatedAsyncioTestCase):
             return web.json_response({})
         app = web.Application()
         app.router.add_post("/api/outil", outil)
-        app.router.add_post("/api/messages", messages)
+        for chemin in ("messages", "contexte", "echange"):
+            app.router.add_post(f"/api/{chemin}", messages)
         app.router.add_post("/api/session", session)
         self.runner = web.AppRunner(app)
         await self.runner.setup()
@@ -60,6 +61,11 @@ class JarvisTest(unittest.IsolatedAsyncioTestCase):
         r = await self.call("jarvis.live", chemin="outil", corps={"nom": "etat_du_reseau"})
         self.assertEqual(r, {"reponse": {"ok": True}})
         self.assertEqual(self.recus, [("1", {"nom": "etat_du_reseau"})])
+
+    async def test_conversation_memory_is_relayed(self):
+        for chemin in ("contexte", "echange"):
+            await self.call("jarvis.live", chemin=chemin, corps={})
+        self.assertEqual(len(self.recus), 2)
 
     async def test_phone_messages_are_relayed(self):
         self.assertEqual(await self.call("jarvis.live", chemin="messages", corps={"lus": ["a"]}), {})
