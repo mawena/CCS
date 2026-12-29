@@ -136,7 +136,7 @@ version : `CHANGELOG.md` ; conceptions et plans : `docs/superpowers/`. Phases te
 - [x] Filtre « Importants » sur le web, le bureau, Android et iPhone
 - [x] Épingle conservée après un `/clear`
 
-## Phase 138 : Jarvis se souvient (3.4.0, Jarvis 0.20.0) (en cours)
+## Phase 138 : Jarvis se souvient (3.4.0, Jarvis 0.20.0) (terminée)
 - [x] Mémoire des échanges commune à tous les appareils ; listes, météo et Claude en renfort
 - [x] APK et paquets publiés ; serveur à jour
-- [ ] Pixel à mettre à jour (CCS-3.4.0.apk)
+- [x] Pixel à jour ; IPA 3.4.0 publiée
