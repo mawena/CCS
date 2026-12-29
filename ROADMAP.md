@@ -144,5 +144,5 @@ version : `CHANGELOG.md` ; conceptions et plans : `docs/superpowers/`. Phases te
 ## Phase 139 : onglets dans Firefox (3.4.1) (terminée)
 - [x] Déplacer un onglet ou une session pendant que d'autres travaillent ; lâché à côté, la page reste
 
-## Phase 140 : accès temporaire au réseau maillé (à venir)
-- [ ] Page qui relie un appareil au réseau maillé tant qu'elle reste ouverte, et le retire à la fermeture (demande de Charles, 29/12/2026)
+## Phase 140 : accès temporaire au réseau maillé (3.5.0) (terminée)
+- [x] Réseau → Temporaire : une machine Linux reste dans le réseau tant que la page est ouverte, sans rien installer

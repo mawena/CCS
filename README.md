@@ -1507,6 +1507,10 @@ pilote la souris d'un PC Linux (service `ccs-entree`, uinput ; accès donné à 
 sur le web, Réseau → Pilotage réunit les deux et capture même Super et Alt+Tab (Ctrl+Alt+Q pour quitter) ; activé d'office avec `ccs-desktop`, sinon `ccs input enable` ; `ccs input send pc-salon --text "bonjour" --key Enter`, `ccs input status`.
 Protocole : [`docs/entree.md`](docs/entree.md).
 
+**Accès temporaire** : sur le web, Réseau → Temporaire donne une ligne à coller dans le terminal d'une
+machine Linux. Elle reste dans le réseau maillé tant que la page est ouverte, puis en sort (`mesh_temp.py`,
+`web/temporaire.sh`). Rien n'est installé ; sans root, elle est joignable mais ne joint pas les autres.
+
 **Bureau d'une machine dans CCS** : sur le web, Réseau → Bureaux ouvre le bureau GNOME d'une machine du
 réseau maillé, à part ou tel qu'affiché sur son écran, avec son et fichiers. La machine doit avoir
 [GNOME-WEB](https://github.com/mawena/GNOME-WEB) (paquet `gnome-web-desktop` de https://apt.mawena.cloud) ;

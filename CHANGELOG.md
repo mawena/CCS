@@ -5,6 +5,13 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnage
 
 ## [Non publié]
 
+## [3.5.0] - 2026-12-29
+
+### Ajouté
+
+- **Réseau → Temporaire : relier une machine Linux au réseau maillé le temps d'une page.** Une ligne à coller dans son terminal, rien n'est installé. Elle sort du réseau quand tu quittes la page, moins d'une minute après la fermeture de l'onglet, ou avec Ctrl+C.
+- La clé ne sert qu'une fois et expire en 10 minutes ; la machine ne reçoit aucun compte. Réservé aux administrateurs.
+
 ## [3.4.1] - 2026-12-29
 
 ### Corrigé
