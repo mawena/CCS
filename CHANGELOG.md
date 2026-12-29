@@ -5,6 +5,12 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnage
 
 ## [Non publié]
 
+## [3.4.0] - 2026-12-29
+
+### Corrigé
+
+- **Jarvis se souvient de la conversation sur Android** : les échanges sont gardés par Jarvis (0.19.0) et repris à chaque ouverture, les mêmes que sur le web et l'iPhone.
+
 ## [3.3.0] - 2026-12-28
 
 ### Ajouté

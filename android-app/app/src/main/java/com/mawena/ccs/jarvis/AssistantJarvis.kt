@@ -129,6 +129,8 @@ class AssistantJarvis(
     private var silenceMs = 25_000L
     private var poignee: String? = null
     private var poigneeA = 0L
+    private val tourMoi = StringBuilder()
+    private val tourLui = StringBuilder()
     private var avance: Avance? = null
     private var nouvelleBulle = true
     private var compteur = 0L
@@ -279,6 +281,7 @@ class AssistantJarvis(
     fun ecrire(texte: String) {
         if (annonce != null) terminer()
         ajouter(Genre.Moi, texte)
+        tourMoi.append(texte)
         nouvelleBulle = true
         if (!enCours) demarrer()
         synchronized(verrou) {
@@ -322,6 +325,8 @@ class AssistantJarvis(
     private suspend fun ouvrir(g: Int) {
         val reprise = poignee?.takeIf { maintenant() - poigneeA < 3_600_000 }
         var erreur: Exception? = null
+        // toujours relu : un autre appareil a pu parler depuis ; un serveur plus ancien ne le connaît pas
+        val fil = runCatching { (appeler("contexte")["texte"] as? JsonPrimitive)?.contentOrNull }.getOrNull().orEmpty()
         for (p in if (reprise != null) listOf(reprise, null) else listOf(null)) {
             val s = session()
             val v = s.chaine("voix")
@@ -333,7 +338,7 @@ class AssistantJarvis(
                 // un jeton ne sert qu'à une connexion : le modèle de secours en demande un autre
                 val jeton = (if (i == 0) s else demanderSession()).chaine("jeton")
                 try {
-                    connecter(g, jeton, Jarvis.ouverture(s["setup"]!!.jsonObject, modele, heure(), p, _contexte.value))
+                    connecter(g, jeton, Jarvis.ouverture(s["setup"]!!.jsonObject, modele, heure(), p, _contexte.value, fil))
                     return
                 } catch (e: ErreurLive) {
                     erreur = e
@@ -400,6 +405,7 @@ class AssistantJarvis(
     }
 
     fun terminer() {
+        garderTour()
         generation++
         ouverture?.cancel()
         ouverture = null
@@ -454,6 +460,16 @@ class AssistantJarvis(
         dit = ""
     }
 
+    /** Le tour de parole rejoint la mémoire commune à tous les appareils. */
+    private fun garderTour() {
+        val moi = tourMoi.toString().trim()
+        val lui = tourLui.toString().trim()
+        tourMoi.clear()
+        tourLui.clear()
+        if (moi.isEmpty() && lui.isEmpty()) return
+        portee.launch { runCatching { appeler("echange", buildJsonObject { put("moi", moi); put("jarvis", lui) }) } }
+    }
+
     private fun finDePhrase() {
         if (Jarvis.conge(dit)) prendreConge()
         dit = ""
@@ -462,11 +478,11 @@ class AssistantJarvis(
     private fun recevoir(m: MessageLive) {
         if (m is MessageLive.Lui || m is MessageLive.Son || m == MessageLive.TourFini) finDePhrase()
         when (m) {
-            is MessageLive.Moi -> { dit += m.texte; bulle(Genre.Moi, m.texte); activite = maintenant() }
-            is MessageLive.Lui -> bulle(Genre.Jarvis, m.texte)
+            is MessageLive.Moi -> { dit += m.texte; tourMoi.append(m.texte); bulle(Genre.Moi, m.texte); activite = maintenant() }
+            is MessageLive.Lui -> { tourLui.append(m.texte); bulle(Genre.Jarvis, m.texte) }
             is MessageLive.Son -> { voix?.jouer(m.pcm); activite = maintenant() }
-            MessageLive.Interrompu -> { voix?.couper(); nouvelleBulle = true }
-            MessageLive.TourFini -> { nouvelleBulle = true; congeA = 0; if (annonce != null) annonceDite = true }
+            MessageLive.Interrompu -> { voix?.couper(); nouvelleBulle = true; garderTour() }
+            MessageLive.TourFini -> { garderTour(); nouvelleBulle = true; congeA = 0; if (annonce != null) annonceDite = true }
             is MessageLive.Outil -> agir(m)
             is MessageLive.Reprise -> { poignee = m.poignee; poigneeA = maintenant() }
             MessageLive.BientotFini -> if (annonce == null) { terminer(); demarrer() }

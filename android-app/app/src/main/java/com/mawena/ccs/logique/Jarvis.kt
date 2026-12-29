@@ -105,8 +105,11 @@ object Jarvis {
     }
 
     /** `setup` : celui du serveur, plus le modèle, la session du chat, l'heure du téléphone et la reprise éventuelle. */
-    fun ouverture(setup: JsonObject, modele: String, heure: String, poignee: String?, session: SessionJarvis? = null): String {
-        val situation = listOfNotNull(session?.let { s -> buildJsonObject { put("text", situation(s)) } })
+    fun ouverture(setup: JsonObject, modele: String, heure: String, poignee: String?, session: SessionJarvis? = null, fil: String = ""): String {
+        val situation = listOfNotNull(
+            fil.takeIf { it.isNotEmpty() }?.let { buildJsonObject { put("text", it) } },    // derniers échanges
+            session?.let { s -> buildJsonObject { put("text", situation(s)) } },
+        )
         val consigne = setup["systemInstruction"].objet()?.get("parts").liste() + situation
         return buildJsonObject {
             put("setup", JsonObject(setup + mapOf(
