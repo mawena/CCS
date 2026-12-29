@@ -14,6 +14,15 @@
       "category": "developer",
       "versions": [
         {
+          "version": "3.4.0",
+          "buildVersion": "90",
+          "date": "2026-12-29",
+          "localizedDescription": "Même appli que la 3.3.0, au numéro de CCS 3.4.0. Jarvis se souvient des échanges (page en ligne).",
+          "downloadURL": "https://github.com/mawena/CCS/releases/download/v3.4.0/CCS-3.4.0.ipa",
+          "size": 3156778,
+          "minOSVersion": "17.0"
+        },
+        {
           "version": "3.3.0",
           "buildVersion": "89",
           "date": "2026-12-28",
