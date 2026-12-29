@@ -80,6 +80,7 @@ class Bridge:
         self.clients = set()
         self.busy_checks = []        # fonctions qui disent « un travail est en cours »
         self.close_hooks = []        # appelées à la fermeture d'une connexion
+        self.start_hooks = []        # appelées au démarrage, dans la boucle
         self.tick_hooks = []         # coroutines appelées chaque minute (ménage)
         self.prepare_hooks = []      # coroutines appelées au démarrage (`prepare`)
         self.stop_hooks = []         # coroutines appelées à l'arrêt du pont (chats fermés, gardien root)
@@ -203,6 +204,8 @@ class Bridge:
         self._server = rpc.RpcServer(self.handlers(), on_connect=self._on_connect,
                                      on_close=self._on_close, keep_local=self.keeps_local)
         await self._server.start_unix(socket_path, 0o600 if self.local else 0o660)
+        for hook in self.start_hooks:
+            hook()
 
     async def prepare(self):
         """Sans session graphique (VPS), personne ne lance le service `ccs-daemon` : le pont le
