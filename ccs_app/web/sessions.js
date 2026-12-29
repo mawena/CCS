@@ -27,6 +27,7 @@ const STATES = {
   busy: ["Claude travaille", "busy"], permission: ["attend ta réponse", "permission"], idle: ["prêt", "idle"],
   starting: ["démarre", "busy"], suspended: ["en veille", "stopped"], stopped: ["arrêté", "stopped"],
 };
+const DRAG_TYPE = "application/x-ccs-session";
 const PROJECTS_STEP = 40;
 const CONVS_STEP = 60;
 const PROJECT_PREFIX = "projet/";   // « projet~<machine>/<chemin> » sur une autre machine (sessions-tree.js)
@@ -256,8 +257,9 @@ export function mountSessions(root, api, ctx = {}) {
     if (!dragId) return;
     e.preventDefault();
     const id = dragId;
-    hideDropZone();
-    dropOn(id, dropTarget(e));
+    const where = dropTarget(e);
+    endDrag();
+    dropOn(id, where);
   });
 
   // Proportion du volet gauche (ou du haut), gardée.
@@ -504,17 +506,37 @@ export function mountSessions(root, api, ctx = {}) {
 
   // Glisser-déposer d'un onglet (axe "x") ou d'une ligne de « En cours » (axe "y") sur un autre.
   let dragId = null;
+  let redraw = false;                  // liste à redessiner une fois le geste fini
   const dropMarks = () => document.querySelectorAll(".drop-before, .drop-after")
     .forEach((n) => n.classList.remove("drop-before", "drop-after"));
   const afterHalf = (e, axis) => {
     const r = e.currentTarget.getBoundingClientRect();
     return axis === "x" ? e.clientX > r.left + r.width / 2 : e.clientY > r.top + r.height / 2;
   };
+  function endDrag() {
+    if (!dragId) return;
+    dragId = null;
+    document.querySelectorAll(".dragging").forEach((n) => n.classList.remove("dragging"));
+    dropMarks();
+    hideDropZone();
+    if (redraw) renderRunning();
+  }
+  // Élément retiré pendant le geste (session fermée ailleurs) : « dragend » n'arrive jamais. La
+  // souris ne bouge librement qu'une fois le geste fini.
+  const onFreeMouse = (e) => { if (dragId && !e.buttons) endDrag(); };
+  document.addEventListener("mousemove", onFreeMouse);
   function dragProps(id, axis) {
     return {
       draggable: "true",
-      ondragstart: (e) => { dragId = id; e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", id); e.currentTarget.classList.add("dragging"); setTimeout(showDropZone, 0); },
-      ondragend: (e) => { dragId = null; e.currentTarget.classList.remove("dragging"); dropMarks(); hideDropZone(); },
+      ondragstart: (e) => {
+        dragId = id;
+        e.dataTransfer.effectAllowed = "move";
+        // pas « text/plain » : lâché à côté, Firefox quitterait la page pour chercher ce texte
+        e.dataTransfer.setData(DRAG_TYPE, id);
+        e.currentTarget.classList.add("dragging");
+        setTimeout(() => { if (dragId) showDropZone(); }, 0);
+      },
+      ondragend: endDrag,
       ondragover: (e) => {
         if (!dragId || dragId === id) return;
         e.preventDefault();
@@ -525,8 +547,8 @@ export function mountSessions(root, api, ctx = {}) {
         if (!dragId || dragId === id) return;
         e.preventDefault();
         move(ordered(), dragId, { target: id, after: afterHalf(e, axis) });
-        dropMarks();
-        renderRunning();
+        redraw = true;
+        endDrag();
       },
     };
   }
@@ -539,6 +561,9 @@ export function mountSessions(root, api, ctx = {}) {
   // Avancement annoncé par Claude (`ccs chat avancement`) ou tiré de sa liste de tâches.
   let archivedOpen = false;
   function renderRunning() {
+    // une ligne détruite pendant qu'on la glisse : le navigateur abandonne le geste (Firefox)
+    redraw = Boolean(dragId);
+    if (redraw) return;
     clear(running);
     running.hidden = !tabs.size;
     if (!tabs.size) return;
@@ -1043,6 +1068,7 @@ export function mountSessions(root, api, ctx = {}) {
       document.removeEventListener("ccs:new-chat", onNewChat);
       document.removeEventListener("ccs:conv-renamed", onRenamed);
       document.removeEventListener("ccs:conv-marked", onMarked);
+      document.removeEventListener("mousemove", onFreeMouse);
       window.removeEventListener("keydown", onTabKey, true);
       document.removeEventListener("fullscreenchange", fsSync);
       document.body.classList.remove("chat-mode");

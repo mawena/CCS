@@ -55,7 +55,7 @@ class SessionsWebTest(unittest.TestCase):
         js = (WEB / "sessions.js").read_text()
         css = (WEB / "style.css").read_text()
         for s in ("Ouvrir à côté", "Fermer la vue partagée", "split-handle", "ccs-split-ratio",
-                  "drop-zone", "setTimeout(showDropZone, 0); }", "hideDropZone(); }", "dropOn(id, dropTarget(e))"):
+                  "drop-zone", "if (dragId) showDropZone(); }, 0)", "hideDropZone();", "dropOn(id, where)"):
             self.assertIn(s, js)
         self.assertIn('el("aside", { class: "side" }, el("div", { class: "side-body" }', js)
         self.assertIn(".stage.split > .holder", css)
@@ -198,6 +198,16 @@ class SessionsWebTest(unittest.TestCase):
     TREE_JS = ('const store = {}; globalThis.localStorage = { getItem: (k) => store[k] ?? null,'
                ' setItem: (k, v) => { store[k] = String(v); } };'
                'const t = await import("./sessions-tree.js");')
+
+    def test_drag_survives_redraw_and_never_leaves_page(self):
+        """Firefox : une ligne détruite pendant le geste l'annule ; du « text/plain » lâché à côté est cherché en ligne."""
+        js = (WEB / "sessions.js").read_text()
+        self.assertNotIn('setData("text/plain"', js)
+        draw = js[js.index("function renderRunning()"):]
+        self.assertLess(draw.index("if (redraw) return;"), draw.index("clear(running)"))
+        end = js[js.index("function endDrag()"):js.index("function dragProps(")]
+        self.assertLess(end.index("dragId = null"), end.index("renderRunning()"))
+        self.assertIn('removeEventListener("mousemove", onFreeMouse)', js)
 
     def test_tree_tab_keys(self):
         """Clé d'onglet : brute sur la machine pilotée, « m~machine~id » ailleurs, même si l'id contient « ~ »."""
