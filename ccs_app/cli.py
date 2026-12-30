@@ -7,6 +7,7 @@ import re
 import sys
 import threading
 import time
+from pathlib import Path
 
 from . import __version__, cli_audio, core, procname
 
@@ -54,6 +55,15 @@ def cmd_print(_args):
 
 
 def cmd_gui(args):
+    here = Path(__file__).resolve().parent
+    if not (here / "gui" / "__init__.py").is_file() and (here / "natif" / "app.py").is_file():
+        # seule l'application Qt (ccs-natif) est installée
+        try:
+            from .natif.app import main as natif
+        except ImportError as e:
+            print(f"Interface graphique indisponible : {e}", file=sys.stderr)
+            return 1
+        return natif()
     try:
         from .gui.app import run
     except ImportError as e:

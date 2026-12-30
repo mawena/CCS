@@ -8,3 +8,4 @@ ccs_app/tui usr/lib/ccs/ccs_app
 data/70-ccs-uinput.rules usr/lib/udev/rules.d
 data/ccs-uinput.conf usr/lib/modules-load.d
 ccs_app/_vendor usr/lib/ccs/ccs_app
+data/io.ccs.ClaudeAccounts.svg usr/share/icons/hicolor/scalable/apps

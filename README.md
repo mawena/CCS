@@ -1364,7 +1364,8 @@ une autorisation donnée ailleurs (web, téléphone) se fige aussi au bureau.
 
 `sudo apt install ccs-natif`, puis « CCS natif » dans le menu des applications (ou `ccs-natif`).
 Les écrans de la version web, dessinés par Qt 6 (Qt Quick) : ni GTK, ni navigateur caché. Elle
-s'installe à côté de l'application GTK, sans la remplacer, et montre les mêmes sessions.
+s'installe à côté de l'application GTK et montre les mêmes sessions. Elle peut aussi la remplacer :
+`sudo apt purge ccs-bureau` une fois `ccs-natif` installé (`ccs-desktop` reste en place).
 
 - **Machine affichée** : menu en bas à gauche (ce PC, un serveur CCS, ou une machine reliée à ce
   serveur). « Ajouter un serveur CCS » demande l'adresse, l'identifiant, le mot de passe et le code.
@@ -1857,7 +1858,7 @@ l'ancienne source `ccs.sources`. L'ancien dépôt reste en ligne jusqu'à mai 20
 CCS se découpe en six paquets : `ccs` (commandes, service, `ccs tui`), `ccs-bureau`
 (l'application GTK, recommandée par `ccs`), `ccs-natif` (l'[application native
 Qt](#application-native-qt), à installer à côté), `ccs-serveur` (la version web et l'accès à
-distance, voir [CCS sur un serveur](#ccs-sur-un-serveur-vps)), `ccs-desktop` (`ccs-bureau`
+distance, voir [CCS sur un serveur](#ccs-sur-un-serveur-vps)), `ccs-desktop` (`ccs-bureau` ou `ccs-natif`,
 et le réseau maillé) et `ccs-all`, qui installe `ccs`, `ccs-bureau` et `ccs-serveur`. Sur un poste
 de bureau, `sudo apt install ccs-desktop` suffit ; sur un serveur,
 `sudo apt install --no-install-recommends ccs-serveur`.

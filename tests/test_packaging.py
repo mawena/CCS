@@ -101,6 +101,19 @@ class PackagingTest(unittest.TestCase):
         self.assertIn("Exec=/usr/bin/ccs-natif", (root / "data" / "io.ccs.Natif.desktop").read_text())
         self.assertIn("ccs-natif", (root / "scripts" / "build-deb.sh").read_text())
 
+    def test_native_replaces_bureau(self):
+        """ccs-natif suffit à ccs-desktop et ccs-all : l'application GTK peut être retirée."""
+        s = stanzas()
+        either = "ccs-bureau (= ${binary:Version}) | ccs-natif (= ${binary:Version})"
+        for pkg in ("ccs-desktop", "ccs-all"):
+            self.assertIn(either, s[pkg]["Depends"])
+        self.assertIn("ccs-bureau | ccs-natif", s["ccs"]["Recommends"])
+        icon = "data/io.ccs.ClaudeAccounts.svg"          # commune aux deux applications
+        self.assertIn(icon, (DEB / "ccs.install").read_text())
+        self.assertNotIn(icon, (DEB / "ccs-bureau.install").read_text())
+        for field in ("Replaces", "Breaks"):
+            self.assertIn("ccs-bureau (<< 3.7.1)", s["ccs"][field])
+
     def test_gui_deps_only_in_bureau(self):
         s = stanzas()
         for dep in GUI_DEPS[1:]:

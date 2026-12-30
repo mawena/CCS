@@ -241,6 +241,12 @@ def bureau_installed(base=None):
     return (base / "gui" / "__init__.py").is_file()
 
 
+def natif_installed(base=None):
+    """Application native Qt présente (paquet ccs-natif) : elle remplace ccs-bureau."""
+    base = Path(base) if base else Path(__file__).resolve().parent
+    return (base / "natif" / "app.py").is_file()
+
+
 def vte_available():
     try:
         import gi
@@ -396,6 +402,7 @@ class Probes:
     watcher: Callable = watcher_available
     desktop: Callable = lambda: os.environ.get("XDG_CURRENT_DESKTOP", "")
     bureau: Callable = bureau_installed
+    natif: Callable = natif_installed
     tray_running: Callable = tray_running
     integration: Callable = integration_status
     profiles: Callable = core.list_profiles
@@ -533,6 +540,8 @@ def check_bureau(p):
     terminal) ; dans une session graphique, l'absence du bureau est signalée."""
     if p.once("bureau") or not p.once("desktop"):
         return None
+    if p.once("natif"):
+        return Check("Bureau", OK, "application native Qt (paquet ccs-natif)")
     return Check("Bureau", AVERTISSEMENT, "interface graphique non installée (paquet ccs-bureau)",
                  "sudo apt install ccs-bureau")
 
