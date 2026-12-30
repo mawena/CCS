@@ -176,7 +176,7 @@ Item {
             ColumnLayout {
                 id: pc
                 anchors { left: parent.left; right: parent.right; top: parent.top; margins: 16 } spacing: 12
-                Row { spacing: 8; Rectangle { width: 8; height: 8; radius: 4; color: Theme.attente; anchors.verticalCenter: parent.verticalCenter } Texte { text: "Claude demande : " + m.donnees.nom; font.weight: Font.DemiBold } }
+                Row { spacing: 8; Rectangle { width: 8; height: 8; radius: 4; color: Theme.attente; anchors.verticalCenter: parent.verticalCenter } Texte { text: (m.donnees.agent ? "Un sous-agent" : "Claude") + " demande : " + m.donnees.nom; font.weight: Font.DemiBold } }
                 Rectangle { Layout.fillWidth: true; implicitHeight: Math.min(pt.implicitHeight + 24, 260); radius: 8; color: Theme.fond; border.width: 1; border.color: Theme.trait; clip: true; Flickable { anchors { fill: parent; margins: 12 } contentHeight: pt.implicitHeight; clip: true; boundsBehavior: Flickable.StopAtBounds; TextEdit { id: pt; width: parent.width; text: m.donnees.cible; readOnly: true; selectByMouse: true; wrapMode: TextEdit.WrapAnywhere; color: Theme.encre; font.family: Theme.mono; font.pixelSize: 13; selectionColor: Theme.traitFort } } }
                 Texte { visible: !!m.donnees.detail; text: m.donnees.detail || ""; wrapMode: Text.Wrap; color: Theme.discret; font.pixelSize: Theme.sm; Layout.fillWidth: true }
                 Row {

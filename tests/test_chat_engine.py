@@ -90,6 +90,67 @@ class EngineCase(unittest.TestCase):
         raise AssertionError("le faux claude n'a pas noté ses arguments")
 
 
+class AgentRequestTest(EngineCase):
+    """Demande d'autorisation d'un sous-agent de fond : la conversation continue sans l'attendre."""
+
+    def setUp(self):
+        super().setUp()
+        self.s = self.make(SCEN_PERM)
+        self.proc = self.s._proc = mock.Mock()
+        self.s.state, self.s._expected = "busy", 1
+
+    def tearDown(self):
+        self.s._proc = None
+
+    def feed(self, *evs):
+        for ev in evs:
+            self.s._handle_event(self.proc, ev)
+
+    def ask(self, rid="a", agent="ag"):
+        return proto.PermissionRequest(rid, "Bash", "Bash", {"command": "ls"}, agent_id=agent)
+
+    def test_main_work_means_nobody_is_awaited(self):
+        self.feed(self.ask())
+        self.assertEqual(self.s.state, "permission")
+        self.feed(proto.TextDelta("m", 0, "suite"))
+        self.assertEqual(self.s.state, "busy")
+
+    def test_own_request_still_blocks(self):
+        self.feed(self.ask(agent=None), self.ask("b"), proto.TextDelta("m", 0, "suite"))
+        self.assertEqual(self.s.state, "permission")
+        self.assertFalse(self.s.send_if_idle("/compact"))
+
+    def test_turn_end_recalls_the_request_and_allows_compaction(self):
+        self.feed(self.ask(), proto.TurnResult(ok=True, subtype="success"))
+        self.assertEqual(self.s.state, "idle")
+        self.assertEqual(len(self.col.of(proto.PermissionRequest)), 2)    # rappelée après la fin du tour
+        self.assertTrue(self.s.send_if_idle("/compact"))
+        self.assertEqual(self.s.state, "busy")
+
+    def test_absorbed_message_is_settled(self):
+        self.s._expected = 2
+        with mock.patch.object(eng, "SETTLE_S", 0.05):
+            self.feed(self.ask(), proto.TurnResult(ok=True, subtype="success"))
+            self.assertEqual(self.s.state, "busy")
+            self.col.wait_state("idle")
+
+    def test_answer_while_idle_reaches_the_agent(self):
+        self.feed(self.ask(), proto.TurnResult(ok=True, subtype="success"))
+        self.assertTrue(self.s.answer("a", "allow"))
+        self.assertEqual(self.s.state, "idle")
+        self.assertIn(b'"a"', self.proc.stdin.write.call_args[0][0])
+
+    def test_interrupted_turn_forgets_it(self):
+        self.feed(self.ask(), proto.TurnResult(ok=False, subtype="x", interrupted=True))
+        self.assertFalse(self.s.answer("a", "allow"))
+
+    def test_withdrawn_by_the_cli(self):
+        self.feed(self.ask(), proto.Unknown({"type": "control_cancel_request", "request_id": "a"}))
+        self.assertEqual([e.request_id for e in self.col.of(eng.PermissionSettled)], ["a"])
+        self.assertEqual(self.s.state, "busy")
+        self.assertFalse(self.s.answer("a", "allow"))
+
+
 class ChatEngineTest(EngineCase):
     def test_first_send_starts_process_and_streams_text(self):
         s = self.make(SCEN_PERM)

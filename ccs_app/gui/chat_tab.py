@@ -1224,6 +1224,9 @@ class ChatTab(Gtk.Box):
                                           question=question)
 
     def _on_permission(self, ev):
+        known = self.messages._perms.get(ev.request_id)
+        if known is not None and not known.answered:     # demande d'un sous-agent, rappelée en fin de tour
+            return
         card = self.messages.add_permission(ev, self._answer, on_questions=self._answer_questions)
         self._notify_phone(ev, card)
         self._sync_permission_keys()

@@ -6,11 +6,7 @@ import dataclasses
 from .. import chat_engine, chat_protocol as proto
 
 
-@dataclasses.dataclass(frozen=True)
-class PermissionSettled:
-    """Une autorisation a été réglée (sur cet appareil ou un autre) : les cartes disparaissent."""
-    request_id: str
-    decision: str = ""
+PermissionSettled = chat_engine.PermissionSettled
 
 
 @dataclasses.dataclass(frozen=True)
@@ -27,7 +23,6 @@ def _collect():
             if isinstance(obj, type) and dataclasses.is_dataclass(obj) and \
                     obj.__module__ == mod.__name__ and name != "ChatSession":
                 out[name] = obj
-    out["PermissionSettled"] = PermissionSettled
     out["Notice"] = Notice
     return out
 
