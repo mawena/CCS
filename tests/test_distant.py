@@ -1,6 +1,8 @@
+import asyncio
 import io
 import json
 import os
+import re
 import shlex
 import subprocess
 import tempfile
@@ -11,6 +13,7 @@ from pathlib import Path
 from unittest import mock
 
 from ccs_app import cli, distant
+from ccs_app.server import bridge_machines
 from tests.helpers import HomeTestCase, write
 
 API = [
@@ -131,6 +134,26 @@ class TestSettings(DistantCase):
         self.assertEqual(distant.target(portable, over), "portable")
         with self.assertRaisesRegex(distant.DistantError, "tunnel"):
             distant.ssh_options(self.machines()[0], {})
+
+
+    def test_copies_and_relay_have_their_own_connection(self):
+        pc = self.machines()[1]
+
+        def control(argv):
+            return re.search(r"ControlPath=([^ ']+)", " ".join(argv)).group(1)
+        with tempfile.TemporaryDirectory() as d:
+            send = control(distant.send_argv(pc, {}, Path(d)))
+            fetch = control(distant.fetch_argv(pc, {}, Path(d), ".", "x"))
+        seen = []
+
+        async def spawn(*argv, **_kw):
+            seen.append(argv)
+        with mock.patch("asyncio.create_subprocess_exec", spawn), \
+                mock.patch.object(distant, "load_overrides", return_value={}):
+            asyncio.run(bridge_machines.MachinesApi._ssh(pc))
+        relay = control(seen[0])
+        self.assertEqual(send, fetch)
+        self.assertEqual(len({send, relay, control(distant.ssh_options(pc, {}))}), 3)
 
 
 class TestMesh(DistantCase):
