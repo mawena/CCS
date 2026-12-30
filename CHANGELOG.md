@@ -5,6 +5,13 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnage
 
 ## [Non publié]
 
+## [3.7.1] - 2026-12-30
+
+### Corrigé
+
+- **L'application native peut remplacer l'application GTK** : `ccs-desktop` (réseau maillé, comptes) accepte `ccs-natif` seul, sans imposer `ccs-bureau`. Installer `ccs-natif` puis retirer `ccs-bureau` ne casse plus rien.
+- L'icône de CCS reste en place sans l'application GTK, `ccs app` ouvre l'application native et le bilan de santé la reconnaît.
+
 ## [3.7.0] - 2026-12-30
 
 ### Ajouté

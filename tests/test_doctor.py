@@ -249,9 +249,15 @@ class BureauAbsentTest(unittest.TestCase):
         self.assertEqual(doctor.exit_code(checks), 0)
 
     def test_graphical_session_without_bureau_suggests_it(self):
-        checks = by_name(doctor.run_checks(healthy(bureau=lambda: False)))
+        checks = by_name(doctor.run_checks(healthy(bureau=lambda: False, natif=lambda: False)))
         c = checks["Bureau"]
         self.assertEqual((c.statut, c.commande), (AVERTISSEMENT, "sudo apt install ccs-bureau"))
+        for nom in self.GUI:
+            self.assertNotIn(nom, checks)
+
+    def test_native_application_replaces_bureau(self):
+        checks = by_name(doctor.run_checks(healthy(bureau=lambda: False, natif=lambda: True)))
+        self.assertEqual(checks["Bureau"].statut, OK)
         for nom in self.GUI:
             self.assertNotIn(nom, checks)
 
