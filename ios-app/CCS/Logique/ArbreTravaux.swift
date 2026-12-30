@@ -54,7 +54,7 @@ enum ArbreTravaux {
         }
     }
 
-    static func moteur(_ t: TravauxChat) -> String { return t.engine == "codex" ? "Codex" : "Claude" }
+    static func moteur(_ t: TravauxChat) -> String { return t.engine == "codex" ? "Codex" : t.engine == "direct" ? "IA locale" : "Claude" }
 
     /// « terminé · 42 s · 3 étapes · de fond » : les faits non vides d'un nœud.
     static func faitsNoeud(_ n: NoeudTravail) -> String {

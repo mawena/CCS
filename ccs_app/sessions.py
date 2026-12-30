@@ -310,7 +310,10 @@ def _claude_bin():
 
 def resume_argv(session_id):
     """Commande qui reprend une conversation au terminal : Claude, ou Codex pour un fil Codex."""
-    from . import codex_engine, codex_history
+    from . import codex_engine, codex_history, direct_history
+    if direct_history.journal(session_id):       # tenue par CCS : aucun programme de terminal ne la connaît
+        return ["sh", "-c", "echo 'Conversation du mode direct : elle se reprend dans un chat CCS, pas au terminal.'; "
+                            "exec \"${SHELL:-bash}\""]
     if codex_history.rollouts().get(session_id):
         return [codex_engine.codex_bin(), "resume", session_id]
     return [_claude_bin(), "--resume", session_id]

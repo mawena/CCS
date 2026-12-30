@@ -397,7 +397,7 @@ public sealed class SessionsVue : UserControl, IVue
         var enCours = noeuds.Count(n => n.Etat == "running");
         _travauxBtn.Content = noeuds.Count == 0 ? "Travaux" : enCours > 0 ? $"Travaux ({enCours} en cours)" : $"Travaux ({noeuds.Count})";
         _travaux.Children.Clear();
-        var moteur = r.Texte("engine") == "codex" ? "Codex" : "Claude";
+        var moteur = r.Texte("engine") switch { "codex" => "Codex", "direct" => "IA locale", _ => "Claude" };
         var racine = new StackPanel { Margin = new Thickness(0, 0, 0, 6) };
         racine.Children.Add(Ui.Texte((r.Texte("state") == "busy" ? "◐ " : "● ") + "Conversation · " + moteur, "Texte", 14, true));
         racine.Children.Add(Ui.Texte(Travaux.FaitsConversation(r, noeuds), "TexteDoux", 12));

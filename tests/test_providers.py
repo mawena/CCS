@@ -40,6 +40,9 @@ class ProvidersTest(HomeTestCase):
         """Le modèle par défaut est le premier proposé (menus) ; DeepSeek direct, compatible Anthropic."""
         for name in providers.PRESETS:
             p = providers.get(name)
+            if p.engine == "direct":           # modèles demandés à Ollama, rien d'écrit d'avance
+                self.assertEqual((p.models, p.default_model or None), ((), None))
+                continue
             self.assertEqual(p.models[0][1], p.default_model, name)
         ds = providers.get("deepseek")
         self.assertEqual(ds.base_url, "https://api.deepseek.com/anthropic")

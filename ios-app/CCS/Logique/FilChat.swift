@@ -276,10 +276,11 @@ final class FilChat {
     private(set) var commandes: [CommandeSlash] = []
     private(set) var modeles: [ModeleIa] = []
 
-    /// « Codex » pour un modèle d'OpenAI (gpt-…, codex-…), sinon « Claude ».
+    /// « Codex » pour un modèle d'OpenAI (gpt-…, codex-…), « IA locale » pour un modèle d'Ollama (nom:taille), sinon « Claude ».
     static func moteurDe(_ modele: String) -> String {
         let m = modele.lowercased()
-        return m.hasPrefix("gpt") || m.hasPrefix("codex") ? "Codex" : "Claude"
+        if m.hasPrefix("gpt") || m.hasPrefix("codex") { return "Codex" }
+        return m.contains(":") && !m.hasSuffix(":free") ? "IA locale" : "Claude"
     }
     /// Droits annoncés par Claude (Status, Maj+Tab au bureau) ; nil : pas d'annonce.
     private(set) var droitsAnnonces: String?

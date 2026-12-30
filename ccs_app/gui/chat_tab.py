@@ -1146,7 +1146,7 @@ class ChatTab(Gtk.Box):
             self.works_list.remove(child)
             child = self.works_list.get_first_child()
         roots = subagents.tree(self.works.items())
-        engine = "Codex" if getattr(self.engine, "engine", "claude") == "codex" else "Claude"
+        engine = {"codex": "Codex", "direct": "IA locale"}.get(getattr(self.engine, "engine", "claude"), "Claude")
         head = Gtk.Label(label=f"Conversation · {engine}", xalign=0, css_classes=["heading"])
         self.works_list.append(head)
         if not roots:

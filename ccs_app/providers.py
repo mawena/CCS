@@ -275,8 +275,17 @@ PRESETS["codex"] = {
         ["GPT-5.5", "gpt-5.5"],
     ],
 }
+# Mode direct : Ollama sur cette machine, sans Claude Code (direct_engine.py). Pas de modèle en dur : ceux
+# qu'Ollama a installés. Jamais dans la chaîne de secours (aucun outil, il ne finirait pas le travail).
+PRESETS["direct"] = {
+    "engine": "direct",
+    "label": "IA locale directe",
+    "base_url": "http://127.0.0.1:11434",
+    "key_file": None,
+    "models": [],
+}
 APIS = ("anthropic", "openai")
-ENGINES = ("claude", "codex")
+ENGINES = ("claude", "codex", "direct")
 CODEX_AUTH = "~/.codex/auth.json"
 CODEX_MODELS_CACHE = "~/.codex/models_cache.json"
 
@@ -331,7 +340,7 @@ class Provider:
     free: bool = False                # offre gratuite (quota journalier, rien de facturé)
     rank: int | None = None           # place dans la chaîne de secours par défaut (petit = essayé tôt)
     key_url: str | None = None        # page où créer la clé
-    engine: str = "claude"            # « codex » : chat mené par `codex exec` (codex_engine.py)
+    engine: str = "claude"            # « codex » : `codex exec` (codex_engine.py) ; « direct » : Ollama (direct_engine.py)
 
     def claude_url(self):
         """Adresse donnée à claude : le service lui-même, ou le proxy local pour OpenAI."""
@@ -488,6 +497,9 @@ def key_problem(provider):
         if not os.path.isfile(os.path.expanduser(CODEX_AUTH)):
             return "Codex non connecté : « codex login » sur une machine (ccs sync le partage)"
         return None
+    if provider.engine == "direct":
+        from . import direct_engine
+        return direct_engine.problem(provider)
     path = provider.key_path()
     if not path:
         return None
@@ -627,7 +639,11 @@ def choices():
         known = {}
     for name in sorted(known):
         p = known[name]
-        out.append((name, p.label, list(p.models)))
+        models = p.models
+        if p.engine == "direct":
+            from . import direct_engine
+            models = direct_engine.models(p)
+        out.append((name, p.label, list(models)))
     return out
 
 
@@ -720,6 +736,9 @@ def _show(name, out):
 def fetch_models(provider, timeout=15):
     """Modèles annoncés par le fournisseur ([(identifiant, nom, prix entrée $/M)]), si son
     catalogue est public (`models_url`). Sinon ceux de la configuration."""
+    if provider.engine == "direct":
+        from . import direct_engine
+        return [(m, label, None) for label, m in direct_engine.models(provider)]
     if not provider.models_url:
         return [(m, label, None) for label, m in provider.models]
     import urllib.request
@@ -803,6 +822,11 @@ def _test(name, model, out):
     import subprocess
 
     from . import sessions
+    if get(name).engine == "direct":
+        from . import direct_engine
+        ok, text = direct_engine.ask(get(name), model)
+        print(text, file=out)
+        return 0 if ok else 1
     args = claude_args(name, model)
     # claude réserve 32 000 jetons de sortie par défaut : une clé plafonnée (ou peu de crédit)
     # serait refusée (402) alors que l'essai n'en coûte que quelques-uns

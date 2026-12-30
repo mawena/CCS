@@ -62,7 +62,7 @@ public static class Travaux
     public static string FaitsConversation(JsonNode? reponse, List<NoeudTravail> noeuds)
     {
         var etat = reponse.Texte("state");
-        var moteur = reponse.Texte("engine") == "codex" ? "Codex" : "Claude";
+        var moteur = reponse.Texte("engine") switch { "codex" => "Codex", "direct" => "IA locale", _ => "Claude" };
         var modele = reponse.Texte("model");
         var f = new List<string> { EtatsChat.TryGetValue(etat, out var e) ? e : etat, modele.Length > 0 ? modele : moteur };
         var cout = reponse.Nombre("cost_usd");

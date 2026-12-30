@@ -233,7 +233,8 @@ class ChatBridgeTest(unittest.IsolatedAsyncioTestCase):
         """C2 : options du moteur, conversation et journal dans chat.open, chat.attach et chat.list."""
         c = await self.client()
         r = await c.call("chat.open", cwd=str(self.project), options={"model": "sonnet", "effort": "high"})
-        want = {"model": "sonnet", "effort": "high", "ultracode": False, "rights": "manual", "provider": None}
+        want = {"model": "sonnet", "effort": "high", "ultracode": False, "rights": "manual", "provider": None,
+                "engine": "claude"}
         self.assertEqual((r["options"], r["session_id"], r["path"]), (want, None, None))
         r2 = await c.call("chat.open", cwd=str(self.project), session_id="abc")
         self.assertEqual((r2["session_id"], r2["path"]), ("abc", None))       # journal pas encore écrit
