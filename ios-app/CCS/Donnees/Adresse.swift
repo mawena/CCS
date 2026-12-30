@@ -40,11 +40,21 @@ enum Adresse {
     /// Même adresse en `ws://` ou `wss://` (WebSocket) avec `?protocol=1`, relayée vers une autre
     /// machine avec `&machine=<id>` (vide : ce serveur). Sans `protocol`, le serveur nous
     /// prendrait pour un ancien client (anciens noms).
-    static func ws(_ base: String, _ chemin: String, machine: String = "") -> URL? {
+    ///
+    /// `compte` (`&as=`) : session d'un autre compte, admise pour les administrateurs seulement ;
+    /// `partagee` (`&shared=1`) : machine privée prêtée par un autre compte.
+    static func ws(
+        _ base: String, _ chemin: String, machine: String = "", compte: String = "", partagee: Bool = false
+    ) -> URL? {
         guard let u = api(base, chemin), var c = URLComponents(url: u, resolvingAgainstBaseURL: false) else { return nil }
         c.scheme = c.scheme == "http" ? "ws" : "wss"
         var q = [URLQueryItem(name: "protocol", value: String(protocole))]
         if !machine.isEmpty { q.append(URLQueryItem(name: "machine", value: machine)) }
+        if !compte.isEmpty {
+            q.append(URLQueryItem(name: "as", value: compte))
+        } else if partagee && !machine.isEmpty {
+            q.append(URLQueryItem(name: "shared", value: "1"))
+        }
         c.queryItems = q
         return c.url
     }

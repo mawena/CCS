@@ -18,14 +18,17 @@ func couleurEtat(_ t: EtatChat.Ton) -> Color {
 struct EcranSessions: View {
     @Environment(ModeleAppli.self) private var modele
     @Environment(\.naviguer) private var naviguer
+    @Environment(\.scenePhase) private var phase
 
     @State private var recherche = ""
     @State private var liste: ListeProjets? = nil
     @State private var chats: [ChatOuvert] = []
     @State private var etats: [String: String] = [:]          // chat_id → état poussé en direct
     @State private var erreur: String? = nil
-    @State private var montresProjets = 40
-    @State private var montresConvs = 60
+    @State private var projetsEnPlus = 0
+    @State private var convsEnPlus = 0
+    @State private var jeton = UUID()                         // suivi des autres machines par cet écran
+    @State private var visible = false
     @State private var nouvelle = false
     @State private var nouvelleDans = ""
     @State private var ajouter = false
@@ -37,22 +40,82 @@ struct EcranSessions: View {
     @State private var demandes = Demandes()
 
     private var client: CcsClient { return modele.client }
+    private var autres: [VueMachine] { return modele.parc.vues }
+    private var suivies: [MachineSuivie] { return ParcSessions.machines(connues: modele.machines, pilotee: client.cible) }
+    /// Plusieurs machines : un aperçu de chacune ; une seule : la liste longue.
+    private var limiteProjets: Int { return (autres.isEmpty ? pasProjets : apercuMachine) + projetsEnPlus }
+    private var limiteConvs: Int { return (autres.isEmpty ? pasConversations : apercuMachine) + convsEnPlus }
+
+    private func suivreParc() {
+        if visible && phase != .background { modele.parc.suivre(suivies, pour: jeton) } else { modele.parc.fermer(jeton) }
+    }
+
+    private var aImportants: Bool {
+        if importants { return true }
+        func dans(_ l: ListeProjets?, _ c: [ChatOuvert]) -> Bool {
+            return c.contains { $0.important == true }
+                || (l?.projets ?? []).contains { $0.important == true }
+                || (l?.conversations ?? []).contains { $0.important == true }
+        }
+        return dans(liste, chats) || autres.contains { dans($0.liste, $0.chats) }
+    }
+
+    /// Compte regardé (administrateurs), filtre des importants, puis la machine pilotée s'il y en a d'autres.
+    @ViewBuilder
+    private var sectionTete: some View {
+        if !modele.comptes.isEmpty || aImportants {
+            Section {
+                if !modele.comptes.isEmpty {
+                    Button {
+                        modele.choixCompte = true
+                    } label: {
+                        HStack {
+                            Label("Compte", systemImage: "person.2")
+                            Spacer()
+                            Text(client.compte.isEmpty ? (modele.identifiants?.utilisateur ?? "Mon compte") : client.compte)
+                                .foregroundStyle(.secondary)
+                            Image(systemName: "chevron.up.chevron.down").font(.footnote).foregroundStyle(.secondary)
+                        }
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityHint("Voir les sessions d'un autre compte")
+                }
+                if aImportants {
+                    Toggle(isOn: $importants) { Label("Importants seulement", systemImage: "star") }
+                }
+            }
+        }
+        if !autres.isEmpty {
+            Section {
+                EnteteMachine(nom: client.nomMachine, resume: resumePilotee, serveur: client.machine.isEmpty)
+            }
+        }
+    }
+
+    private var resumePilotee: String {
+        let v = VueMachine(machine: MachineSuivie(cible: client.cible, nom: client.nomMachine),
+                           connectee: client.etat.estConnecte, chats: chats, liste: liste, erreur: erreur)
+        return "machine pilotée · " + resumeMachine(v)
+    }
 
     var body: some View {
         List {
+            sectionTete
             if !chats.isEmpty {
-                Section(titreEnCours) {
-                    ForEach(chats) { ch in ligneChat(ch) }
+                Section("En cours") {
+                    ForEach(chats.filter { !importants || $0.important == true }) { ch in ligneChat(ch) }
                 }
             }
-            sectionsAutresMachines
             contenu
+            ForEach(autres) { v in SectionMachine(v: v, importants: importants) }
         }
         .listStyle(.insetGrouped)
         .navigationTitle("Sessions")
         .searchable(text: $recherche, prompt: "Rechercher une conversation")
         .refreshable {
-            Task { await modele.rafraichirChatsAutres() }     // lent (ssh) : ne retient pas la liste
+            modele.parc.relire()
+            await modele.rafraichirMachines()
             await chargerChats()
             await charger()
         }
@@ -78,7 +141,6 @@ struct EcranSessions: View {
         }
         .task(id: client.etat.estConnecte) {
             guard client.etat.estConnecte else { return }
-            Task { await modele.rafraichirChatsAutres() }     // lent (ssh) : ne retient pas la liste
             await chargerChats()
             await charger()
         }
@@ -86,9 +148,22 @@ struct EcranSessions: View {
             if liste == nil { return }
             try? await Task.sleep(nanoseconds: 300_000_000)
             if Task.isCancelled { return }
-            montresProjets = 40
-            montresConvs = 60
+            projetsEnPlus = 0
+            convsEnPlus = 0
+            modele.parc.chercher(recherche)
             await charger()
+        }
+        // autres machines : une connexion chacune, le temps que cet écran est devant
+        .onAppear { visible = true; suivreParc() }
+        .onDisappear { visible = false; modele.parc.fermer(jeton) }
+        .onChange(of: suivies) { _, _ in suivreParc() }
+        .onChange(of: phase) { _, _ in suivreParc() }
+        .task {
+            while !Task.isCancelled {
+                try? await Task.sleep(nanoseconds: 60_000_000_000)
+                if Task.isCancelled { return }
+                if client.etat.estConnecte && phase == .active { await modele.rafraichirMachines() }
+            }
         }
         .task {
             // état des chats en direct (StateChanged) ; un chat inconnu : la liste est relue
@@ -164,11 +239,6 @@ struct EcranSessions: View {
                 if let m = erreur {
                     Section { Text(m).foregroundStyle(.red) }
                 }
-                if importants || l.projets.contains(where: { $0.important == true }) || l.conversations.contains(where: { $0.important == true }) {
-                    Section {
-                        Toggle(isOn: $importants) { Label("Importants seulement", systemImage: "star") }
-                    }
-                }
                 sectionProjets(l)
                 sectionConversations(l)
                 Section {
@@ -190,7 +260,7 @@ struct EcranSessions: View {
         return Button {
             naviguer(.chat(destination(ch)))
         } label: {
-            etiquetteChat(ch, etat: etats[ch.chatId] ?? ch.state)
+            EtiquetteChat(ch: ch, etat: etats[ch.chatId] ?? ch.state)
         }
         .buttonStyle(.plain)
         .contextMenu {
@@ -209,65 +279,13 @@ struct EcranSessions: View {
         return DestChat(cwd: ch.cwd, sessionId: ch.sessionId, chemin: ch.path, titre: Format.base(ch.cwd), chatId: ch.chatId)
     }
 
-    private func etiquetteChat(_ ch: ChatOuvert, etat: String) -> some View {
-        let e = EtatChat.de(etat)
-        return HStack(spacing: 12) {
-            Pastille(couleur: couleurEtat(e.ton), taille: 12)
-            VStack(alignment: .leading, spacing: 2) {
-                HStack(spacing: 6) {
-                    Marques(epingle: ch.pinned > 0, important: ch.important == true)
-                    Text(Format.base(ch.cwd)).foregroundStyle(.primary).lineLimit(1)
-                }
-                Text("\(e.libelle) · \(Format.base(ch.cwd))").font(.footnote).foregroundStyle(.secondary)
-                if let a = ch.progress { VueAvancement(avancement: a).padding(.top, 2) }
-            }
-            Spacer()
-        }
-        .contentShape(Rectangle())
-    }
-
-    /// « En cours », précisé « · Ce serveur » quand d'autres machines ont leur section.
-    private var titreEnCours: String {
-        if client.machine.isEmpty && !modele.chatsAutres.isEmpty { return "En cours · \(CcsClient.ceServeur)" }
-        return "En cours"
-    }
-
-    /// Une section par autre machine en ligne (seulement quand ce serveur est la machine pilotée) :
-    /// toucher une session pilote cette machine puis ouvre le chat.
-    @ViewBuilder
-    private var sectionsAutresMachines: some View {
-        if client.machine.isEmpty {
-            ForEach(modele.chatsAutres) { m in
-                Section {
-                    if let err = m.erreur {
-                        Text(err).font(.footnote).foregroundStyle(.secondary)
-                    } else if m.chats.isEmpty {
-                        Text("Aucune session en cours.").font(.footnote).foregroundStyle(.secondary)
-                    } else {
-                        ForEach(m.chats) { ch in
-                            Button {
-                                modele.ouvrirSurMachine(m.id, nom: m.nom, destination(ch))
-                            } label: {
-                                etiquetteChat(ch, etat: ch.state)
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityHint("Pilote \(m.nom) puis ouvre la session")
-                        }
-                    }
-                } header: {
-                    Label(m.nom, systemImage: "desktopcomputer")
-                }
-            }
-        }
-    }
-
     private func sectionProjets(_ l: ListeProjets) -> some View {
         let projets = l.projets.filter { !importants || $0.important == true }
         return Section {
             if projets.isEmpty {
                 Text("Aucun projet ne correspond.").foregroundStyle(.secondary)
             }
-            ForEach(projets.prefix(montresProjets)) { p in
+            ForEach(projets.prefix(limiteProjets)) { p in
                 LigneProjet(p: p, surNouveauChat: {
                     nouvelleDans = p.cwd ?? ""
                     nouvelle = true
@@ -275,8 +293,8 @@ struct EcranSessions: View {
                     marquer("projects.mark", ["cwd": .de(p.cwd), cle: .de(v)])
                 })
             }
-            if projets.count > montresProjets {
-                Button("Voir plus de projets (\(projets.count - montresProjets))") { montresProjets += 40 }
+            if projets.count > limiteProjets {
+                Button("Voir plus de projets (\(projets.count - limiteProjets))") { projetsEnPlus += pasProjets }
             }
         } header: {
             HStack {
@@ -300,14 +318,14 @@ struct EcranSessions: View {
             if convs.isEmpty {
                 Text(recherche.isEmpty ? "Aucune conversation." : "Aucune conversation ne correspond.").foregroundStyle(.secondary)
             }
-            ForEach(convs.prefix(montresConvs)) { c in
+            ForEach(convs.prefix(limiteConvs)) { c in
                 LigneConversation(c: c, ouverte: ouvertes.contains(c.sessionId), montrerProjet: true, actions: actions)
                     .swipeActions(edge: .trailing) {
                         Button("Supprimer") { actions.supprimer = c }.tint(.red)
                     }
             }
-            if convs.count > montresConvs {
-                Button("Voir plus de conversations (\(convs.count - montresConvs))") { montresConvs += 60 }
+            if convs.count > limiteConvs {
+                Button("Voir plus de conversations (\(convs.count - limiteConvs))") { convsEnPlus += pasConversations }
             }
         }
     }
@@ -333,9 +351,9 @@ struct EcranSessions: View {
     private func chargerChats() async {
         if let r = try? await client.appeler("chat.list", en: ListeChats.self) {
             // épinglés d'abord, dans l'ordre où ils l'ont été ; le reste garde son ordre
-            chats = r.chats.filter { $0.pinned > 0 }.sorted { $0.pinned < $1.pinned } + r.chats.filter { $0.pinned <= 0 }
+            chats = r.chats.epinglesDabord
             etats = [:]
-            PartageWidget.publier(r.chats)
+            if client.compte.isEmpty { PartageWidget.publier(r.chats) }
         }
     }
 
@@ -423,19 +441,7 @@ private struct LigneProjet: View {
             Button {
                 naviguer(.projet(p.cwd ?? ""))
             } label: {
-                HStack(spacing: 12) {
-                    Image(systemName: p.exists ? "folder" : "folder.badge.questionmark").foregroundStyle(Color.accentCcs)
-                    VStack(alignment: .leading, spacing: 2) {
-                        HStack(spacing: 6) {
-                            Marques(epingle: p.epingle, important: p.important == true)
-                            Text(p.name).foregroundStyle(.primary).lineLimit(1)
-                            if let prof = p.profile { Etiquette(texte: prof) }
-                        }
-                        Text(sousTitre).font(.footnote).foregroundStyle(.secondary)
-                    }
-                    Spacer()
-                }
-                .contentShape(Rectangle())
+                EtiquetteProjet(p: p)
             }
             .buttonStyle(.plain)
             if p.exists {
@@ -462,13 +468,6 @@ private struct LigneProjet: View {
         .swipeActions(edge: .trailing) {
             Button("Retirer", action: surRetirer).tint(.red)
         }
-    }
-
-    private var sousTitre: String {
-        var t = "\(p.total) conversation(s)"
-        if p.open > 0 { t += " · \(p.open) ouverte(s)" }
-        if !p.exists { t += " · dossier absent" }
-        return t
     }
 }
 

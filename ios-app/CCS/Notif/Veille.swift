@@ -152,7 +152,11 @@ final class Veille: NSObject, UNUserNotificationCenterDelegate {
         // sinon : la reconnexion (ou le premier tic connecté) s'en charge
     }
 
+    /// Un administrateur regarde un autre compte : ses chats ne donnent ni notification ni widget.
+    private var ailleurs: Bool { return !client.compte.isEmpty }
+
     private func tic() async {
+        if ailleurs { return }
         let maintenant = Date().timeIntervalSince1970
         if client.etat.estConnecte && Date().timeIntervalSince(derniereSynchro) >= 60 {
             await synchroniser(tous: derniers.isEmpty)
@@ -166,6 +170,7 @@ final class Veille: NSObject, UNUserNotificationCenterDelegate {
      */
     private func synchroniser(tous: Bool) async {
         synchroDemandee = false
+        if ailleurs { return }
         derniereSynchro = Date()
         if !seuilLu { await lireSeuil() }
         guard let chats = try? await client.appeler("chat.list", en: ListeChats.self).chats else { return }
@@ -200,7 +205,7 @@ final class Veille: NSObject, UNUserNotificationCenterDelegate {
 
     private func pousse(_ d: JSON) async {
         let id = d.texte("chat_id")
-        if id.isEmpty { return }
+        if id.isEmpty || ailleurs { return }
         if derniers[id] == nil {
             // chat ouvert depuis ce téléphone (chat.open nous y rattache) : relire la liste
             if synchroDemandee { return }
@@ -272,6 +277,10 @@ final class Veille: NSObject, UNUserNotificationCenterDelegate {
     private func repondre(_ c: CibleChat, _ demande: String, _ decision: String) async {
         let t = UIApplication.shared.beginBackgroundTask(withName: "Réponse à Claude", expirationHandler: nil)
         defer { UIApplication.shared.endBackgroundTask(t) }
+        if ailleurs {
+            Notifs.echecReponse(c.chatId, demande, CcsClient.messageReserve, c)
+            return
+        }
         do {
             _ = try await client.appeler("chat.answer", ["chat_id": .chaine(c.chatId), "request_id": .chaine(demande), "decision": .chaine(decision)], delai: 9)
             UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: [Notifs.idAttente(c.chatId, demande)])

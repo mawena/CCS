@@ -21,10 +21,12 @@ final class ConnexionFichiers {
     /// les écrans attendent (rien n'est lu sur un autre appareil que celui choisi).
     private let enAttente: CcsClient
     @ObservationIgnored var identifiants: () -> Identifiants? = { nil }
+    /// La machine est-elle prêtée par un autre compte ?
+    @ObservationIgnored var partagee: (String) -> Bool = { _ in false }
 
     init(principal: CcsClient) {
         self.principal = principal
-        self.enAttente = CcsClient(machineFixe: "")
+        self.enAttente = CcsClient(cibleFixe: Cible())
     }
 
     /// Faut-il une connexion à part pour l'appareil choisi ?
@@ -44,7 +46,7 @@ final class ConnexionFichiers {
     func choisir(_ id: String) {
         guard id != appareil else { return }
         appareil = id
-        Prefs.ecrire(ConnexionFichiers.cleAppareil, id.isEmpty ? nil : id)
+        if principal.compte.isEmpty { Prefs.ecrire(ConnexionFichiers.cleAppareil, id.isEmpty ? nil : id) }
         ouvrir()
     }
 
@@ -62,7 +64,7 @@ final class ConnexionFichiers {
         if let existante = connexion {
             c = existante
         } else {
-            c = CcsClient(machineFixe: appareil)
+            c = CcsClient(cibleFixe: Cible(compte: principal.compte, machine: appareil, partagee: partagee(appareil)))
             connexion = c
         }
         switch c.etat {
@@ -88,6 +90,12 @@ final class ConnexionFichiers {
     /// Ferme la connexion à part (onglet quitté) ; elle se rouvre au retour.
     func fermer() {
         connexion?.arreter()
+    }
+
+    /// Autre compte regardé : son serveur d'abord ; retour au sien : l'appareil gardé.
+    func changerCompte(_ compte: String) {
+        oublier()
+        appareil = compte.isEmpty ? (Prefs.lire(ConnexionFichiers.cleAppareil) ?? "") : ""
     }
 
     /// Déconnexion de l'appli : tout est oublié.
