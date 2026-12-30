@@ -3,213 +3,15 @@
 import json
 import os
 import sys
-import time
-import uuid
 
-from PyQt6.QtCore import (QAbstractListModel, QByteArray, QModelIndex, QObject, QSettings, Qt, QTimer, QVariant,
-                          pyqtProperty, pyqtSignal, pyqtSlot)
+from PyQt6.QtCore import (QAbstractListModel, QByteArray, QModelIndex, QObject, QSettings, Qt, pyqtProperty, pyqtSignal,
+                          pyqtSlot)
 from PyQt6.QtQml import QJSValue
 
 from .. import __version__
 from ..remote import client, servers
-from . import fil, liens, terminal
-
-HISTORY = 200
-IMAGES = ("image/png", "image/jpeg", "image/gif", "image/webp")
-MAX_IMAGE = 5 * 1024 * 1024
-FLUSH_MS = 90             # le texte qui arrive est redessiné au plus ~11 fois par seconde
-
-
-def dumps(value):
-    return json.dumps(value, ensure_ascii=False, default=str)
-
-
-class Modele(QAbstractListModel):
-    """Le fil, du plus récent au plus ancien : la liste QML part du bas et y reste collée."""
-
-    ROLE = Qt.ItemDataRole.UserRole + 1
-
-    def __init__(self, items, parent=None):
-        super().__init__(parent)
-        self.items, self.n = items, 0
-
-    def rowCount(self, parent=QModelIndex()):
-        return 0 if parent.isValid() else self.n
-
-    def data(self, index, role=ROLE):
-        i = self.n - 1 - index.row()
-        return dumps(self.items()[i]) if role == self.ROLE and 0 <= i < self.n else QVariant()
-
-    def roleNames(self):
-        return {self.ROLE: QByteArray(b"brut")}
-
-    def apply(self, op, i):
-        if op == "insert":
-            row = self.n - i
-            self.beginInsertRows(QModelIndex(), row, row)
-            self.n += 1
-            self.endInsertRows()
-        elif op == "remove":
-            row = self.n - 1 - i
-            self.beginRemoveRows(QModelIndex(), row, row)
-            self.n -= 1
-            self.endRemoveRows()
-        elif op == "change":
-            at = self.index(self.n - 1 - i)
-            self.dataChanged.emit(at, at, [self.ROLE])
-        else:
-            self.beginResetModel()
-            self.n = len(self.items())
-            self.endResetModel()
-
-
-class Discussion(QObject):
-    change = pyqtSignal()
-    erreur = pyqtSignal(str)
-
-    def __init__(self, pont, chat_id, cwd, title="", path=None, session_id=None, options=None, lien=None):
-        super().__init__(pont)
-        self.lien = lien
-        self.infos = {}                      # chat.list : avancement, coût, épingle, important
-        self.active_at = time.time()
-        self.pont, self._id, self._cwd, self._title = pont, chat_id, cwd, title
-        self.path, self.loaded, self.gone, self.followed = path, False, False, False
-        self._dirty = False
-        self.model = Modele(lambda: self.fil.items if hasattr(self, "fil") else [], self)
-        self.fil = fil.Fil(self.model.apply)
-        self.fil.session_id = session_id
-        self.fil.options.update({k: v for k, v in (options or {}).items() if v is not None})
-        self.timer = QTimer(self, interval=FLUSH_MS, singleShot=True)
-        self.timer.timeout.connect(self._flush)
-
-    def _flush(self):
-        self.fil.flush()
-
-    def _soon(self):
-        if not self.timer.isActive():
-            self.timer.start()
-
-    # ---- lu par QML -----------------------------------------------------------------------
-    chatId = pyqtProperty(str, lambda s: s._id, notify=change)
-    cwd = pyqtProperty(str, lambda s: s._cwd, notify=change)
-    genre = pyqtProperty(str, lambda s: "chat", constant=True)
-    machine = pyqtProperty(str, lambda s: s.lien.machine if s.lien else "", constant=True)
-    machineNom = pyqtProperty(str, lambda s: s.lien.nom if s.lien else "", constant=True)
-    cle = pyqtProperty(str, lambda s: s.key(), constant=True)
-    chemin = pyqtProperty(str, lambda s: s.path or "", notify=change)
-    activite = pyqtProperty(float, lambda s: s.active_at, notify=change)
-    infosTexte = pyqtProperty(str, lambda s: dumps(s.infos), notify=change)
-    sessionId = pyqtProperty(str, lambda s: s.fil.session_id or "", notify=change)
-    etat = pyqtProperty(str, lambda s: "stopped" if s.gone else s.fil.state, notify=change)
-    etatTexte = pyqtProperty(str, lambda s: "Arrêté" if s.gone else fil.status(s.fil.state), notify=change)
-    messages = pyqtProperty(QObject, lambda s: s.model, constant=True)
-    options = pyqtProperty(str, lambda s: dumps(s.fil.options), notify=change)
-    modeles = pyqtProperty(str, lambda s: dumps(s.fil.models), notify=change)
-    taches = pyqtProperty(str, lambda s: dumps(s.fil.todos), notify=change)
-    contexte = pyqtProperty(str, lambda s: dumps(s.fil.context), notify=change)
-
-    @pyqtProperty(str, notify=change)
-    def titre(self):
-        return self._title or os.path.basename(self._cwd.rstrip("/")) or self._cwd
-
-    def key(self):
-        return f"{self.machine}~{self._id}"
-
-    def ask(self, method, callback=None, **params):
-        self.pont.ask_on(self.lien, method, callback, **params)
-
-    # ---- pont -----------------------------------------------------------------------------
-    def attach(self, again=False):
-        def got(r, err):
-            if err is not None:
-                if getattr(err, "code", "") == "introuvable":
-                    self.gone = True
-                    self._history(None)
-                    self.change.emit()
-                elif getattr(err, "code", "") != "interne":
-                    self.erreur.emit(message(err))
-                return
-            other = r.get("session_id") and self.fil.session_id and r["session_id"] != self.fil.session_id
-            if again and ((r.get("seq") or 0) < self.fil.seq or other):   # pont relancé : on repart de zéro
-                options = dict(self.fil.options)
-                self.fil.clear()
-                self.fil.options, self.loaded = options, False
-                self.attach()
-                return
-            self.gone = False
-            self.path = r.get("path") or self.path
-            self.fil.session_id = r.get("session_id") or self.fil.session_id
-            self.fil.options.update({k: v for k, v in (r.get("options") or {}).items()})
-            for item in r.get("events") or []:
-                self.fil.receive(item)
-            self.fil.flush()
-            self.fil.state = r.get("state") or self.fil.state
-            self._history(r.get("history_before"))
-            self.change.emit()
-        self.ask("chat.attach", got, chat_id=self._id, since=self.fil.seq)
-
-    def _history(self, before):
-        if self.loaded or not self.path:
-            return
-        self.loaded = True
-        extra = {"before": before} if isinstance(before, (int, float)) else {}
-        self.ask("conversations.messages",
-                      lambda r, err: err is None and self.fil.history(r.get("messages") or []),
-                      path=self.path, limit=HISTORY, **extra)
-
-    def receive(self, item):
-        before = self.fil.state
-        kind = self.fil.receive(item)
-        if self.fil.state != before and self.fil.state in ("busy", "permission"):
-            self.active_at = time.time()
-        if kind == "TextDelta":
-            self._soon()
-        elif kind:
-            self.change.emit()
-
-    @pyqtSlot(str, str)
-    def envoyer(self, text, images="[]"):
-        text, pictures = text.strip(), json.loads(images or "[]")
-        if not text and not pictures:
-            return
-        nonce, uid = uuid.uuid4().hex, str(uuid.uuid4())
-        self.fil.own.add(nonce)
-        bubble = self.fil.user(text, time.time(), len(pictures), uid)
-
-        def done(r, err):
-            if err is not None or not r.get("ok", True):
-                self.fil.own.discard(nonce)
-                bubble["echec"] = True
-                self.fil._changed(bubble)
-                self.erreur.emit("Message non envoyé" + (f" : {message(err)}" if err is not None else "."))
-        self.ask("chat.send", done, chat_id=self._id, text=text, shown=text, images=pictures,
-                      nonce=nonce, uuid=uid)
-
-    def _tell(self, method, **params):
-        self.ask(method, lambda _r, err: err is not None and self.erreur.emit(message(err)),
-                      chat_id=self._id, **params)
-
-    @pyqtSlot(str, str, str)
-    def repondre(self, request_id, decision, reason=""):
-        self._tell("chat.answer", request_id=request_id, decision=decision, message=reason)
-
-    @pyqtSlot(str, str)
-    def repondreQuestions(self, request_id, answers):
-        self._tell("chat.questions", request_id=request_id, answers=json.loads(answers))
-
-    @pyqtSlot()
-    def arreter(self):
-        self._tell("chat.interrupt")
-
-    @pyqtSlot(str, str)
-    def regler(self, key, value):
-        self.fil.options[key] = value or None
-        self._tell("chat.options", options=self.fil.options)
-        self.change.emit()
-
-    def rename(self, title):
-        self._title = title or self._title
-        self.change.emit()
+from . import liens, medias, terminal
+from .discussion import Discussion, dumps, message
 
 
 def save(name, data):
@@ -227,10 +29,6 @@ def save(name, data):
             return path
         except FileExistsError:
             n += 1
-
-
-def message(err):
-    return getattr(err, "message", "") or str(err) or "Erreur."
 
 
 class Vues(QAbstractListModel):
@@ -315,6 +113,7 @@ class Pont(QObject):
         self._machine, self._machine_name, self._as = "", "", ""
         self._machines, self._admin = [], {}
         self.chats, self.shown = {}, None
+        self.medias = medias.Medias()
         self._vues = Vues(self)
         self.chatsChange.connect(lambda: self._vues.suivre(list(self.chats.values())))
 
@@ -412,6 +211,14 @@ class Pont(QObject):
             chat = self.chats.get((lien.machine, data.get("chat_id")))
             if chat is not None:
                 chat.receive(data)
+        elif name == "chat.tags":
+            for chat in self.chats.values():
+                if chat.genre == "chat" and chat.lien is lien and chat.sessionId == data.get("session_id"):
+                    chat.tagged(data.get("msg_id"), data.get("entry"))
+        elif name == "shell.done":
+            chat = self.chats.get((lien.machine, data.get("chat_id")))
+            if chat is not None:
+                chat.fil.shell_done(data)
         elif name.startswith("term."):
             for chat in self.chats.values():
                 if chat.genre == "term" and chat.lien is lien and chat.term_id == str(data.get("term_id")):
@@ -710,7 +517,7 @@ class Pont(QObject):
             self.chatsChange.emit()
             self.montrer(chat)
             if first:
-                chat.envoyer(first, "[]")
+                chat.envoyerTexte(first)
         self.ask_on(lien, "chat.open", got, cwd=cwd, session_id=session_id or None,
                     **({"options": opts} if opts else {}))
 
@@ -747,25 +554,30 @@ class Pont(QObject):
         from PyQt6.QtGui import QGuiApplication
         QGuiApplication.clipboard().setText(text)
 
-    @pyqtSlot(str, result=str)
-    def lireImage(self, url):
-        """Image locale jointe à un message : {url, type, data} ou {erreur}."""
-        import base64
-        import mimetypes
+    def _ask_machine(self, machine, method, callback, **params):
+        self.ask_on(self._link(machine), method, callback, **params)
 
-        from PyQt6.QtCore import QUrl
-        path = QUrl(url).toLocalFile() or url
-        kind = mimetypes.guess_type(path)[0] or ""
-        if kind not in IMAGES:
-            return dumps({"erreur": "Seules les images PNG, JPEG, GIF et WebP peuvent être jointes."})
-        try:
-            if os.path.getsize(path) > MAX_IMAGE:
-                return dumps({"erreur": "Image trop lourde (5 Mo au plus)."})
-            with open(path, "rb") as f:
-                data = base64.b64encode(f.read()).decode("ascii")
-        except OSError as e:
-            return dumps({"erreur": f"Image illisible : {e.strerror}"})
-        return dumps({"url": url, "type": kind, "data": data})
+    @pyqtSlot(str, str, bool, QJSValue)
+    def media(self, machine, path, image, callback):
+        """Image, son ou vidéo d'une machine : rappel (adresse pour QML, erreur)."""
+        callback = QJSValue(callback)
+        self.medias.load(self._ask_machine, machine, path, image, lambda url, err: self._reply(callback, url, err))
+
+    @pyqtSlot(str, str)
+    def telecharger(self, machine, path):
+        """Fichier d'une machine, enregistré dans Téléchargements."""
+        name = os.path.basename(path)
+
+        def got(data, err):
+            if data is None:
+                self.toast.emit(err, "error")
+                return
+            try:
+                self.toast.emit(f"Enregistré : {save(name, data)}", "info")
+            except OSError as e:
+                self.toast.emit(f"Enregistrement impossible : {e.strerror}", "error")
+        self.toast.emit(f"Téléchargement de « {name} »…", "info")
+        self.medias.read(self._ask_machine, machine, path, got, medias.MAX_SEND)
 
     @pyqtSlot(str, str, str, QJSValue)
     def exporter(self, machine, method, params, callback):
@@ -807,3 +619,4 @@ class Pont(QObject):
     def stop(self):
         for lien in self.liens.values():
             lien.stop()
+        self.medias.close()

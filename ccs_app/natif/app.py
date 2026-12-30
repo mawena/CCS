@@ -31,8 +31,11 @@ def main(argv=None, pont=None, ready=None):
         return 1
     try:
         from . import raccourcis
+        from .assistant import Assistant
+        from .bureau import Bureau
         from .pont import Pont
         from .terminal import VueTerminal
+        from .voix import Voix
     except ImportError as e:
         print(f"ccs-natif : un module manque ({e}). Installe le paquet ccs-natif.", file=sys.stderr)
         return 1
@@ -59,6 +62,20 @@ def main(argv=None, pont=None, ready=None):
                 painter.end()
             return img, size
 
+    class Pictures(QQuickImageProvider):
+        """image://ccs/<clé> : images jointes ou lues sur une machine (medias.py)."""
+
+        def __init__(self, store):
+            super().__init__(QQuickImageProvider.ImageType.Image)
+            self.store = store
+
+        def requestImage(self, ident, wanted):
+            img = QImage.fromData(self.store.images.get(ident, b""))
+            size = img.size()
+            if wanted.width() > 0 and not img.isNull() and img.width() > wanted.width():
+                img = img.scaledToWidth(wanted.width(), Qt.TransformationMode.SmoothTransformation)
+            return img, size
+
     os.environ.setdefault("QT_QUICK_CONTROLS_STYLE", "Basic")
     app = QGuiApplication(argv)
     app.setApplicationName("CCS")
@@ -76,7 +93,12 @@ def main(argv=None, pont=None, ready=None):
     pont = pont() if pont else Pont()
     engine = QQmlApplicationEngine()
     engine.addImageProvider("ico", Icons())
+    engine.addImageProvider("ccs", Pictures(pont.medias))
     engine.rootContext().setContextProperty("pont", pont)
+    jarvis, voix, bureau = Assistant(pont), Voix(pont), Bureau(pont)
+    engine.rootContext().setContextProperty("jarvis", jarvis)
+    engine.rootContext().setContextProperty("voix", voix)
+    engine.rootContext().setContextProperty("bureau", bureau)
     engine.rootContext().setContextProperty("logo", QUrl.fromLocalFile(logo()))
     engine.load(QUrl.fromLocalFile(str(HERE / "qml" / "Fenetre.qml")))
     if not engine.rootObjects():
@@ -87,6 +109,8 @@ def main(argv=None, pont=None, ready=None):
     if ready:
         ready(app, engine, pont)
     code = app.exec()
+    voix.arreter()
+    jarvis.stop()
     pont.stop()
     del engine                           # l'interface disparaît avant le pont qu'elle utilise
     return code

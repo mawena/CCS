@@ -6,6 +6,7 @@ import QtQuick.Layouts
 Rectangle {
     id: o
     property var outils: []
+    property var message: null
     property bool ouvert: false
     readonly property bool groupe: outils.length > 1
     readonly property var dernier: outils[outils.length - 1] || ({})
@@ -21,7 +22,7 @@ Rectangle {
                 required property var modelData
                 property bool ouvert: false
                 Layout.fillWidth: true; Layout.leftMargin: o.groupe ? 8 : 0; Layout.rightMargin: o.groupe ? 8 : 0; spacing: 0
-                Resume { ouvert: u.ouvert; nom: u.modelData.nom; icone: u.modelData.icone; cible: u.modelData.cible; fini: u.modelData.fini; erreur: u.modelData.erreur; onBasculer: u.ouvert = !u.ouvert }
+                Resume { ouvert: u.ouvert; nom: u.modelData.nom; icone: u.modelData.icone; cible: u.modelData.cible; compte: u.modelData.compte; fini: u.modelData.fini; erreur: u.modelData.erreur; onBasculer: u.ouvert = !u.ouvert }
                 Rectangle {
                     visible: u.ouvert; Layout.fillWidth: true; implicitHeight: Math.min(tt.implicitHeight + 24, 340); color: Theme.fond; radius: 8; Layout.bottomMargin: 8; clip: true
                     Flickable {
@@ -31,7 +32,9 @@ Rectangle {
                             width: parent.width; spacing: 8
                             component Sortie: TextEdit { width: tt.width; readOnly: true; selectByMouse: true; textFormat: TextEdit.PlainText; wrapMode: TextEdit.WrapAnywhere; font.family: Theme.mono; font.pixelSize: 12; color: Theme.encre2; selectionColor: Theme.traitFort; selectedTextColor: Theme.encre }
                             Sortie { visible: text !== ""; text: u.ouvert ? u.modelData.corps : ""; color: Theme.encre }
-                            Column { Repeater { model: u.ouvert ? u.modelData.diff : []; delegate: Rectangle { id: dl; required property var modelData; width: tt.width; height: dt.implicitHeight; color: Theme.teinte(modelData.signe === "+" ? Theme.succes : Theme.erreur, 0.13); Text { id: dt; width: parent.width; text: dl.modelData.signe + " " + dl.modelData.texte; textFormat: Text.PlainText; wrapMode: Text.WrapAnywhere; font.family: Theme.mono; font.pixelSize: 12; color: Theme.encre } } } }
+                            Diff { visible: u.modelData.diff.length > 0; width: tt.width; lignes: u.ouvert ? u.modelData.diff : [] }
+                            Texte { visible: !!u.modelData.coupe; text: "… " + Api.s(u.modelData.coupe || 0, "ligne") + " de plus : ouvre le fichier."; font.pixelSize: 12; color: Theme.discret }
+                            Bouton { visible: u.modelData.fichier !== "" && !!o.message; petit: true; text: "Ouvrir le fichier"; onClicked: o.message.ouvrirFichier(u.modelData.fichier, 0) }
                             Sortie { visible: text !== ""; text: u.ouvert ? u.modelData.resultat : ""; color: u.modelData.erreur ? Theme.erreur : Theme.encre2 }
                         }
                     }

@@ -16,7 +16,7 @@ Flickable {
     function cocher(t) { Api.sur(machine, "roadmap.toggle", { path: r.path, line: t.line, text: t.text, done: !t.done }, (x, e) => { if (e) fen.dire(e, "error"); else if (x.changed === false) fen.dire("La feuille de route avait déjà changé : elle est rechargée."); lire() }) }
     function faire(t, phase) {
         const info = { path: r.path, text: t.text, phase: phase.title }, avec = suite => Api.sur(machine, "roadmap.prompt", info, (x, e) => e ? fen.dire(e, "error") : suite(x.prompt))
-        fen.menu([...(chat ? [{ label: "Dans ce chat", icone: "message", run: () => avec(p => chat.envoyer(p, "[]")) }] : []), { label: "Nouveau chat", icone: "plus", run: () => avec(p => fen.nouvelle(dossier, p, machine)) },
+        fen.menu([...(chat ? [{ label: "Dans ce chat", icone: "message", run: () => avec(p => chat.envoyerTexte(p)) }] : []), { label: "Nouveau chat", icone: "plus", run: () => avec(p => fen.nouvelle(dossier, p, machine)) },
             { label: "Cette nuit", icone: "activity", run: () => avec(p => fen.confirmer({ titre: "Faire cette tâche cette nuit ?", corps: t.text, bouton: "Programmer" }, () => Api.sur(machine, "tasks.add", { message: p, cwd: dossier, when: "nuit", roadmap: info }, (x, e) => fen.dire(e || "Tâche ajoutée pour cette nuit.", e ? "error" : "info")))) }])
     }
     ColumnLayout {

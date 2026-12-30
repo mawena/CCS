@@ -112,7 +112,7 @@ def main():
             elif args.message or args.conversation:
                 bridge.ouvrir(args.dossier, args.conversation or "", "", "{}")
                 if args.message:
-                    QTimer.singleShot(1500, lambda: list(bridge.chats.values())[-1].envoyer(args.message, "[]"))
+                    QTimer.singleShot(1500, lambda: list(bridge.chats.values())[-1].envoyerTexte(args.message))
                 QTimer.singleShot(7000, lambda: shot("chat", application.quit))
             else:
                 application.quit()

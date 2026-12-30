@@ -49,22 +49,68 @@ ApplicationWindow {
     function corbeille(m, suite) { feuilles.corbeille(m, suite) }
     function ajouterProjet(m, suite) { feuilles.ajouterProjet(m, suite) }
 
+    // ---- chat : étiquettes, galerie, visionneuse, dictée ----------------------------------------
+    function etiqueter(chat, d) { feuillesChat.etiqueter(chat, d) }
+    function enregistres(chat, texte, inserer) { feuillesChat.enregistres(chat, texte, inserer) }
+    function galerie(chat, ouvrir) { feuillesChat.galerie(chat, ouvrir) }
+    function visionner(machine, items, index, ouvrirDansFichiers) { visionneuse.active = true; visionneuse.item.montrer(machine, items, index || 0, ouvrirDansFichiers || null) }
+    property var dictee: null
+    // `champ` : objet avec inserer(texte), ou null pour arrêter
+    function dicter(champ) { dictee = champ; jarvis.dicter(!!champ) }
+
+    // ---- Jarvis dans un panneau à droite du chat ------------------------------------------------
+    property var jarvisChat: null
+    readonly property bool jarvisParle: jarvis.actif
+    function parlerJarvis(chat) {
+        jarvisChat = chat
+        if (chat) jarvis.contexte(JSON.stringify({ id: chat.sessionId || chat.chatId, nom: chat.titre, projet: Api.base(chat.cwd), machine: chat.machine }), true)
+        else { jarvis.contexte("{}", false); jarvis.taire() }
+    }
+
+    // ---- notifications du bureau : seulement quand la fenêtre n'est pas devant ---------------------
+    property var etats: ({})
+    function suivreEtats() {
+        const e = {}
+        for (const c of pont.discussions) {
+            if (c.genre !== "chat") continue
+            const cle = c.machine + "|" + c.chatId, avant = etats[cle]; e[cle] = c.etat
+            if (active || !avant || avant === c.etat || pont.pref("notifications", "1") !== "1") continue
+            if (c.etat === "permission") bureau.notifier(cle, c.titre || "Claude", "Claude attend ta réponse.")
+            else if (c.etat === "idle" && avant === "busy") bureau.notifier(cle, c.titre || "Claude", "Claude a terminé.")
+        }
+        etats = e
+    }
+    Connections {
+        target: bureau
+        function onOuvrir(cle) { fen.raise(); fen.requestActivate(); if (cle === "jarvis") { fen.page = "jarvis"; return } for (const c of pont.discussions) if (c.genre === "chat" && c.machine + "|" + c.chatId === cle) pont.montrer(c) }
+    }
+    Connections {
+        target: jarvis
+        function onDictee(texte) { if (fen.dictee) fen.dictee.inserer(texte) }
+        function onDicteeFinie(raison) { fen.dictee = null; if (raison) fen.dire(raison, "error") }
+        function onAnnonceRecue(titre, texte) { if (!fen.active && pont.pref("notifications", "1") === "1") bureau.notifier("jarvis", titre, texte); else if (fen.page !== "jarvis") fen.dire(titre + (texte ? " : " + texte.slice(0, 160) : "")) }
+    }
+
     Component.onCompleted: {
         Theme.choix = pont.pref("theme", "auto"); repli = pont.pref("repli", "") === "1"
         const g = pont.pref("taille", "").split("x"); if (g.length === 2) { width = +g[0]; height = +g[1] }
         page = pont.pref("page", "accueil")
     }
-    onPageChanged: pont.garder("page", page)
+    onPageChanged: { pont.garder("page", page); if (page !== "sessions" && page !== "jarvis" && jarvisChat) parlerJarvis(null); else if (page === "jarvis") jarvisChat = null }
     onClosing: pont.garder("taille", width + "x" + height)
 
     function lireQuota() { Api.appel("quota.brief", {}, (r, e) => { quota = e ? null : r }) }
-    function compter() { let n = 0; for (const c of pont.discussions) if (c.etat === "permission") n++; attente = n }
+    function compter() { let n = 0; for (const c of pont.discussions) if (c.etat === "permission") n++; attente = n; suivreEtats(); if (jarvisChat && !pont.discussions.includes(jarvisChat)) parlerJarvis(null) }
     Timer { interval: 60000; running: true; repeat: true; onTriggered: fen.lireQuota() }
     Timer { id: bientot; interval: 300; onTriggered: fen.compter() }
     Timer { interval: 20000; running: pont.etat === "pret"; repeat: true; onTriggered: pont.synchroniser() }
     Connections {
         target: pont
-        function onEtatChange() { if (pont.etat === "pret") fen.lireQuota() }
+        function onEtatChange() {
+            if (pont.etat !== "pret") return
+            fen.lireQuota(); jarvis.reprendreReveil()
+            Api.appel("setup.state", {}, (r, e) => { if (!e && r.montrer && fen.page === "accueil") { Api.retenir("reglages_vue", "configuration"); fen.page = "reglages" } })
+        }
         function onChatsChange() { bientot.restart() }
         function onEvenement(nom, d) { if (nom === "chat.event") bientot.restart() }
         function onToast(texte, niveau) { avis.montrer(texte, niveau) }
@@ -167,7 +213,9 @@ ApplicationWindow {
                 color: Theme.teinte(pont.etat === "refuse" ? Theme.erreur : Theme.attente, 0.16)
                 Texte { anchors.centerIn: parent; font.pixelSize: Theme.sm; text: pont.etat === "refuse" ? pont.sourceNom + " refuse l'accès : ajoute de nouveau ce serveur (menu des machines)." : "Connexion à " + pont.sourceNom + " perdue : reconnexion…" }
             }
-            Item {
+            RowLayout {
+              Layout.fillWidth: true; Layout.fillHeight: true; spacing: 0
+              Item {
                 Layout.fillWidth: true; Layout.fillHeight: true
                 Repeater {
                     model: fen.pages
@@ -181,12 +229,19 @@ ApplicationWindow {
                         source: vu ? "Page" + modelData[0].charAt(0).toUpperCase() + modelData[0].slice(1) + ".qml" : ""
                     }
                 }
+              }
+              Loader {
+                active: fen.jarvisChat !== null; visible: active && fen.page === "sessions"; Layout.fillHeight: true; Layout.fillWidth: false; Layout.preferredWidth: item ? item.large : 0
+                sourceComponent: Component { JarvisPanneau { onFerme: fen.parlerJarvis(null); onAgrandi: { fen.jarvisChat = null; fen.page = "jarvis" } } }
+              }
             }
         }
     }
     NouvelleSession { id: feuilleNouvelle }
     Machines { id: feuilleMachines }
     Feuilles { id: feuilles }
+    FeuillesChat { id: feuillesChat }
+    Loader { id: visionneuse; active: false; anchors.fill: parent; z: 50; source: active ? "Visionneuse.qml" : "" }
     Demande { id: demande }
     Palette { id: palette }
     MenuContexte { id: menuContexte }
