@@ -146,6 +146,8 @@ final class LiensFichiersTests: XCTestCase {
 
     // MARK: autres comptes et machines prêtées
 
+    private func json(_ t: String) -> JSON { return JSON.lire(t) ?? .vide }
+
     func testAdresseAutreCompteOuMachinePretee() {
         let b = "https://ccs.mawena.cloud"
         XCTAssertEqual(Adresse.ws(b, "api/ws", compte: "cofina")?.absoluteString, "wss://ccs.mawena.cloud/api/ws?protocol=1&as=cofina")
