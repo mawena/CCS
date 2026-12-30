@@ -15,8 +15,8 @@ import threading
 import time
 from dataclasses import dataclass
 
-from . import (avancement, chat_options, chat_protocol as proto, core, distant, root_keeper, sessions,
-               task_runner, token_use)
+from . import (avancement, chat_options, chat_protocol as proto, context_alert, core, distant, root_keeper,
+               sessions, task_runner, token_use)
 from .chat_options import ChatOptions
 
 log = logging.getLogger(__name__)
@@ -39,6 +39,7 @@ SETTLE_S = 3.0
 CLEAR_COMMAND = "/clear"
 CLEAR_TRIGGER = "ccs_auto"
 CLEAR_TOKEN_VAR = "CCS_CHAT_TOKEN"
+COMPACT_WINDOW_VAR = "CLAUDE_CODE_AUTO_COMPACT_WINDOW"
 # Chat riche : toujours donné (docs/chat-riche.md). Court : il part à chaque lancement.
 RICH_HINT = (
     "Affichage riche : ce chat tourne dans CCS (bureau, web, téléphone). Les images Markdown "
@@ -54,6 +55,16 @@ RICH_HINT = (
     '{"type":"formulaire","titre":"…","champs":[{"nom":"…","label":"…","type":"texte|nombre|liste",'
     '"options":[…]}]} (web seulement). Utilise-les quand ils aident vraiment (choix fermé, '
     "comparaison d'articles), jamais à la place d'une réponse en texte."
+)
+# Même en « Tout autoriser », Claude Code demande l'accord pour un `rm` dont il ne peut pas
+# calculer la cible. Ce contrôle protège d'un effacement catastrophique : CCS le laisse en
+# place et demande à Claude d'écrire des commandes vérifiables.
+RM_HINT = (
+    "Suppressions : Claude Code demande une autorisation, même en « Tout autoriser », pour un `rm` "
+    "dont la cible n'est pas certaine. Pour ne pas bloquer l'utilisateur, donne à `rm` et `rmdir` "
+    "des chemins absolus écrits en entier, sans `cd` avant, sans variable ni `$(…)`, et sans "
+    "suppression inutile (réécris le fichier plutôt que de l'effacer d'abord). Transmets cette "
+    "règle à tes sous-agents. Si une autorisation est quand même demandée, ne contourne pas le contrôle."
 )
 CLEAR_HINT = (
     "Effacement automatique : ce chat tourne dans CCS. Quand un sujet est vraiment terminé "
@@ -78,6 +89,15 @@ def request_clear(token):
     d = clear_requests_dir()
     d.mkdir(parents=True, exist_ok=True)
     (d / token).touch()
+
+
+def compact_window_setting():
+    """Fenêtre de compactage à donner à Claude Code, ou None (compactage automatique coupé)."""
+    try:
+        from . import settings
+        return context_alert.cli_window(context_alert.config(settings.load_settings()))
+    except Exception:   # réglages illisibles : les valeurs par défaut
+        return context_alert.cli_window(context_alert.config())
 
 
 def auto_clear_setting():
@@ -244,7 +264,8 @@ class ChatSession:
         # chat riche : il sait que ses images, médias et blocs ```ccs s'affichent
         # avancement : il annonce le % de sa tâche et du travail global (`ccs chat avancement`)
         hints = [h for h in (distant.hint(), CLEAR_HINT if self._auto_clear_on() else None,
-                             avancement.HINT if avancement.setting() else None, RICH_HINT) if h]
+                             avancement.HINT if avancement.setting() else None, RICH_HINT,
+                             RM_HINT) if h]
         argv += ["--append-system-prompt", "\n\n".join(hints)]
         return argv
 
@@ -285,6 +306,10 @@ class ChatSession:
         askpass = root_keeper.askpass_path()
         if askpass:
             env["SUDO_ASKPASS"] = askpass
+        # compactage pendant un long tour (un fournisseur au jeton a déjà sa propre fenêtre)
+        window = None if self.options.provider else compact_window_setting()
+        if window:
+            env.setdefault(COMPACT_WINDOW_VAR, str(window))
         env.pop(CLEAR_TOKEN_VAR, None)
         if self._auto_clear_on():
             env[CLEAR_TOKEN_VAR] = self._clear_token     # pour `ccs chat clear`

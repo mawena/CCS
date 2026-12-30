@@ -152,6 +152,7 @@ version : `CHANGELOG.md` ; conceptions et plans : `docs/superpowers/`. Phases te
 - [x] « Tout autoriser » par défaut pour les nouvelles sessions, sur tous les appareils
 - [x] Charge des PC du réseau maillé dans le calcul réparti
 - [ ] VPS renommé `mawena-srv-cloud-1` quand tous les PC auront la 3.6.0 (les versions d'avant cherchent l'ancien nom)
+- [x] Compactage au seuil de CCS pendant un long tour, moins de demandes en « Tout autoriser » (3.7.2)
 
 ## Phase 142 : application native Qt (3.7.0) (en cours)
 - [x] Paquet `ccs-natif` : Accueil, Sessions, Recherche, Réseau, Fichiers, Comptes, Projets, Journal, Réglages, fidèles au web, en clair et en sombre (Ubuntu 24.04 et 26.04)

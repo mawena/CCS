@@ -250,7 +250,8 @@ def _control_request(ev):
         display_name=_str(request.get("display_name")) or tool,
         input=_dict(request.get("input")),
         suggestions=list(suggestions) if isinstance(suggestions, list) else [],
-        description=_str(request.get("description")),
+        description="\n".join(filter(None, (_str(request.get("description")),
+                                            _str(request.get("decision_reason"))))),
         blocked_path=blocked if isinstance(blocked, str) and blocked else None,
         agent_id=_str(request.get("agent_id")) or None)]
 

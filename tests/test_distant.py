@@ -438,8 +438,8 @@ class TestChatHint(DistantCase):
         with mock.patch("ccs_app.avancement.setting", return_value=False):
             argv = engine._argv()
         self.assertNotIn("ccs remote run", argv[-1])
-        from ccs_app.chat_engine import RICH_HINT
-        self.assertEqual(argv[-1], RICH_HINT)   # seule reste la consigne du chat riche
+        from ccs_app.chat_engine import RICH_HINT, RM_HINT
+        self.assertEqual(argv[-1], f"{RICH_HINT}\n\n{RM_HINT}")   # seules restent les consignes fixes
 
 
 if __name__ == "__main__":
