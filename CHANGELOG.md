@@ -5,6 +5,15 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnage
 
 ## [Non publié]
 
+## [3.9.1] - 2026-12-30
+
+### Corrigé
+
+- **Application native : déplacer un onglet marche.** Le nouvel ordre n'était jamais enregistré, car le moteur de Qt ne connaît pas une des fonctions utilisées. Le geste n'est plus interrompu quand un chat change d'état pendant qu'on glisse. L'onglet suit la souris, la barre défile près des bords, et lâcher après le dernier onglet le range à la fin. Même correction pour la liste « En cours ».
+- **Application native : les boutons des réponses envoient leur message.** Les choix, formulaires et fiches proposés par Claude ne faisaient rien au clic.
+- **Application native : cliquer sur un fichier cité dans une réponse l'ouvre.**
+- **Application native : la barre d'onglets garde sa position** quand un chat change d'état.
+
 ## [3.9.0] - 2026-12-30
 
 ### Ajouté

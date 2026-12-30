@@ -75,7 +75,8 @@ Item {
     function ouvrirFichier(p, ligne) { if (volet !== "files") ouvrirVolet("files"); voletFichiers.item.ouvrir(p.startsWith(chat.cwd + "/") ? p.slice(chat.cwd.length + 1) : p, ligne || 0) }
     function voirFichier(p, ligne, blocs) {
         const l = [], vus = {}
-        for (const m of JSON.stringify(blocs || []).matchAll(/ccs-file:([^\\"#]+)#(\d+)/g)) { const q = decodeURIComponent(m[1]); if (!vus[q]) { vus[q] = true; l.push({ genre: "fichier", ou: { path: chat.cwd + "/" + q }, nom: Api.base(q), ligne: q === p ? ligne : +m[2] }) } }
+        const texte = JSON.stringify(blocs || []), motif = /ccs-file:([^\\"#]+)#(\d+)/g      // pas de matchAll dans Qt
+        for (let m = motif.exec(texte); m; m = motif.exec(texte)) { const q = decodeURIComponent(m[1]); if (!vus[q]) { vus[q] = true; l.push({ genre: "fichier", ou: { path: chat.cwd + "/" + q }, nom: Api.base(q), ligne: q === p ? ligne : +m[2] }) } }
         ouvrirMedias(l.length ? l : [{ genre: "fichier", ou: { path: chat.cwd + "/" + p }, nom: Api.base(p), ligne: ligne }], Math.max(0, l.findIndex(x => x.ou.path === chat.cwd + "/" + p)))
     }
     function ouvrirMedias(l, i) { fen.visionner(chat.machine, l, i, x => ouvrirFichier(x.ou.path, x.ligne || 0)) }
