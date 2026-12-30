@@ -428,6 +428,8 @@ class Fil:
 
     def _on_PermissionRequest(self, ev, _ts):
         rid, args = ev.get("request_id"), ev.get("input") or {}
+        if rid in self.perms:                # rappelée à la fin d'un tour : elle redescend
+            self.drop(self.perms.pop(rid))
         if ev.get("tool_name") == "AskUserQuestion":
             card = {"genre": "question", "id": rid, "questions": [
                 {"question": q.get("question") or "", "multi": bool(q.get("multiSelect")),
@@ -438,6 +440,7 @@ class Fil:
                     "cible": (args.get("command") if ev.get("tool_name") == "Bash" else None)
                     or target(ev.get("tool_name"), args) or json.dumps(args, ensure_ascii=False, indent=2),
                     "detail": ev.get("description") or ""}
+        card["agent"] = bool(ev.get("agent_id"))
         self.perms[rid] = self.add(card)
 
     def _on_PermissionSettled(self, ev, _ts):
@@ -471,9 +474,9 @@ class Fil:
                         + (ev.get("text") or "attends la fin de la période ou change de compte."), "warning")
         elif not ev.get("ok"):
             self.notice(ev.get("text") or "Claude n'a pas pu finir sa réponse.", "error")
-        for card in list(self.perms.values()):
-            self.drop(card)
-        self.perms.clear()
+        for rid, card in list(self.perms.items()):
+            if ev.get("interrupted") or not card["agent"]:       # un sous-agent de fond attend toujours
+                self.drop(self.perms.pop(rid))
 
     def stop_agents(self):
         for tid in list(self.agents):

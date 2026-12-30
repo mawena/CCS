@@ -1605,12 +1605,14 @@ export class ChatView {
   }
 
   permissionCard(ev) {
+    const known = this.perms.get(ev.request_id);
+    if (known) { this.append(known); return known; }   // rappelée à la fin d'un tour : elle redescend
     this.showAgent(null);        // la demande est dans le fil : on y revient pour la voir
     if (ev.tool_name === "AskUserQuestion") return this.questionCard(ev);
     const reason = el("input", { placeholder: "Motif du refus (facultatif)", "aria-label": "Motif du refus", enterkeyhint: "done", autocapitalize: "sentences" });
     const answer = (decision) => this.call("chat.answer", { request_id: ev.request_id, decision, message: reason.value });
-    const card = el("div", { class: "permission card" },
-      el("strong", {}, `Claude demande : ${ev.display_name || ev.tool_name}`),
+    const card = el("div", { class: `permission card${ev.agent_id ? " agent-ask" : ""}` },
+      el("strong", {}, `${ev.agent_id ? "Un sous-agent" : "Claude"} demande : ${ev.display_name || ev.tool_name}`),
       el("pre", {}, target(ev.tool_name, ev.input) || JSON.stringify(ev.input, null, 2)),
       ev.description ? el("p", { class: "subtle" }, ev.description) : null,
       el("div", { class: "row" },
@@ -1710,8 +1712,9 @@ export class ChatView {
         if (ev.interrupted) { this.notice("Arrêté."); this.stopAgents(); }
         else if (ev.is_limit) this.notice(`Limite d'usage atteinte : ${ev.text || "attends la fin de la période ou change de compte."}`, "warning");
         else if (!ev.ok) this.notice(ev.text || "Claude n'a pas pu finir sa réponse.", "error");
-        for (const c of this.perms.values()) c.remove();
-        this.perms.clear();
+        for (const [id, c] of this.perms) {             // un sous-agent de fond attend toujours sa réponse
+          if (ev.interrupted || !c.classList.contains("agent-ask")) { c.remove(); this.perms.delete(id); }
+        }
         this.filesP = null;          // Claude a pu créer ou supprimer des fichiers
         this.requestContext();
         break;
