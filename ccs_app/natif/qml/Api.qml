@@ -6,6 +6,20 @@ QtObject {
     function appel(methode, params, suite) {
         pont.appeler(methode, JSON.stringify(params || {}), (r, e) => { if (suite) suite(JSON.parse(r), e) })
     }
+    // Même appel sur une machine donnée ("" : le serveur) ; sa connexion s'ouvre au besoin.
+    function sur(machine, methode, params, suite) {
+        pont.appelerSur(machine, methode, JSON.stringify(params || {}), (r, e) => { if (suite) suite(JSON.parse(r), e) })
+    }
+    // Appel HTTP du serveur (« /api/… ») : comptes, jetons, partages.
+    function http(methode, chemin, corps, suite) {
+        pont.web(methode, chemin, corps ? JSON.stringify(corps) : "", (r, e) => { if (suite) suite(JSON.parse(r), e) })
+    }
+    function memoire(cle, defaut) { try { const v = JSON.parse(pont.pref(cle, "")); return v === null ? defaut : v } catch (e) { return defaut } }
+    function retenir(cle, valeur) { pont.garder(cle, JSON.stringify(valeur)) }
+    readonly property var couleurs: ({ rouge: "#e5484d", orange: "#f76b15", jaune: "#e2a336", vert: "#30a46c", bleu: "#3e63dd", violet: "#8e4ec6", gris: "#8b8d98" })
+    function dollars(v) { return v.toFixed(v < 0.01 ? 3 : 2).replace(".", ",") + " $" }
+    // « lp-work » → « LW », « brunot » → « BR ».
+    function sigle(nom) { const m = String(nom || "").trim().split(/[\s._-]+/).filter(x => x); return (!m.length ? "?" : m.length > 1 ? m[0][0] + m[1][0] : m[0].slice(0, 2)).toUpperCase() }
     function s(n, mot) { return n + " " + mot + (n > 1 ? "s" : "") }
     function base(chemin) { return String(chemin || "").split("/").filter(x => x).pop() || String(chemin || "") }
     function court(chemin) { const m = pont.maison; return String(chemin || "").startsWith(m + "/") ? "~" + chemin.slice(m.length) : String(chemin || "") }

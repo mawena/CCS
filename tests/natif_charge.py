@@ -9,7 +9,8 @@ from PyQt6.QtCore import QSettings, QTimer  # noqa: E402
 
 from ccs_app.natif import app, pont  # noqa: E402
 
-PAGES = ("accueil", "sessions", "recherche", "reseau", "fichiers", "comptes", "projets", "journal", "reglages")
+PAGES = ("accueil", "sessions", "recherche", "reseau", "fichiers", "jarvis", "comptes", "analyse", "couts", "projets",
+         "market", "coffre", "journal", "reglages")
 
 
 class Muet(pont.Pont):

@@ -154,11 +154,11 @@ version : `CHANGELOG.md` ; conceptions et plans : `docs/superpowers/`. Phases te
 - [ ] VPS renommé `mawena-srv-cloud-1` quand tous les PC auront la 3.6.0 (les versions d'avant cherchent l'ancien nom)
 - [x] Compactage au seuil de CCS pendant un long tour, moins de demandes en « Tout autoriser » (3.7.2)
 
-## Phase 142 : application native Qt (3.7.0) (en cours)
-- [x] Paquet `ccs-natif` : Accueil, Sessions, Recherche, Réseau, Fichiers, Comptes, Projets, Journal, Réglages, fidèles au web, en clair et en sombre (Ubuntu 24.04 et 26.04)
-- [ ] Essai sur le PC de Charles (Wayland, écran réel)
-- [ ] Notifications du bureau et documents joints autres qu'images
-- [ ] Mot de passe root et coffre demandés dans l'application ; page Coffre
-- [ ] Terminal, vue partagée et recherche sur toutes les machines
-- [ ] Analyse, Coûts, Market
-- [ ] Jarvis et dictée
+## Phase 142 : application native Qt (3.7.0 à 3.8.0) (en cours)
+- [x] Paquet `ccs-natif` : premiers écrans fidèles au web (3.7.0) ; peut remplacer `ccs-bureau` (3.7.1)
+- [x] Parité avec le web : toutes les pages, toutes les machines à la fois, terminaux, vue partagée, Jarvis et dictée, coffre, root, notifications, raccourcis (3.8.0)
+- [ ] Essai réel sur mawena-lp-perso-1 : micro et son, notifications, capture d'écran, pilotage
+- [ ] Écarts restants : bureaux à distance dans la fenêtre, icône de barre, mode hors ligne, PDF dans la fenêtre
+
+## Phase 143 : les administrateurs voient tout, sur toutes les plateformes
+- [ ] Android et iPhone : « Voir en tant que » et toutes les machines à la fois dans Sessions

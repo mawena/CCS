@@ -90,7 +90,8 @@ def command(name, xvfb):
     if name == E2E:
         return ["bash", str(TESTS / E2E)], dict(os.environ)
     env = dict(os.environ)
-    cmd = [sys.executable, "-m", "unittest", f"tests.{name}"]
+    # discover : un module sauté en entier (dépendance absente) compte comme sauté, pas comme un échec
+    cmd = [sys.executable, "-m", "unittest", "discover", "-s", "tests", "-t", ".", "-p", f"{name}.py"]
     if xvfb and is_gui(TESTS / f"{name}.py"):
         env["CCS_GUI_TESTS"] = "1"
         cmd = [xvfb, "-a", *cmd]

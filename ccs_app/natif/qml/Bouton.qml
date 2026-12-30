@@ -12,7 +12,7 @@ AbstractButton {
     property string bulle: ""
     property color encre: genre === "primaire" ? Theme.accentEncre : genre === "danger" ? "#ffffff" : genre === "plat" ? (hovered ? Theme.encre : Theme.encre2) : Theme.encre
     implicitHeight: petit ? 32 : 44
-    implicitWidth: text ? contenu.implicitWidth + (petit ? 20 : 32) : implicitHeight
+    implicitWidth: text ? libelle.implicitWidth + (icone ? tailleIcone + 8 : 0) + (petit ? 20 : 32) : implicitHeight
     opacity: enabled ? 1 : 0.5
     hoverEnabled: true
     focusPolicy: Qt.TabFocus
@@ -36,6 +36,7 @@ AbstractButton {
             x: b.aGauche ? 12 : (parent.width - width) / 2
             Icone { visible: b.icone !== ""; nom: b.icone; taille: b.tailleIcone; couleur: b.encre; anchors.verticalCenter: parent.verticalCenter }
             Texte {
+                id: libelle
                 visible: b.text !== ""; text: b.text; color: b.encre; font.pixelSize: b.petit ? 13 : Theme.sm
                 font.weight: b.genre === "primaire" ? Font.DemiBold : Font.Medium
                 width: Math.min(implicitWidth, b.width - (b.icone ? 24 : 0) - (b.petit ? 12 : 20)); anchors.verticalCenter: parent.verticalCenter
