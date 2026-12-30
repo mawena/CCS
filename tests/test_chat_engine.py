@@ -714,6 +714,31 @@ class AutoClearTest(unittest.TestCase):
         argv = s._argv()
         self.assertIn(eng.CLEAR_HINT, argv[argv.index("--append-system-prompt") + 1])
 
+    def test_compact_window_given_to_claude(self):
+        """Un long tour doit se compacter au seuil de CCS, pas à la fenêtre du modèle."""
+        s, _proc = self.session()
+        var = eng.COMPACT_WINDOW_VAR
+        for cfg, expected in (({}, "183000"),
+                              ({"context_alert": {"threshold_tokens": 40000}}, "100000"),
+                              ({"context_alert": {"auto_compact": False}}, None),
+                              ({"context_alert": {"enabled": False}}, None)):
+            with mock.patch("ccs_app.settings.load_settings", return_value=cfg):
+                s._environ = {}
+                self.assertEqual(s._env().get(var), expected)
+                s._environ = {var: "120000"}                  # choix de l'utilisateur
+                self.assertEqual(s._env()[var], "120000")
+
+    def test_compact_window_left_to_the_provider(self):
+        s, _proc = self.session()
+        s._environ = {}
+        s.options = eng.ChatOptions(provider="deepseek")
+        self.assertNotIn(eng.COMPACT_WINDOW_VAR, s._env())
+
+    def test_rm_hint_given_to_claude(self):
+        s, _proc = self.session()
+        argv = s._argv()
+        self.assertIn(eng.RM_HINT, argv[argv.index("--append-system-prompt") + 1])
+
     def test_rich_hint_always_given(self):
         # chat riche : Claude sait que ses blocs ```ccs, images et médias s'affichent
         for auto_clear in (True, False):

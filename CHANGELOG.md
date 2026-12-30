@@ -5,6 +5,13 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnage
 
 ## [Non publié]
 
+## [3.7.2] - 2026-12-30
+
+### Corrigé
+
+- **Le compactage automatique agit aussi pendant un long tour** : CCS n'envoyait `/compact` qu'entre deux tours, et le contexte pouvait dépasser 350 000 jetons entre-temps. Claude Code reçoit maintenant le seuil de CCS (150 000 par défaut) et compacte lui-même en cours de travail.
+- **Moins de demandes d'autorisation en « Tout autoriser »** : Claude Code garde un contrôle sur les suppressions dont il ne peut pas vérifier la cible. Ce contrôle reste en place, mais Claude et ses sous-agents ont pour consigne d'écrire des suppressions vérifiables (chemins absolus). La demande affiche maintenant sa raison.
+
 ## [3.7.1] - 2026-12-30
 
 ### Corrigé

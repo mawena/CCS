@@ -52,6 +52,18 @@ def auto_on(cfg):
     return bool(cfg and cfg.get("enabled") and cfg.get("auto_compact"))
 
 
+# Claude Code compacte 33 000 jetons avant la fin de sa fenêtre, qu'il refuse sous 100 000.
+CLI_MARGIN = 33_000
+CLI_WINDOW_MIN = 100_000
+
+
+def cli_window(cfg):
+    """Fenêtre à donner à Claude Code (`CLAUDE_CODE_AUTO_COMPACT_WINDOW`) pour qu'il compacte
+    au seuil de CCS, ou None. CCS ne peut envoyer `/compact` qu'entre deux tours : sans cela,
+    un long tour laisse grossir le contexte jusqu'à la fenêtre du modèle (1 M de jetons)."""
+    return max(CLI_WINDOW_MIN, cfg["threshold_tokens"] + CLI_MARGIN) if auto_on(cfg) else None
+
+
 def compact_gain(tokens):
     """Jetons libérés (estimation) par `/compact` d'un contexte de `tokens` jetons."""
     return tokens - int(tokens * COMPACT_KEEP)
