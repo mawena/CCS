@@ -125,7 +125,7 @@ fun FeuilleNouvelleSession(
     var fournisseur by remember { mutableStateOf("claude") }
     var message by remember { mutableStateOf<String?>(null) }
     var occupe by remember { mutableStateOf(false) }
-    val recents = remember { modele.depot.recents.lire() }
+    val recents = remember { if (client.compte.value.isEmpty()) modele.depot.recents.lire() else emptyList() }
 
     LaunchedEffect(Unit) {
         runCatching { client.appeler("accounts.state", EtatComptes.serializer()) }.onSuccess { home = it.home }
@@ -182,7 +182,7 @@ fun FeuilleNouvelleSession(
                         })
                     },
                 )
-                modele.depot.recents.retenir(chemin)
+                if (client.compte.value.isEmpty()) modele.depot.recents.retenir(chemin)
                 ouvert(r, chemin)
             } catch (e: Exception) {
                 message = e.texte()

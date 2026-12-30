@@ -10,13 +10,14 @@ import com.mawena.ccs.reseau.EtatConnexion
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 /** Ce qu'une intention demande à l'appli : notification, raccourci. */
 sealed interface DemandeAppli {
     data class OuvrirChat(val dest: DestChat) : DemandeAppli
+    data class OuvrirProjet(val cwd: String) : DemandeAppli
     data object Sessions : DemandeAppli
     data object NouveauChat : DemandeAppli
     /** Écran « Parler à Jarvis » (raccourci, `ccs://jarvis`, notification). */
@@ -99,12 +100,55 @@ class ModeleAppli(appli: Application) : AndroidViewModel(appli) {
      */
     val fichiers = com.mawena.ccs.reseau.ConnexionFichiers(
         principal = depot.client,
-        fabrique = { m -> com.mawena.ccs.reseau.CcsClient(depot.http, depot.portee).also { it.changerMachine(m) } },
+        fabrique = { m -> clientFixe(com.mawena.ccs.reseau.Cible(compte.value, m, partagee(m))) },
         identifiants = { _identifiants.value },
         prefs = depot.prefs,
     )
 
+    /** Projets et sessions des autres machines, à côté de celles de la machine pilotée. */
+    val parc = com.mawena.ccs.reseau.ParcSessions(viewModelScope, ::clientFixe, { _identifiants.value })
+
+    private fun clientFixe(c: com.mawena.ccs.reseau.Cible) =
+        com.mawena.ccs.reseau.CcsClient(depot.http, depot.portee, fixe = c)
+
+    /** Machine ouverte par un autre compte (super-administrateur). */
+    private fun partagee(id: String) = _machines.value.any { it.id == id && it.partageePar != null }
+
+    /** Compte regardé par un administrateur (vide : le sien) et comptes qu'il peut regarder. */
+    val compte: StateFlow<String> = depot.client.compte
+    private val _comptes = MutableStateFlow<List<String>>(emptyList())
+    val comptes: StateFlow<List<String>> = _comptes.asStateFlow()
+
+    /** « Voir en tant que » : toute l'appli montre les sessions de ce compte ; vide : retour à soi. */
+    fun regarder(autre: String) = depot.client.changerCompte(autre)
+
+    /** Comptes visibles, relus à chaque connexion ; un droit perdu ramène à son compte. */
+    private suspend fun lireComptes() {
+        val i = _identifiants.value ?: return
+        val s = runCatching { depot.api.session(i) }.getOrNull() ?: return
+        if (_identifiants.value != i) return
+        _comptes.value = s.autresComptes
+        if (compte.value.isNotEmpty() && compte.value !in s.autresComptes) regarder("")
+    }
+
+    /** Appli quittée depuis un moment : on ne reste pas dans le compte d'un autre. */
+    private var retourSoi: kotlinx.coroutines.Job? = null
+    private var quitteeA = 0L
+
+    fun premierPlan(oui: Boolean) {
+        retourSoi?.cancel()
+        if (oui) {
+            // le téléphone endormi a pu retenir le minuteur
+            if (quitteeA > 0 && android.os.SystemClock.elapsedRealtime() - quitteeA >= RETOUR_SOI_MS) regarder("")
+            quitteeA = 0
+        } else {
+            quitteeA = android.os.SystemClock.elapsedRealtime()
+            retourSoi = viewModelScope.launch { kotlinx.coroutines.delay(RETOUR_SOI_MS); regarder("") }
+        }
+    }
+
     override fun onCleared() {
+        parc.fermer()
         fichiers.fermer()
         super.onCleared()
     }
@@ -126,9 +170,17 @@ class ModeleAppli(appli: Application) : AndroidViewModel(appli) {
      * d'échec (l'ancienne liste des autres machines est alors gardée).
      */
     suspend fun rafraichirMachines(): com.mawena.ccs.reseau.ListeMachines? {
+        val visee = depot.client.cible.value
         val r = kotlinx.coroutines.withTimeoutOrNull(15_000) {
             runCatching { depot.client.appeler("machines.list", com.mawena.ccs.reseau.ListeMachines.serializer()) }.getOrNull()
         } ?: return null
+        if (depot.client.cible.value != visee) return null      // réponse de l'ancienne cible
+        if (visee.compte.isNotEmpty()) {
+            // les partages ajoutés par le serveur sont les nôtres, pas ceux du compte regardé
+            val siennes = r.machines.filter { it.partageePar == null }
+            _machines.value = siennes.filter { !it.local }
+            return r.copy(machines = siennes)
+        }
         val autres = r.autres
         val memes = autres.map { it.id to it.name } == _machines.value.map { it.id to it.name }
         _machines.value = autres
@@ -142,42 +194,12 @@ class ModeleAppli(appli: Application) : AndroidViewModel(appli) {
         return r
     }
 
-    /** Sessions des autres machines (`machines.chats`), seulement quand le serveur est piloté. */
-    private val _autresSessions = MutableStateFlow<List<com.mawena.ccs.reseau.SessionsMachine>>(emptyList())
-    val autresSessions: StateFlow<List<com.mawena.ccs.reseau.SessionsMachine>> = _autresSessions.asStateFlow()
-    private var travailAutres: kotlinx.coroutines.Job? = null
-
-    /**
-     * Relit en arrière-plan les sessions des autres machines (plusieurs secondes : ssh vers
-     * chacune). Rien si une autre machine est pilotée (les requêtes lui sont relayées) ; un échec
-     * (ancien serveur sans la méthode…) vide la liste.
-     */
-    fun rafraichirAutresSessions() {
-        travailAutres?.cancel()
-        if (machine.value.isNotEmpty()) {
-            _autresSessions.value = emptyList()
-            return
-        }
-        travailAutres = viewModelScope.launch {
-            val r = runCatching {
-                com.mawena.ccs.reseau.CodecRpc.json.decodeFromJsonElement(
-                    com.mawena.ccs.reseau.SessionsMachines.serializer(),
-                    depot.client.appeler("machines.chats", delaiMs = 60_000),
-                )
-            }.getOrNull()
-            if (!isActive) return@launch   // relancé entre-temps : le nouvel appel décidera
-            // machine changée pendant l'appel : ces sessions sont maintenant celles d'ailleurs
-            _autresSessions.value = if (machine.value.isEmpty()) r?.machines.orEmpty() else emptyList()
-        }
-    }
-
     /**
      * Pilote la machine `id`, attend que la connexion relayée soit prête (30 s au plus) ; rend
      * false si elle ne l'est pas à temps.
      */
     suspend fun piloterEtAttendre(id: String, nom: String): Boolean {
         choisirMachine(id, nom)
-        _autresSessions.value = emptyList()
         return kotlinx.coroutines.withTimeoutOrNull(30_000) {
             kotlinx.coroutines.flow.combine(machine, etat) { m, e -> m == id && e is EtatConnexion.Connecte }
                 .first { it }
@@ -185,14 +207,20 @@ class ModeleAppli(appli: Application) : AndroidViewModel(appli) {
     }
 
     /**
-     * Ouvre un chat d'une autre machine (résultat de recherche). Tient à l'appli, pas à l'écran : le
+     * Ouvre un chat ou un projet d'une autre machine. Tient à l'appli, pas à l'écran : le
      * changement de machine ferme l'écran qui l'a demandé.
      */
-    fun ouvrirSurMachine(id: String, nom: String, dest: DestChat, avis: Avis) {
+    fun ouvrirSurMachine(id: String, nom: String, dest: DestChat, avis: Avis) =
+        allerSurMachine(id, nom, DemandeAppli.OuvrirChat(dest), avis)
+
+    fun ouvrirProjetSurMachine(id: String, nom: String, cwd: String, avis: Avis) =
+        allerSurMachine(id, nom, DemandeAppli.OuvrirProjet(cwd), avis)
+
+    private fun allerSurMachine(id: String, nom: String, suite: DemandeAppli, avis: Avis) {
         viewModelScope.launch {
             if (id != machine.value) avis.dire("Connexion à $nom…")
-            if (piloterEtAttendre(id, nom)) demande.value = DemandeAppli.OuvrirChat(dest)
-            else avis.dire("$nom ne répond pas : conversation non ouverte.")
+            if (piloterEtAttendre(id, nom)) demande.value = suite
+            else avis.dire("$nom ne répond pas : ouverture impossible.")
         }
     }
 
@@ -200,7 +228,7 @@ class ModeleAppli(appli: Application) : AndroidViewModel(appli) {
     fun choisirMachine(id: String, nom: String) {
         if (id == machine.value) return
         depot.terminaux.oublier()
-        depot.client.changerMachine(id, nom)
+        depot.client.changerMachine(id, nom, partagee(id))
     }
 
     /**
@@ -244,8 +272,18 @@ class ModeleAppli(appli: Application) : AndroidViewModel(appli) {
             }
         }
         viewModelScope.launch {
+            // autre compte : rien de l'ancien ne reste à l'écran
+            depot.client.compte.drop(1).collect {
+                depot.terminaux.oublier()
+                fichiers.fermer()
+                parc.vider()
+                couts.clear()
+                _machines.value = if (it.isEmpty()) lireMachines() else emptyList()
+            }
+        }
+        viewModelScope.launch {
             depot.client.etat.collect {
-                if (it is EtatConnexion.Connecte) launch { rafraichirMachines() }
+                if (it is EtatConnexion.Connecte) { launch { rafraichirMachines() }; launch { lireComptes() } }
                 if (it is EtatConnexion.Refuse) {
                     oublier()
                     _avis.value = "${it.raison} Reconnecte-toi."
@@ -276,7 +314,10 @@ class ModeleAppli(appli: Application) : AndroidViewModel(appli) {
         depot.jarvis.fermer()
         depot.terminaux.oublier()
         fichiers.fermer()
+        parc.vider()
+        _comptes.value = emptyList()
         depot.client.arreter()
+        depot.client.changerCompte("")
         depot.coffre.ecrire(null)
         _identifiants.value = null
         com.mawena.ccs.notif.ServiceVeille.appliquer(getApplication())
@@ -297,5 +338,6 @@ class ModeleAppli(appli: Application) : AndroidViewModel(appli) {
 
     private companion object {
         const val CLE_MACHINES = "machines"
+        const val RETOUR_SOI_MS = 5 * 60_000L
     }
 }

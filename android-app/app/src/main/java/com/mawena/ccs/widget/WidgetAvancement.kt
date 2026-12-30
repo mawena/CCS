@@ -39,7 +39,7 @@ class WidgetAvancement : AppWidgetProvider() {
         depot.portee.launch {
             try {
                 val chats = lireChats(ctx)
-                if (chats != null) publier(ctx, chats)
+                if (chats != null) ecrire(ctx, chats)
                 else if (depot.coffre.lire() == null) vider(ctx)
             } catch (_: Exception) {
                 // pas de réseau, serveur muet : les données d'avant restent affichées
@@ -63,7 +63,7 @@ class WidgetAvancement : AppWidgetProvider() {
         private suspend fun lireChats(ctx: CcsAppli): List<ChatOuvert>? {
             val depot = ctx.depot
             val i = depot.coffre.lire()?.takeIf { it.serveur == depot.adresse.lire() } ?: return null
-            if (depot.client.etat.value is EtatConnexion.Connecte) {
+            if (depot.client.etat.value is EtatConnexion.Connecte && depot.client.compte.value.isEmpty()) {
                 return withTimeoutOrNull(DELAI_MS) { depot.client.appeler("chat.list", ListeChats.serializer()).chats }
             }
             val c = CcsClient(depot.http, depot.portee, delaiAppelMs = DELAI_MS, prefs = depot.prefs)
@@ -75,8 +75,13 @@ class WidgetAvancement : AppWidgetProvider() {
             }
         }
 
-        /** Garde les sessions lues par l'appli et redessine les widgets posés. */
+        /** Sessions lues par l'appli ; rien si ce sont celles d'un autre compte qu'on regarde. */
         fun publier(ctx: Context, chats: List<ChatOuvert>) {
+            if ((ctx.applicationContext as? CcsAppli)?.depot?.client?.compte?.value.orEmpty().isEmpty()) ecrire(ctx, chats)
+        }
+
+        /** Garde les sessions et redessine les widgets posés. */
+        private fun ecrire(ctx: Context, chats: List<ChatOuvert>) {
             val d = Widget.depuis(chats, System.currentTimeMillis())
             val app = ctx.applicationContext
             app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(CLE, Widget.encoder(d)).apply()

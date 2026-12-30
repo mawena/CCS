@@ -133,10 +133,12 @@ class MainActivity : ComponentActivity() {
         ServiceVeille.appliquer(this)
         com.mawena.ccs.jarvis.ServiceJarvis.appliquer(this)
         (application as CcsAppli).depot.root.premierPlan(true)
+        modele.premierPlan(true)
     }
 
     override fun onStop() {
         (application as CcsAppli).depot.root.premierPlan(false)
+        modele.premierPlan(false)
         super.onStop()
     }
 

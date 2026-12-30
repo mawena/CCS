@@ -47,6 +47,12 @@ sealed interface EtatConnexion {
 }
 
 /**
+ * Ce que vise une connexion : `machine` vide = le serveur, `partagee` = machine ouverte par un autre
+ * compte, `compte` non vide = session de cet autre compte, regardée par un administrateur.
+ */
+data class Cible(val compte: String = "", val machine: String = "", val partagee: Boolean = false)
+
+/**
  * Client du WebSocket `/api/ws` : appels RPC suspendus (corrélés par id, avec délai), événements
  * poussés en Flow, reconnexion automatique (1 s, 2 s, 4 s… jusqu'à 30 s), état observable.
  *
@@ -56,6 +62,11 @@ sealed interface EtatConnexion {
  *
  * [machine] : machine pilotée (vide : ce serveur), gardée dans `prefs` ; la connexion passe alors par
  * le pont du serveur jusqu'à celui de l'autre machine (`?machine=<id>`), comme `setMachine` du web.
+ *
+ * [compte] : autre compte regardé par un administrateur, jamais gardé dans `prefs`. Pendant ce temps,
+ * rien de personnel à ce téléphone ne part ni n'arrive ([RESERVES] : Jarvis, son, root, coffre).
+ *
+ * [fixe] : connexion à part (onglet Fichiers, sessions des autres machines), qui ne change pas de cible.
  */
 class CcsClient(
     private val http: OkHttpClient,
@@ -64,13 +75,39 @@ class CcsClient(
     private val attenteMinMs: Long = 1_000,
     private val attenteMaxMs: Long = 30_000,
     private val prefs: Preferences? = null,
+    private val fixe: Cible? = null,
 ) {
-    private val _machine = MutableStateFlow(prefs?.lire(CLE_MACHINE).orEmpty())
+    private val _cible = MutableStateFlow(fixe ?: cibleGardee())
+    /** Compte et machine visés, changés d'un seul coup. */
+    val cible: StateFlow<Cible> = _cible.asStateFlow()
+
+    private val _machine = MutableStateFlow(_cible.value.machine)
     val machine: StateFlow<String> = _machine.asStateFlow()
+
+    private val _compte = MutableStateFlow(_cible.value.compte)
+    /** Compte regardé (vide : le sien). */
+    val compte: StateFlow<String> = _compte.asStateFlow()
+
+    @Volatile private var nom: String = prefs?.lire(CLE_NOM).orEmpty()
 
     /** Nom affiché de la machine pilotée : « Ce serveur », ou son nom gardé au choix. */
     val nomMachine: String
-        get() = _machine.value.let { m -> if (m.isEmpty()) CE_SERVEUR else prefs?.lire(CLE_NOM)?.ifBlank { null } ?: m }
+        get() = _cible.value.machine.let { m -> if (m.isEmpty()) CE_SERVEUR else nom.ifBlank { m } }
+
+    private val _avis = MutableSharedFlow<String>(extraBufferCapacity = 4, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+    /** Retour forcé à son compte ou à ce serveur, à dire à l'écran. */
+    val avis: SharedFlow<String> = _avis.asSharedFlow()
+
+    private fun cibleGardee(): Cible = prefs?.lire(CLE_MACHINE).orEmpty().let { m ->
+        Cible("", m, m.isNotEmpty() && prefs?.lire(CLE_PARTAGEE) == "1")
+    }
+
+    private fun viser(c: Cible, nouveauNom: String) {
+        nom = nouveauNom
+        _machine.value = c.machine
+        _compte.value = c.compte
+        _cible.value = c
+    }
 
     private val _etat = MutableStateFlow<EtatConnexion>(EtatConnexion.Arrete)
     val etat: StateFlow<EtatConnexion> = _etat.asStateFlow()
@@ -90,7 +127,8 @@ class CcsClient(
         @Volatile var envoye = false
     }
 
-    private class Fin(val refus: Boolean, val raison: String, val machine: Boolean = false)
+    /** `interdit` : 403, la cible n'est pas (ou plus) permise, le jeton reste bon. */
+    private class Fin(val refus: Boolean, val raison: String, val machine: Boolean = false, val interdit: Boolean = false)
 
     private val attentes = ConcurrentHashMap<Long, Attente>()
     private val suivant = AtomicLong(1)
@@ -121,17 +159,62 @@ class CcsClient(
     /**
      * Pilote une autre machine (`id` vide : ce serveur). Les appels en cours appartiennent à
      * l'ancienne : ils sont rejetés (`hors_ligne`) et la connexion repart tout de suite.
+     * `partagee` : machine ouverte par un autre compte. Le choix n'est pas gardé pendant qu'on
+     * regarde un autre compte : ce n'est pas une de ses machines à soi.
      */
     @Synchronized
-    fun changerMachine(id: String, nom: String = id) {
-        prefs?.ecrire(CLE_NOM, nom.takeIf { id.isNotEmpty() && it.isNotBlank() })
-        if (id == _machine.value) return
-        prefs?.ecrire(CLE_MACHINE, id.ifEmpty { null })
-        _machine.value = id
-        val i = identifiants ?: return
-        if (boucle == null) return           // arrêté ou refusé : on garde le choix pour plus tard
-        couper("Machine changée.")
-        lancer(i)
+    fun changerMachine(id: String, nom: String = id, partagee: Boolean = false) {
+        val avant = _cible.value
+        val c = avant.copy(machine = id, partagee = partagee && id.isNotEmpty())
+        if (avant.compte.isEmpty()) garder(c, nom)
+        if (c == avant) { this.nom = nom; return }
+        repartir("Machine changée.") { viser(c, nom) }
+    }
+
+    /**
+     * Regarde les sessions de `compte` (administrateur), depuis ce serveur ; vide : retour à son
+     * compte, sur la machine qu'on pilotait.
+     */
+    @Synchronized
+    fun changerCompte(compte: String) {
+        if (compte == _cible.value.compte) return
+        repartir("Compte changé.") { versCompte(compte) }
+    }
+
+    private fun versCompte(compte: String) =
+        if (compte.isEmpty()) viser(cibleGardee(), prefs?.lire(CLE_NOM).orEmpty()) else viser(Cible(compte), "")
+
+    private fun garder(c: Cible, nom: String) {
+        prefs?.ecrire(CLE_NOM, nom.takeIf { c.machine.isNotEmpty() && it.isNotBlank() })
+        prefs?.ecrire(CLE_MACHINE, c.machine.ifEmpty { null })
+        prefs?.ecrire(CLE_PARTAGEE, if (c.partagee) "1" else null)
+    }
+
+    /** Coupe, change de cible, puis relance ; arrêté ou refusé, on garde le choix pour plus tard. */
+    private fun repartir(raison: String, changer: () -> Unit) {
+        val i = identifiants.takeIf { boucle != null }
+        if (i != null) couper(raison)
+        changer()
+        if (i != null) lancer(i)
+    }
+
+    /**
+     * 403 : le compte regardé ou la machine pilotée ne nous est plus permis. On revient à soi, puis à
+     * ce serveur, au lieu de se déconnecter. Faux s'il n'y a nulle part où revenir.
+     */
+    @Synchronized
+    private fun replier(gen: Int): Boolean {
+        val c = _cible.value
+        if (fixe != null || gen != generation || c == Cible()) return false
+        if (c.compte.isNotEmpty()) {
+            versCompte("")
+            _avis.tryEmit("Tu ne peux plus voir les sessions de ${c.compte} : retour à ton compte.")
+        } else {
+            _avis.tryEmit("$nomMachine n'est plus accessible à ton compte : retour à ce serveur.")
+            garder(Cible(), "")
+            viser(Cible(), "")
+        }
+        return true
     }
 
     private fun lancer(i: Identifiants) {
@@ -166,6 +249,7 @@ class CcsClient(
             is EtatConnexion.Refuse -> throw RpcException("refuse", e.raison)
             else -> Unit
         }
+        if (_cible.value.compte.isNotEmpty() && reserve(methode)) throw RpcException("reserve", MESSAGE_RESERVE)
         if (attentes.size >= MAX_ATTENTES) throw RpcException("trop", "Trop de demandes en attente.")
         val id = suivant.getAndIncrement()
         val attente = Attente(CodecRpc.requete(id, methode, params))
@@ -203,13 +287,15 @@ class CcsClient(
         var tentative = 0
         while (true) {
             tentative++
+            val gen = generation
+            val c = _cible.value
             _etat.value = EtatConnexion.Connexion(tentative)
             val fin = CompletableDeferred<Fin>()
             val requete = Request.Builder()
-                .url(Adresse.ws(identifiants.serveur, _machine.value))
+                .url(Adresse.ws(identifiants.serveur, c.machine, c.compte, c.partagee))
                 .authentifier(identifiants)
                 .build()
-            val ws = http.newWebSocket(requete, Ecouteur(fin, generation) {
+            val ws = http.newWebSocket(requete, Ecouteur(fin, gen) {
                 attente = attenteMinMs
                 tentative = 0
             })
@@ -219,6 +305,12 @@ class CcsClient(
                 ws.cancel()
                 synchronized(verrou) { if (socket === ws) socket = null }
                 echouerTout("hors_ligne", "Connexion perdue.", seulementEnvoyes = true)
+            }
+            if (r.interdit && replier(gen)) {
+                echouerTout("refuse", r.raison)
+                attente = attenteMinMs
+                tentative = 0
+                continue
             }
             if (r.refus) {
                 echouerTout("refuse", r.raison)
@@ -256,7 +348,8 @@ class CcsClient(
                 is MessageRpc.Resultat -> attentes.remove(m.id)?.resultat?.complete(m.resultat)
                 is MessageRpc.Echec -> m.id?.let { attentes.remove(it) }
                     ?.resultat?.completeExceptionally(RpcException(m.code, m.message))
-                is MessageRpc.Evenement -> _evenements.tryEmit(m)
+                is MessageRpc.Evenement ->
+                    if (_cible.value.compte.isEmpty() || !reserve(m.nom)) _evenements.tryEmit(m)
                 null -> Unit
             }
         }
@@ -275,7 +368,7 @@ class CcsClient(
             fin.complete(
                 when (statut) {
                     401 -> Fin(true, "Identifiants refusés par le serveur.")
-                    403 -> Fin(true, "Accès refusé par le serveur.")
+                    403 -> Fin(true, "Accès refusé par le serveur.", interdit = true)
                     null -> Fin(false, "Serveur injoignable.")
                     else -> Fin(false, "Erreur $statut du serveur.")
                 },
@@ -291,6 +384,12 @@ class CcsClient(
         private const val MAX_ATTENTES = 100
         private const val CLE_MACHINE = "machine"
         private const val CLE_NOM = "machine-nom"
+        private const val CLE_PARTAGEE = "machine-partagee"
+
+        const val MESSAGE_RESERVE = "Indisponible pendant que tu regardes un autre compte."
+        /** Propre à son compte et à ce téléphone : ni envoyé au compte regardé, ni reçu de lui. */
+        private val RESERVES = listOf("jarvis.", "audio.", "root.", "coffre.")
+        private fun reserve(nom: String) = nom == "audio" || RESERVES.any { nom.startsWith(it) }
 
         private fun fermeture(code: Int, raison: String) = when (code) {
             FERME_PAR_AUTH -> Fin(true, "Session terminée.")

@@ -57,7 +57,7 @@ class SuiviRoot(private val ctx: Context, private val client: CcsClient, private
         }
         portee.launch { client.etat.collect { if (it is EtatConnexion.Connecte) actualiser() } }
         // autre machine pilotée : ce qu'on savait de l'ancienne ne vaut plus (relu à la connexion)
-        portee.launch { client.machine.drop(1).collect { changer { EtatRoot() } } }
+        portee.launch { client.cible.drop(1).collect { changer { EtatRoot() } } }
         portee.launch {
             while (true) {
                 delay(TIC_MS)

@@ -152,6 +152,78 @@ class CcsClientTest {
     }
 
     @Test
+    fun compteRegardeJamaisGarde() {
+        val prefs = PrefsMemoire()
+        val client = CcsClient(http, portee, prefs = prefs)
+        client.changerMachine("pc", "PC", partagee = true)
+        assertEquals(Cible("", "pc", true), CcsClient(http, portee, prefs = prefs).cible.value)
+        val avant = HashMap(prefs.valeurs)
+        client.changerCompte("cofina")
+        assertEquals(Cible("cofina"), client.cible.value)
+        client.changerMachine("sien", "Son PC")
+        assertEquals("Son PC", client.nomMachine)
+        assertEquals(avant, prefs.valeurs)
+        client.changerCompte("")
+        assertEquals(Cible("", "pc", true), client.cible.value)
+        assertEquals("PC", client.nomMachine)
+    }
+
+    @Test
+    fun autreCompteRienDePersonnel() = runBlocking {
+        val bavard = object : Poli() {
+            override fun onMessage(webSocket: WebSocket, text: String) {
+                webSocket.send("""{"event": "root.request", "data": {"n": "root"}}""")
+                webSocket.send("""{"event": "coffre.demande", "data": {"n": "coffre"}}""")
+                webSocket.send("""{"event": "notice", "data": {"n": "ok"}}""")
+                faux.onMessage(webSocket, text)
+            }
+        }
+        serveur.enqueue(MockResponse().withWebSocketUpgrade(bavard))
+        val client = CcsClient(http, portee)
+        client.changerCompte("cofina")
+        val recus = java.util.concurrent.ConcurrentLinkedQueue<String>()
+        val ecoute = async(Dispatchers.IO, start = CoroutineStart.UNDISPATCHED) { client.evenements.collect { recus.add(it.nom) } }
+        client.demarrer(identifiants())
+        for (m in listOf("jarvis.live", "root.status", "audio.report", "coffre.etat")) {
+            assertEquals("reserve", (runCatching { client.appeler(m) }.exceptionOrNull() as RpcException).code)
+        }
+        withTimeout(5_000) { client.appeler("chat.list") }
+        assertEquals("/api/ws?protocol=1&as=cofina", serveur.takeRequest().path)
+        kotlinx.coroutines.delay(200)
+        assertEquals(listOf("notice"), recus.toList())
+        ecoute.cancel()
+        client.arreter()
+    }
+
+    @Test
+    fun compteInterditRameneAuSien() = runBlocking {
+        serveur.enqueue(MockResponse().setResponseCode(403))
+        serveur.enqueue(MockResponse().setResponseCode(403))
+        serveur.enqueue(MockResponse().withWebSocketUpgrade(faux))
+        val prefs = PrefsMemoire()
+        val client = CcsClient(http, portee, prefs = prefs)
+        client.changerMachine("pc", "PC", partagee = true)
+        client.changerCompte("cofina")
+        client.demarrer(identifiants())
+        withTimeout(5_000) { client.etat.first { it is EtatConnexion.Connecte } }
+        assertEquals(Cible(), client.cible.value)
+        assertEquals("/api/ws?protocol=1&as=cofina", serveur.takeRequest().path)
+        assertEquals("/api/ws?protocol=1&machine=pc&shared=1", serveur.takeRequest().path)
+        assertEquals("/api/ws?protocol=1", serveur.takeRequest().path)
+        assertTrue(prefs.valeurs.isEmpty())
+        client.arreter()
+    }
+
+    @Test
+    fun connexionFixeInterditeResteRefusee() = runBlocking {
+        serveur.enqueue(MockResponse().setResponseCode(403))
+        val client = CcsClient(http, portee, fixe = Cible("cofina", "pc"))
+        client.demarrer(identifiants())
+        withTimeout(5_000) { client.etat.first { it is EtatConnexion.Refuse } }
+        assertEquals(Cible("cofina", "pc"), client.cible.value)
+    }
+
+    @Test
     fun machineInjoignableRetentePlusTard() = runBlocking {
         val ferme = object : Poli() {
             override fun onOpen(webSocket: WebSocket, response: Response) {

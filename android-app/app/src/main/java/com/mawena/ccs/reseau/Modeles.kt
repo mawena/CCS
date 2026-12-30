@@ -16,8 +16,17 @@ data class JetonAppli(val token: String? = null)
 @Serializable
 data class ResultatRevocation(val revoked: Boolean = false)
 
+/** `admin` : peut regarder les sessions des comptes `users` (« Voir en tant que »). */
 @Serializable
-data class InfoSession(val user: String = "", val portier: Boolean = false)
+data class InfoSession(
+    val user: String = "",
+    val portier: Boolean = false,
+    val admin: Boolean = false,
+    val users: List<String> = emptyList(),
+) {
+    /** Autres comptes qu'on peut regarder ; vide si on n'est pas administrateur. */
+    val autresComptes: List<String> get() = if (admin) users.filter { it.isNotBlank() && it != user }.distinct() else emptyList()
+}
 
 /**
  * Réponse de `/api/pair` et `/api/enroll`. `status` : `ok` (avec `token`), `code` (code TOTP

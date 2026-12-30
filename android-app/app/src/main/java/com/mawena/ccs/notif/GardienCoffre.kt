@@ -81,7 +81,7 @@ class GardienCoffre(private val client: CcsClient, private val portee: Coroutine
         }
         portee.launch { client.etat.collect { if (it is EtatConnexion.Connecte) rafraichir() } }
         // autre machine pilotée : rien de l'ancienne ne vaut plus
-        portee.launch { client.machine.drop(1).collect { vider() } }
+        portee.launch { client.cible.drop(1).collect { vider() } }
     }
 
     private fun maintenant() = System.currentTimeMillis()

@@ -28,12 +28,13 @@ class ConnexionFichiers(
     val ouverte: StateFlow<Ouverte?> = _ouverte.asStateFlow()
 
     /** Dernier appareil choisi ("" : le serveur). */
-    val memorise: String get() = prefs?.lire(Appareils.CLE_MEMOIRE).orEmpty()
+    val memorise: String get() = if (principal.compte.value.isEmpty()) prefs?.lire(Appareils.CLE_MEMOIRE).orEmpty() else ""
 
     /** Ouvre `appareil` (ou garde la connexion s'il l'est déjà) et le retient comme dernier choisi. */
     @Synchronized
     fun ouvrir(appareil: String): Ouverte {
-        prefs?.ecrire(Appareils.CLE_MEMOIRE, appareil.ifEmpty { null })
+        // autre compte regardé : ses machines ne deviennent pas notre dernier choix
+        if (principal.compte.value.isEmpty()) prefs?.ecrire(Appareils.CLE_MEMOIRE, appareil.ifEmpty { null })
         val pilotee = principal.machine.value
         val o = _ouverte.value
         if (o != null && o.appareil == appareil && o.propre != Appareils.partageConnexion(appareil, pilotee)) return o
