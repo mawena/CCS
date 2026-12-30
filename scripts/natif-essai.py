@@ -112,7 +112,7 @@ def main():
             elif args.message or args.conversation:
                 bridge.ouvrir(args.dossier, args.conversation or "", "", "{}")
                 if args.message:
-                    QTimer.singleShot(1500, lambda: list(bridge.chats.values())[-1].envoyer(args.message, "[]"))
+                    QTimer.singleShot(1500, lambda: list(bridge.chats.values())[-1].envoyerTexte(args.message))
                 QTimer.singleShot(7000, lambda: shot("chat", application.quit))
             else:
                 application.quit()
@@ -121,15 +121,19 @@ def main():
     class Essai(pont.Pont):
         """La version d'essai refuse ces lectures (réservées aux administrateurs) : lues ici."""
 
-        def ask(self, method, callback=None, **params):
+        def __init__(self, **kw):
+            super().__init__(**kw)
+            self._source = server.url
+
+        def ask_on(self, lien, method, callback=None, **params):
             from ccs_app import network, projets
-            local = {"network.status": network.status, "projets.list": projets.lister}.get(method)
+            local = {"network.status": network.overview, "projets.list": projets.lister}.get(method)
             if local is None:
-                super().ask(method, callback, **params)
+                super().ask_on(lien, method, callback, **params)
                 return
             import threading
             threading.Thread(target=lambda: self._run.emit(callback, (local(), None)), daemon=True).start()
-    make = lambda: Essai(transport=lambda *_: liens.ServerTransport(server), settings=prefs)  # noqa: E731
+    make = lambda: Essai(transport=lambda _s, machine="", shared=False, as_user="": liens.ServerTransport(server, machine), settings=prefs)  # noqa: E731
     return app.main([sys.argv[0]], pont=make, ready=ready)
 
 

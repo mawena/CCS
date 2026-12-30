@@ -59,6 +59,11 @@ class FilTest(unittest.TestCase):
         self.fil.receive(ev("ToolUse", 1, tool_id="a", name="Read", input={}, parent_id="p"))
         self.assertEqual(self.fil.items, [])
 
+        self.fil.receive(ev("ToolUse", 2, tool_id="p", name="Task", input={"description": "Relire"}))
+        self.fil.receive(ev("ToolUse", 3, tool_id="b", name="Read", input={"file_path": "/x"}, parent_id="p"))
+        self.assertEqual(self.kinds(), ["agent"])
+        self.assertEqual([x["genre"] for x in self.fil.agents["p"]["fil"].items], ["outils"])
+
     def test_permission_disappears_when_settled_elsewhere(self):
         self.fil.receive(ev("PermissionRequest", 1, request_id="r", tool_name="Bash", input={"command": "rm x"}))
         self.assertEqual((self.kinds(), self.fil.items[0]["cible"]), (["permission"], "rm x"))

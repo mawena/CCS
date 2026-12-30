@@ -5,6 +5,19 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnage
 
 ## [Non publié]
 
+## [3.8.0] - 2026-12-30
+
+### Ajouté
+
+- **L'application native Qt reprend tout le web** : Jarvis, Analyse, Coûts, Market et Coffre s'ajoutent, et toutes les pages déjà là sont complétées (Réseau avec santé, son, pilotage et accès temporaire ; Comptes, Fichiers, Projets, Réglages).
+- **Toutes les machines à la fois** dans Sessions, terminaux et vue partagée, et « Voir en tant que » pour les administrateurs.
+- **Jarvis natif** : conversation vocale, « Hey Jarvis » reconnu sur le PC, panneau à côté du chat, dictée dans la saisie.
+- Notifications du bureau, mot de passe root demandé dans la fenêtre, fichiers de toutes sortes joints aux messages, assistant de premier lancement.
+
+### Corrigé
+
+- **Raccourcis clavier de l'application native** : ils agissent aussi quand la saisie ou le terminal a le focus. Alt+← et Alt+→ changent d'onglet, Ctrl+/ affiche la liste.
+
 ## [3.7.2] - 2026-12-30
 
 ### Corrigé

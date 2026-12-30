@@ -87,8 +87,11 @@ Depends: ${misc:Depends},
          python3,
          python3-aiohttp,
          python3-pyqt6,
+         python3-pyqt6.qtmultimedia,
          python3-pyqt6.qtquick,
          python3-pyqt6.qtsvg,
+         python3-pyte,
+         qml6-module-qtmultimedia,
          qml6-module-qtquick,
          qml6-module-qtquick-controls,
          qml6-module-qtquick-dialogs,
@@ -99,12 +102,18 @@ Depends: ${misc:Depends},
          qml6-module-qtqml-workerscript,
          fonts-inter,
          fonts-jetbrains-mono
-Recommends: qt6-wayland
+Recommends: python3-numpy,
+            python3-onnxruntime,
+            qt6-wayland
 Description: CCS native desktop application (Qt 6)
  The same screens as the CCS web version, drawn by Qt Quick: no GTK, no
- embedded browser. Claude Code sessions, search, network, files, accounts,
- projects, journal and settings, on this PC or on a CCS server and its
- machines. Installs next to ccs-bureau, without replacing it.
+ embedded browser. Claude Code sessions, terminals, the Jarvis voice
+ assistant, search, mesh network, remote control, files, accounts, costs,
+ vault, projects, journal and settings, on this PC or on a CCS server and
+ all its machines at once. Can replace ccs-bureau.
+ .
+ python3-onnxruntime (Ubuntu 26.04) is only needed for the "Hey Jarvis"
+ wake word.
 
 Package: ccs-desktop
 Section: metapackages

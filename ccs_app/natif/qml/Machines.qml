@@ -1,51 +1,54 @@
 import QtQuick
 import QtQuick.Layouts
 
-// Choix de la machine pilotée : ce PC, un serveur CCS, ou une machine jointe par ce serveur.
+// Machine pilotée, « Voir en tant que » (super-administrateur), serveurs CCS enregistrés.
 Feuille {
     id: f
-    titre: "Machine pilotée"
-    property var liste: []
-    property var autres: []
+    property var sources: []
     property bool ajout: false
-    function montrer() {
-        ajout = false; liste = JSON.parse(pont.sources()); autres = []; open()
-        if (pont.source !== "local" && !pont.machine) Api.appel("machines.list", {}, (r, e) => { if (!e) autres = (r.machines || []).filter(m => !m.local && m.tunnel !== false) })
+    property string echec: ""
+    property bool attente: false
+    titre: ajout ? "Ajouter un serveur CCS" : "Changer de machine"; large: 560
+    function montrer() { ajout = false; echec = ""; sources = JSON.parse(pont.sources()); pont.lireMachines(); open() }
+    function detail(m) { if (m.server) return "le serveur, toujours là"; if (!m.online) return "hors ligne"; const x = ["en ligne"]; if (m.shared_by) x.push("partagée par " + m.shared_by); if (m.cores) x.push("charge " + Number(m.load || 0).toFixed(1) + " sur " + m.cores + " cœurs"); if (m.joignable === false) x.push("SSH non activé"); return x.join(" · ") }
+    component Partie: Texte { font.pixelSize: 12; font.weight: Font.DemiBold; font.letterSpacing: 0.6; color: Theme.discret; Layout.topMargin: 6 }
+    component Rang: Rectangle {
+        id: r
+        property string icone: "monitor"
+        property string nom: ""
+        property string sous: ""
+        property bool actif: false
+        property bool permis: true
+        signal choisi()
+        Layout.fillWidth: true; implicitHeight: 54; radius: 10; opacity: permis ? 1 : 0.5; color: actif ? Theme.surface2 : rh.hovered && permis ? Theme.doux : "transparent"
+        HoverHandler { id: rh; cursorShape: r.permis ? Qt.PointingHandCursor : Qt.ArrowCursor }
+        TapHandler { onTapped: if (r.permis && !r.actif) { f.close(); r.choisi() } }
+        Icone { nom: r.icone; x: 14; taille: 20; anchors.verticalCenter: parent.verticalCenter; couleur: Theme.encre }
+        Texte { x: 48; y: 8; width: parent.width - 90; text: r.nom; font.weight: Font.DemiBold; font.pixelSize: 14 }
+        Texte { x: 48; y: 28; width: parent.width - 90; text: r.sous; font.pixelSize: 12; color: Theme.discret }
+        Icone { visible: r.actif; nom: "check"; taille: 18; anchors { right: parent.right; rightMargin: 14; verticalCenter: parent.verticalCenter } }
     }
-    function prendre(s, m, n) { close(); pont.choisir(s, m || "", n || "") }
     ColumnLayout {
-        visible: !f.ajout; Layout.fillWidth: true; spacing: 0
-        Repeater {
-            model: f.liste
-            delegate: Ligne {
-                required property var modelData
-                active: true; titre: modelData.name; icone: modelData.local ? "monitor" : "cloud"
-                etat: pont.source === modelData.id && !pont.machine ? "affichée" : ""; onOuvrir: f.prendre(modelData.id)
-            }
-        }
-        Texte { visible: f.autres.length > 0; text: "PAR CE SERVEUR"; topPadding: 16; bottomPadding: 6; font.pixelSize: Theme.xs; font.weight: Font.DemiBold; color: Theme.encre2 }
-        Repeater {
-            model: f.autres
-            delegate: Ligne {
-                required property var modelData
-                active: modelData.online; titre: modelData.name; icone: "laptop"; detail: modelData.online ? "en ligne" : "hors ligne"
-                onOuvrir: f.prendre(pont.source, modelData.id, modelData.name)
-            }
-        }
-        Bouton { Layout.topMargin: 16; text: "Ajouter un serveur CCS"; icone: "plus"; onClicked: f.ajout = true }
+        visible: !f.ajout; Layout.fillWidth: true; spacing: 2
+        Partie { visible: utilisateurs.count > 0; text: "VOIR EN TANT QUE" }
+        Repeater { id: utilisateurs; model: fen.admin.admin ? fen.admin.users : []; delegate: Rang { required property string modelData; readonly property bool moi: modelData === fen.admin.user; icone: "user"; nom: modelData; sous: moi ? "ton compte" : "voir ses sessions et ses machines"; actif: moi ? pont.enTantQue === "" : pont.enTantQue === modelData; onChoisi: { pont.voirComme(moi ? "" : modelData); fen.dire(moi ? "Retour à ton compte." : "Tu regardes les sessions de " + modelData + ".") } } }
+        Partie { text: "MACHINE PILOTÉE" }
+        Repeater { model: JSON.parse(pont.machines); delegate: Rang { required property var modelData; icone: modelData.server ? "cloud" : "monitor"; nom: modelData.name; sous: f.detail(modelData); actif: modelData.pilotee; permis: modelData.server || modelData.pilotee || !!modelData.joignable; onChoisi: pont.choisir(pont.source, modelData.id, modelData.id ? modelData.name : "") } }
+        Partie { text: "CONNEXION" }
+        Repeater { model: f.sources; delegate: Rang { required property var modelData; icone: modelData.local ? "laptop" : "cloud"; nom: modelData.name; sous: modelData.local ? "seulement les sessions de ce PC, sans serveur" : modelData.id; actif: pont.source === modelData.id; onChoisi: pont.choisir(modelData.id, "", "") } }
+        Bouton { Layout.topMargin: 10; text: "Ajouter un serveur CCS"; icone: "plus"; onClicked: f.ajout = true }
     }
     ColumnLayout {
         visible: f.ajout; Layout.fillWidth: true; spacing: 10
-        Champ { id: url; Layout.fillWidth: true; placeholderText: "Adresse, par exemple https://ccs.exemple.fr" }
+        Champ { id: adresse; Layout.fillWidth: true; placeholderText: "Adresse : https://ccs.exemple.fr" }
         Champ { id: nom; Layout.fillWidth: true; placeholderText: "Identifiant" }
         Champ { id: mdp; Layout.fillWidth: true; placeholderText: "Mot de passe"; echoMode: TextInput.Password }
-        Champ { id: code; Layout.fillWidth: true; placeholderText: "Code à 6 chiffres"; inputMethodHints: Qt.ImhDigitsOnly; maximumLength: 6 }
-        Texte { id: err; visible: text !== ""; color: Theme.erreur; font.pixelSize: Theme.sm; wrapMode: Text.Wrap; Layout.fillWidth: true }
-        Bouton {
-            id: aller; genre: "primaire"; text: enabled ? "Ajouter" : "Connexion…"
-            onClicked: { enabled = false; err.text = ""; pont.ajouterServeur(url.text, nom.text, mdp.text, code.text, brut => {
-                const r = JSON.parse(brut); aller.enabled = true; mdp.clear(); code.clear()
-                if (r.ok) { f.ajout = false; f.liste = JSON.parse(pont.sources()) } else err.text = r.erreur || r.message || "Connexion refusée." }) }
-        }
+        Champ { id: code; Layout.fillWidth: true; placeholderText: "Code à six chiffres"; onAccepted: f.valider() }
+        Texte { visible: f.echec !== ""; text: f.echec; color: Theme.erreur; font.pixelSize: Theme.sm; wrapMode: Text.Wrap; elide: Text.ElideNone; Layout.fillWidth: true }
+        RowLayout { spacing: 8; Bouton { genre: "plat"; text: "Retour"; onClicked: f.ajout = false } Bouton { genre: "primaire"; text: f.attente ? "Connexion…" : "Ajouter"; enabled: !f.attente; onClicked: f.valider() } }
+    }
+    function valider() {
+        attente = true; echec = ""; const m = mdp.text; mdp.clear()
+        pont.ajouterServeur(adresse.text.trim(), nom.text.trim(), m, code.text.trim(), r => { attente = false; r = JSON.parse(r); if (!r.ok) { echec = r.erreur || r.message || "Connexion refusée."; return } code.clear(); const s = JSON.parse(pont.sources()); close(); pont.choisir(s[s.length - 1].id, "", "") })
     }
 }

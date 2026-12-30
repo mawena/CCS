@@ -26,9 +26,9 @@ Popup {
                 Bouton { genre: "plat"; icone: "x"; petit: true; bulle: "Fermer"; onClicked: f.close() }
             }
             Flickable {
-                Layout.fillWidth: true; Layout.fillHeight: true; implicitHeight: corps.implicitHeight; contentHeight: corps.implicitHeight; clip: true
+                Layout.fillWidth: true; Layout.fillHeight: true; Layout.rightMargin: -12; implicitHeight: corps.implicitHeight; contentHeight: corps.implicitHeight; clip: true
                 boundsBehavior: Flickable.StopAtBounds; ScrollBar.vertical: Barre { }
-                ColumnLayout { id: corps; width: parent.width; spacing: 12 }
+                ColumnLayout { id: corps; width: parent.width - 12; spacing: 12 }
             }
             Row { id: bas; spacing: 8; Layout.alignment: Qt.AlignRight }
         }

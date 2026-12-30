@@ -1369,13 +1369,23 @@ s'installe à côté de l'application GTK et montre les mêmes sessions. Elle pe
 
 - **Machine affichée** : menu en bas à gauche (ce PC, un serveur CCS, ou une machine reliée à ce
   serveur). « Ajouter un serveur CCS » demande l'adresse, l'identifiant, le mot de passe et le code.
-- **Écrans** : Accueil, Sessions (onglets, autorisations, questions, images jointes, modèle, effort et
-  droits), Recherche, Réseau, Fichiers, Comptes, Projets, Journal, Réglages ; clair ou sombre.
-- **Raccourcis** : Ctrl+K recherche, Ctrl+N nouvelle session, Entrée envoie, Maj+Entrée va à la
-  ligne, Échap arrête Claude, F11 plein écran.
-- **Pas encore là** : Jarvis, Market, Coffre, Analyse, Coûts, terminal, vue partagée, dictée,
-  notifications et documents joints autres que des images. Ils restent sur le web et dans
-  l'application GTK.
+  Un administrateur y trouve aussi « Voir en tant que » ; Sessions réunit toutes les machines à la fois.
+- **Mêmes écrans que le web** : Accueil, Sessions (onglets, vue partagée, terminaux, modèles, volets
+  git, tâches et changements), Recherche, Réseau (carte, santé, son, pilotage au clavier et à la
+  souris, accès temporaire), Fichiers, Jarvis, Comptes, Analyse, Coûts, Projets, Market, Coffre,
+  Journal, Réglages ; clair ou sombre.
+- **Jarvis** : conversation vocale en direct, « Hey Jarvis » reconnu sur le PC même (rien n'est envoyé
+  avant le réveil), panneau à droite du chat, dictée dans la zone de saisie. Il faut un micro, et
+  `python3-numpy` et `python3-onnxruntime` pour le réveil (recommandés par le paquet ; Ubuntu 24.04 ne
+  fournit pas le second : Jarvis y marche, sans « Hey Jarvis »).
+- **Notifications du bureau** quand Claude attend ou a terminé (réglable), et mot de passe root demandé
+  dans la fenêtre.
+- **Raccourcis** : Ctrl+K recherche, Ctrl+N nouvelle session, Alt+← et Alt+→ (ou Ctrl+Tab) changent
+  d'onglet, Ctrl+W ferme l'onglet, Ctrl+F cherche dans la conversation, « / » va à la saisie, Ctrl+/
+  affiche la liste complète, F11 plein écran, Ctrl+Q quitte.
+- **Différences avec le web** : les bureaux à distance s'ouvrent dans le navigateur, les PDF et
+  documents dans le lecteur du PC (60 Mo au plus) ; pas de mode hors ligne ni d'icône de barre. Sous
+  Wayland, le bureau garde Super et Alt+Tab pendant un pilotage.
 
 Développement : `scripts/natif-essai.py` prend des captures sans écran ; code dans `ccs_app/natif`.
 
