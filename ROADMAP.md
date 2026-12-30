@@ -155,7 +155,7 @@ version : `CHANGELOG.md` ; conceptions et plans : `docs/superpowers/`. Phases te
 
 ## Phase 142 : application native Qt (3.7.0) (en cours)
 - [x] Paquet `ccs-natif` : Accueil, Sessions, Recherche, Réseau, Fichiers, Comptes, Projets, Journal, Réglages, fidèles au web, en clair et en sombre (Ubuntu 24.04 et 26.04)
-- [ ] Essai sur le PC de Charles (Wayland, écran réel)
+- [x] Essai sur mawena-lp-perso-1 (Wayland, écran réel) ; `ccs-natif` peut remplacer `ccs-bureau` (3.7.1)
 - [ ] Notifications du bureau et documents joints autres qu'images
 - [ ] Mot de passe root et coffre demandés dans l'application ; page Coffre
 - [ ] Terminal, vue partagée et recherche sur toutes les machines
