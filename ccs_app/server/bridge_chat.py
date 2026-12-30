@@ -64,6 +64,7 @@ from ..codex_engine import make_session as ChatSession   # Claude ou Codex selon
 from . import events, rpc
 from .bridge_data import safe_path
 
+LAST_ONLY = ("Hello", "Init", "Status", "Todos", "ContextUsage")   # `_recents` : le dernier suffit
 BUFFER = 2000
 WATCH_S = 3                  # relecture des transcriptions des sous-agents de fond
 BUSY = ("starting", "busy", "permission")
@@ -142,6 +143,28 @@ def _history_before(chat):
     if chat.buf and chat.buf[0]["seq"] > 1:
         return chat.buf[0]["ts"]
     return chat.opened_at
+
+
+def _recents(chat, n):
+    """Ouverture légère (`recents`) : les `n` derniers événements au lieu de tout le tampon (plusieurs
+    Mo), avec ce que le journal ne redonne pas : autorisations en attente et derniers réglages."""
+    items = list(chat.buf)
+    old, late = items[:-n], items[-n:]
+    if not old:
+        return {"events": items, "recents": True}
+    settled = {i["event"].get("request_id") for i in items if i["event"].get("type") == "PermissionSettled"}
+    waiting = getattr(chat.engine, "_perms", None)
+    keep, last = [], {}
+    for item in old:
+        ev = item["event"]
+        if ev.get("type") == "PermissionRequest":
+            rid = ev.get("request_id")
+            if rid not in settled and (waiting is None or rid in waiting):
+                keep.append(item)
+        elif ev.get("type") in LAST_ONLY and not ev.get("parent_id"):
+            last[ev["type"]] = item
+    return {"events": sorted(keep + list(last.values()), key=lambda i: i["seq"]) + late,
+            "history_before": late[0]["ts"], "recents": True}
 
 
 def _is_api_profile(provider):
@@ -422,8 +445,12 @@ class ChatHub:
         since = params.get("since") if isinstance(params.get("since"), int) else 0
         chat.conns.add(conn)
         agents = await asyncio.to_thread(self._agents_of, chat)
-        return {"events": [i for i in chat.buf if i["seq"] > since], "seq": chat.seq,
-                "state": chat.engine.state, "agents": agents, **_info(chat)}
+        out = {"events": [i for i in chat.buf if i["seq"] > since], "seq": chat.seq,
+               "state": chat.engine.state, "agents": agents, **_info(chat)}
+        recents = params.get("recents")
+        if isinstance(recents, int) and not isinstance(recents, bool) and recents > 0:
+            out.update(_recents(chat, recents))
+        return out
 
     async def send(self, _conn, params):
         chat = self._get(params)

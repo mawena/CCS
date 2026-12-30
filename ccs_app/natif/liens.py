@@ -74,7 +74,7 @@ class ServerTransport(client.WebTransport):
         session = aiohttp.ClientSession(headers={"User-Agent": "CCS"})
         try:
             ws = await session.ws_connect(self.address(), max_msg_size=rpc.MAX_LINE, headers=headers,
-                                          heartbeat=30, timeout=20)
+                                          heartbeat=client.HEARTBEAT, compress=15, timeout=20)
         except aiohttp.WSServerHandshakeError as e:
             await session.close()
             if e.status in (401, 403):

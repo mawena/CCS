@@ -9,8 +9,10 @@ Column {
     property bool visibleIci: true
     property var donnees: null
     property string echec: ""
-    property int nProjets: 40
-    property int nConv: 60
+    // plusieurs machines dépliées à la fois : quelques lignes chacune, le reste par « Voir plus »
+    readonly property int peu: atelier.arbre && !requete && !favoris ? 6 : 0
+    property int nProjets: peu || 40
+    property int nConv: peu || 60
     property var plies: Api.memoire("plies", {})
     readonly property var marques: donnees ? donnees.marks || {} : {}
     readonly property bool favoris: atelier.importants
@@ -21,9 +23,9 @@ Column {
     spacing: 2
     function lire() {
         const q = requete
-        Api.sur(machine, "projects.list", q ? { query: q } : {}, (r, e) => { if (q !== requete) return; echec = e; if (!e) donnees = r })
+        Api.sur(machine, "projects.list", q ? { query: q } : {}, (r, e) => { if (typeof requete === "undefined" || q !== requete) return; echec = e; if (!e) donnees = r })
     }
-    onRequeteChanged: { nProjets = 40; nConv = 60; lire() }
+    onRequeteChanged: { nProjets = peu || 40; nConv = peu || 60; lire() }
     Component.onCompleted: lire()
     Connections { target: pont; function onEvenementDe(m, nom, d) { if (m === l.machine && nom === "reconnected") l.lire() } }
     Connections { target: fen; function onRelireListes() { l.lire() } }
@@ -59,8 +61,8 @@ Column {
         TapHandler { onTapped: l.plier(tt.cle) }
         Bouton { visible: tt.ajouter !== ""; petit: true; genre: "plat"; icone: "plus"; bulle: tt.ajouter; anchors { right: parent.right; verticalCenter: parent.verticalCenter } onClicked: tt.ajout() }
     }
-    Vide { width: l.width; visible: !l.donnees || l.echec !== ""; text: l.echec || "Lecture…"; leftPadding: 8 }
-    Bouton { visible: l.echec !== ""; petit: true; genre: "plat"; icone: "refresh"; text: "Réessayer"; onClicked: { l.echec = ""; l.lire() } }
+    Vide { width: l.width; visible: !l.donnees; text: l.echec || "Lecture…"; leftPadding: 8 }
+    Bouton { visible: l.echec !== "" && !l.donnees; petit: true; genre: "plat"; icone: "refresh"; text: "Réessayer"; onClicked: { l.echec = ""; l.lire() } }
     Vide { width: l.width; leftPadding: 8; visible: !!l.donnees && !l.projets.length && !l.conversations.length; text: l.favoris ? "Rien n'est marqué important ici." : l.requete ? "Rien trouvé pour « " + l.requete + " »." : "Aucun projet ni conversation pour l'instant." }
     Titre { visible: !!l.donnees; cle: "projets"; texte: "Projets"; nombre: l.projets.length; ajouter: "Ajouter un projet"; onAjout: fen.ajouterProjet(l.machine, () => l.lire()) }
     Repeater {

@@ -419,6 +419,7 @@ class Pont(QObject):
                 chat.fil.state = c.get("state") or chat.fil.state
                 chat.fil.session_id = c.get("session_id") or chat.fil.session_id
                 chat.path = c.get("path") or chat.path
+                chat.known_seq = c.get("seq") or 0
                 chat._title = c.get("title") or chat._title
                 chat.infos = {k: c.get(k) for k in ("progress", "cost", "pinned", "important") if c.get(k)}
                 if old != (chat.fil.state, chat._title, chat.infos, chat.fil.session_id, chat.gone):
@@ -527,6 +528,7 @@ class Pont(QObject):
                     del self.chats[key]
             chat = self.chats.get((machine, cid)) or self._add(
                 cid, r.get("cwd") or cwd, title, r.get("path"), session_id or r.get("session_id"), r.get("options"), lien)
+            chat.known_seq = r.get("seq") or 0
             self.chatsChange.emit()
             self.montrer(chat)
             if first:
