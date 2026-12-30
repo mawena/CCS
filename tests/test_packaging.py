@@ -65,7 +65,7 @@ class PackagingTest(unittest.TestCase):
                     "PyQt6": "python3-pyqt6", "gi": "python3-gi", "markdown_it": "python3-markdown-it", "pyotp": "python3-pyotp",
                     "qrcode": "python3-qrcode", "setproctitle": "python3-setproctitle",
                     "typing_extensions": "python3-typing-extensions", "urwid": "python3-urwid"}
-        optional = {"ccs_app", "edge_tts", "faster_whisper", "modal", "tabulate", "wcwidth"}   # embarqués ou facultatifs
+        optional = {"ccs_app", "edge_tts", "faster_whisper", "modal", "onnxruntime", "tabulate", "wcwidth"}   # embarqués ou facultatifs
         found = set()
         for f in (DEB.parent / "ccs_app").rglob("*.py"):
             for n in ast.walk(ast.parse(f.read_text(encoding="utf-8"))):
@@ -87,6 +87,7 @@ class PackagingTest(unittest.TestCase):
         s = stanzas()["ccs-natif"]
         self.assertIn("ccs (= ${binary:Version})", s["Depends"])
         self.assertNotRegex(s["Depends"], r"gir1\.2|webengine|webkit")
+        self.assertIn("python3-onnxruntime", s["Recommends"])         # « Hey Jarvis » : facultatif, installé d'office
         root = DEB.parent
         imports = set()
         for f in (root / "ccs_app" / "natif" / "qml").glob("*.qml"):
