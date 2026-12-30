@@ -14,6 +14,15 @@
       "category": "developer",
       "versions": [
         {
+          "version": "3.6.0",
+          "buildVersion": "91",
+          "date": "2026-12-30",
+          "localizedDescription": "« Nouvelle session » reprend l'autorisation par défaut choisie dans les réglages, au lieu de « Demander ».",
+          "downloadURL": "https://github.com/mawena/CCS/releases/download/v3.6.0/CCS-3.6.0.ipa",
+          "size": 3156772,
+          "minOSVersion": "17.0"
+        },
+        {
           "version": "3.4.0",
           "buildVersion": "90",
           "date": "2026-12-29",
