@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=CCS natif
+GenericName=Poste de travail Claude Code
+Comment=Application native Qt : Claude Code partout : chat, fichiers, machines, réseau maillé et comptes
+Exec=/usr/bin/ccs-natif
+Icon=io.ccs.ClaudeAccounts
+Terminal=false
+Categories=Development;
+Keywords=claude;compte;usage;limite;session;ccs;chat;machine;réseau;
+StartupWMClass=io.ccs.Natif
+StartupNotify=true

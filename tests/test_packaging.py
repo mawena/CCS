@@ -34,7 +34,7 @@ def unit(name):
 class PackagingTest(unittest.TestCase):
     def test_control_three_packages(self):
         s = stanzas()
-        self.assertEqual(set(s), {"ccs", "ccs-bureau", "ccs-serveur", "ccs-desktop", "ccs-all"})
+        self.assertEqual(set(s), {"ccs", "ccs-bureau", "ccs-natif", "ccs-serveur", "ccs-desktop", "ccs-all"})
         self.assertIn("ccs-bureau", s["ccs"]["Recommends"])
         self.assertIn("ccs (= ${binary:Version})", s["ccs-bureau"]["Depends"])
         self.assertIn("ccs (<< 0.11.0)", s["ccs-bureau"]["Replaces"])
@@ -62,7 +62,7 @@ class PackagingTest(unittest.TestCase):
     def test_desktop_installs_every_library(self):
         """Tout module Python externe importé par CCS, même tard, vient avec `ccs-desktop`."""
         packages = {"aiohttp": "python3-aiohttp", "certifi": "python3-certifi", "cryptography": "python3-cryptography",
-                    "gi": "python3-gi", "markdown_it": "python3-markdown-it", "pyotp": "python3-pyotp",
+                    "PyQt6": "python3-pyqt6", "gi": "python3-gi", "markdown_it": "python3-markdown-it", "pyotp": "python3-pyotp",
                     "qrcode": "python3-qrcode", "setproctitle": "python3-setproctitle",
                     "typing_extensions": "python3-typing-extensions", "urwid": "python3-urwid"}
         optional = {"ccs_app", "edge_tts", "faster_whisper", "modal", "tabulate", "wcwidth"}   # embarqués ou facultatifs
@@ -75,12 +75,31 @@ class PackagingTest(unittest.TestCase):
         found -= set(sys.stdlib_module_names) | optional
         self.assertEqual(found - set(packages), set(), "module externe sans paquet Debian connu")
         s = stanzas()
-        deps = {d.split()[0] for p in ("ccs", "ccs-bureau", "ccs-desktop") for d in s[p]["Depends"].split(",") if d.strip()}
+        deps = {d.split()[0] for p in ("ccs", "ccs-bureau", "ccs-natif", "ccs-desktop") for d in s[p]["Depends"].split(",") if d.strip()}
         self.assertEqual({packages[x] for x in found} - deps, set())
         self.assertIn("python3-pyotp", s["ccs"]["Depends"])           # le pont local (`ccs bridge --local`)
         for dep in ("openssh-server", "git", "rsync", "curl"):
             self.assertIn(dep, deps)
         self.assertIn("enable-linger", (DEB / "ccs-desktop.postinst").read_text())
+
+    def test_native_package(self):
+        """Application Qt : ni GTK ni moteur web ; chaque module QML importé a son paquet."""
+        s = stanzas()["ccs-natif"]
+        self.assertIn("ccs (= ${binary:Version})", s["Depends"])
+        self.assertNotRegex(s["Depends"], r"gir1\.2|webengine|webkit")
+        root = DEB.parent
+        imports = set()
+        for f in (root / "ccs_app" / "natif" / "qml").glob("*.qml"):
+            imports |= set(re.findall(r"^import (Qt[\w.]+)", f.read_text(encoding="utf-8"), flags=re.M))
+        for name in imports:
+            package = "qml6-module-" + name.removesuffix(".Basic").lower().replace(".", "-")
+            self.assertIn(package, re.split(r"[,\s]+", s["Depends"]), name)
+        install = (DEB / "ccs-natif.install").read_text()
+        for path in ("bin/ccs-natif", "ccs_app/natif", "data/io.ccs.Natif.desktop"):
+            self.assertIn(path, install)
+            self.assertTrue((root / path).exists(), path)
+        self.assertIn("Exec=/usr/bin/ccs-natif", (root / "data" / "io.ccs.Natif.desktop").read_text())
+        self.assertIn("ccs-natif", (root / "scripts" / "build-deb.sh").read_text())
 
     def test_gui_deps_only_in_bureau(self):
         s = stanzas()

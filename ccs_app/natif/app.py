@@ -1,0 +1,94 @@
+"""Démarrage de l'application native : `ccs-natif` (ou `claude-accounts natif`)."""
+
+import json
+import os
+import signal
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+
+
+def svg(shapes, color, width=1.75):
+    from xml.sax.saxutils import quoteattr
+    body = "".join(f"<{tag} " + " ".join(f"{k}={quoteattr(str(v))}" for k, v in attrs.items()) + "/>"
+                   for tag, attrs in shapes)
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="{color}" '
+            f'stroke-width="{width}" stroke-linecap="round" stroke-linejoin="round">{body}</svg>')
+
+
+def main(argv=None, pont=None, ready=None):
+    """`pont`, `ready(app, moteur, pont)` : pour les essais (scripts/natif-essai.py)."""
+    argv = sys.argv if argv is None else argv
+    try:
+        from PyQt6.QtCore import QSize, Qt, QTimer, QUrl
+        from PyQt6.QtGui import QFont, QGuiApplication, QIcon, QImage, QPainter
+        from PyQt6.QtQml import QQmlApplicationEngine
+        from PyQt6.QtQuick import QQuickImageProvider
+        from PyQt6.QtSvg import QSvgRenderer
+    except ImportError as e:
+        print(f"ccs-natif : Qt 6 manque ({e}). Installe le paquet ccs-natif.", file=sys.stderr)
+        return 1
+    from .pont import Pont
+
+    icons = json.loads((HERE / "icones.json").read_text(encoding="utf-8"))
+
+    class Icons(QQuickImageProvider):
+        """image://ico/<nom>/<couleur sans #> : icônes au trait du web, à la couleur du thème."""
+
+        def __init__(self):
+            super().__init__(QQuickImageProvider.ImageType.Image)
+
+        def requestImage(self, ident, wanted):
+            name, _, color = ident.partition("/")
+            size = wanted if wanted.isValid() and wanted.width() > 0 else QSize(24, 24)
+            img = QImage(size, QImage.Format.Format_ARGB32_Premultiplied)
+            img.fill(Qt.GlobalColor.transparent)
+            shapes = icons.get(name)
+            if shapes:
+                painter = QPainter(img)
+                QSvgRenderer(svg(shapes, f"#{color or '888888'}").encode()).render(painter)
+                painter.end()
+            return img, size
+
+    os.environ.setdefault("QT_QUICK_CONTROLS_STYLE", "Basic")
+    app = QGuiApplication(argv)
+    app.setApplicationName("CCS")
+    app.setOrganizationName("ccs")
+    app.setDesktopFileName("io.ccs.Natif")
+    app.setWindowIcon(QIcon.fromTheme("io.ccs.ClaudeAccounts"))
+    font = QFont("Inter")
+    font.setPixelSize(15)
+    app.setFont(font)
+    signal.signal(signal.SIGINT, lambda *_: app.quit())
+    beat = QTimer(interval=500)          # laisse Python traiter Ctrl+C
+    beat.timeout.connect(lambda: None)
+    beat.start()
+
+    pont = pont() if pont else Pont()
+    engine = QQmlApplicationEngine()
+    engine.addImageProvider("ico", Icons())
+    engine.rootContext().setContextProperty("pont", pont)
+    engine.rootContext().setContextProperty("logo", QUrl.fromLocalFile(logo()))
+    engine.load(QUrl.fromLocalFile(str(HERE / "qml" / "Fenetre.qml")))
+    if not engine.rootObjects():
+        return 1
+    QTimer.singleShot(0, pont.demarrer)
+    if ready:
+        ready(app, engine, pont)
+    code = app.exec()
+    pont.stop()
+    del engine                           # l'interface disparaît avant le pont qu'elle utilise
+    return code
+
+
+def logo():
+    for path in (HERE.parent.parent / "data" / "io.ccs.ClaudeAccounts.svg",
+                 Path("/usr/share/icons/hicolor/scalable/apps/io.ccs.ClaudeAccounts.svg")):
+        if path.exists():
+            return os.fspath(path)
+    return ""
+
+
+if __name__ == "__main__":
+    sys.exit(main())
