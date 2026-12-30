@@ -30,7 +30,7 @@ ColumnLayout {
                     readonly property int place: l.width - (l.d.genre === "note" ? 12 : Math.min(80, l.width * 0.14))
                     width: l.d.image ? Math.min(260, place) : Math.min(txt.implicitWidth + (l.d.genre === "note" ? 0 : 28), place); height: l.d.image ? img.height + 12 : txt.implicitHeight + (l.d.genre === "note" ? 6 : 18)
                     anchors.right: l.moi ? parent.right : undefined; anchors.rightMargin: 12
-                    radius: 12; color: l.d.genre === "note" ? "transparent" : l.moi ? Theme.surface2 : Theme.surface; border.width: l.d.genre === "jarvis" ? 1 : 0; border.color: Theme.trait
+                    radius: 12; color: l.d.genre === "note" ? "transparent" : l.moi ? Theme.surface2 : Theme.surface; border.width: l.d.genre === "note" ? 0 : 1; border.color: Theme.trait
                     Texte { id: txt; visible: !l.d.image; x: l.d.genre === "note" ? 0 : 14; y: l.d.genre === "note" ? 3 : 9; width: bulle.width - x * 2; text: l.d.texte; textFormat: Text.PlainText; wrapMode: Text.Wrap; elide: Text.ElideNone; font.pixelSize: l.d.genre === "note" ? 13 : 15; color: l.d.genre === "note" ? Theme.discret : Theme.encre }
                     Image { id: img; visible: !!l.d.image; x: 6; y: 6; width: parent.width - 12; source: l.d.image || ""; fillMode: Image.PreserveAspectFit }
                 }

@@ -305,8 +305,8 @@ Item {
                             x: cote === 1 ? Math.round(scene.width * atelier.part) + 5 : 0
                             width: cote < 0 ? scene.width : cote === 0 ? Math.round(scene.width * atelier.part) - 5 : scene.width - Math.round(scene.width * atelier.part) - 5
                             sourceComponent: chat && chat.genre === "term" ? vt : vc
-                            Component { id: vc; Chat { chat: vu.chat; affiche: vu.la; premier: atelier.courant === vu.chat; onChoisi: atelier.courant = vu.chat } }
-                            Component { id: vt; Shell { chat: vu.chat; premier: vu.la && atelier.courant === vu.chat; onChoisi: atelier.courant = vu.chat } }
+                            Component { id: vc; Chat { chat: vu.chat; affiche: vu.la; premier: atelier.courant === vu.chat; onChoisi: if (atelier.courant !== vu.chat) atelier.courant = vu.chat } }
+                            Component { id: vt; Shell { chat: vu.chat; premier: vu.la && atelier.courant === vu.chat; onChoisi: if (atelier.courant !== vu.chat) atelier.courant = vu.chat } }
                         }
                     }
                     Item {

@@ -10,7 +10,7 @@ from PyQt6.QtQml import QJSValue
 
 from .. import __version__
 from ..remote import client, servers
-from . import liens, medias, terminal
+from . import liens, medias, rendu, terminal
 from .discussion import Discussion, dumps, message
 
 
@@ -592,6 +592,23 @@ class Pont(QObject):
         self.toast.emit(f"Téléchargement de « {name} »…", "info")
         self.medias.read(self._ask_machine, machine, path, got, medias.MAX_SEND)
 
+    @pyqtSlot(str, str, str, bool, QJSValue)
+    def envoyer(self, machine, folder, url, replace, callback):
+        """Fichier de ce PC envoyé dans un dossier d'une machine : rappel (erreur, "" si envoyé)."""
+        from PyQt6.QtCore import QUrl
+        callback = QJSValue(callback)
+        path = QUrl(url).toLocalFile() if url.startswith("file:") else url
+        if not os.path.isfile(path):
+            self._reply(callback, "Seuls les fichiers peuvent être envoyés.")
+            return
+        medias.send(self._ask_machine, machine, folder, os.path.basename(path), path,
+                    lambda pct: True, lambda err: self._reply(callback, err), replace)
+
+    @pyqtSlot(str, result=str)
+    def blocs(self, text):
+        """Markdown d'un fichier, en blocs sûrs comme dans le chat."""
+        return dumps(rendu.blocks(text))
+
     @pyqtSlot(str, str, str, QJSValue)
     def exporter(self, machine, method, params, callback):
         """Fichier produit par le pont, livré par morceaux ({data, done, name}) : enregistré dans
@@ -611,7 +628,7 @@ class Pont(QObject):
                 self.ask_on(lien, method, step, **dict(json.loads(params), offset=sum(map(len, parts))))
                 return
             try:
-                self._reply(callback, save(r.get("name") or "ccs", b"".join(parts)), "")
+                self._reply(callback, save(r.get("name") or json.loads(params).get("name") or "ccs", b"".join(parts)), "")
             except OSError as e:
                 self._reply(callback, "", f"Enregistrement impossible : {e.strerror}")
         self.ask_on(lien, method, step, **dict(json.loads(params), offset=0))

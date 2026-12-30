@@ -70,7 +70,7 @@ class Medias:
             shutil.rmtree(self.folder, ignore_errors=True)
 
 
-def send(ask, machine, folder, name, path, progress, callback):
+def send(ask, machine, folder, name, path, progress, callback, replace=False):
     """Envoie un fichier de ce PC dans un dossier d'une machine ; `progress(%)` rend faux pour arrêter."""
     size = os.path.getsize(path)
     if size > MAX_SEND:
@@ -95,5 +95,5 @@ def send(ask, machine, folder, name, path, progress, callback):
             elif end >= size:
                 callback("")
         ask(machine, "files.upload", done, dir=folder, name=name, offset=offset,
-            data=base64.b64encode(data).decode("ascii"), last=end >= size, replace=False)
+            data=base64.b64encode(data).decode("ascii"), last=end >= size, replace=replace)
     step(0)

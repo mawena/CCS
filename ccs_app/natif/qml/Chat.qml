@@ -216,16 +216,16 @@ Item {
                         property int eclat: -1
                         anchors.fill: parent; clip: true; verticalLayoutDirection: ListView.BottomToTop; boundsBehavior: Flickable.StopAtBounds
                         spacing: 24; cacheBuffer: 1200; ScrollBar.vertical: Barre { }
-                        header: Item { width: 1; height: 24 }
-                        footer: Item { width: 1; height: 24 }
-                        delegate: Item {
+                        header: Component { Item { width: 1; height: 24 } }
+                        footer: Component { Item { width: 1; height: 24 } }
+                        delegate: Component { Item {
                             id: di
                             required property string brut
                             required property int index
                             width: ListView.view.width; height: me.implicitHeight
                             Rectangle { visible: !li.lecture && (c.touches.includes(di.index) || li.eclat === di.index); anchors { fill: me; margins: -10 } radius: 12; color: Theme.teinte(Theme.attente, c.touches[c.touche] === di.index || li.eclat === di.index ? 0.18 : 0.07); border.width: c.touches[c.touche] === di.index ? 1 : 0; border.color: Theme.attente }
                             Message { id: me; donnees: JSON.parse(di.brut); chat: c.chat; vue: c; lecture: li.lecture; width: Math.min(c.colonne, di.width - 48); x: Math.max(24, (di.width - width) / 2) }
-                        }
+                        } }
                     }
                     Fil { id: fil; visible: c.agent === ""; model: c.chat.messages; Timer { id: eclat; interval: 1600; onTriggered: fil.eclat = -1 } }
                     Fil { id: vueAgent; visible: c.agent !== ""; lecture: true }
