@@ -1,0 +1,3 @@
+bin/ccs-natif usr/bin
+ccs_app/natif usr/lib/ccs/ccs_app
+data/io.ccs.Natif.desktop usr/share/applications

@@ -5,6 +5,7 @@ __pycache__/
 debian/.debhelper/
 debian/ccs/
 debian/ccs-bureau/
+debian/ccs-natif/
 debian/ccs-serveur/
 debian/ccs-all/
 debian/ccs-desktop/
