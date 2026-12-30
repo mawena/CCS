@@ -155,11 +155,12 @@ version : `CHANGELOG.md` ; conceptions et plans : `docs/superpowers/`. Phases te
 - [x] Compactage au seuil de CCS pendant un long tour, moins de demandes en « Tout autoriser » (3.7.2)
 - [x] Demande d'un sous-agent : fausse attente et compactage bloqué corrigés (3.8.2)
 
-## Phase 142 : application native Qt (3.7.0 à 3.9.1) (en cours)
+## Phase 142 : application native Qt (3.7.0 à 3.9.2) (en cours)
 - [x] Paquet `ccs-natif` : premiers écrans fidèles au web (3.7.0) ; peut remplacer `ccs-bureau` (3.7.1)
 - [x] Parité avec le web : toutes les pages, toutes les machines à la fois, terminaux, vue partagée, Jarvis et dictée, coffre, root, notifications, raccourcis (3.8.0)
 - [x] Longs chats sur réseau lent (historique, temps réel) ; toutes les machines dépliées d'office pour un administrateur (3.8.1)
 - [x] Déplacement des onglets, boutons des réponses et fichiers cités ; essai des gestes à la souris (3.9.1)
+- [x] Copies et sessions sur deux connexions SSH : plus de « connexion coupée » pendant un envoi (3.9.2)
 - [ ] Essai réel sur mawena-lp-perso-1 : micro et son, notifications, capture d'écran, pilotage
 - [ ] Écarts restants : bureaux à distance dans la fenêtre, icône de barre, mode hors ligne, PDF dans la fenêtre
 
