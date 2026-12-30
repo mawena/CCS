@@ -14,6 +14,15 @@
       "category": "developer",
       "versions": [
         {
+          "version": "3.10.0",
+          "buildVersion": "101",
+          "date": "2026-12-31",
+          "localizedDescription": "Mode direct : discuter avec un modèle local sans Claude Code.",
+          "downloadURL": "https://github.com/mawena/CCS/releases/download/v3.10.0/CCS-3.10.0.ipa",
+          "size": 3225685,
+          "minOSVersion": "17.0"
+        },
+        {
           "version": "3.9.0",
           "buildVersion": "98",
           "date": "2026-12-30",
