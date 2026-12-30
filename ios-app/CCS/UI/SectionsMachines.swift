@@ -6,7 +6,7 @@ let pasProjets = 40
 let pasConversations = 60
 
 /// « 2 en cours · 12 projets », ou pourquoi on ne sait rien de cette machine.
-func resumeMachine(_ v: VueMachine) -> String {
+func resumeMachine(_ v: MachineVue) -> String {
     if let raison = v.machine.absente { return raison }
     guard let l = v.liste else { return v.erreur ?? "connexion…" }
     let n = l.projets.count
@@ -114,7 +114,7 @@ struct EnteteMachine: View {
 @MainActor
 struct SectionMachine: View {
     @Environment(ModeleAppli.self) private var modele
-    let v: VueMachine
+    let v: MachineVue
     let importants: Bool
     @State private var projetsEnPlus = 0
     @State private var convsEnPlus = 0

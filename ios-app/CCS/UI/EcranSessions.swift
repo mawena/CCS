@@ -40,7 +40,7 @@ struct EcranSessions: View {
     @State private var demandes = Demandes()
 
     private var client: CcsClient { return modele.client }
-    private var autres: [VueMachine] { return modele.parc.vues }
+    private var autres: [MachineVue] { return modele.parc.vues }
     private var suivies: [MachineSuivie] { return ParcSessions.machines(connues: modele.machines, pilotee: client.cible) }
     /// Plusieurs machines : un aperçu de chacune ; une seule : la liste longue.
     private var limiteProjets: Int { return (autres.isEmpty ? pasProjets : apercuMachine) + projetsEnPlus }
@@ -94,7 +94,7 @@ struct EcranSessions: View {
     }
 
     private var resumePilotee: String {
-        let v = VueMachine(machine: MachineSuivie(cible: client.cible, nom: client.nomMachine),
+        let v = MachineVue(machine: MachineSuivie(cible: client.cible, nom: client.nomMachine),
                            connectee: client.etat.estConnecte, chats: chats, liste: liste, erreur: erreur)
         return "machine pilotée · " + resumeMachine(v)
     }

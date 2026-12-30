@@ -9,7 +9,7 @@ struct MachineSuivie: Equatable {
 }
 
 /// Ce qu'on sait d'une machine : sessions ouvertes, projets et conversations (nul : pas encore lus).
-struct VueMachine: Identifiable, Equatable {
+struct MachineVue: Identifiable, Equatable {
     var machine: MachineSuivie
     var connectee = false
     var chats: [ChatOuvert] = []
@@ -38,7 +38,7 @@ final class ParcSessions {
     nonisolated private static let toursProjets = 3
     nonisolated private static let pas: UInt64 = 20_000_000_000
 
-    private(set) var vues: [VueMachine] = []
+    private(set) var vues: [MachineVue] = []
     /// Machines repliées dans la liste (gardé quand on change de machine pilotée).
     var repliees: Set<String> = []
 
@@ -66,10 +66,10 @@ final class ParcSessions {
     func suivre(_ machines: [MachineSuivie], pour jeton: UUID) {
         guard let ids = identifiants() else { return }
         self.jeton = jeton
-        var connues: [Cible: VueMachine] = [:]
+        var connues: [Cible: MachineVue] = [:]
         for v in vues { connues[v.machine.cible] = v }
-        let nouvelles = machines.map { (m: MachineSuivie) -> VueMachine in
-            var v = connues[m.cible] ?? VueMachine(machine: m)
+        let nouvelles = machines.map { (m: MachineSuivie) -> MachineVue in
+            var v = connues[m.cible] ?? MachineVue(machine: m)
             v.machine = m
             return v
         }
@@ -178,7 +178,7 @@ final class ParcSessions {
     }
 
     /// N'écrit que si quelque chose change : la liste ne se redessine pas pour rien.
-    private func changer(_ c: Cible, _ f: (inout VueMachine) -> Void) {
+    private func changer(_ c: Cible, _ f: (inout MachineVue) -> Void) {
         guard let i = vues.firstIndex(where: { $0.machine.cible == c }) else { return }
         var v = vues[i]
         f(&v)

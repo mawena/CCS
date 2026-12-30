@@ -181,7 +181,7 @@ final class LiensFichiersTests: XCTestCase {
     }
 
     func testResumeMachine() {
-        var v = VueMachine(machine: MachineSuivie(cible: Cible(machine: "pc"), nom: "PC"))
+        var v = MachineVue(machine: MachineSuivie(cible: Cible(machine: "pc"), nom: "PC"))
         XCTAssertEqual(resumeMachine(v), "connexion…")
         v.connectee = true
         v.liste = ListeProjets(json: json(#"{"entries": [{"cwd": null, "name": "Tous"}, {"cwd": "/a", "name": "a"}, {"cwd": "/b", "name": "b"}]}"#))
