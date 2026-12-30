@@ -63,9 +63,9 @@ class PackagingTest(unittest.TestCase):
         """Tout module Python externe importé par CCS, même tard, vient avec `ccs-desktop`."""
         packages = {"aiohttp": "python3-aiohttp", "certifi": "python3-certifi", "cryptography": "python3-cryptography",
                     "PyQt6": "python3-pyqt6", "gi": "python3-gi", "markdown_it": "python3-markdown-it", "pyotp": "python3-pyotp",
-                    "qrcode": "python3-qrcode", "setproctitle": "python3-setproctitle",
+                    "pyte": "python3-pyte", "qrcode": "python3-qrcode", "setproctitle": "python3-setproctitle",
                     "typing_extensions": "python3-typing-extensions", "urwid": "python3-urwid"}
-        optional = {"ccs_app", "edge_tts", "faster_whisper", "modal", "onnxruntime", "tabulate", "wcwidth"}   # embarqués ou facultatifs
+        optional = {"ccs_app", "edge_tts", "faster_whisper", "modal", "numpy", "onnxruntime", "tabulate", "wcwidth"}   # embarqués ou facultatifs
         found = set()
         for f in (DEB.parent / "ccs_app").rglob("*.py"):
             for n in ast.walk(ast.parse(f.read_text(encoding="utf-8"))):

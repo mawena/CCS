@@ -1376,7 +1376,8 @@ s'installe à côté de l'application GTK et montre les mêmes sessions. Elle pe
   Journal, Réglages ; clair ou sombre.
 - **Jarvis** : conversation vocale en direct, « Hey Jarvis » reconnu sur le PC même (rien n'est envoyé
   avant le réveil), panneau à droite du chat, dictée dans la zone de saisie. Il faut un micro, et
-  `python3-numpy` et `python3-onnxruntime` pour le réveil (recommandés par le paquet).
+  `python3-numpy` et `python3-onnxruntime` pour le réveil (recommandés par le paquet ; Ubuntu 24.04 ne
+  fournit pas le second : Jarvis y marche, sans « Hey Jarvis »).
 - **Notifications du bureau** quand Claude attend ou a terminé (réglable), et mot de passe root demandé
   dans la fenêtre.
 - **Raccourcis** : Ctrl+K recherche, Ctrl+N nouvelle session, Alt+← et Alt+→ (ou Ctrl+Tab) changent
