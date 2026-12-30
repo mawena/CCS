@@ -1,3 +1,10 @@
+ccs (3.6.0) noble; urgency=medium
+
+  * Droits par défaut des nouvelles sessions suivis sur tous les appareils.
+  * Une machine renommée garde ses réglages ; charge des PC du réseau maillé affichée.
+
+ -- Charles GAMLIGO <gamligocharles3@gmail.com>  Wed, 30 Dec 2026 10:18:18 +0100
+
 ccs (3.5.0) noble; urgency=medium
 
   * Réseau : accès temporaire d'une machine au réseau maillé, le temps d'une page.

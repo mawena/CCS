@@ -160,7 +160,14 @@ data class Fournisseur(
 }
 
 @Serializable
-data class ListeFournisseurs(val providers: List<Fournisseur> = emptyList())
+data class ListeFournisseurs(
+    val providers: List<Fournisseur> = emptyList(),
+    val form: FormulaireSession = FormulaireSession(),
+)
+
+/** Champs de « Nouvelle session » : droits des nouveaux chats réglés sur la machine. */
+@Serializable
+data class FormulaireSession(@SerialName("default_rights") val droits: String = "manual")
 
 /** `projects.account` : comptes, compte actif et compte conseillé pour un dossier. */
 @Serializable

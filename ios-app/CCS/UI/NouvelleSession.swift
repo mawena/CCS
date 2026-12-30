@@ -26,6 +26,7 @@ struct FeuilleNouvelleSession: View {
     @State private var compteTouche = false
     @State private var modeleIa = ""
     @State private var droits = "manual"
+    @State private var droitsTouches = false
     @State private var fournisseurs: [Fournisseur] = []
     @State private var fournisseur = "claude"
     @State private var message: String? = nil
@@ -109,7 +110,7 @@ struct FeuilleNouvelleSession: View {
                     Picker("Modèle", selection: $modeleIa) {
                         ForEach(autre?.modeles ?? ChoixSession.modeles, id: \.valeur) { m in Text(m.libelle).tag(m.valeur) }
                     }
-                    Picker("Droits", selection: $droits) {
+                    Picker("Droits", selection: Binding<String>(get: { droits }, set: { droits = $0; droitsTouches = true })) {
                         ForEach(ChoixSession.droits, id: \.valeur) { d in Text(d.libelle).tag(d.valeur) }
                     }
                 } footer: {
@@ -148,7 +149,10 @@ struct FeuilleNouvelleSession: View {
             if let e = try? await modele.client.appeler("accounts.state", en: EtatComptes.self) { home = e.home }
         }
         .task {
-            if let r = try? await modele.client.appeler("chat.providers", en: ListeFournisseurs.self) { fournisseurs = r.providers }
+            if let r = try? await modele.client.appeler("chat.providers", en: ListeFournisseurs.self) {
+                fournisseurs = r.providers
+                if !droitsTouches, let d = r.droits, ChoixSession.droits.contains(where: { $0.valeur == d }) { droits = d }
+            }
         }
         .task(id: essaiDepots) {
             echecDepots = nil

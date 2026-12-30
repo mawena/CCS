@@ -785,7 +785,10 @@ class PilotApi:
             raise rpc.RpcError("introuvable", "Chats indisponibles sur ce pont.")
         if isinstance(cwd, str) and cwd.startswith("~"):
             cwd = os.path.expanduser(cwd)
-        opened = await self.chats.open(conn, {"cwd": cwd, "options": options if isinstance(options, dict) else {}})
+        # Ouverte à la voix : « Demander » sauf choix explicite, jamais les droits par défaut
+        options = dict(options) if isinstance(options, dict) else {}
+        options["rights"] = options.get("rights") or "manual"
+        opened = await self.chats.open(conn, {"cwd": cwd, "options": options})
         chat = self.chats.chats.get(opened["chat_id"])
         if chat is not None:
             chat.conns.discard(conn)        # Jarvis ne suit pas le fil du chat

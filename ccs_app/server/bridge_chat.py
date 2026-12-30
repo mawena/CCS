@@ -375,6 +375,8 @@ class ChatHub:
             if provider and (not raw.get("model") or providers.for_model(raw["model"]) == provider):
                 raw["provider"] = provider
                 raw["model"] = raw.get("model") or model
+        if not session_id and not raw.get("rights"):       # nouvelle session : droits des réglages
+            raw["rights"] = chat_options.default_rights(await asyncio.to_thread(settings.load_settings))
         chat = _Chat(self._new_id(), cwd)
         chat.engine = ChatSession(cwd, session_id=session_id or None,
                                   options=_options(raw),

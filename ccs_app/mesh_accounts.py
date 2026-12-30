@@ -30,12 +30,14 @@ import subprocess
 import threading
 import time
 
-from . import account_sync, core, mesh_join, mesh_load, mesh_pilot, mesh_server, network, settings
+from . import account_sync, chat_options, core, mesh_join, mesh_load, mesh_pilot, mesh_server, network, settings
 
 log = logging.getLogger("ccs.comptes")
 
 PORT = 8791
 SERVER_NODE = "srv-mawena-cloud"       # nom du VPS dans le réseau maillé
+# Nom prévu pour le VPS : reconnu dès la 3.6.0, à donner quand tous les PC l'auront installée.
+SERVER_NODES = (SERVER_NODE, "mawena-srv-cloud-1")
 MAX_BODY = 8 * 1024 * 1024
 TIMEOUT_S = 30
 AGAIN_S = 2 * 60                       # un autre secret qui ne revient plus n'attend plus d'accord
@@ -238,7 +240,8 @@ def answer(body, peer, now=time.time, on_ask=None, sync=None):
             log.warning("demande root de %s non montrée : %s", name, e)
         return {"state": state}
     mesh_load.record(name, body.get("load"), now)
-    out = {"state": state, "files": account_sync.shared_files()}
+    out = {"state": state, "files": account_sync.shared_files(),
+           "rights": chat_options.default_rights(settings.load_settings())}
     if "pilot" in body:                    # absent : CCS d'avant la 2.36.0
         try:
             out["pilot_key"] = mesh_pilot.receive(name, body["pilot"])
@@ -335,6 +338,23 @@ def text(st=None):
     return "Dès que ce PC sera relié au réseau"
 
 
+def follow_rights(value):
+    """Droits des nouveaux chats réglés sur le VPS : repris une fois par changement, un choix fait
+    ensuite sur ce PC est gardé. True si le réglage a changé ici."""
+    if value not in chat_options.RIGHT_VALUES:
+        return False
+    s = settings.load_settings()
+    cfg = s["network"] if isinstance(s.get("network"), dict) else {}
+    seen = cfg.get("rights")                   # dernière valeur reçue
+    if value == seen or (seen is None and value == "manual"):
+        return False
+    s["network"] = {**cfg, "rights": value}
+    changed = s["chat"]["rights"] != value
+    s["chat"]["rights"] = value
+    settings.save_settings(s)
+    return changed
+
+
 def _secret():
     path = core.ccs_dir("config") / "comptes-vps.secret"
     from . import root_vault
@@ -366,7 +386,7 @@ class Client:
         if me["state"] != mesh_join.ON or not me["ip"]:
             return None
         for d in self._status().get("peers") or []:
-            if d["name"] == SERVER_NODE and d["online"]:
+            if d["name"] in SERVER_NODES and d["online"]:
                 ip = next((i for i in d["ips"] if ":" not in i), None)
                 return (ip, me["ip"]) if ip else None
         return None
@@ -444,6 +464,11 @@ class Client:
                 log.info("lecteurs de ce PC pilotables à distance")
         except OSError as e:
             log.warning("lecteurs impossibles à annoncer : %s", e)
+        try:
+            if follow_rights(hello.get("rights")):
+                log.info("droits des nouveaux chats repris du VPS : %s", hello["rights"])
+        except OSError as e:
+            log.warning("droits des nouveaux chats non repris : %s", e)
         if not wanted():
             return None
         mine, now = signature(), self._clock()

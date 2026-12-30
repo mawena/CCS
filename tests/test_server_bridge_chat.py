@@ -218,6 +218,17 @@ class ChatBridgeTest(unittest.IsolatedAsyncioTestCase):
         self.assertRegex(other.boot, r"^[0-9a-f]{6}$")
         self.assertNotEqual(other.boot, self.hub.boot)
 
+    async def test_new_session_takes_the_default_rights(self):
+        s = settings.load_settings()
+        s["chat"]["rights"] = "bypassPermissions"
+        settings.save_settings(s)
+        c = await self.client()
+        async def rights(**kw):
+            return (await c.call("chat.open", cwd=str(self.project), **kw))["options"]["rights"]
+        self.assertEqual(await rights(), "bypassPermissions")
+        self.assertEqual(await rights(options={"rights": "plan"}), "plan")
+        self.assertEqual(await rights(session_id="abc"), "manual")            # reprise : inchangée
+
     async def test_options_session_and_journal_path(self):
         """C2 : options du moteur, conversation et journal dans chat.open, chat.attach et chat.list."""
         c = await self.client()
