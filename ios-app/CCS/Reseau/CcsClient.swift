@@ -19,6 +19,16 @@ enum EtatConnexion: Equatable {
 }
 
 /**
+ * Ce que montre une connexion : la machine (vide : ce serveur), le compte regardé (vide : le sien ;
+ * réservé aux administrateurs) et si la machine est prêtée par un autre compte.
+ */
+struct Cible: Hashable {
+    var compte = ""
+    var machine = ""
+    var partagee = false
+}
+
+/**
  * Client du WebSocket `/api/ws` : appels RPC `async` (corrélés par id, avec délai), événements
  * poussés aux abonnés, reconnexion automatique (1 s, 2 s, 4 s… jusqu'à 30 s), état observable.
  *
@@ -36,15 +46,37 @@ final class CcsClient {
     static let ceServeur = "Ce serveur"
     nonisolated private static let cleMachine = "machine"
     nonisolated private static let cleNomMachine = "machine-nom"
+    nonisolated private static let cleMachinePartagee = "machine-partagee"
     private static let maxAttentes = 100
+
+    /// Méthodes et événements qui restent au compte connecté : pas de sens (ou pas de droit) chez un autre.
+    nonisolated private static let reserves = ["jarvis.", "audio.", "root.", "coffre."]
+    static let messageReserve = "Indisponible pendant que tu regardes un autre compte."
+
+    nonisolated static func reserve(_ nom: String) -> Bool {
+        return reserves.contains { nom.hasPrefix($0) }
+    }
+
+    /// Machine pilotée gardée dans les préférences.
+    nonisolated static func cibleGardee() -> Cible {
+        let m = Prefs.lire(cleMachine) ?? ""
+        return Cible(machine: m, partagee: !m.isEmpty && Prefs.lire(cleMachinePartagee) == "1")
+    }
 
     private(set) var etat: EtatConnexion = .arrete
 
     /**
-     * Machine pilotée (vide : ce serveur), gardée dans les préférences ; la connexion passe alors
-     * par le pont du serveur jusqu'à celui de l'autre machine (`?machine=<id>`), comme le web.
+     * Machine pilotée et compte regardé. La machine est gardée dans les préférences ; la connexion
+     * passe alors par le pont du serveur jusqu'à celui de l'autre machine (`?machine=<id>`), comme
+     * le web. Le compte regardé n'est jamais gardé : l'appli rouvre toujours sur le sien.
      */
-    private(set) var machine: String
+    private(set) var cible: Cible
+    /// Nom de la machine pilotée, tel que choisi (vide : son identifiant).
+    private var nomChoisi: String
+
+    var machine: String { return cible.machine }
+    /// Compte regardé par un administrateur (vide : le sien).
+    var compte: String { return cible.compte }
 
     /// Connexion fixée sur une machine (onglet Fichiers d'un autre appareil) : la machine pilotée
     /// gardée dans les préférences n'est ni lue ni modifiée.
@@ -53,12 +85,17 @@ final class CcsClient {
     /// Nom affiché de la machine pilotée : « Ce serveur », ou son nom gardé au choix.
     var nomMachine: String {
         if machine.isEmpty { return CcsClient.ceServeur }
-        let n = Prefs.lire(CcsClient.cleNomMachine) ?? ""
-        return n.trimmingCharacters(in: .whitespaces).isEmpty ? machine : n
+        return nomChoisi.trimmingCharacters(in: .whitespaces).isEmpty ? machine : nomChoisi
     }
 
     /// Appelé quand le serveur refuse les identifiants (l'appli revient à l'écran de connexion).
     @ObservationIgnored var surRefus: ((String) -> Void)? = nil
+    /// Appelé juste avant de changer de machine ou de compte, avec la nouvelle cible.
+    @ObservationIgnored var surCible: ((Cible) -> Void)? = nil
+    /// Message à montrer (retour forcé à son compte ou à ce serveur).
+    @ObservationIgnored var surAvis: ((String) -> Void)? = nil
+    /// Prévenu de chaque changement d'état.
+    @ObservationIgnored var surEtat: ((EtatConnexion) -> Void)? = nil
 
     private let delaiAppel: Double
     private let attenteMin: Double
@@ -96,10 +133,11 @@ final class CcsClient {
     private let delegue: DelegueWebSocket
     private let session: URLSession
 
-    /// `machineFixe` : connexion fixée sur cette machine (vide : le serveur), sans toucher à la machine pilotée.
-    init(delaiAppel: Double = 30, attenteMin: Double = 1, attenteMax: Double = 30, machineFixe: String? = nil) {
-        self.machine = machineFixe ?? (Prefs.lire(CcsClient.cleMachine) ?? "")
-        self.fixe = machineFixe != nil
+    /// `cibleFixe` : connexion fixée sur cette cible, sans toucher à la machine pilotée.
+    init(delaiAppel: Double = 30, attenteMin: Double = 1, attenteMax: Double = 30, cibleFixe: Cible? = nil) {
+        self.cible = cibleFixe ?? CcsClient.cibleGardee()
+        self.nomChoisi = cibleFixe == nil ? (Prefs.lire(CcsClient.cleNomMachine) ?? "") : ""
+        self.fixe = cibleFixe != nil
         self.delaiAppel = delaiAppel
         self.attenteMin = attenteMin
         self.attenteMax = attenteMax
@@ -111,6 +149,16 @@ final class CcsClient {
         self.delegue = d
         self.session = URLSession(configuration: config, delegate: d, delegateQueue: nil)
         d.client = self
+    }
+
+    deinit {
+        // une URLSession garde son délégué jusqu'à ce qu'on l'arrête
+        session.invalidateAndCancel()
+    }
+
+    private func passer(_ e: EtatConnexion) {
+        etat = e
+        surEtat?(e)
     }
 
     // MARK: démarrage et arrêt
@@ -131,25 +179,46 @@ final class CcsClient {
         attenteTache = nil
         fermerTache()
         echouerTout("hors_ligne", "Déconnecté.")
-        etat = .arrete
+        passer(.arrete)
     }
 
     /**
      * Pilote une autre machine (`id` vide : ce serveur). Les appels en cours appartiennent à
      * l'ancienne : ils sont rejetés (`hors_ligne`) et la connexion repart tout de suite.
      */
-    func changerMachine(_ id: String, nom: String = "") {
-        if !fixe { Prefs.ecrire(CcsClient.cleNomMachine, id.isEmpty || nom.isEmpty ? nil : nom) }
-        if id == machine { return }
-        if !fixe { Prefs.ecrire(CcsClient.cleMachine, id.isEmpty ? nil : id) }
-        machine = id
+    func changerMachine(_ id: String, nom: String = "", partagee: Bool = false) {
+        let prete = partagee && !id.isEmpty && compte.isEmpty
+        nomChoisi = id.isEmpty ? "" : nom
+        if !fixe && compte.isEmpty {
+            Prefs.ecrire(CcsClient.cleNomMachine, nomChoisi.isEmpty ? nil : nomChoisi)
+            Prefs.ecrire(CcsClient.cleMachine, id.isEmpty ? nil : id)
+            Prefs.ecrire(CcsClient.cleMachinePartagee, prete ? "1" : nil)
+        }
+        viser(Cible(compte: compte, machine: id, partagee: prete), "Machine changée.")
+    }
+
+    /**
+     * Regarde les sessions d'un autre compte (administrateurs), sur ce serveur d'abord ; vide :
+     * retour au sien, sur la machine qu'il pilotait.
+     */
+    func changerCompte(_ nom: String) {
+        if nom == compte { return }
+        let nouvelle = nom.isEmpty ? CcsClient.cibleGardee() : Cible(compte: nom)
+        nomChoisi = nom.isEmpty ? (Prefs.lire(CcsClient.cleNomMachine) ?? "") : ""
+        viser(nouvelle, "Compte changé.")
+    }
+
+    private func viser(_ nouvelle: Cible, _ message: String) {
+        if nouvelle == cible { return }
+        surCible?(nouvelle)
+        cible = nouvelle
         // arrêté ou refusé : le choix sert à la prochaine connexion
         guard identifiants != nil else { return }
         if case .refuse = etat { return }
         attenteTache?.cancel()
         attenteTache = nil
         fermerTache()
-        echouerTout("hors_ligne", "Machine changée.")
+        echouerTout("hors_ligne", message)
         tentative = 0
         attente = attenteMin
         connecter()
@@ -200,6 +269,9 @@ final class CcsClient {
         case .arrete: throw RpcErreur("hors_ligne", "Pas connecté.")
         case .refuse(let raison): throw RpcErreur("refuse", raison)
         default: break
+        }
+        if !compte.isEmpty && CcsClient.reserve(methode) {
+            throw RpcErreur("reserve", CcsClient.messageReserve)
         }
         if attentes.count >= CcsClient.maxAttentes { throw RpcErreur("trop", "Trop de demandes en attente.") }
         let id = suivant
@@ -297,13 +369,15 @@ final class CcsClient {
     // MARK: connexion
 
     private func connecter() {
-        guard let i = identifiants, let url = Adresse.ws(i.serveur, "api/ws", machine: machine) else {
-            etat = .refuse(raison: "Adresse du serveur invalide.")
+        guard let i = identifiants, let url = Adresse.ws(
+            i.serveur, "api/ws", machine: cible.machine, compte: cible.compte, partagee: cible.partagee
+        ) else {
+            passer(.refuse(raison: "Adresse du serveur invalide."))
             return
         }
         fermerTache()
         tentative += 1
-        etat = .connexion(tentative: tentative)
+        passer(.connexion(tentative: tentative))
         var r = URLRequest(url: url)
         r.timeoutInterval = 20
         i.authentifier(&r)
@@ -342,6 +416,7 @@ final class CcsClient {
                 let f = CcsClient.fermeture(code, "", fixe: fixe)
                 fin(t, refus: f.refus, raison: f.raison)
             } else if let statut = (t.response as? HTTPURLResponse)?.statusCode, statut >= 400 {
+                if replier(statut) { return }
                 let f = CcsClient.refusHttp(statut)
                 fin(t, refus: f.refus, raison: f.raison)
             } else {
@@ -372,6 +447,7 @@ final class CcsClient {
     private static let reconnexion = "__reconnexion"
 
     private func diffuser(_ nom: String, _ donnees: JSON) {
+        if !compte.isEmpty && CcsClient.reserve(nom) { return }
         for (id, a) in abonnes where a.nom == nom {
             if a.lie && a.proprietaire == nil {
                 abonnes.removeValue(forKey: id)
@@ -393,7 +469,7 @@ final class CcsClient {
         attente = attenteMin
         tentative = 0
         for id in attentes.keys.sorted() { envoyer(id) }
-        etat = .connecte
+        passer(.connecte)
         if dejaOuvert {
             for r in Array(abonnesReconnexion.values) { r() }
             diffuser(CcsClient.reconnexion, .vide)
@@ -417,11 +493,33 @@ final class CcsClient {
     fileprivate func echoue(_ t: URLSessionTask, statut: Int?) {
         guard let ws = t as? URLSessionWebSocketTask else { return }
         if let s = statut, s >= 400 {
+            if ws === tache && replier(s) { return }
             let f = CcsClient.refusHttp(s)
             fin(ws, refus: f.refus, raison: f.raison)
         } else {
             fin(ws, refus: false, raison: ouverte ? "Connexion perdue." : "Serveur injoignable.")
         }
+    }
+
+    /**
+     * 403 : le serveur connaît nos identifiants mais refuse la cible (droits d'administration
+     * retirés, machine qui n'est plus prêtée). On revient chez soi au lieu de déconnecter l'appli.
+     */
+    private func replier(_ statut: Int) -> Bool {
+        guard statut == 403, !fixe else { return false }
+        if !compte.isEmpty {
+            let nom = compte
+            changerCompte("")
+            surAvis?("Le serveur refuse de montrer les sessions de \(nom) : retour à ton compte.")
+            return true
+        }
+        if !machine.isEmpty {
+            let nom = nomMachine
+            changerMachine("")
+            surAvis?("Tu n'as plus accès à \(nom) : retour à ce serveur.")
+            return true
+        }
+        return false
     }
 
     /// Fin de la connexion `t` (une seule fois) : refus définitif, ou nouvel essai plus tard.
@@ -431,13 +529,13 @@ final class CcsClient {
         echouerTout("hors_ligne", "Connexion perdue.", seulementEnvoyes: true)
         if refus {
             echouerTout("refuse", raison)
-            etat = .refuse(raison: raison)
+            passer(.refuse(raison: raison))
             identifiants = nil
             surRefus?(raison)
             return
         }
         let delai = attente
-        etat = .horsLigne(raison: raison, attente: delai)
+        passer(.horsLigne(raison: raison, attente: delai))
         attente = min(attente * 2, attenteMax)
         attenteTache?.cancel()
         attenteTache = Task { @MainActor [weak self] in

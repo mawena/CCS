@@ -4,6 +4,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -25,6 +27,8 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material3.AssistChip
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -50,8 +54,10 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -71,6 +77,7 @@ import com.mawena.ccs.reseau.EtatConnexion
 import com.mawena.ccs.reseau.Gabarits
 import com.mawena.ccs.reseau.ListeChats
 import com.mawena.ccs.reseau.ListeProjets
+import com.mawena.ccs.reseau.ParcSessions
 import com.mawena.ccs.reseau.Projet
 import com.mawena.ccs.reseau.ProjetRenomme
 import com.mawena.ccs.reseau.RpcException
@@ -81,9 +88,10 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
-private const val PAS_PROJETS = 40
-private const val PAS_CONVERSATIONS = 60
+internal const val PAS_PROJETS = 40
+internal const val PAS_CONVERSATIONS = 60
 private const val RELECTURE_AVANCEMENT_MS = 20_000L
+private const val RELECTURE_MACHINES_MS = 60_000L
 
 /** Couleur de la pastille d'un état de chat (« En cours »). */
 @Composable
@@ -97,8 +105,9 @@ fun couleurEtat(t: EtatChat.Ton): Color = when (t) {
 /**
  * Sessions (`sessions.js`, version téléphone : une colonne) : « En cours » (chats ouverts dans le
  * pont, état en direct), projets, conversations récentes, recherche, corbeille, nouvelle session.
+ * Plusieurs machines : celle pilotée d'abord, puis une section repliable pour chaque autre.
  */
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun EcranSessions(
     modele: ModeleAppli,
@@ -111,13 +120,26 @@ fun EcranSessions(
     val avis = LocalAvis.current
     val portee = rememberCoroutineScope()
     var recherche by rememberSaveable { mutableStateOf("") }
-    var liste by remember { mutableStateOf<ListeProjets?>(null) }
-    var chats by remember { mutableStateOf<List<ChatOuvert>>(emptyList()) }
-    val etats = remember { mutableStateMapOf<String, String>() }   // chat_id → état poussé en direct
-    var erreur by remember { mutableStateOf<String?>(null) }
+    val cible by client.cible.collectAsStateWithLifecycle()
+    var liste by remember(cible) { mutableStateOf<ListeProjets?>(null) }
+    var chats by remember(cible) { mutableStateOf<List<ChatOuvert>>(emptyList()) }
+    val etats = remember(cible) { mutableStateMapOf<String, String>() }   // chat_id → état poussé en direct
+    var erreur by remember(cible) { mutableStateOf<String?>(null) }
     var charge by remember { mutableStateOf(false) }
-    var montresProjets by remember { mutableIntStateOf(PAS_PROJETS) }
-    var montresConvs by remember { mutableIntStateOf(PAS_CONVERSATIONS) }
+    // les autres machines, chacune par sa connexion, le temps de l'écran
+    val connues by modele.machines.collectAsStateWithLifecycle()
+    val suivies = remember(connues, cible) { ParcSessions.machines(connues, cible) }
+    val suiviesVues by rememberUpdatedState(suivies)
+    val autres by modele.parc.vues.collectAsStateWithLifecycle()
+    val plusieurs = suivies.isNotEmpty()
+    val premiersProjets = if (plusieurs) APERCU_MACHINE else PAS_PROJETS
+    val premieresConvs = if (plusieurs) APERCU_MACHINE else PAS_CONVERSATIONS
+    var montresProjets by remember(cible, plusieurs) { mutableIntStateOf(premiersProjets) }
+    var montresConvs by remember(cible, plusieurs) { mutableIntStateOf(premieresConvs) }
+    val montres = remember(cible) { mutableStateMapOf<String, Int>() }
+    var repliees by rememberSaveable { mutableStateOf(emptyList<String>()) }
+    val comptes by modele.comptes.collectAsStateWithLifecycle()
+    var choixCompte by remember { mutableStateOf(false) }
     var nouvelle by remember { mutableStateOf(false) }
     var nouvelleDans by remember { mutableStateOf("") }
     var ajouter by remember { mutableStateOf(false) }
@@ -182,9 +204,8 @@ fun EcranSessions(
         }
     }
 
-    val autres by modele.autresSessions.collectAsStateWithLifecycle()
-    LaunchedEffect(connecte) {
-        if (connecte) { modele.rafraichirAutresSessions(); chargerChats(); charger() }
+    LaunchedEffect(cible, connecte) {
+        if (connecte) { chargerChats(); charger() }
     }
     // raccourci « Nouveau chat »
     val nouvelleDemandee by modele.nouvelleSession.collectAsStateWithLifecycle()
@@ -194,13 +215,34 @@ fun EcranSessions(
     LaunchedEffect(recherche) {
         if (liste == null) return@LaunchedEffect
         delay(300)
-        montresProjets = PAS_PROJETS
-        montresConvs = PAS_CONVERSATIONS
+        montresProjets = premiersProjets
+        montresConvs = premieresConvs
+        montres.clear()
         charger()
+    }
+    LaunchedEffect(recherche) {
+        if (recherche.isNotEmpty()) delay(300)
+        modele.parc.chercher(recherche)
     }
     // Avancement des sessions : relu toutes les 20 s, écran visible (comme le web), s'il y a des chats.
     val cycle = LocalLifecycleOwner.current.lifecycle
-    LaunchedEffect(connecte) {
+    LaunchedEffect(cible) {
+        cycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            try {
+                snapshotFlow { suiviesVues }.collect { modele.parc.suivre(it) }
+            } finally {
+                modele.parc.fermer()
+            }
+        }
+    }
+    // machines allumées ou éteintes entre-temps
+    LaunchedEffect(cible, connecte) {
+        if (!connecte) return@LaunchedEffect
+        cycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) { modele.rafraichirMachines(); delay(RELECTURE_MACHINES_MS) }
+        }
+    }
+    LaunchedEffect(cible, connecte) {
         if (!connecte) return@LaunchedEffect
         cycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             while (true) {
@@ -210,7 +252,7 @@ fun EcranSessions(
         }
     }
     // État des chats en direct (StateChanged) ; un chat inconnu : la liste est relue.
-    LaunchedEffect(Unit) {
+    LaunchedEffect(cible) {
         client.evenements("chat.event").collect { d ->
             val id = (d["chat_id"] as? JsonPrimitive)?.content ?: return@collect
             val ev = d["event"] as? JsonObject ?: return@collect
@@ -221,11 +263,21 @@ fun EcranSessions(
     }
 
     val ouvertes = chats.mapNotNull { it.sessionId }.toSet()
+    val actionsMachines = ActionsMachines(
+        repliee = { it in repliees },
+        basculer = { repliees = if (it in repliees) repliees - it else repliees + it },
+        montres = { montres[it] ?: APERCU_MACHINE },
+        plus = { cle, pas -> montres[cle] = (montres[cle] ?: APERCU_MACHINE) + pas },
+        ouvrirChat = { m, dest -> modele.ouvrirSurMachine(m.id, m.nom, dest, avis) },
+        ouvrirProjet = { m, cwd -> modele.ouvrirProjetSurMachine(m.id, m.nom, cwd, avis) },
+    )
+    fun important(l: ListeProjets?) = l != null && (l.projets.any { it.important == true } || l.conversations.any { it.important == true })
+    val filtrable = importants || important(liste) || autres.any { important(it.liste) }
 
     Box(Modifier.fillMaxSize()) {
         PullToRefreshBox(
             isRefreshing = charge && liste != null,
-            onRefresh = { modele.rafraichirAutresSessions(); portee.launch { chargerChats(); charger() } },
+            onRefresh = { modele.parc.relire(); portee.launch { chargerChats(); charger() } },
             modifier = Modifier.fillMaxSize(),
         ) {
             LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 96.dp)) {
@@ -247,6 +299,20 @@ fun EcranSessions(
                         Text("Chercher dans le texte des conversations")
                     }
                 }
+                if (comptes.isNotEmpty() || filtrable) item(key = "filtres") {
+                    FlowRow(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (comptes.isNotEmpty()) AssistChip(
+                            onClick = { choixCompte = true },
+                            label = { Text("Compte : " + cible.compte.ifEmpty { "le mien" }) },
+                            leadingIcon = { Icon(Icons.Filled.Visibility, null, Modifier.size(18.dp)) },
+                        )
+                        if (filtrable) FilterChip(
+                            selected = importants, onClick = { importants = !importants }, label = { Text("Importants") },
+                            leadingIcon = { Icon(Icons.Filled.Star, null, Modifier.size(18.dp)) },
+                        )
+                    }
+                }
+                if (plusieurs) item(key = "machine-pilotee") { EnteteMachine(client.nomMachine, "machine pilotée") }
                 if (chats.isNotEmpty()) {
                     item { TitreSection("En cours", Modifier.padding(horizontal = 16.dp)) }
                     items(chats, key = { "chat-" + it.chatId }) { ch ->
@@ -257,29 +323,6 @@ fun EcranSessions(
                         }
                     }
                     item { HorizontalDivider(Modifier.padding(vertical = 4.dp)) }
-                }
-                // sessions des autres machines (machines.chats), une section par machine
-                autres.forEach { m ->
-                    if (m.error == null && m.chats.isEmpty()) return@forEach
-                    item(key = "machine-" + m.id) { TitreSection(m.nom, Modifier.padding(horizontal = 16.dp)) }
-                    m.error?.let { err ->
-                        item(key = "machine-erreur-" + m.id) {
-                            Text(
-                                err, Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-                                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    }
-                    items(m.chats, key = { "chat-" + m.id + "-" + it.chatId }) { ch ->
-                        LigneChat(ch, ch.state, surFermer = null) {
-                            portee.launch {
-                                avis.dire("Connexion à ${m.nom}…")
-                                if (modele.piloterEtAttendre(m.id, m.nom)) ouvrirChat(destChat(ch))
-                                else avis.dire("${m.nom} ne répond pas : session non ouverte.")
-                            }
-                        }
-                    }
-                    item(key = "machine-fin-" + m.id) { HorizontalDivider(Modifier.padding(vertical = 4.dp)) }
                 }
                 val l = liste
                 when {
@@ -296,13 +339,6 @@ fun EcranSessions(
                     }
                     else -> {
                         erreur?.let { m -> item { Text(m, Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.error) } }
-                        if (importants || l.projets.any { it.important == true } || l.conversations.any { it.important == true }) item {
-                            FilterChip(
-                                selected = importants, onClick = { importants = !importants }, label = { Text("Importants") },
-                                leadingIcon = { Icon(Icons.Filled.Star, null, Modifier.size(18.dp)) },
-                                modifier = Modifier.padding(horizontal = 16.dp),
-                            )
-                        }
                         item {
                             TitreSection("Projets", Modifier.padding(start = 16.dp, end = 8.dp)) {
                                 TextButton(onClick = { ajouter = true }) {
@@ -356,6 +392,7 @@ fun EcranSessions(
                         }
                     }
                 }
+                autres.forEach { sectionMachine(it, importants, actionsMachines) }
             }
         }
         ExtendedFloatingActionButton(
@@ -403,6 +440,7 @@ fun EcranSessions(
             },
         )
     }
+    if (choixCompte) FeuilleComptesVus(modele) { choixCompte = false }
     if (ajouter) DialogueAjouterProjet(modele, fermer = { ajouter = false }, ajoute = { ajouter = false; relire() })
     VueDemandes(demandes)
     if (corbeille) DialogueCorbeille(modele, fermer = { corbeille = false }, changee = { relire() })
@@ -443,11 +481,11 @@ fun EcranSessions(
     }
 }
 
-private fun destChat(ch: ChatOuvert) = DestChat(ch.cwd, ch.sessionId, ch.path, Format.base(ch.cwd), ch.chatId)
+internal fun destChat(ch: ChatOuvert) = DestChat(ch.cwd, ch.sessionId, ch.path, Format.base(ch.cwd), ch.chatId)
 
 /** Un chat ouvert dans un pont (« En cours » ou une autre machine) ; sans `surFermer` : pas de bouton. */
 @Composable
-private fun LigneChat(ch: ChatOuvert, etat: String, surFermer: (() -> Unit)?, surMarquer: ((String, Boolean) -> Unit)? = null, surOuvrir: () -> Unit) {
+internal fun LigneChat(ch: ChatOuvert, etat: String, surFermer: (() -> Unit)?, surMarquer: ((String, Boolean) -> Unit)? = null, surOuvrir: () -> Unit) {
     val e = EtatChat.de(etat)
     ListItem(
         headlineContent = {
@@ -538,7 +576,7 @@ private fun LigneProjet(p: Projet, surOuvrir: () -> Unit, surNouveauChat: () -> 
             }
         },
         supportingContent = {
-            Text("${p.total} conversation(s)" + (if (p.open > 0) " · ${p.open} ouverte(s)" else "") + (if (!p.exists) " · dossier absent" else ""))
+            Text(resumeProjet(p))
         },
         leadingContent = {
             Icon(if (p.exists) Icons.Filled.Folder else Icons.Filled.FolderOff, null, tint = MaterialTheme.colorScheme.primary)

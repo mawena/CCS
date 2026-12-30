@@ -143,4 +143,90 @@ final class LiensFichiersTests: XCTestCase {
         XCTAssertEqual(f?.ligne, 8)
         XCTAssertNil(LiensFichiers.lire(URL(string: "https://ex.fr")!))
     }
+
+    // MARK: autres comptes et machines prêtées
+
+    private func json(_ t: String) -> JSON { return JSON.lire(t) ?? .vide }
+
+    func testAdresseAutreCompteOuMachinePretee() {
+        let b = "https://ccs.mawena.cloud"
+        XCTAssertEqual(Adresse.ws(b, "api/ws", compte: "cofina")?.absoluteString, "wss://ccs.mawena.cloud/api/ws?protocol=1&as=cofina")
+        XCTAssertEqual(Adresse.ws(b, "api/ws", machine: "pc", partagee: true)?.absoluteString,
+                       "wss://ccs.mawena.cloud/api/ws?protocol=1&machine=pc&shared=1")
+        // un autre compte : ses propres machines, jamais celles prêtées à l'administrateur
+        XCTAssertEqual(Adresse.ws(b, "api/ws", machine: "pc", compte: "cofina", partagee: true)?.absoluteString,
+                       "wss://ccs.mawena.cloud/api/ws?protocol=1&machine=pc&as=cofina")
+        XCTAssertEqual(Adresse.ws(b, "api/ws", partagee: true)?.absoluteString, "wss://ccs.mawena.cloud/api/ws?protocol=1")
+    }
+
+    func testComptesReservesAuxAdministrateurs() {
+        let admin = InfoSession(json: json(#"{"user": "mawena", "admin": true, "users": ["mawena", "cofina", ""]}"#))
+        XCTAssertEqual(admin.autresComptes, ["cofina"])
+        XCTAssertTrue(InfoSession(json: json(#"{"user": "cofina", "users": ["mawena", "cofina"]}"#)).autresComptes.isEmpty)
+        XCTAssertTrue(InfoSession(json: json(#"{"user": "mawena"}"#)).autresComptes.isEmpty)      // ancien serveur
+    }
+
+    func testMachinesSuivies() {
+        var pretee = Machine(id: "pretee", name: "Prêtée", online: true, tunnel: true)
+        pretee.sharedBy = "cofina"
+        let connues = [Machine(id: "vps", online: true, local: true), Machine(id: "pc", name: "PC", online: true, tunnel: true),
+                       pretee, Machine(id: "eteint")]
+        let duServeur = ParcSessions.machines(connues: connues, pilotee: Cible())
+        XCTAssertEqual(duServeur.map { $0.cible.machine }, ["pc", "pretee", "eteint"])
+        XCTAssertEqual(duServeur.map { $0.cible.partagee }, [false, true, false])
+        XCTAssertEqual(duServeur.map { $0.absente }, [nil, nil, "hors ligne"])
+        // une machine pilotée : le serveur d'abord, sans elle ; le compte regardé suit partout
+        let duPc = ParcSessions.machines(connues: connues, pilotee: Cible(compte: "cofina", machine: "pc"))
+        XCTAssertEqual(duPc.map { $0.cible.machine }, ["", "pretee", "eteint"])
+        XCTAssertEqual(duPc[0].nom, CcsClient.ceServeur)
+        XCTAssertTrue(duPc.allSatisfy { $0.cible.compte == "cofina" })
+    }
+
+    func testResumeMachine() {
+        var v = MachineVue(machine: MachineSuivie(cible: Cible(machine: "pc"), nom: "PC"))
+        XCTAssertEqual(resumeMachine(v), "connexion…")
+        v.connectee = true
+        v.liste = ListeProjets(json: json(#"{"entries": [{"cwd": null, "name": "Tous"}, {"cwd": "/a", "name": "a"}, {"cwd": "/b", "name": "b"}]}"#))
+        v.chats = ListeChats(json: json(#"{"chats": [{"chat_id": "c1"}]}"#)).chats
+        XCTAssertEqual(resumeMachine(v), "1 en cours · 2 projets")
+        v.connectee = false
+        v.erreur = "Connexion perdue."
+        XCTAssertEqual(resumeMachine(v), "1 en cours · 2 projets · Connexion perdue.")
+        v.machine.absente = "hors ligne"
+        XCTAssertEqual(resumeMachine(v), "hors ligne")
+    }
+
+    @MainActor
+    func testAutreCompteNeTouchePasLesPreferences() async {
+        let cles = ["machine", "machine-nom", "machine-partagee"]
+        let avant = cles.map { Prefs.lire($0) }
+        defer { for (c, v) in zip(cles, avant) { Prefs.ecrire(c, v) } }
+        let c = CcsClient()
+        var cibles: [Cible] = []
+        c.surCible = { cibles.append($0) }
+        c.changerMachine("pc", nom: "PC", partagee: true)
+        XCTAssertEqual(c.cible, Cible(machine: "pc", partagee: true))
+        XCTAssertEqual(c.nomMachine, "PC")
+        XCTAssertEqual(CcsClient().cible, c.cible)                 // gardée pour la prochaine ouverture
+
+        c.changerCompte("cofina")
+        XCTAssertEqual(c.cible, Cible(compte: "cofina"))           // d'abord son serveur
+        c.changerMachine("sien", nom: "Sien")
+        XCTAssertEqual(c.cible, Cible(compte: "cofina", machine: "sien"))
+        XCTAssertEqual(Prefs.lire("machine"), "pc")
+        XCTAssertEqual(CcsClient().compte, "")
+
+        c.changerCompte("")
+        XCTAssertEqual(c.cible, Cible(machine: "pc", partagee: true))
+        XCTAssertEqual(c.nomMachine, "PC")
+        XCTAssertEqual(cibles.count, 4)
+        c.changerMachine("")
+        XCTAssertNil(Prefs.lire("machine"))
+        XCTAssertNil(Prefs.lire("machine-partagee"))
+    }
+
+    func testMethodesReservees() {
+        for m in ["jarvis.parler", "audio.announce", "root.answer", "coffre.status"] { XCTAssertTrue(CcsClient.reserve(m)) }
+        for m in ["chat.list", "projects.list", "machines.list"] { XCTAssertFalse(CcsClient.reserve(m)) }
+    }
 }

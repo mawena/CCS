@@ -36,7 +36,8 @@ import kotlinx.serialization.json.put
  * jamais le flux partagé (les écrans du chat le lisent aussi).
  *
  * Choix : la veille partage le client de l'appli, donc suit la machine pilotée (comme le web) ;
- * au changement de machine, ce qu'elle savait des chats de l'ancienne est oublié.
+ * au changement de machine, ce qu'elle savait des chats de l'ancienne est oublié. Elle se tait
+ * pendant qu'un administrateur regarde un autre compte : ce ne sont pas ses sessions.
  */
 class Veille(private val ctx: Context, private val client: CcsClient, private val portee: CoroutineScope) {
     private sealed interface Ordre {
@@ -71,7 +72,7 @@ class Veille(private val ctx: Context, private val client: CcsClient, private va
                     if (it is EtatConnexion.Connecte) f.trySend(Ordre.Synchro) else seuilLu = false
                 }
             }
-            launch { client.machine.drop(1).collect { f.trySend(Ordre.Oublier) } }
+            launch { client.cible.drop(1).collect { f.trySend(Ordre.Oublier) } }
             launch {
                 while (true) {
                     delay(TIC_MS)
@@ -82,6 +83,10 @@ class Veille(private val ctx: Context, private val client: CcsClient, private va
             var derniereSynchro = 0L
             for (o in f) {
                 try {
+                    if (client.compte.value.isNotEmpty() && (o is Ordre.Pousse || o == Ordre.Synchro || o == Ordre.Tic)) {
+                        if (o == Ordre.Synchro) synchroDemandee = false
+                        continue
+                    }
                     when (o) {
                         is Ordre.Pousse -> pousse(o.d)
                         Ordre.Synchro -> { synchroDemandee = false; synchroniser(tous = true); derniereSynchro = System.currentTimeMillis() }

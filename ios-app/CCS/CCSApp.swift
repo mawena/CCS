@@ -38,6 +38,7 @@ struct Racine: View {
         }
         .onChange(of: phase) { _, nouvelle in
             // retour au premier plan : nouvel essai tout de suite, ou vérification de la connexion
+            if nouvelle != .inactive { modele.premierPlan(nouvelle == .active) }
             if nouvelle == .active {
                 modele.client.reessayer()
                 // demande root faite pendant que l'appli dormait (avis ntfy touché, puis retour ici)

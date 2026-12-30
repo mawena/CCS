@@ -80,7 +80,7 @@ struct Conversation: LisibleJSON, Identifiable, Equatable, Hashable {
     }
 }
 
-struct ListeProjets: LisibleJSON {
+struct ListeProjets: LisibleJSON, Equatable {
     var entries: [Projet] = []
     var conversations: [Conversation] = []
     var total = 0
@@ -178,28 +178,16 @@ struct ListeChats: LisibleJSON {
     init(json j: JSON) { chats = j.liste("chats").map { ChatOuvert(json: $0) } }
 }
 
-/// Sessions ouvertes d'une autre machine (`machines.chats`) ; `erreur` : machine injoignable.
-struct ChatsMachine: LisibleJSON, Identifiable, Equatable {
-    var id = ""
-    var name = ""
-    var chats: [ChatOuvert] = []
-    var erreur: String?
-
-    /// Nom affiché (l'identifiant si le nom est vide).
-    var nom: String { return name.trimmingCharacters(in: .whitespaces).isEmpty ? id : name }
-
-    init(json j: JSON) {
-        id = j.texte("id")
-        name = j.texte("name")
-        chats = j.liste("chats").map { ChatOuvert(json: $0) }
-        erreur = j.texteOuNul("error").flatMap { $0.isEmpty ? nil : $0 }
+extension Array where Element == ChatOuvert {
+    /// Épinglés d'abord (dans l'ordre où ils l'ont été), puis l'ordre du serveur.
+    var epinglesDabord: [ChatOuvert] {
+        return enumerated().sorted { a, b in
+            let pa = a.element.pinned, pb = b.element.pinned
+            if (pa > 0) != (pb > 0) { return pa > 0 }
+            if pa != pb { return pa < pb }
+            return a.offset < b.offset
+        }.map { $0.element }
     }
-}
-
-/// `machines.chats` : les sessions des autres machines en ligne (pas celles de ce serveur).
-struct ChatsMachines: LisibleJSON {
-    var machines: [ChatsMachine] = []
-    init(json j: JSON) { machines = j.liste("machines").map { ChatsMachine(json: $0) }.filter { !$0.id.isEmpty } }
 }
 
 struct Cout: LisibleJSON {

@@ -81,6 +81,7 @@ struct EcranPrincipal: View {
     var body: some View {
         VStack(spacing: 0) {
             BandeauConnexion()
+            BandeauCompte()
             BandeauMachine()
             BandeauRoot()
             TabView(selection: $onglet) {
@@ -96,8 +97,8 @@ struct EcranPrincipal: View {
                     .tag(o)
                 }
             }
-            // écrans recréés (état, dossier courant…) quand la machine pilotée change
-            .id(modele.client.machine)
+            // écrans recréés (état, dossier courant…) quand la machine pilotée ou le compte regardé change
+            .id(modele.client.cible)
         }
         .sheet(item: Binding<Partage?>(get: { modele.partage }, set: { modele.partage = $0 })) { p in
             FeuillePartage(partage: p) { dest in
@@ -108,9 +109,12 @@ struct EcranPrincipal: View {
         .sheet(isPresented: Binding<Bool>(get: { modele.choixMachine }, set: { modele.choixMachine = $0 })) {
             FeuilleMachines()
         }
+        .sheet(isPresented: Binding<Bool>(get: { modele.choixCompte }, set: { modele.choixCompte = $0 })) {
+            FeuilleComptes()
+        }
         // Autre machine pilotée : les écrans ouverts (chat, projet…) étaient ceux de l'ancienne ;
         // retour aux Sessions, piles remises à zéro. Les données se rechargent à la connexion.
-        .onChange(of: modele.client.machine) { _, _ in
+        .onChange(of: modele.client.cible) { _, _ in
             piles = [:]
             onglet = .sessions
         }
@@ -125,6 +129,7 @@ struct EcranPrincipal: View {
             // demande d'ouverture du coffre en attente
             await modele.coffre.lireEtat()
             await modele.rafraichirMachines()
+            await modele.lireComptes()
         }
         // raccourci « Parler à Jarvis », ccs://jarvis : Plus → Jarvis
         .onChange(of: DemandeJarvis.partage.compteur, initial: true) { _, _ in
@@ -166,6 +171,12 @@ struct EcranPrincipal: View {
             modele.aOuvrir = nil
             onglet = .sessions
             piles[.sessions] = [.chat(d)]
+        }
+        .onChange(of: modele.projetAOuvrir) { _, cwd in
+            guard let cwd = cwd else { return }
+            modele.projetAOuvrir = nil
+            onglet = .sessions
+            piles[.sessions] = [.projet(cwd)]
         }
     }
 
@@ -285,6 +296,21 @@ struct EcranPlus: View {
                     }
                 } footer: {
                     Text("Piloter le PC (sessions, fichiers, terminal…) depuis l'iPhone, par le relais Ricochet.")
+                }
+            }
+            if !modele.comptes.isEmpty {
+                Section {
+                    Button {
+                        modele.choixCompte = true
+                    } label: {
+                        HStack {
+                            Label("Voir en tant que", systemImage: "person.2")
+                            Spacer()
+                            Text(modele.client.compte.isEmpty ? "Mon compte" : modele.client.compte).foregroundStyle(.secondary)
+                        }
+                    }
+                } footer: {
+                    Text("Administrateurs : projets, sessions et machines d'un autre compte du serveur.")
                 }
             }
             Section {

@@ -1,3 +1,10 @@
+ccs (3.9.0) noble; urgency=medium
+
+  * Applications Android et iPhone : sessions de toutes les machines à la
+    fois et « Voir en tant que » pour les administrateurs.
+
+ -- Charles GAMLIGO <gamligocharles3@gmail.com>  Wed, 30 Dec 2026 18:00:00 +0100
+
 ccs (3.8.2) noble; urgency=medium
 
   * Demande d'un sous-agent : la session n'est plus marquée en attente, la

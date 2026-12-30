@@ -5,6 +5,13 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnage
 
 ## [Non publié]
 
+## [3.9.0] - 2026-12-30
+
+### Ajouté
+
+- **Android et iPhone : toutes les machines à la fois dans Sessions.** Chaque machine en ligne a sa section, avec ses chats en cours, ses projets et ses conversations récentes, mis à jour en temps réel. Ouvrir une ligne passe sur cette machine. Une section repliée le reste.
+- **Android et iPhone : « Voir en tant que » pour les administrateurs**, comme sur le web : choisir un autre compte du serveur, voir ses machines, ses projets et ses sessions. Un bandeau rappelle le compte regardé et permet de revenir au sien. Jarvis, le coffre et les demandes root restent réservés à son propre compte.
+
 ## [3.8.2] - 2026-12-30
 
 ### Corrigé

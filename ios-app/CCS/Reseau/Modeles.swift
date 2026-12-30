@@ -31,9 +31,19 @@ struct InfoPortier: LisibleJSON, Equatable {
 struct InfoSession: LisibleJSON {
     var user = ""
     var portier = false
+    var admin = false
+    /// Comptes qu'un administrateur peut regarder (le sien compris) ; vide pour les autres.
+    var users: [String] = []
     init(json j: JSON) {
         user = j.texte("user")
         portier = j.bool("portier")
+        admin = j.bool("admin")
+        users = j.listeTextes("users")
+    }
+
+    /// Comptes à proposer dans « Voir en tant que » : aucun si ce compte n'est pas administrateur.
+    var autresComptes: [String] {
+        return admin ? users.filter { !$0.isEmpty && $0 != user } : []
     }
 }
 

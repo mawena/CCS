@@ -139,7 +139,7 @@ struct FeuilleNouvelleSession: View {
             if !pret {
                 pret = true
                 dossier = initial
-                recents = Prefs.recents()
+                recents = modele.client.compte.isEmpty ? Prefs.recents() : []
             }
         }
         .task {
@@ -202,7 +202,7 @@ struct FeuilleNouvelleSession: View {
                 if !modeleIa.isEmpty { options["model"] = .chaine(modeleIa) }
                 if fournisseur != "claude" { options["provider"] = .chaine(fournisseur) }
                 let r = try await modele.client.appeler("chat.open", ["cwd": .chaine(chemin), "options": .objet(options)], delai: 60, en: ChatOuvert.self)
-                Prefs.retenirRecent(chemin)
+                if modele.client.compte.isEmpty { Prefs.retenirRecent(chemin) }
                 ouvert(r, chemin)
             } catch {
                 message = texteErreur(error)
