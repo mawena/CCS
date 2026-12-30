@@ -103,6 +103,12 @@ class ParseTest(unittest.TestCase):
         self.assertEqual([s["type"] for s in req.suggestions], ["addRules", "addDirectories", "setMode"])
         self.assertFalse(hasattr(req, "title"))
 
+    def test_permission_says_why(self):
+        ev = cp.parse_line(json.dumps({"type": "control_request", "request_id": "r", "request": {
+            "subtype": "can_use_tool", "tool_name": "Bash", "input": {"command": "rm -f x/*"},
+            "description": "Vide x", "decision_reason": "cible inconnue"}}))
+        self.assertEqual(ev[0].description, "Vide x\ncible inconnue")
+
     def test_permission_request_from_a_subagent(self):
         line = j({"type": "control_request", "request_id": "r9", "request": {
             "subtype": "can_use_tool", "tool_name": "Bash", "input": {"command": "ls"},
