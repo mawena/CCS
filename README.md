@@ -1360,6 +1360,24 @@ Réseau coupé : un bandeau l'indique, la reconnexion est automatique et les mes
 attendent. Après un redémarrage du serveur (mise à jour), l'onglet se rebranche tout seul ;
 une autorisation donnée ailleurs (web, téléphone) se fige aussi au bureau.
 
+### Application native Qt
+
+`sudo apt install ccs-natif`, puis « CCS natif » dans le menu des applications (ou `ccs-natif`).
+Les écrans de la version web, dessinés par Qt 6 (Qt Quick) : ni GTK, ni navigateur caché. Elle
+s'installe à côté de l'application GTK, sans la remplacer, et montre les mêmes sessions.
+
+- **Machine affichée** : menu en bas à gauche (ce PC, un serveur CCS, ou une machine reliée à ce
+  serveur). « Ajouter un serveur CCS » demande l'adresse, l'identifiant, le mot de passe et le code.
+- **Écrans** : Accueil, Sessions (onglets, autorisations, questions, images jointes, modèle, effort et
+  droits), Recherche, Réseau, Fichiers, Comptes, Projets, Journal, Réglages ; clair ou sombre.
+- **Raccourcis** : Ctrl+K recherche, Ctrl+N nouvelle session, Entrée envoie, Maj+Entrée va à la
+  ligne, Échap arrête Claude, F11 plein écran.
+- **Pas encore là** : Jarvis, Market, Coffre, Analyse, Coûts, terminal, vue partagée, dictée,
+  notifications et documents joints autres que des images. Ils restent sur le web et dans
+  l'application GTK.
+
+Développement : `scripts/natif-essai.py` prend des captures sans écran ; code dans `ccs_app/natif`.
+
 ### Piloter le PC depuis le web
 
 Avec le [calcul réparti](#calcul-réparti--lancer-un-travail-sur-une-autre-machine) réglé sur le
@@ -1836,8 +1854,9 @@ l'ancienne source `ccs.sources`. L'ancien dépôt reste en ligne jusqu'à mai 20
 
 ### Les paquets
 
-CCS se découpe en cinq paquets : `ccs` (commandes, service, `ccs tui`), `ccs-bureau`
-(l'application GTK, recommandée par `ccs`), `ccs-serveur` (la version web et l'accès à
+CCS se découpe en six paquets : `ccs` (commandes, service, `ccs tui`), `ccs-bureau`
+(l'application GTK, recommandée par `ccs`), `ccs-natif` (l'[application native
+Qt](#application-native-qt), à installer à côté), `ccs-serveur` (la version web et l'accès à
 distance, voir [CCS sur un serveur](#ccs-sur-un-serveur-vps)), `ccs-desktop` (`ccs-bureau`
 et le réseau maillé) et `ccs-all`, qui installe `ccs`, `ccs-bureau` et `ccs-serveur`. Sur un poste
 de bureau, `sudo apt install ccs-desktop` suffit ; sur un serveur,

@@ -44,7 +44,7 @@ CHUNK = 1 << 16
 
 PHASES = ("download", "verify", "install")
 # Même version, mis à jour ensemble : ccs-bureau et ccs-serveur exigent ccs de même version.
-PACKAGES = ("ccs", "ccs-bureau", "ccs-serveur", "ccs-desktop", "ccs-all")
+PACKAGES = ("ccs", "ccs-bureau", "ccs-natif", "ccs-serveur", "ccs-desktop", "ccs-all")
 UNIT_PREFIX = "ccs-maj-"
 
 

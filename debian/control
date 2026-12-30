@@ -78,6 +78,31 @@ Description: CCS desktop application (GTK): Claude Code workspace
  files and roadmap of each project, history, analysis, settings, and the
  top bar indicator. It can also drive the projects of a CCS server (VPS).
 
+Package: ccs-natif
+Architecture: all
+Depends: ${misc:Depends},
+         ccs (= ${binary:Version}),
+         python3-aiohttp,
+         python3-pyqt6,
+         python3-pyqt6.qtquick,
+         python3-pyqt6.qtsvg,
+         qml6-module-qtquick,
+         qml6-module-qtquick-controls,
+         qml6-module-qtquick-dialogs,
+         qml6-module-qtquick-layouts,
+         qml6-module-qtquick-shapes,
+         qml6-module-qtquick-templates,
+         qml6-module-qtquick-window,
+         qml6-module-qtqml-workerscript,
+         fonts-inter,
+         fonts-jetbrains-mono
+Recommends: qt6-wayland
+Description: CCS native desktop application (Qt 6)
+ The same screens as the CCS web version, drawn by Qt Quick: no GTK, no
+ embedded browser. Claude Code sessions, search, network, files, accounts,
+ projects, journal and settings, on this PC or on a CCS server and its
+ machines. Installs next to ccs-bureau, without replacing it.
+
 Package: ccs-desktop
 Section: metapackages
 Architecture: all

@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
+import QtQuick.Templates as T
 
 // Fenêtre de dialogue du web : titre, contenu, boutons en bas à droite.
 Popup {
@@ -9,11 +10,11 @@ Popup {
     default property alias contenu: corps.data
     property alias boutons: bas.data
     property int large: 560
-    parent: Overlay.overlay; modal: true; focus: true; padding: 0
+    parent: T.Overlay.overlay; modal: true; focus: true; padding: 0
     anchors.centerIn: parent
     width: Math.min(large, parent ? parent.width - 48 : large)
     height: Math.min(tout.implicitHeight + 48, parent ? parent.height - 48 : 600)
-    Overlay.modal: Rectangle { color: Qt.rgba(0, 0, 0, 0.5) }
+    T.Overlay.modal: Rectangle { color: Qt.rgba(0, 0, 0, 0.5) }
     background: Rectangle { radius: 16; color: Theme.surface; border.width: 1; border.color: Theme.traitFort }
     enter: Transition { NumberAnimation { property: "opacity"; from: 0; to: 1; duration: Theme.duree } }
     contentItem: Item {

@@ -18,7 +18,7 @@ AbstractButton {
     focusPolicy: Qt.TabFocus
     HoverHandler { cursorShape: Qt.PointingHandCursor }
     Accessible.name: text || bulle
-    ToolTip.visible: hovered && bulle !== ""; ToolTip.text: bulle; ToolTip.delay: 600
+    Loader { active: parent.hovered && parent.bulle !== ""; sourceComponent: Component { Bulle { visible: true; text: parent.parent.bulle } } }
     Keys.onReturnPressed: click()
     background: Rectangle {
         radius: 8

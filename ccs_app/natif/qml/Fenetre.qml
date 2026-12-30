@@ -94,7 +94,7 @@ ApplicationWindow {
                         HoverHandler { id: ns; cursorShape: Qt.PointingHandCursor }
                         TapHandler { onTapped: fen.page = nav.modelData[0] }
                         Accessible.role: Accessible.PageTab; Accessible.name: modelData[2]
-                        ToolTip.visible: fen.repli && ns.hovered; ToolTip.text: modelData[2]
+                        Bulle { visible: fen.repli && ns.hovered; text: nav.modelData[2] }
                     }
                 }
                 Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: Theme.trait }
