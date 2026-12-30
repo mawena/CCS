@@ -282,13 +282,6 @@ def overview(run=None):
 NAME_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,62}$")
 
 
-def _node_id(name, run=None):
-    for n in server_nodes(run=run):
-        if name in (n["name"], n["host"]):
-            return str(n["id"])
-    raise NetworkError(f"Appareil « {name} » inconnu du serveur.")
-
-
 def rename(name, new, run=None):
     if not NAME_RE.match(new or ""):
         raise NetworkError("Nom invalide : lettres minuscules, chiffres et tirets.")
