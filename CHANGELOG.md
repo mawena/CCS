@@ -5,6 +5,8 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnage
 
 ## [Non publié]
 
+## [3.10.0] - 2026-12-31
+
 ### Ajouté
 
 - **Mode direct : discuter avec un modèle local sans passer par Claude Code.** Dans une nouvelle session, le fournisseur « IA locale directe » envoie le message tel quel à Ollama, sur la machine choisie. Un petit modèle répond ainsi presque tout de suite, au lieu de lire d'abord toutes les consignes de Claude Code. Les modèles proposés sont ceux qu'Ollama a installés sur cette machine. Les conversations se retrouvent, se cherchent, se renomment et se reprennent comme les autres. Ce mode n'a aucun outil : le modèle ne lit pas de fichier et ne lance pas de commande. Rien ne sort de la machine, et il n'entre jamais dans la chaîne de secours.
