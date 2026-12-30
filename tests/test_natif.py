@@ -151,14 +151,34 @@ class InterfaceTest(unittest.TestCase):
         for f in [*QML.glob("*.qml"), *(ROOT / "ccs_app" / "natif").glob("*.py")]:
             self.assertNotRegex(f.read_text(encoding="utf-8"), r"QtWebEngine|WebView|gi\.repository", f.name)
 
-    @unittest.skipUnless(importlib.util.find_spec("PyQt6"), "PyQt6 absent")
-    def test_every_page_loads_without_warning(self):
+    def test_functions_missing_from_qt(self):
+        """Le moteur JavaScript de Qt ignore ces fonctions : l'erreur n'apparaît qu'à l'usage."""
+        missing = (r"\.(flat|flatMap|at|replaceAll|findLast|findLastIndex|toSorted|toReversed|matchAll|trimEnd|"
+                   r"trimStart|allSettled|hasOwn)\(|Object\.fromEntries|structuredClone|\bIntl\.|globalThis")
+        for f in [*QML.glob("*.qml"), *QML.glob("*.js")]:
+            self.assertNotRegex(f.read_text(encoding="utf-8"), missing, f.name)
+
+    def test_ids_are_not_hidden_by_item_properties(self):
+        """« id: x » : dans un délégué, « x » désigne la position de l'élément, pas l'objet."""
+        for f in QML.glob("*.qml"):
+            ids = set(re.findall(r"(?<!\w)id: *(\w+) *(?:[;}\n]|//)", f.read_text(encoding="utf-8")))
+            self.assertEqual(ids & {"x", "y", "width", "height", "data", "parent", "text", "color", "state"}, set(), f.name)
+
+    def run_window(self, script):
         with tempfile.TemporaryDirectory() as home:
             env = {**os.environ, "HOME": home, "QT_QPA_PLATFORM": "offscreen", "XDG_RUNTIME_DIR": home}
-            r = subprocess.run([sys.executable, str(ROOT / "tests" / "natif_charge.py")], env=env, cwd=ROOT,
+            r = subprocess.run([sys.executable, str(ROOT / "tests" / script)], env=env, cwd=ROOT,
                                capture_output=True, text=True, timeout=90)
         self.assertEqual((r.returncode, r.stdout.strip()), (0, "ok"), r.stderr[-3000:])
         self.assertNotRegex(r.stderr, r"\.qml:\d+")
+
+    @unittest.skipUnless(importlib.util.find_spec("PyQt6"), "PyQt6 absent")
+    def test_every_page_loads_without_warning(self):
+        self.run_window("natif_charge.py")
+
+    @unittest.skipUnless(importlib.util.find_spec("PyQt6"), "PyQt6 absent")
+    def test_tabs_move_and_buttons_answer(self):
+        self.run_window("natif_gestes.py")
 
 
 if __name__ == "__main__":

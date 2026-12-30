@@ -48,7 +48,7 @@ Item {
         const l = tous.filter(x => x !== c), i = l.indexOf(cible); if (i < 0) return; l.splice(i + (apres ? 1 : 0), 0, c); garderOrdre(l)
     }
     function decaler(c, d) { const l = [...tous], i = l.indexOf(c), j = i + d; if (i < 0 || j < 0 || j >= l.length) return; l.splice(i, 1); l.splice(j, 0, c); garderOrdre(l) }
-    function garderOrdre(l) { const k = l.flatMap(cles); rang = [...k, ...rang.filter(x => !k.includes(x))].slice(0, 400); Api.retenir("ordre", rang); trier("manuel") }
+    function garderOrdre(l) { const k = l.reduce((t, c) => t.concat(cles(c)), []); rang = [...k, ...rang.filter(x => !k.includes(x))].slice(0, 400); Api.retenir("ordre", rang); trier("manuel") }
     function trier(v) { tri = v; pont.garder("tri", v) }
 
     // ---- affichage -------------------------------------------------------------------------
@@ -57,7 +57,7 @@ Item {
         if (c && archive(c)) archiver(c, false)
         if (paire && c && !paire.includes(c)) { const p = [...paire]; p[Math.max(0, p.indexOf(courant))] = c; paire = p[0] === p[1] ? null : p }
         courant = c; if (c) pont.suivre(c)
-        Qt.callLater(() => { const i = onglets.indexOf(c); if (i >= 0) barre.positionViewAtIndex(i, ListView.Contain) })
+        Qt.callLater(() => { rafraichir(); const i = vusOnglets.indexOf(c); if (i >= 0) barre.positionViewAtIndex(i, ListView.Contain) })
     }
     function aCote(c) { const m = c && c !== courant ? c : onglets.filter(x => x !== courant)[0]; if (!courant || !m) return; pont.suivre(m); paire = [courant, m] }
     function partager() { if (paire) paire = null; else aCote(null) }
@@ -134,27 +134,72 @@ Item {
     property var cible: null
     property bool apres: false
     property string zone: ""
+    property bool appui: false               // bouton enfoncé : listes figées, sinon le geste est perdu
+    property point ou: Qt.point(0, 0)
+    property int defile: 0
+    // Listes affichées : remplacées seulement si leur contenu change (sinon Qt recrée chaque onglet).
+    property var vusOnglets: []
+    property var vusCours: []
+    property var vusArchives: []
+    function pareil(a, b) { return a.length === b.length && a.every((c, i) => c === b[i]) }
+    function rafraichir() {
+        const l = tous
+        if (appui && [...vusOnglets, ...vusCours, ...vusArchives].every(c => l.includes(c))) return
+        if (appui) lacher()
+        const cours = l.filter(c => !archive(c)), rangees = l.filter(c => archive(c))
+        if (!pareil(vusOnglets, onglets)) { const x = barre.contentX; vusOnglets = onglets; barre.forceLayout(); barre.contentX = Math.max(0, Math.min(x, barre.contentWidth - barre.width)) }
+        if (!pareil(vusCours, cours)) vusCours = cours
+        if (!pareil(vusArchives, rangees)) vusArchives = rangees
+    }
+    function lacher() { appui = false; glisse = null; zone = ""; cible = null; defile = 0; Qt.callLater(rafraichir) }
+    onOngletsChanged: Qt.callLater(rafraichir)
+    onArchivesChanged: Qt.callLater(rafraichir)
+    function viser(chat, p) {
+        const s = mapToItem(scene, p.x, p.y), b = mapToItem(barre, p.x, p.y)
+        ou = p; cible = null; zone = ""; defile = 0
+        if (s.x > 0 && s.y > 0 && s.x < scene.width && s.y < scene.height) { const f = s.x / scene.width; zone = paire ? (f < part ? "a" : "b") : f < 1 / 3 ? "a" : f > 2 / 3 ? "b" : "c"; return }
+        if (b.y >= 0 && b.y < barre.height && b.x > -30 && b.x < barre.width + 30) {
+            defile = b.x < 24 ? -1 : b.x > barre.width - 24 ? 1 : 0
+            const x = Math.max(0, Math.min(b.x, barre.width)) + barre.contentX, n = vusOnglets.length
+            for (let i = 0; i < n; i++) {
+                const it = barre.itemAtIndex(i); if (!it || (x > it.x + it.width + barre.spacing && i < n - 1)) continue
+                if (vusOnglets[i] !== chat) { cible = vusOnglets[i]; apres = x > it.x + it.width / 2 }
+                return
+            }
+            return
+        }
+        const q = mapToItem(encours, p.x, p.y), it = encours.childAt(q.x, q.y) || encours.childAt(q.x, q.y + encours.spacing)
+        if (it && it.modelData && it.modelData !== chat) { cible = it.modelData; apres = q.y > it.y + it.height / 2 }
+    }
+    Timer {
+        interval: 16; repeat: true; running: atelier.defile !== 0 && atelier.glisse !== null
+        onTriggered: { barre.contentX = Math.max(0, Math.min(Math.max(0, barre.contentWidth - barre.width), barre.contentX + 8 * atelier.defile)); atelier.viser(atelier.glisse, atelier.ou) }
+    }
     component Poignee: MouseArea {
         id: pg
         property var chat
         property bool horizontal: false
         property point depart
         hoverEnabled: true; cursorShape: Qt.PointingHandCursor; acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton; preventStealing: true
-        onPressed: e => depart = Qt.point(e.x, e.y)
+        onPressed: e => { depart = Qt.point(e.x, e.y); atelier.appui = true }
         onPositionChanged: e => {
             if (!(pressedButtons & Qt.LeftButton)) return
             if (!atelier.glisse && Math.abs(e.x - depart.x) + Math.abs(e.y - depart.y) < 10) return
-            atelier.glisse = chat; const s = mapToItem(scene, e.x, e.y); atelier.cible = null; atelier.zone = ""
-            if (s.x > 0 && s.y > 0 && s.x < scene.width && s.y < scene.height) { const f = s.x / scene.width; atelier.zone = atelier.paire ? (f < atelier.part ? "a" : "b") : f < 1 / 3 ? "a" : f > 2 / 3 ? "b" : "c"; return }
-            for (const vue of [barre, encours]) { const q = mapToItem(vue.contentItem || vue, e.x, e.y), it = vue.itemAt ? vue.itemAt(q.x, q.y) : vue.childAt(q.x, q.y); if (it && it.modelData && it.modelData !== chat) { atelier.cible = it.modelData; atelier.apres = vue === barre ? q.x > it.x + it.width / 2 : q.y > it.y + it.height / 2; return } }
+            atelier.glisse = chat; atelier.viser(chat, mapToItem(atelier, e.x, e.y))
         }
         onReleased: e => {
-            const c = atelier.glisse; atelier.glisse = null
-            if (c) { if (atelier.zone) atelier.deposer(c, atelier.zone); else if (atelier.cible) atelier.deplacer(c, atelier.cible, atelier.apres) }
-            else if (e.button === Qt.RightButton) atelier.menu(chat); else if (e.button === Qt.MiddleButton) atelier.fermer(chat); else atelier.montrer(chat)
-            atelier.zone = ""; atelier.cible = null
+            const c = atelier.glisse, z = atelier.zone, ci = atelier.cible, ap = atelier.apres, moi = chat
+            atelier.lacher()
+            if (c) { if (z) atelier.deposer(c, z); else if (ci) atelier.deplacer(c, ci, ap) }
+            else if (!containsMouse) return
+            else if (e.button === Qt.RightButton) atelier.menu(moi); else if (e.button === Qt.MiddleButton) atelier.fermer(moi); else atelier.montrer(moi)
         }
-        onCanceled: { atelier.glisse = null; atelier.zone = ""; atelier.cible = null }
+        onCanceled: atelier.lacher()
+    }
+    Rectangle {                              // l'onglet suit la souris
+        z: 50; visible: atelier.glisse !== null; x: atelier.ou.x + 12; y: atelier.ou.y + 10; width: Math.min(220, fantome.implicitWidth + 24); height: 32; radius: 8
+        color: Theme.surface2; border.width: 1; border.color: Theme.traitFort; opacity: 0.95
+        Texte { id: fantome; x: 12; width: parent.width - 24; anchors.verticalCenter: parent.verticalCenter; text: atelier.glisse ? atelier.glisse.titre : ""; font.pixelSize: 13 }
     }
     function teinte(e) { return Theme.etat(e === "permission" ? "warn" : e === "busy" || e === "starting" ? "ok" : "") }
     component Session: Item {
@@ -211,10 +256,10 @@ Item {
                     Column {
                         id: encours
                         width: parent.width; spacing: 2
-                        Repeater { model: atelier.tous.filter(c => !atelier.archive(c)); delegate: Session { } }
+                        Repeater { model: atelier.vusCours; delegate: Session { } }
                     }
                     Bouton { readonly property int n: atelier.tous.filter(c => atelier.archive(c)).length; visible: n > 0; petit: true; genre: "plat"; aGauche: true; width: parent.width; icone: atelier.archivesOuvertes ? "chevron-down" : "chevron-right"; text: "Archivées (" + n + ")"; onClicked: atelier.archivesOuvertes = !atelier.archivesOuvertes }
-                    Column { width: parent.width; visible: atelier.archivesOuvertes; Repeater { model: atelier.archivesOuvertes ? atelier.tous.filter(c => atelier.archive(c)) : []; delegate: Session { } } }
+                    Column { width: parent.width; visible: atelier.archivesOuvertes; Repeater { model: atelier.archivesOuvertes ? atelier.vusArchives : []; delegate: Session { } } }
                     Champ { id: cherche; width: parent.width; placeholderText: "Rechercher une conversation"; onTextChanged: frappe.restart(); onAccepted: fen.chercher(text) }
                     Timer { id: frappe; interval: 300; onTriggered: col.requete = cherche.text.trim() }
                     property string requete: ""
@@ -267,7 +312,7 @@ Item {
                     Bouton { petit: true; genre: "plat"; icone: "panel-left"; tailleIcone: 18; bulle: atelier.liste ? "Masquer la liste" : "Afficher la liste"; onClicked: atelier.liste = !atelier.liste }
                     ListView {
                         id: barre
-                        Layout.fillWidth: true; Layout.fillHeight: true; orientation: ListView.Horizontal; clip: true; spacing: 2; model: atelier.onglets; interactive: false
+                        Layout.fillWidth: true; Layout.fillHeight: true; orientation: ListView.Horizontal; clip: true; spacing: 2; model: atelier.vusOnglets; interactive: false; cacheBuffer: 20000
                         WheelHandler { acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad; onWheel: e => { const d = e.angleDelta.y || e.angleDelta.x; barre.contentX = Math.max(0, Math.min(Math.max(0, barre.contentWidth - barre.width), barre.contentX - d)) } }
                         delegate: Item {
                             id: og
