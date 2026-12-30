@@ -14,6 +14,15 @@
       "category": "developer",
       "versions": [
         {
+          "version": "3.9.0",
+          "buildVersion": "98",
+          "date": "2026-12-30",
+          "localizedDescription": "Sessions de toutes les machines à la fois, et « Voir en tant que » pour les administrateurs.",
+          "downloadURL": "https://github.com/mawena/CCS/releases/download/v3.9.0/CCS-3.9.0.ipa",
+          "size": 3226369,
+          "minOSVersion": "17.0"
+        },
+        {
           "version": "3.6.0",
           "buildVersion": "91",
           "date": "2026-12-30",
