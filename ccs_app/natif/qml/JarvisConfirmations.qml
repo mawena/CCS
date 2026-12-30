@@ -3,7 +3,8 @@ import QtQuick.Layouts
 
 // Actions demandées par Jarvis : rien ne se fait sans ce « Confirmer ».
 ColumnLayout {
-    spacing: 8; visible: rep.count > 0
+    readonly property alias nb: rep.count
+    spacing: 8; visible: nb > 0
     Repeater {
         id: rep
         model: JSON.parse(jarvis.confirmations)

@@ -31,6 +31,7 @@ Item {
     property int generation: 0
     readonly property bool deux: !etroit && !grille && width >= 640
     readonly property bool modifie: !!lecteur.item && lecteur.item.modifie
+    property alias requete: champ.text
 
     onRacineChanged: Qt.callLater(reinit)
     onMachineChanged: Qt.callLater(reinit)
@@ -38,13 +39,15 @@ Item {
     Component.onCompleted: Qt.callLater(reinit)
 
     property string cle: ""
+    property bool absent: false
     function reinit() {
+        // Racine retirée un moment (onglet quitté, connexion perdue) : on garde l'état, puis on relit.
+        if (!racine) { absent = true; return }
         const k = machine + "\n" + racine
-        if (k === cle) return
-        cle = k; generation++
+        if (k === cle) { if (absent) { absent = false; toutRelire() } return }
+        absent = false; cle = k; generation++
         dossiers = ({}); ouverts = ({}); rangs = []; ouvert = ""; trouves = null; vignettes = ({}); file = []; lectures = 0
         champ.clear(); presse = Outils.copie()
-        if (!racine) return
         lire("")
         if (attendu) { const a = attendu; attendu = null; ouvrir(a.rel, a.ligne) }
     }
@@ -261,7 +264,7 @@ Item {
             model: explo.trouves ? explo.trouves.entrees : []
             header: Texte {
                 width: resultats.width; leftPadding: 20; rightPadding: 20; wrapMode: Text.Wrap; elide: Text.ElideNone; font.pixelSize: Theme.sm; color: Theme.discret
-                visible: text !== ""; height: visible ? implicitHeight + 12 : 0
+                height: text === "" ? 0 : contentHeight + 12; clip: true
                 text: !explo.trouves || explo.trouves.cours ? "Recherche…" : explo.trouves.echec ? explo.trouves.echec : !explo.trouves.entrees.length ? "Aucun fichier nommé « " + explo.trouves.q + " »." : explo.trouves.coupe ? "Trop de résultats : précise ta recherche." : ""
             }
             delegate: Item {

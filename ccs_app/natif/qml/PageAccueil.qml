@@ -41,7 +41,7 @@ Page {
         return x.join(" · ") || " "
     }
     actions: [
-        Bouton { text: "Actualiser"; icone: "refresh"; onClicked: { p.lire(); p.lireBrief(true) } },
+        Bouton { text: p.width < 700 ? "" : "Actualiser"; bulle: p.width < 700 ? "Actualiser" : ""; icone: "refresh"; onClicked: { p.lire(); p.lireBrief(true) } },
         Bouton { genre: "primaire"; text: "Parler à Jarvis"; icone: "mic"; onClicked: fen.aller("jarvis") }
     ]
 

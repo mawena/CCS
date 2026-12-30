@@ -13,10 +13,22 @@ Feuille {
     property var dossiers: []
     property var profils: []
     property string actif: ""
+    property var modeles: []           // modèles de chat, gardés par le serveur
+    function resume(t) { return [Api.court(t.cwd), t.machine, t.account, t.options && t.options.model].filter(x => x).join(" · ") }
+    function lancer(t) { Api.sur("", "templates.start", { id: t.id }, (r, e) => { if (e) { erreur.text = e; return } f.close(); pont.montrerChat(r.machine || "", r.chat_id); fen.dire(r.sent ? "« " + t.name + " » lancé, message envoyé." : "« " + t.name + " » lancé.") }) }
+    // `suite(dossier)` : celui tapé, ou celui du chat Market
+    function dossierChoisi(suite) {
+        if (market.checked) { Api.sur(machine, "market.workspace", {}, (r, e) => { if (e) erreur.text = e; else suite(r.cwd) }); return }
+        const d = chemin.text.trim(); if (!d) { erreur.text = "Choisis ou tape un dossier."; return }
+        suite(d)
+    }
+    function choix() { return { model: modele.valeur, effort: autre ? "" : effort.valeur, rights: droits.valeur || form.default_rights, provider: autre ? service.name : "" } }
+    function garder() { dossierChoisi(d => { gm.d = { cwd: d, machine: machine, account: compte.valeur && compte.valeur !== actif ? compte.valeur : "", options: choix() }; gn.clear(); gt.clear(); ge.text = ""; gm.open(); gn.forceActiveFocus() }) }
     readonly property var service: services.find(s => s.name === fournisseur.valeur) || null
     readonly property bool autre: service !== null && service.name !== "claude"
     function demander(dossier, premier, ou) {
-        machine = ou; dossiers = []; profils = []; services = []; texte = premier; chemin.text = Api.court(dossier); erreur.text = ""; fournisseur.valeur = "claude"; modele.valeur = ""; effort.valeur = ""; open()
+        machine = ou; dossiers = []; profils = []; services = []; texte = premier; chemin.text = Api.court(dossier); erreur.text = ""; fournisseur.valeur = "claude"; modele.valeur = ""; effort.valeur = ""; market.checked = false; open()
+        Api.sur("", "templates.list", {}, (r, e) => { modeles = e ? [] : r.templates || [] })
         Api.sur(machine, "chat.providers", {}, (r, e) => { if (e) { erreur.text = e; return } if (r.form) { form = r.form; droits.valeur = form.default_rights } services = r.providers || [] })
         Api.sur(machine, "projects.folders", {}, (r, e) => { if (!e) dossiers = (r.folders || []).map(x => x.path) })
         lireCompte(); if (!dossier) chemin.forceActiveFocus()
@@ -25,9 +37,11 @@ Feuille {
         Api.sur(machine, "projects.account", { cwd: chemin.text.trim() || "~" }, (r, e) => { if (e) return; profils = r.profiles || []; actif = r.active || ""; compte.valeur = r.preferred || actif })
     }
     function ouvrir() {
-        const d = chemin.text.trim(); if (!d) { erreur.text = "Choisis ou tape un dossier."; return }
         if (service && service.problem) { erreur.text = service.problem; return }
-        const o = { model: modele.valeur, effort: autre ? "" : effort.valeur, rights: droits.valeur || form.default_rights, provider: autre ? service.name : "", texte: texte }
+        dossierChoisi(d => ouvrirDans(d))
+    }
+    function ouvrirDans(d) {
+        const o = Object.assign(choix(), { texte: texte })
         const go = () => { f.close(); pont.ouvrirSur(machine, d, "", "", JSON.stringify(o)) }
         if (profils.length > 1 && compte.valeur && compte.valeur !== actif) Api.sur(machine, "accounts.switch", { name: compte.valeur }, (r, e) => { if (e || !r.ok) erreur.text = e || "La bascule de compte a échoué : rien n'est ouvert."; else go() })
         else go()
@@ -39,10 +53,27 @@ Feuille {
         Libelle { text: "Machine" }
         Choix { Layout.fillWidth: true; elements: parent.machinesPossibles.map(m => [m.id, m.name]); valeur: f.machine; onChoisi: v => f.demander("", f.texte, v) }
     }
-    Libelle { text: "Dossier" }
-    Champ { id: chemin; Layout.fillWidth: true; placeholderText: "~/Repo/projet"; onAccepted: f.ouvrir(); onEditingFinished: f.lireCompte() }
+    ColumnLayout {
+        visible: f.modeles.length > 0; Layout.fillWidth: true; spacing: 6
+        Libelle { text: "Depuis un modèle" }
+        Repeater {
+            model: f.modeles
+            delegate: Rectangle {
+                id: mo
+                required property var modelData
+                Layout.fillWidth: true; implicitHeight: 40; radius: 8; color: moh.hovered ? Theme.surface2 : Theme.doux
+                HoverHandler { id: moh; cursorShape: Qt.PointingHandCursor }
+                TapHandler { onTapped: f.lancer(mo.modelData) }
+                Accessible.role: Accessible.Button; Accessible.name: modelData.name
+                RowLayout { anchors { fill: parent; leftMargin: 12; rightMargin: 12 } spacing: 10; Texte { text: mo.modelData.name; font.pixelSize: 14; font.weight: Font.DemiBold; Layout.maximumWidth: mo.width * 0.45 } Texte { text: f.resume(mo.modelData); font.pixelSize: 13; color: Theme.discret; Layout.fillWidth: true } }
+            }
+        }
+    }
+    RowLayout { Layout.fillWidth: true; spacing: 10; Interrupteur { id: market; Accessible.name: "Market" } Texte { text: "Market (Facebook, CoinAfrique, boutiques de Lomé)"; font.pixelSize: Theme.sm; Layout.fillWidth: true } }
+    Libelle { visible: !market.checked; text: "Dossier" }
+    Champ { visible: !market.checked; id: chemin; Layout.fillWidth: true; placeholderText: "~/Repo/projet"; onAccepted: f.ouvrir(); onEditingFinished: f.lireCompte() }
     ListView {
-        Layout.fillWidth: true; Layout.preferredHeight: Math.min(contentHeight, 190); clip: true; boundsBehavior: Flickable.StopAtBounds; ScrollBar.vertical: Barre { }
+        visible: !market.checked; Layout.fillWidth: true; Layout.preferredHeight: Math.min(contentHeight, 190); clip: true; boundsBehavior: Flickable.StopAtBounds; ScrollBar.vertical: Barre { }
         model: { const q = chemin.text.trim().toLowerCase(); return f.dossiers.filter(d => !q || Api.court(d).toLowerCase().includes(q)).slice(0, 40) }
         delegate: Item {
             id: dd
@@ -66,5 +97,21 @@ Feuille {
     Texte { visible: f.form.dangerous.includes(droits.valeur); text: "Claude pourra tout faire sans rien demander."; color: Theme.attente; font.pixelSize: Theme.sm; Layout.fillWidth: true }
     Texte { visible: f.profils.length > 1 && compte.valeur !== f.actif; text: "La bascule s'applique à toutes les sessions ouvertes."; color: Theme.attente; font.pixelSize: Theme.sm; Layout.fillWidth: true }
     Texte { id: erreur; visible: text !== ""; color: Theme.erreur; font.pixelSize: Theme.sm; wrapMode: Text.Wrap; Layout.fillWidth: true }
-    boutons: [ Bouton { genre: "plat"; text: "Annuler"; onClicked: f.close() }, Bouton { text: "Terminal"; icone: "terminal"; onClicked: { f.close(); pont.ouvrirTerminal(f.machine, chemin.text.trim() || "~", "", "") } }, Bouton { genre: "primaire"; text: "Ouvrir un chat"; onClicked: f.ouvrir() } ]
+    Feuille {
+        id: gm
+        property var d: ({ cwd: "" })
+        titre: "Enregistrer comme modèle"; large: 480
+        function valider() {
+            if (!gn.text.trim()) { ge.text = "Donne un nom au modèle."; gn.forceActiveFocus(); return }
+            Api.sur("", "templates.save", { template: Object.assign({}, d, { name: gn.text.trim(), message: gt.text }) }, (r, e) => { if (e) { ge.text = e; return } gm.close(); fen.dire("Modèle « " + r.template.name + " » enregistré."); f.modeles = r.templates || f.modeles })
+        }
+        Texte { text: f.resume(gm.d); font.pixelSize: 13; color: Theme.discret; Layout.fillWidth: true }
+        Libelle { text: "Nom" }
+        Champ { id: gn; Layout.fillWidth: true; maximumLength: 80; placeholderText: "Point du matin"; onAccepted: gm.valider() }
+        Libelle { text: "Message de départ" }
+        ZoneTexte { id: gt; Layout.fillWidth: true; Layout.preferredHeight: 110; placeholderText: "Facultatif : envoyé à Claude dès l'ouverture" }
+        Texte { id: ge; visible: text !== ""; color: Theme.erreur; font.pixelSize: Theme.sm; wrapMode: Text.Wrap; elide: Text.ElideNone; Layout.fillWidth: true }
+        boutons: [ Bouton { genre: "plat"; text: "Annuler"; onClicked: gm.close() }, Bouton { genre: "primaire"; text: "Enregistrer"; onClicked: gm.valider() } ]
+    }
+    boutons: [ Bouton { genre: "plat"; text: "Enregistrer comme modèle"; onClicked: f.garder() }, Bouton { genre: "plat"; text: "Annuler"; onClicked: f.close() }, Bouton { text: "Terminal"; icone: "terminal"; onClicked: { f.close(); pont.ouvrirTerminal(f.machine, chemin.text.trim() || "~", "", "") } }, Bouton { genre: "primaire"; text: "Ouvrir un chat"; onClicked: f.ouvrir() } ]
 }

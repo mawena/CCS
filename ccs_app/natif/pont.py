@@ -426,6 +426,9 @@ class Pont(QObject):
             self._tell(lien, "natif.depenses", {"jour": r.get("api_today"), "soldes": r.get("api_balances")})
             if set(self.chats) != before:
                 self.chatsChange.emit()
+            if self.wanted in self.chats:
+                chat, self.wanted = self.chats[self.wanted], None
+                self.montrer(chat)
         self.ask_on(lien, "chat.list", got)
         self.ask_on(lien, "term.list", lambda r, err: err is None and self._terms(lien, r.get("terms") or []))
 
@@ -482,6 +485,16 @@ class Pont(QObject):
         self.shown = chat
         self.suivre(chat)
         self.ouvert.emit(chat)
+
+    wanted = None
+
+    @pyqtSlot(str, str)
+    def montrerChat(self, machine, chat_id):
+        """Chat lancé par le serveur (modèle) : montré dès que la liste le connaît."""
+        self.wanted = (machine, chat_id)
+        lien = self._link(machine)
+        if lien is not None and lien.etat == "pret":
+            self._sync(lien)
 
     @pyqtSlot(result=QObject)
     def montre(self):

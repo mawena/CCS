@@ -36,7 +36,7 @@ Item {
                             Layout.fillWidth: true; implicitHeight: 48; radius: 8; color: la ? Theme.surface2 : vh.hovered ? Theme.doux : "transparent"
                             HoverHandler { id: vh; cursorShape: Qt.PointingHandCursor }
                             TapHandler { onTapped: fv.choisir(v.modelData.nom) }
-                            RowLayout { anchors { fill: parent; leftMargin: 10; rightMargin: 6 } spacing: 10; Icone { nom: v.la ? "circle-dot" : "circle"; taille: 16; couleur: v.la ? Theme.encre : Theme.discret } ColumnLayout { spacing: 0; Layout.fillWidth: true; Texte { text: v.modelData.nom; font.pixelSize: 14; font.weight: Font.Medium } Texte { text: v.modelData.timbre; font.pixelSize: 12; color: Theme.discret } } Bouton { readonly property string cle: "voix-" + v.modelData.nom; petit: true; genre: "plat"; text: voix.cle === cle ? "Arrêter" : "Écouter"; onClicked: voix.cle === cle ? voix.arreter() : voix.extrait(v.modelData.nom, cle) } }
+                            RowLayout { anchors { fill: parent; leftMargin: 10; rightMargin: 6 } spacing: 10; Icone { nom: v.la ? "circle-dot" : "circle"; taille: 16; couleur: v.la ? Theme.encre : Theme.discret } ColumnLayout { spacing: 0; Layout.fillWidth: true; Texte { text: v.modelData.nom; font.pixelSize: 14; font.weight: Font.Medium; Layout.fillWidth: true } Texte { text: v.modelData.timbre; font.pixelSize: 12; color: Theme.discret; Layout.fillWidth: true } } Bouton { readonly property string cle: "voix-" + v.modelData.nom; petit: true; genre: "plat"; text: voix.cle === cle ? "Arrêter" : "Écouter"; onClicked: voix.cle === cle ? voix.arreter() : voix.extrait(v.modelData.nom, cle) } }
                         }
                     }
                 }

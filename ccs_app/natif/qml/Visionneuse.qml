@@ -172,7 +172,7 @@ Popup {
             Item {
                 id: scene
                 Layout.fillWidth: true; Layout.fillHeight: true; clip: true
-                TapHandler { enabled: v.item.genre !== "image" && v.item.genre !== "text" && v.item.genre !== "diff"; onTapped: p => { if (p.position.x < 72 || p.position.x > scene.width - 72) v.close() } }
+                TapHandler { enabled: v.items.length === 1 && v.item.genre !== "image" && v.item.genre !== "text" && v.item.genre !== "diff"; onTapped: p => { if (p.position.x < 72 || p.position.x > scene.width - 72) v.close() } }
                 Loader {
                     id: corps
                     anchors { fill: parent; leftMargin: v.items.length > 1 ? 64 : 0; rightMargin: v.items.length > 1 ? 64 : 0 }
@@ -269,7 +269,11 @@ Popup {
                 anchors.centerIn: parent; spacing: 16; width: Math.min(parent.width - 32, v.item.genre === "video" ? 1100 : 560)
                 Icone { visible: v.item.genre === "audio"; nom: "music"; taille: 56; anchors.horizontalCenter: parent.horizontalCenter }
                 Texte { visible: v.item.genre === "audio"; width: parent.width; horizontalAlignment: Text.AlignHCenter; text: v.item.nom; font.weight: Font.DemiBold }
-                Lecteur { width: parent.width; height: Math.min(implicitHeight, scene.height - 32); video: v.item.genre === "video"; source: v.source }
+                // Chargé à la demande : sans QtMultimedia, le reste de la visionneuse marche quand même.
+                Loader {
+                    width: parent.width; height: item ? Math.min(item.implicitHeight, scene.height - 32) : 60; source: "Lecteur.qml"
+                    onLoaded: { item.video = v.item.genre === "video"; item.titre = v.item.nom; item.source = v.source }
+                }
             }
         }
     }

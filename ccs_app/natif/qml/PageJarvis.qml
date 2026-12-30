@@ -23,15 +23,16 @@ Item {
                 Layout.fillWidth: true; Layout.fillHeight: true; Layout.preferredWidth: 6; spacing: 14
                 RowLayout {
                     Layout.fillWidth: true; Layout.fillHeight: false; spacing: 20
-                    Orbe { taille: p.height < 700 ? 150 : 210 }
+                    Orbe { taille: p.height < 700 || p.etroit ? 130 : 210 }
                     ColumnLayout {
                         Layout.fillWidth: true; spacing: 10
                         Texte { text: jarvis.aide; font.pixelSize: Theme.sm; color: Theme.discret; wrapMode: Text.Wrap; elide: Text.ElideNone; Layout.fillWidth: true }
                         Texte { readonly property var s: JSON.parse(jarvis.sujet); visible: !!s.nom; text: "Session : " + (s.nom || ""); font.pixelSize: 13; color: Theme.encre2; Layout.fillWidth: true }
-                        JarvisConfirmations { Layout.fillWidth: true }
-                        JarvisRadio { Layout.fillWidth: true }
+                        JarvisConfirmations { visible: !p.etroit && nb > 0; Layout.fillWidth: true }
                     }
                 }
+                JarvisConfirmations { visible: p.etroit && nb > 0; Layout.fillWidth: true }
+                JarvisRadio { Layout.fillWidth: true }
                 Rectangle { Layout.fillWidth: true; Layout.fillHeight: true; radius: 16; color: Theme.sombre ? "#17171a" : Theme.doux; border.width: 1; border.color: Theme.trait; JarvisFil { anchors { fill: parent; margins: 16 } } }
             }
             Flickable {

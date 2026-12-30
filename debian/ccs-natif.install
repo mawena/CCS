@@ -1,3 +1,4 @@
 bin/ccs-natif usr/bin
 ccs_app/natif usr/lib/ccs/ccs_app
 data/io.ccs.Natif.desktop usr/share/applications
+android-app/app/src/main/assets/jarvis/*.onnx usr/share/ccs/eveil
