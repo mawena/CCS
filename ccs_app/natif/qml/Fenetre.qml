@@ -58,6 +58,12 @@ ApplicationWindow {
     // `champ` : objet avec inserer(texte), ou null pour arrêter
     function dicter(champ) { dictee = champ; jarvis.dicter(!!champ) }
 
+    // Bureau GNOME d'une machine : flux vidéo de GNOME-WEB, servi par CCS, affiché par le navigateur du PC.
+    function ouvrirBureau(nom) {
+        if (!/^https?:/.test(pont.source)) { dire("Les bureaux passent par un serveur CCS : choisis-le dans le menu des machines.", "warning"); return }
+        pont.lien(pont.source.replace(/\/$/, "") + "/bureau/" + encodeURIComponent(nom) + "/")
+    }
+
     // ---- Jarvis dans un panneau à droite du chat ------------------------------------------------
     property var jarvisChat: null
     readonly property bool jarvisParle: jarvis.actif
@@ -213,6 +219,7 @@ ApplicationWindow {
                 color: Theme.teinte(pont.etat === "refuse" ? Theme.erreur : Theme.attente, 0.16)
                 Texte { anchors.centerIn: parent; font.pixelSize: Theme.sm; text: pont.etat === "refuse" ? pont.sourceNom + " refuse l'accès : ajoute de nouveau ce serveur (menu des machines)." : "Connexion à " + pont.sourceNom + " perdue : reconnexion…" }
             }
+            RacineVeille { Layout.fillWidth: true }
             RowLayout {
               Layout.fillWidth: true; Layout.fillHeight: true; spacing: 0
               Item {
@@ -226,6 +233,7 @@ ApplicationWindow {
                         onLaChanged: if (la) vu = true
                         Component.onCompleted: if (la) vu = true
                         anchors.fill: parent; visible: la; active: vu
+                        onLoaded: if (modelData[0] === "reseau") item.ouvrirBureau.connect(fen.ouvrirBureau)
                         source: vu ? "Page" + modelData[0].charAt(0).toUpperCase() + modelData[0].slice(1) + ".qml" : ""
                     }
                 }

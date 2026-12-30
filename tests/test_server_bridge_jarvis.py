@@ -1,5 +1,6 @@
 """Pont ↔ service de Jarvis : relais par la socket Unix, annonces aux appareils."""
 
+import base64
 import os
 import shutil
 import tempfile
@@ -42,6 +43,14 @@ class JarvisTest(unittest.IsolatedAsyncioTestCase):
         for chemin in ("messages", "contexte", "echange"):
             app.router.add_post(f"/api/{chemin}", messages)
         app.router.add_post("/api/session", session)
+
+        async def voix(request):
+            if request.match_info["nom"] != "charon":
+                raise web.HTTPNotFound()
+            return web.Response(body=b"ID3extrait", content_type="audio/mpeg")
+        app.router.add_get("/voix/{nom}.mp3", voix)
+        for chemin in ("sessions", "comptes/ajouter", "messages/etat"):
+            app.router.add_post(f"/api/{chemin}", messages)
         self.runner = web.AppRunner(app)
         await self.runner.setup()
         self.addAsyncCleanup(self.runner.cleanup)
@@ -70,6 +79,24 @@ class JarvisTest(unittest.IsolatedAsyncioTestCase):
     async def test_phone_messages_are_relayed(self):
         self.assertEqual(await self.call("jarvis.live", chemin="messages", corps={"lus": ["a"]}), {})
         self.assertEqual(self.recus, [("1", {"lus": ["a"]})])
+
+    async def test_native_panels_are_relayed(self):
+        for chemin in ("sessions", "comptes/ajouter", "messages/etat"):
+            self.assertEqual(await self.call("jarvis.live", chemin=chemin, corps={"v": -1}), {})
+        self.assertEqual(len(self.recus), 3)
+
+    async def test_voice_sample(self):
+        r = await self.call("jarvis.extrait", nom="Charon")
+        self.assertEqual((base64.b64decode(r["data"]), r["mime"]), (b"ID3extrait", "audio/mpeg"))
+        for nom, code in (("Inconnue", "introuvable"), ("../secret", "invalide"), ("a\r\nb", "invalide"),
+                          ("", "invalide"), (None, "invalide")):
+            with self.assertRaises(rpc.RpcError) as e:
+                await self.call("jarvis.extrait", nom=nom)
+            self.assertEqual(e.exception.code, code)
+        await self.runner.cleanup()
+        with self.assertRaises(rpc.RpcError) as e:
+            await self.call("jarvis.extrait", nom="Charon")
+        self.assertEqual(e.exception.code, "indisponible")
 
     async def test_errors_are_readable(self):
         for params in ({"chemin": "../secret"}, {"chemin": "outil", "corps": "x"}, {}):

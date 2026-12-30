@@ -127,7 +127,7 @@ def main():
 
         def ask_on(self, lien, method, callback=None, **params):
             from ccs_app import network, projets
-            local = {"network.status": network.status, "projets.list": projets.lister}.get(method)
+            local = {"network.status": network.overview, "projets.list": projets.lister}.get(method)
             if local is None:
                 super().ask_on(lien, method, callback, **params)
                 return

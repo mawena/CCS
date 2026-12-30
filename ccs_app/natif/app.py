@@ -30,7 +30,7 @@ def main(argv=None, pont=None, ready=None):
         print(f"ccs-natif : Qt 6 manque ({e}). Installe le paquet ccs-natif.", file=sys.stderr)
         return 1
     try:
-        from . import raccourcis
+        from . import entree, raccourcis
         from .assistant import Assistant
         from .bureau import Bureau
         from .pont import Pont
@@ -40,6 +40,7 @@ def main(argv=None, pont=None, ready=None):
         print(f"ccs-natif : un module manque ({e}). Installe le paquet ccs-natif.", file=sys.stderr)
         return 1
     from PyQt6.QtQml import qmlRegisterType
+    entree.enregistrer()
     qmlRegisterType(VueTerminal, "CCS.Natif", 1, 0, "VueTerminal")
 
     icons = json.loads((HERE / "icones.json").read_text(encoding="utf-8"))
