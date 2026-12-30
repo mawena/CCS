@@ -5,6 +5,8 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnage
 
 ## [Non publié]
 
+## [3.7.0] - 2026-12-30
+
 ### Ajouté
 
 - **Application native pour Ubuntu, en Qt 6** (nouveau paquet `ccs-natif`) : les écrans de la version web, sans GTK ni page web. Accueil, Sessions, Recherche, Réseau, Fichiers, Comptes, Projets, Journal et Réglages, en clair et en sombre, sur ce PC ou sur un serveur CCS et ses machines. Elle s'installe à côté de l'application actuelle.
