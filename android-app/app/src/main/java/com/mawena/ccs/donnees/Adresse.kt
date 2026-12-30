@@ -33,10 +33,16 @@ object Adresse {
     /**
      * WebSocket `api/ws?protocol=1`, relayé vers une autre machine avec `&machine=<id>` (vide : ce
      * serveur). Sans `protocol`, le serveur nous prendrait pour un ancien client (anciens noms).
+     * `partagee` : machine ouverte par un autre compte (`&shared=1`) ; `compte` : session d'un autre
+     * compte, regardée par un administrateur (`&as=`).
      */
-    fun ws(base: String, machine: String = ""): HttpUrl = api(base, "api/ws").newBuilder()
+    fun ws(base: String, machine: String = "", compte: String = "", partagee: Boolean = false): HttpUrl = api(base, "api/ws").newBuilder()
         .addQueryParameter("protocol", PROTOCOLE.toString())
-        .apply { if (machine.isNotEmpty()) addQueryParameter("machine", machine) }
+        .apply {
+            if (machine.isNotEmpty()) addQueryParameter("machine", machine)
+            if (machine.isNotEmpty() && partagee) addQueryParameter("shared", "1")
+            if (compte.isNotEmpty()) addQueryParameter("as", compte)
+        }
         .build()
 }
 

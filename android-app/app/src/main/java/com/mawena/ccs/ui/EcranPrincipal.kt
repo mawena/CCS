@@ -103,6 +103,7 @@ fun EcranPrincipal(modele: ModeleAppli) {
         }
         when (d) {
             is DemandeAppli.OuvrirChat -> nav.navigate(d.dest.route()) { launchSingleTop = true }
+            is DemandeAppli.OuvrirProjet -> nav.navigate(Routes.projet(d.cwd)) { launchSingleTop = true }
             DemandeAppli.Sessions -> versSessions()
             DemandeAppli.NouveauChat -> { modele.nouvelleSession.value = true; versSessions() }
             DemandeAppli.Jarvis -> nav.navigate(Routes.JARVIS) { launchSingleTop = true }
@@ -118,13 +119,14 @@ fun EcranPrincipal(modele: ModeleAppli) {
         }
     }
     val partage by modele.partage.collectAsStateWithLifecycle()
-    // Autre machine pilotée : les écrans ouverts (chat, projet…) étaient ceux de l'ancienne ; retour
+    // Autre machine pilotée ou autre compte regardé : les écrans ouverts (chat, projet…) étaient ceux de l'ancienne ; retour
     // aux Sessions, onglets remis à zéro. Les données se rechargent à la connexion (état Connecte).
-    val machine by modele.machine.collectAsStateWithLifecycle()
-    var machineVue by rememberSaveable { mutableStateOf(machine) }
-    LaunchedEffect(machine) {
-        if (machine == machineVue) return@LaunchedEffect
-        machineVue = machine
+    val cible by modele.depot.client.cible.collectAsStateWithLifecycle()
+    val cleCible = "${cible.compte}|${cible.machine}"
+    var cibleVue by rememberSaveable { mutableStateOf(cleCible) }
+    LaunchedEffect(cleCible) {
+        if (cleCible == cibleVue) return@LaunchedEffect
+        cibleVue = cleCible
         Onglet.entries.forEach { runCatching { nav.clearBackStack(it.route) } }
         nav.navigate(Onglet.Sessions.route) {
             popUpTo(nav.graph.findStartDestination().id)
@@ -139,6 +141,7 @@ fun EcranPrincipal(modele: ModeleAppli) {
     LaunchedEffect(Unit) {
         modele.depot.root.usages.collect { avis.dire(com.mawena.ccs.logique.Root.texteUsage(it)) }
     }
+    LaunchedEffect(Unit) { modele.depot.client.avis.collect { avis.dire(it, long = true) } }
     CompositionLocalProvider(LocalAvis provides avis) {
     FenetreRoot(modele)
     FenetreCoffre(modele)
@@ -172,6 +175,7 @@ fun EcranPrincipal(modele: ModeleAppli) {
         },
     ) { marges ->
         Column(Modifier.fillMaxSize().padding(marges).consumeWindowInsets(marges)) {
+            BandeauCompte(modele)
             // la machine pilotée se choisit sur sa fiche, dans l'onglet Réseau
             BandeauMachine(modele, changer = {
                 modele.sousOngletReseau.value = SousOngletReseau.Reseau

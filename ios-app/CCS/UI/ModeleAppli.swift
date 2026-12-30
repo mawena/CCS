@@ -39,16 +39,21 @@ final class ModeleAppli {
     var partage: Partage? = nil
     /// Chat à ouvrir (toucher sur une notification, partage livré).
     var aOuvrir: DestChat? = nil
+    /// Projet à ouvrir dans l'onglet Sessions (touché dans la liste d'une autre machine).
+    var projetAOuvrir: String? = nil
     /// Fichier à ouvrir dans l'onglet Fichiers, sur l'appareil où il a été trouvé (vide : le serveur).
     var fichierAOuvrir: FichierDistant? = nil
     /// Autres machines connues (dernière liste reçue, gardée si la connexion est coupée).
     private(set) var machines: [Machine] = ModeleAppli.lireMachines()
     /// Feuille « Machine pilotée » ouverte (bandeau, Sessions, Plus).
     var choixMachine = false
-    /// Sessions ouvertes sur les autres machines (`machines.chats`), lues seulement quand on pilote ce serveur.
-    private(set) var chatsAutres: [ChatsMachine] = []
-    /// Lecture de `machines.chats` en cours (elle peut prendre plusieurs secondes).
-    private(set) var chercheChatsAutres = false
+    /// Projets et sessions des autres machines, chacune par sa connexion (écran Sessions).
+    let parc = ParcSessions()
+    /// Comptes qu'un administrateur peut regarder (« Voir en tant que ») ; vide pour les autres.
+    private(set) var comptes: [String] = []
+    /// Feuille « Voir en tant que » ouverte (bandeau, Sessions, Plus).
+    var choixCompte = false
+    @ObservationIgnored private var arrierePlanDepuis: Date? = nil
 
     private(set) var adresse: String
     private(set) var identifiants: Identifiants? = nil
@@ -81,12 +86,19 @@ final class ModeleAppli {
             self?.oublier()
             self?.avisConnexion = raison + " Reconnecte-toi."
         }
-        veille.ouvrir = { [weak self] d in self?.aOuvrir = d }
+        client.surCible = { [weak self] c in self?.cibleChange(c) }
+        client.surAvis = { [weak self] m in self?.avis.dire(m, long: true) }
+        parc.identifiants = { [weak self] in self?.identifiants }
+        veille.ouvrir = { [weak self] d in
+            self?.regarder("")          // une notification parle toujours de son propre compte
+            self?.aOuvrir = d
+        }
         veille.ouvrirSon = { [weak self] in
             self?.ouvrirSon = true
             self?.son.demanderDiffusion()
         }
         fichiers.identifiants = { [weak self] in self?.identifiants }
+        fichiers.partagee = { [weak self] id in self?.partagee(id) ?? false }
         if let i = identifiants { demarrer(i) }
     }
 
@@ -153,30 +165,20 @@ final class ModeleAppli {
     /// Relit `machines.list` ; rend le message du serveur (ou nil). Garde l'ancienne liste en cas d'échec.
     @discardableResult
     func rafraichirMachines() async -> String? {
+        let compte = client.compte
         guard let r = try? await client.appeler("machines.list", delai: 15, en: ListeMachines.self) else { return nil }
-        let autres = r.autres
+        guard client.compte == compte else { return nil }          // compte changé pendant l'appel
+        // chez un autre compte, le serveur ajoute les machines prêtées à celui qui demande : pas les siennes
+        let autres = compte.isEmpty ? r.autres : r.autres.filter { $0.sharedBy == nil }
         if autres != machines { machines = autres }
+        if !compte.isEmpty { return r.message }
         if let d = try? JSONEncoder().encode(autres) { Prefs.ecrire(ModeleAppli.cleMachines, String(decoding: d, as: UTF8.self)) }
         return r.message
     }
 
-    /**
-     * Relit les sessions des autres machines (`machines.chats`, demandé au serveur lui-même : seulement
-     * quand il est la machine pilotée). Tout échec (ancien serveur sans la méthode, délai) : rien.
-     */
-    func rafraichirChatsAutres() async {
-        guard client.machine.isEmpty, client.etat.estConnecte else {
-            if !client.machine.isEmpty { chatsAutres = [] }
-            return
-        }
-        if chercheChatsAutres { return }
-        chercheChatsAutres = true
-        defer { chercheChatsAutres = false }
-        let r = try? await client.appeler("machines.chats", delai: 50, en: ChatsMachines.self)
-        // machine changée pendant l'appel : la réponse ne vaut plus
-        guard client.machine.isEmpty else { chatsAutres = []; return }
-        let autres = r?.machines ?? []
-        if autres != chatsAutres { chatsAutres = autres }
+    /// Machine privée prêtée par un autre compte ?
+    func partagee(_ id: String) -> Bool {
+        return machines.first { $0.id == id }?.sharedBy != nil
     }
 
     /**
@@ -184,33 +186,81 @@ final class ModeleAppli {
      * que la connexion relayée est prête (20 s au plus ; sinon un avis).
      */
     func ouvrirSurMachine(_ id: String, nom: String, _ dest: DestChat) {
+        piloterPuis(id, nom, sinon: "le chat n'a pas pu s'ouvrir") { $0.aOuvrir = dest }
+    }
+
+    /// Même chose pour un projet.
+    func ouvrirProjetSurMachine(_ id: String, nom: String, _ cwd: String) {
+        piloterPuis(id, nom, sinon: "le projet n'a pas pu s'ouvrir") { $0.projetAOuvrir = cwd }
+    }
+
+    private func piloterPuis(_ id: String, _ nom: String, sinon: String, _ faire: @escaping @MainActor (ModeleAppli) -> Void) {
         choisirMachine(id, nom: nom)
+        let visee = client.cible
         Task { @MainActor in
             for _ in 0..<80 {
-                if self.client.machine != id { return }          // autre choix entre-temps
+                if self.client.cible != visee { return }          // autre choix entre-temps
                 if self.client.etat.estConnecte {
-                    self.aOuvrir = dest
+                    faire(self)
                     return
                 }
                 try? await Task.sleep(nanoseconds: 250_000_000)
             }
-            if self.client.machine == id { self.avis.dire("« \(nom) » ne répond pas : le chat n'a pas pu s'ouvrir.") }
+            if self.client.cible == visee { self.avis.dire("« \(nom) » ne répond pas : \(sinon).") }
         }
     }
 
-    /// Pilote `id` (vide : ce serveur) : terminaux et notifications de l'ancienne machine sont oubliés.
+    /// Pilote `id` (vide : ce serveur) ; ce qui était ouvert sur l'ancienne est oublié (`cibleChange`).
     func choisirMachine(_ id: String, nom: String) {
         if id == client.machine { return }
+        client.changerMachine(id, nom: nom, partagee: partagee(id))
+    }
+
+    /// Juste avant de changer de machine ou de compte : rien de l'ancienne cible ne doit rester.
+    private func cibleChange(_ nouvelle: Cible) {
         terminaux.oublier()
         veille.oublierChats()
         root.vider()
         coffre.vider()
         fichiers.fermer()
-        client.changerMachine(id, nom: nom)
+        guard nouvelle.compte != client.compte else { return }
+        couts = [:]
+        parc.vider()
+        machines = nouvelle.compte.isEmpty ? ModeleAppli.lireMachines() : []
+        fichiers.changerCompte(nouvelle.compte)
+    }
+
+    // MARK: voir en tant que (administrateurs)
+
+    /// Comptes que l'utilisateur peut regarder : lus à la connexion, vides s'il n'est pas administrateur.
+    func lireComptes() async {
+        guard let i = identifiants, let s = try? await ApiHttp.session(i) else { return }
+        guard identifiants == i else { return }
+        if s.autresComptes != comptes { comptes = s.autresComptes }
+        if !client.compte.isEmpty && !comptes.contains(client.compte) { client.changerCompte("") }
+    }
+
+    /// Regarde les sessions de `compte` (vide : retour aux siennes).
+    func regarder(_ compte: String) {
+        client.changerCompte(compte)
+    }
+
+    /// Resté plus de 5 min en arrière-plan : on revient à son compte, pour ne pas agir chez un autre par mégarde.
+    func premierPlan(_ devant: Bool) {
+        if !devant {
+            if arrierePlanDepuis == nil { arrierePlanDepuis = Date() }
+            return
+        }
+        if let d = arrierePlanDepuis, Date().timeIntervalSince(d) > 300, !client.compte.isEmpty { regarder("") }
+        arrierePlanDepuis = nil
     }
 
     private func oublier() {
         client.arreter()
+        client.changerCompte("")
+        parc.vider()
+        comptes = []
+        choixCompte = false
         Coffre.ecrire(nil)
         identifiants = nil
         PartageWidget.vider()

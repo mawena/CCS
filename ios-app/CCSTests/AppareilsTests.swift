@@ -85,13 +85,13 @@ final class AppareilsTests: XCTestCase {
     @MainActor
     func testClientFixeNeTouchePasLaMachinePilotee() {
         let avant = Prefs.lire("machine")
-        let c = CcsClient(machineFixe: "lp-work")
+        let c = CcsClient(cibleFixe: Cible(machine: "lp-work"))
         XCTAssertTrue(c.fixe)
         XCTAssertEqual(c.machine, "lp-work")
         c.changerMachine("autre", nom: "Autre")
         XCTAssertEqual(c.machine, "autre")
         XCTAssertEqual(Prefs.lire("machine"), avant)
-        let serveur = CcsClient(machineFixe: "")
+        let serveur = CcsClient(cibleFixe: Cible())
         XCTAssertEqual(serveur.machine, "")
         XCTAssertFalse(CcsClient().fixe)
     }

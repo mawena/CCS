@@ -162,5 +162,5 @@ version : `CHANGELOG.md` ; conceptions et plans : `docs/superpowers/`. Phases te
 - [ ] Essai réel sur mawena-lp-perso-1 : micro et son, notifications, capture d'écran, pilotage
 - [ ] Écarts restants : bureaux à distance dans la fenêtre, icône de barre, mode hors ligne, PDF dans la fenêtre
 
-## Phase 143 : les administrateurs voient tout, sur toutes les plateformes
-- [ ] Android et iPhone : « Voir en tant que » et toutes les machines à la fois dans Sessions
+## Phase 143 : les administrateurs voient tout, sur toutes les plateformes (3.9.0)
+- [x] Android et iPhone : toutes les machines à la fois dans Sessions et « Voir en tant que » (3.9.0)

@@ -40,6 +40,9 @@ class StockageTest {
         assertEquals("https://ccs.mawena.cloud/api/ws?protocol=1", Adresse.ws("https://ccs.mawena.cloud").toString())
         assertEquals("https://ccs.mawena.cloud/api/ws?protocol=1&machine=lp-work", Adresse.ws("https://ccs.mawena.cloud", "lp-work").toString())
         assertEquals("https://hote.fr/ccs/api/ws?protocol=1&machine=pc%20de%20Charles", Adresse.ws("https://hote.fr/ccs/", "pc de Charles").toString())
+        assertEquals("https://h.fr/api/ws?protocol=1&machine=pc&shared=1", Adresse.ws("https://h.fr", "pc", partagee = true).toString())
+        assertEquals("https://h.fr/api/ws?protocol=1&machine=pc&as=cofina", Adresse.ws("https://h.fr", "pc", "cofina").toString())
+        assertEquals("https://h.fr/api/ws?protocol=1&as=cofina", Adresse.ws("https://h.fr", compte = "cofina", partagee = true).toString())
     }
 
     @Test

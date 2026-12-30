@@ -20,6 +20,7 @@ import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Terminal
+import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
@@ -49,6 +50,10 @@ fun EcranPlus(
 ) {
     val identifiants by modele.identifiants.collectAsStateWithLifecycle()
     val contexte = LocalContext.current
+    val comptes by modele.comptes.collectAsStateWithLifecycle()
+    val vu by modele.compte.collectAsStateWithLifecycle()
+    var choixCompte by remember { mutableStateOf(false) }
+    if (choixCompte) FeuilleComptesVus(modele) { choixCompte = false }
     var confirmer by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         ListItem(
@@ -66,6 +71,12 @@ fun EcranPlus(
                 })
             },
             leadingContent = { Icon(Icons.Filled.Person, null) },
+        )
+        if (comptes.isNotEmpty()) ListItem(
+            headlineContent = { Text("Voir en tant que") },
+            supportingContent = { Text(vu.ifEmpty { "ton compte" }) },
+            leadingContent = { Icon(Icons.Filled.Visibility, null) },
+            modifier = Modifier.clickable { choixCompte = true },
         )
         ListItem(
             headlineContent = { Text("Parler à Jarvis") },
