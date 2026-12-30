@@ -14,6 +14,7 @@ from .. import chat_quote
 from . import fil, medias
 
 HISTORY = 200
+RECENTS = 150             # événements redemandés à l'ouverture ; le reste vient du journal, bien plus léger
 MAX_IMAGE = 5 * 1024 * 1024
 IMAGES = ("image/png", "image/jpeg", "image/gif", "image/webp")
 FLUSH_MS = 90             # le texte qui arrive est redessiné au plus ~11 fois par seconde
@@ -82,6 +83,7 @@ class Discussion(QObject):
         self.active_at = time.time()
         self.pont, self._id, self._cwd, self._title = pont, chat_id, cwd, title
         self.path, self.loaded, self.gone, self.followed = path, False, False, False
+        self.known_seq, self.early = 0, None  # dernier numéro (chat.list) ; arrivés pendant le rattachement
         self.full, self.before, self.shown_n = False, None, 0
         self.vues_agents = {}                # sous-agent → modèle de sa vue
         self.known_tags, self.commands, self.files = [], [], None
@@ -173,7 +175,18 @@ class Discussion(QObject):
 
     # ---- pont -----------------------------------------------------------------------------
     def attach(self, again=False):
+        fresh = not self.fil.seq
+        since = max(0, self.known_seq - RECENTS) if fresh else self.fil.seq
+        if self.early is None:
+            self.early = []
+
         def got(r, err):
+            early, self.early = self.early or [], None
+            apply(r, err)
+            for item in early:
+                self.receive(item)
+
+        def apply(r, err):
             if err is not None:
                 if getattr(err, "code", "") == "introuvable":
                     self.gone = True
@@ -188,6 +201,7 @@ class Discussion(QObject):
                 self.fil.clear()
                 self.vues_agents.clear()
                 self.fil.options, self.fil.tags, self.loaded = options, tags, False
+                self.known_seq = r.get("seq") or 0
                 self.attach()
                 return
             self.gone = False
@@ -201,8 +215,14 @@ class Discussion(QObject):
                 self.fil.receive(item)
             self.fil.flush()
             self.fil.state = r.get("state") or self.fil.state
-            self._history(r.get("history_before"))
+            before = r.get("history_before")
+            if fresh and since and not r.get("recents"):       # serveur d'avant la 3.8.1
+                before = next((i.get("ts") for i in r.get("events") or []), None)
+            self._history(before)
             self._know()
+            if fresh and since and not r.get("recents") and self.fil.state == "permission" and not self.fil.perms:
+                self.fil.notice("Une demande plus ancienne attend ta réponse : réponds-y dans la version web. "
+                                "Un serveur CCS 3.8.1 ou plus récent la montre ici.")
             self.progress_timer.start(0)
             self.change.emit()
             waiting, self.waiting = self.waiting, []
@@ -210,7 +230,7 @@ class Discussion(QObject):
                 self._send(*args)
             for run in list(self.fil.shells):       # une fin de commande a pu être manquée
                 self.ask("shell.poll", lambda r, e: e is None and r.get("done") and self.fil.shell_done(r), run_id=run)
-        self.ask("chat.attach", got, chat_id=self._id, since=self.fil.seq)
+        self.ask("chat.attach", got, chat_id=self._id, since=since, **({"recents": RECENTS} if fresh else {}))
 
     def _know(self):
         """Commandes et réglage du contexte, fichiers du projet, étiquettes."""
@@ -262,6 +282,8 @@ class Discussion(QObject):
                 rows = r.get("messages") or []
                 self.shown_n, self.full = len(rows), len(rows) < limit
                 self.fil.history(rows)
+            else:
+                self.loaded = False              # relu au retour de la connexion
         self.ask("conversations.messages", got, path=self.path, limit=limit, **self.before)
 
     def _all(self, then):
@@ -281,6 +303,9 @@ class Discussion(QObject):
         self.ask("conversations.messages", got, path=self.path, limit=100000, **self.before)
 
     def receive(self, item):
+        if self.early is not None:               # le rejeu d'abord, sinon il passerait pour déjà vu
+            self.early.append(item)
+            return
         before, sid = self.fil.state, self.fil.session_id
         kind = self.fil.receive(item)
         if self.fil.state != before and self.fil.state in ("busy", "permission"):

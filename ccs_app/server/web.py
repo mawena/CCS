@@ -408,7 +408,7 @@ def make_app(auth, bridges, config):
         except (OSError, rpc.RpcError):
             is_admin = False
         client_protocol = protocol.client_protocol(request.query.get("protocol"))
-        ws = web.WebSocketResponse(max_msg_size=rpc.MAX_LINE, heartbeat=30)
+        ws = web.WebSocketResponse(max_msg_size=rpc.MAX_LINE, heartbeat=60)     # réponse 30 s : réseaux lents
         await ws.prepare(request)
         try:
             bridge = await bridges.connect(user, ticket, session_hash(bridge_token), client_protocol)
