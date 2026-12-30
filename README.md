@@ -897,6 +897,21 @@ Ce qui change par rapport à Claude :
 
 Le moteur ne change pas en cours de conversation (les fils Claude et Codex sont incompatibles).
 
+## IA locale directe (sans Claude Code)
+
+Le fournisseur « IA locale directe » envoie les messages tels quels à **Ollama** (`127.0.0.1:11434`),
+sur la machine choisie à la création du chat. Rien d'autre n'est envoyé : un petit modèle répond
+presque tout de suite, là où Claude Code lui fait d'abord lire ses consignes et ses outils.
+
+- Les modèles proposés sont ceux qu'Ollama a installés sur cette machine (`ollama pull <modèle>`
+  pour en ajouter). Sans Ollama, le chat le dit et garde le message.
+- Aucun outil : le modèle ne lit pas de fichier et ne lance pas de commande.
+- L'historique est tenu par CCS (`direct/<id>.jsonl` dans son dossier de données) : liste, recherche
+  et reprise comme les autres conversations. `/clear` repart à vide ; `/compact` n'existe pas ici.
+- Jamais pris par la chaîne de secours. Ollama n'est pas ouvert au réseau : depuis un téléphone,
+  ouvrir le chat sur la machine qui a le modèle.
+- Essai : `ccs provider test direct`.
+
 ## Autres fournisseurs de modèles (OpenRouter, DeepSeek…)
 
 Claude Code peut tourner sur un autre service que Claude, pour des modèles ouverts moins filtrés

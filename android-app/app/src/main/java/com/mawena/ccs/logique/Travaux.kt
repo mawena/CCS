@@ -44,7 +44,7 @@ object Travaux {
         "suspended" -> "en veille"; "permission" -> "attend ton accord"; else -> etat
     }
 
-    fun moteur(t: TravauxChat): String = if (t.engine == "codex") "Codex" else "Claude"
+    fun moteur(t: TravauxChat): String = when (t.engine) { "codex" -> "Codex"; "direct" -> "IA locale"; else -> "Claude" }
 
     /** « terminé · 42 s · 3 étapes · de fond » : les faits non vides d'un nœud. */
     fun faitsNoeud(n: NoeudTravail): String = listOf(

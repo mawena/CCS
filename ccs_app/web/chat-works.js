@@ -52,7 +52,7 @@ export class WorksPanel {
     clear(this.body);
     if (!data) { this.body.append(emptyState(error)); return; }
     const { all, running } = count(data.agents);
-    const engine = data.engine === "codex" ? "Codex" : "Claude";
+    const engine = { codex: "Codex", direct: "IA locale" }[data.engine] || "Claude";
     const facts = [CHAT_STATES[data.state] || data.state, data.model || engine];
     if (data.cost_usd) facts.push(`${data.cost_usd.toFixed(2)} $ depuis l'ouverture`);
     facts.push(all ? `${all} sous-agent${all > 1 ? "s" : ""}${running ? `, ${running} en cours` : ""}` : "aucun sous-agent");

@@ -59,8 +59,8 @@ from pathlib import Path
 from .. import api_costs, avancement, core, chat_engine, chat_options, conversations, providers, chat_protocol as proto, context_alert, free_quota, limit_events, \
     limit_resume, markdown_render, message_tags, notify, phone, session_marks, sessions, settings, stuck_chat, subagents
 from ..alerts import Alert
-from .. import codex_engine, codex_history, codex_relay, preview
-from ..codex_engine import make_session as ChatSession   # Claude ou Codex selon le fournisseur
+from .. import codex_engine, codex_history, codex_relay, direct_engine, direct_history, preview
+from ..codex_engine import make_session as ChatSession   # Claude, Codex ou mode direct
 from . import events, rpc
 from .bridge_data import safe_path
 
@@ -118,7 +118,8 @@ def transcript_of(cwd, session_id):
         path = sessions.transcript_path(folder, session_id)
         if path.is_file():
             return str(path)
-    path = codex_history.journal(session_id)          # fil Codex : copie au même format
+    path = (direct_history.journal(session_id)        # mode direct : journal tenu par CCS
+            or codex_history.journal(session_id))     # fil Codex : copie au même format
     return str(path) if path else None
 
 
@@ -185,7 +186,8 @@ def _info(chat):
     quand Claude est plein, ou None ; `fallback_free` : vrai si c'est une IA gratuite)."""
     sid = chat.engine.session_id
     fallback = chat.fallback[0] if getattr(chat, "fallback", None) else None
-    return {"options": dataclasses.asdict(chat.engine.options), "session_id": sid,
+    return {"options": {**dataclasses.asdict(chat.engine.options),
+                        "engine": getattr(chat.engine, "engine", "claude")}, "session_id": sid,
             "path": transcript_of(chat.cwd, sid), "history_before": _history_before(chat),
             "pid": chat.engine.pid, "devices": len(chat.conns),
             "fallback": fallback, "fallback_free": free_quota.is_free(fallback)}
@@ -206,7 +208,9 @@ def _options(raw):
     options = chat_options.ChatOptions(**{k: v for k, v in raw.items() if k in names})
     if options.provider:                 # fournisseur inconnu ou sans clé : refusé avant de lancer
         try:
-            problem = providers.key_problem(providers.get(options.provider))
+            provider = providers.get(options.provider)
+            # mode direct : Ollama arrêté n'empêche pas de relire la conversation, l'envoi le dira
+            problem = None if provider.engine == direct_engine.ENGINE else providers.key_problem(provider)
         except ValueError as e:
             problem = str(e)
         if problem:
@@ -388,7 +392,11 @@ class ChatHub:
                     chat.conns.add(conn)
                     return {"chat_id": chat.chat_id, "seq": chat.seq, "cwd": chat.cwd, **_info(chat)}
         raw = dict(params.get("options") or {}) if isinstance(params.get("options"), dict) else {}
-        if session_id and not raw.get("provider"):
+        direct = await asyncio.to_thread(direct_history.journal, session_id) if session_id else None
+        if direct:                       # conversation du mode direct : jamais `claude --resume`
+            raw["provider"] = await asyncio.to_thread(direct_history.provider_of, direct)
+            raw["model"] = await asyncio.to_thread(providers.last_model, direct)
+        elif session_id and not raw.get("provider"):
             # reprise : l'appareil ne connaît pas le fournisseur ; sans lui, claude enverrait le
             # modèle repris du journal (Venice, DeepSeek…) chez Anthropic, qui le refuse
             journal = await asyncio.to_thread(transcript_of, cwd, session_id)

@@ -533,7 +533,8 @@ class Fil:
             self.notice(f"{self.who()} s'est arrêté (code {ev['code']}).", "error")
 
     def who(self):
-        return "Codex" if "codex" in (self.options.get("provider"), self.options.get("engine")) else "Claude"
+        names = (self.options.get("provider"), self.options.get("engine"))
+        return "Codex" if "codex" in names else "L'IA locale" if "direct" in names else "Claude"
 
     # ---- conversation reprise -------------------------------------------------------------------
 

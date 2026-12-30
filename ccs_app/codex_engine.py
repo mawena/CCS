@@ -62,8 +62,12 @@ def is_codex(provider):
 
 def make_session(cwd, session_id=None, options=None, on_event=None, claude=None, environ=None,
                  **kw):
-    """Moteur du chat selon le fournisseur : Codex ou Claude (`ChatSession`)."""
+    """Moteur du chat selon le fournisseur : Codex, mode direct ou Claude (`ChatSession`)."""
     options = options or ChatOptions()
+    from . import direct_engine
+    if direct_engine.is_direct(options.provider):
+        return direct_engine.DirectSession(cwd, session_id=session_id, options=options, on_event=on_event,
+                                           environ=environ, **kw)
     if is_codex(options.provider):
         return CodexSession(cwd, session_id=session_id, options=options, on_event=on_event,
                             environ=environ, **kw)

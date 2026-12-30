@@ -476,8 +476,9 @@ sealed interface LigneFil {
     }
 }
 
-/** « Codex » pour un modèle d'OpenAI (gpt-…, codex-…), sinon « Claude ». */
+/** « Codex » pour un modèle d'OpenAI (gpt-…, codex-…), « IA locale » pour un modèle d'Ollama (nom:taille), sinon « Claude ». */
 fun moteurDe(modele: String): String {
     val m = modele.lowercase()
-    return if (m.startsWith("gpt") || m.startsWith("codex")) "Codex" else "Claude"
+    if (m.startsWith("gpt") || m.startsWith("codex")) return "Codex"
+    return if (":" in m && !m.endsWith(":free")) "IA locale" else "Claude"
 }

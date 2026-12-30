@@ -26,7 +26,7 @@ Flickable {
         RowLayout {
             visible: !!v.d; Layout.fillWidth: true; spacing: 10; Layout.bottomMargin: 6
             Icone { nom: "message"; taille: 16; couleur: v.d && v.d.state === "busy" ? Theme.succes : Theme.encre2 }
-            ColumnLayout { spacing: 2; Layout.fillWidth: true; Texte { text: "Conversation · " + (v.d && v.d.engine === "codex" ? "Codex" : "Claude"); font.weight: Font.DemiBold; font.pixelSize: 14 } Texte { text: !v.d ? "" : [v.etatsChat[v.d.state] || v.d.state, v.d.model || "", v.d.cost_usd ? v.d.cost_usd.toFixed(2) + " $ depuis l'ouverture" : "", v.lignes.length ? Api.s(v.lignes.length, "sous-agent") + (v.enCours ? ", " + v.enCours + " en cours" : "") : "aucun sous-agent"].filter(x => x).join(" · "); font.pixelSize: 12; color: Theme.discret; wrapMode: Text.Wrap; elide: Text.ElideNone; Layout.fillWidth: true } }
+            ColumnLayout { spacing: 2; Layout.fillWidth: true; Texte { text: "Conversation · " + (v.d && v.d.engine === "codex" ? "Codex" : v.d && v.d.engine === "direct" ? "IA locale" : "Claude"); font.weight: Font.DemiBold; font.pixelSize: 14 } Texte { text: !v.d ? "" : [v.etatsChat[v.d.state] || v.d.state, v.d.model || "", v.d.cost_usd ? v.d.cost_usd.toFixed(2) + " $ depuis l'ouverture" : "", v.lignes.length ? Api.s(v.lignes.length, "sous-agent") + (v.enCours ? ", " + v.enCours + " en cours" : "") : "aucun sous-agent"].filter(x => x).join(" · "); font.pixelSize: 12; color: Theme.discret; wrapMode: Text.Wrap; elide: Text.ElideNone; Layout.fillWidth: true } }
         }
         Vide { visible: !!v.d && !v.lignes.length; text: "Les sous-agents lancés par la conversation apparaîtront ici, en arbre, avec leur état, leur durée et leurs étapes." }
         Repeater {
