@@ -146,3 +146,9 @@ version : `CHANGELOG.md` ; conceptions et plans : `docs/superpowers/`. Phases te
 
 ## Phase 140 : accès temporaire au réseau maillé (3.5.0) (terminée)
 - [x] Réseau → Temporaire : une machine Linux reste dans le réseau tant que la page est ouverte, sans rien installer
+
+## Phase 141 : noms des machines et droits par défaut (3.6.0) (en cours)
+- [x] Noms `mawena-<lp|srv|desk>-<indicatif>-<numéro>` ; réglages conservés quand une machine est renommée
+- [x] « Tout autoriser » par défaut pour les nouvelles sessions, sur tous les appareils
+- [x] Charge des PC du réseau maillé dans le calcul réparti
+- [ ] VPS renommé `mawena-srv-cloud-1` quand tous les PC auront la 3.6.0 (les versions d'avant cherchent l'ancien nom)

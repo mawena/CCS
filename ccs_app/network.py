@@ -282,17 +282,18 @@ def overview(run=None):
 NAME_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,62}$")
 
 
-def _node_id(name, run=None):
-    for n in server_nodes(run=run):
-        if name in (n["name"], n["host"]):
-            return str(n["id"])
-    raise NetworkError(f"Appareil « {name} » inconnu du serveur.")
-
-
 def rename(name, new, run=None):
     if not NAME_RE.match(new or ""):
         raise NetworkError("Nom invalide : lettres minuscules, chiffres et tirets.")
-    _headscale(["nodes", "rename", "--identifier", _node_id(name, run), new], run=run)
+    node = next((n for n in server_nodes(run=run) if name in (n["name"], n["host"])), None)
+    if node is None:
+        raise NetworkError(f"Appareil « {name} » inconnu du serveur.")
+    _headscale(["nodes", "rename", "--identifier", str(node["id"]), new], run=run)
+    from . import distant                      # distant importe network
+    try:
+        distant.rename_mesh(node["name"], new)
+    except (distant.DistantError, OSError) as e:
+        raise NetworkError(f"Renommé, mais ses réglages de calcul n'ont pas suivi : {e}") from None
 
 
 def remove(name, run=None):

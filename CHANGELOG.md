@@ -5,6 +5,18 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnage
 
 ## [Non publié]
 
+## [3.6.0] - 2026-12-30
+
+### Ajouté
+
+- **« Tout autoriser » peut être le choix par défaut partout** : les droits réglés dans Réglages → « Droits des nouveaux chats » sont maintenant proposés aussi sur iPhone et Android, et suivent sur tes autres PC du réseau maillé. Un choix fait ensuite sur un PC y reste.
+- Une session ouverte à la voix par Jarvis reste sur « Demander ».
+
+### Corrigé
+
+- **Renommer une machine dans Réseau garde ses réglages** (calcul, pilotage, clé d'hôte) au lieu de la déclarer une deuxième fois ; l'ancien nom reste accepté.
+- **La charge des PC du réseau maillé compte dans le calcul réparti** : elle s'affichait « 0 sur 0 cœurs » et ces PC semblaient toujours libres.
+
 ## [3.5.0] - 2026-12-29
 
 ### Ajouté

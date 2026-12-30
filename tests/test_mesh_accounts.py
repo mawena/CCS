@@ -11,7 +11,7 @@ import time
 from pathlib import Path
 from unittest import mock
 
-from ccs_app import account_sync, distant, mesh_accounts as m, mesh_join, mesh_load, mesh_pilot, mesh_server, network
+from ccs_app import account_sync, distant, mesh_accounts as m, mesh_join, mesh_load, mesh_pilot, mesh_server, network, settings
 
 # jamais le vrai service du PC qui lance les tests
 mesh_pilot.enable_keyboard.__defaults__ = ("/absent",)
@@ -294,6 +294,39 @@ class ExchangeTest(HomeTestCase):
         conf = distant.load_overrides()["srv-home"]
         self.assertEqual((conf["reseau"], conf["auto"], conf["pilot"]), ("srv-home", False, True))
         self.assertTrue(conf["user"])
+
+    def test_renamed_pc_keeps_its_settings(self):
+        distant.declare_mesh("srv-home", "mawena")
+        ssh = Path(os.environ["HOME"]) / ".ssh"
+        ssh.mkdir(exist_ok=True)
+        (ssh / "known_hosts").write_text("ricochet-srv-home " + " ".join(KEY.split()[:2]) + "\n")
+        distant.declare_mesh("mawena-srv-home-1", "mawena")                 # le PC s'est annoncé avant
+        self.assertTrue(distant.rename_mesh("srv-home", "mawena-srv-home-1"))
+        o = distant.load_overrides()
+        self.assertEqual(list(dict.keys(o)), ["mawena-srv-home-1"])
+        self.assertEqual((o["mawena-srv-home-1"]["was"], o["mawena-srv-home-1"]["reseau"]),
+                         (["srv-home"], "mawena-srv-home-1"))
+        self.assertEqual(distant.renamed("srv-home"), "mawena-srv-home-1")
+        self.assertEqual(distant.renamed("autre"), "autre")
+        self.assertIn("ricochet-mawena-srv-home-1 " + KEY.split()[0], (ssh / "known_hosts").read_text())
+        self.assertFalse(distant.declare_mesh("mawena-srv-home-1", "mawena"))   # pas de doublon
+        self.assertFalse(distant.rename_mesh("inconnu", "x"))
+
+    def test_rights_of_new_chats_follow_the_server_once(self):
+        self.assertFalse(m.follow_rights("manual"))
+        self.assertTrue(m.follow_rights("bypassPermissions"))
+        s = settings.load_settings()
+        self.assertEqual(s["chat"]["rights"], "bypassPermissions")
+        s["chat"]["rights"] = "plan"                                         # choix fait sur ce PC
+        settings.save_settings(s)
+        self.assertFalse(m.follow_rights("bypassPermissions"))
+        self.assertEqual(settings.load_settings()["chat"]["rights"], "plan")
+        self.assertFalse(m.follow_rights("n'importe quoi"))
+
+    def test_server_found_under_its_next_name(self):
+        c = m.Client(status=lambda: {"peers": [{"name": "mawena-srv-cloud-1", "online": True, "ips": ["127.0.0.1"]}]},
+                     link=lambda: {"state": "relie", "ip": "127.0.0.2"})
+        self.assertEqual(c._peer(), ("127.0.0.1", "127.0.0.2"))
 
     def test_newest_token_wins_both_ways_and_deletion_follows(self):
         m.set_state("mkey:pc", "srv-home", m.APPROVED)
