@@ -166,3 +166,8 @@ version : `CHANGELOG.md` ; conceptions et plans : `docs/superpowers/`. Phases te
 
 ## Phase 143 : les administrateurs voient tout, sur toutes les plateformes (3.9.0)
 - [x] Android et iPhone : toutes les machines à la fois dans Sessions et « Voir en tant que » (3.9.0)
+
+## Phase 144 : mode direct, sans Claude Code (3.10.0)
+- [x] Moteur `direct_engine.py` : Ollama en direct, historique tenu par CCS, reprise, images, interruption
+- [x] Fournisseur « IA locale directe » sur tous les appareils ; nom du moteur affiché
+- [x] Publié et installé sur les machines

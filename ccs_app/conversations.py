@@ -24,14 +24,15 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from urllib.parse import quote
 
-from . import chat_quote, codex_history, core, costs, sessions
+from . import chat_quote, codex_history, core, costs, direct_history, sessions
 
 CACHE_VERSION = 1
 TITLE_MAX = 80
 PROMPT_MAX = 300
 VSCODE_DELAY_S = 1.5
-ORIGINS = {"claude-vscode": "vscode", "cli": "terminal", codex_history.ENTRYPOINT: "codex"}
-ORIGIN_LABELS = {"vscode": "VS Code", "terminal": "terminal", "codex": "Codex", "autre": "autre"}
+ORIGINS = {"claude-vscode": "vscode", "cli": "terminal", codex_history.ENTRYPOINT: "codex",
+           direct_history.ENTRYPOINT: "direct"}
+ORIGIN_LABELS = {"vscode": "VS Code", "terminal": "terminal", "codex": "Codex", "direct": "IA locale", "autre": "autre"}
 DAY_GROUPS = ("Aujourd'hui", "Hier", "7 derniers jours", "30 derniers jours", "Plus ancien")
 
 
@@ -240,7 +241,8 @@ def scan(archived=True):
     cache = _load_cache()
     moves = core.load_json(moves_path())
     files, out = {}, []
-    for path in [*(root.glob("*/*.jsonl") if root.is_dir() else ()), *codex_history.journals()]:
+    for path in [*(root.glob("*/*.jsonl") if root.is_dir() else ()), *codex_history.journals(),
+                 *direct_history.journals()]:
         key = str(path)
         try:
             st = path.stat()
@@ -417,6 +419,8 @@ def resume_problem(conv, opened=None):
 def resume_command(conv):
     if conv.origin == "codex":
         return f"cd {shlex.quote(conv.cwd)} && codex resume {shlex.quote(conv.session_id)}"
+    if conv.origin == "direct":
+        return "# conversation du mode direct : elle se reprend dans un chat CCS"
     return f"cd {shlex.quote(conv.cwd)} && claude --resume {shlex.quote(conv.session_id)}"
 
 
@@ -526,7 +530,7 @@ def journal_of(session_id, cwd=None, path=None):
             root = sessions.projects_dir()
             copies = sorted(root.glob(f"*/{glob.escape(session_id)}.jsonl") if root.is_dir() else (),
                             key=lambda p: p.stat().st_mtime, reverse=True)
-            found = copies[0] if copies else codex_history.journal(session_id)
+            found = copies[0] if copies else direct_history.journal(session_id) or codex_history.journal(session_id)
     if found is None or not found.is_file():
         raise FileNotFoundError(f"journal introuvable pour la conversation {session_id}")
     return found

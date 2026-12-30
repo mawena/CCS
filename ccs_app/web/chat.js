@@ -548,8 +548,11 @@ export class ChatView {
     this.optBtn.setAttribute("aria-expanded", String(!this.bar.hidden));
   }
 
-  // nom du moteur à afficher : Codex pour un chat Codex (ChatGPT), sinon Claude
-  who() { return this.opts?.provider === "codex" || this.opts?.engine === "codex" ? "Codex" : "Claude"; }
+  // nom du moteur à afficher : Codex (ChatGPT), IA locale (mode direct), sinon Claude
+  who() {
+    const is = (name) => this.opts?.provider === name || this.opts?.engine === name;
+    return is("codex") ? "Codex" : is("direct") ? "l'IA locale" : "Claude";
+  }
 
   updateSummary() {
     const who = this.who();
