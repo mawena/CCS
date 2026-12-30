@@ -242,8 +242,8 @@ class MachinesApi:
     @staticmethod
     async def _ssh(machine):
         overrides = await asyncio.to_thread(distant.load_overrides)
-        argv = ["ssh", *distant.ssh_options(machine, overrides), distant.target(machine, overrides),
-                remote_command()]
+        argv = ["ssh", *distant.ssh_options(machine, overrides, usage="relais"),
+                distant.target(machine, overrides), remote_command()]
         return await asyncio.create_subprocess_exec(
             *argv, stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.PIPE, limit=rpc.MAX_LINE + 1)

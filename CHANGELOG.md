@@ -5,6 +5,12 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnage
 
 ## [Non publié]
 
+## [3.9.2] - 2026-12-30
+
+### Corrigé
+
+- **Une machine affichée « connexion coupée » pendant une copie.** `ccs remote run` envoyait les fichiers du projet par la même connexion SSH que celle des sessions : pendant une grosse copie, les sessions attendaient derrière elle et le relais expirait. Les copies et les sessions ont maintenant chacune leur connexion.
+
 ## [3.9.1] - 2026-12-30
 
 ### Corrigé

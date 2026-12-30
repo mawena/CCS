@@ -354,11 +354,14 @@ def mesh_address(machine, overrides, peers=None):
     return None
 
 
-def ssh_options(machine, overrides, peers=None):
+def ssh_options(machine, overrides, peers=None, usage="distant"):
+    """Options de ssh vers `machine`. Les commandes d'un même `usage` partagent une connexion ;
+    des usages différents ont chacun la leur : une grosse copie (`copie`) ne doit pas faire
+    attendre le relais des sessions (`relais`), qui expirait derrière elle."""
     common = {
         "HostKeyAlias": f"ricochet-{key_alias(machine.id)}",
         "StrictHostKeyChecking": "accept-new", "BatchMode": "yes",
-        "ControlMaster": "auto", "ControlPath": str(_cache_dir() / "distant-%C"),
+        "ControlMaster": "auto", "ControlPath": str(_cache_dir() / f"{usage}-%C"),
         "ControlPersist": "120", "ServerAliveInterval": "30", "ConnectTimeout": "15", "LogLevel": "ERROR",
     }
     ip = mesh_address(machine, overrides, peers)
@@ -620,7 +623,7 @@ def include_rules(root, cwd, paths):
 
 
 def send_argv(machine, overrides, root, include=(), with_git=False, cwd=None):
-    ssh = shlex.join(["ssh", *ssh_options(machine, overrides)])
+    ssh = shlex.join(["ssh", *ssh_options(machine, overrides, usage="copie")])
     argv = ["rsync", "-az", "--delete", "-e", ssh, *include_rules(root, cwd or root, include)]
     if not with_git:
         argv.append("--exclude=/.git/")
@@ -630,7 +633,7 @@ def send_argv(machine, overrides, root, include=(), with_git=False, cwd=None):
 
 
 def fetch_argv(machine, overrides, root, rel, path):
-    ssh = shlex.join(["ssh", *ssh_options(machine, overrides)])
+    ssh = shlex.join(["ssh", *ssh_options(machine, overrides, usage="copie")])
     inside = os.path.normpath(os.path.join(str(rel), path))
     if inside == ".." or inside.startswith("../") or os.path.isabs(path):
         raise DistantError(f"--rapatrier {path} : hors du projet")
