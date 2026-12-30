@@ -1,3 +1,11 @@
+ccs (3.8.0) noble; urgency=medium
+
+  * ccs-natif : parité avec la version web (Jarvis, Analyse, Coûts, Market,
+    Coffre, terminaux, vue partagée, toutes les machines à la fois).
+  * ccs-natif : notifications, mot de passe root, raccourcis clavier corrigés.
+
+ -- Charles GAMLIGO <gamligocharles3@gmail.com>  Wed, 30 Dec 2026 13:45:00 +0100
+
 ccs (3.7.2) noble; urgency=medium
 
   * Compactage automatique au seuil de CCS même pendant un long tour.
