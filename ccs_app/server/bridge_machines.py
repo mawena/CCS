@@ -252,7 +252,12 @@ class MachinesApi:
         """Lien vers le pont CCS de la machine `mid` (ssh, puis `hello`) → (machine, Link,
         réponse de `hello`). Lève `RpcError` si la machine est inconnue, ce serveur, hors ligne
         ou injoignable. Sert au relais (`attach`) et à Jarvis (`bridge_pilot`)."""
-        machine = next((m for m in await self._machines() if distant.same_machine(m.id, mid)), None)
+        machines = await self._machines()
+        try:
+            wanted = await asyncio.to_thread(distant.renamed, mid)
+        except distant.DistantError:
+            wanted = mid
+        machine = next((m for m in machines if distant.same_machine(m.id, wanted)), None)
         if machine is None:
             raise rpc.RpcError("introuvable", f"{mid} : machine inconnue (Ricochet et réseau maillé).")
         if machine.local:

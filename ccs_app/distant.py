@@ -34,7 +34,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from . import core, distant_jobs, distant_modal, network
+from . import core, distant_jobs, distant_modal, mesh_load, network
 
 # Outils cherchés d'office sur chaque machine (les autres le sont à la demande).
 TOOLS = ("flutter", "dart", "cargo", "node", "npm", "pnpm", "yarn", "bun", "go", "java",
@@ -280,6 +280,12 @@ def list_machines(opener=None, peers=None, overrides=None):
         if not any(same_machine(mid, k) for k in known):
             machines.append(Machine(id=mid, name=(overrides[mid].get("nom") or mid), host=name))
     if machines:
+        loads = mesh_load.recent()             # charge annoncée par les PC du réseau maillé
+        for m in machines:
+            got = None if m.cores else loads.get((overrides.get(m.id) or {}).get("reseau"))
+            if got:
+                m.cores, m.load = got["cores"], got["load"]
+                m.mem_used, m.mem_total = got["mem_used"], got["mem_total"]
         peers = mesh_peers() if peers is None else peers
         for m in machines:
             if not m.online and not m.local and mesh_address(m, overrides, peers):
@@ -484,6 +490,7 @@ def eligible(machines, overrides, tool=None, wanted=None, run=None, now=time.tim
     on s'arrête dès que l'appelant a ce qu'il lui faut). `why` reçoit les raisons des refus."""
     why = why if why is not None else []
     if wanted:
+        wanted = renamed(wanted, overrides)
         m = next((m for m in machines if same_machine(m.id, wanted)), None)
         if m is None:
             known = ", ".join(x.id for x in machines) or "aucune"
@@ -1041,6 +1048,57 @@ def declare_mesh(name, user):
         machines[mid]["user"] = user
     else:
         return False
+    _write_private(path, toml_dump(data))
+    return True
+
+
+def renamed(machine_id, overrides=None):
+    """Identifiant actuel d'une machine renommée (`rename_mesh`) : les appareils gardent l'ancien."""
+    overrides = load_overrides() if overrides is None else overrides
+    if not isinstance(machine_id, str) or machine_id in overrides:
+        return machine_id
+    return next((mid for mid, conf in overrides.items() if isinstance(conf, dict)
+                 and isinstance(conf.get("was"), list) and machine_id in conf["was"]), machine_id)
+
+
+def _copy_host_keys(old, new):
+    """La clé d'hôte déjà connue suit le nouveau nom : pas de confiance aveugle au premier accès."""
+    path = Path.home() / ".ssh" / "known_hosts"
+    if not path.is_file():
+        return
+    def find(mid):
+        r = subprocess.run(["ssh-keygen", "-F", f"ricochet-{key_alias(mid)}", "-f", str(path)],
+                           capture_output=True, text=True, timeout=10)
+        return [x.split(None, 1)[1] for x in r.stdout.splitlines() if x and x[0] not in "#@" and " " in x]
+    known = find(new)
+    lines = [f"ricochet-{key_alias(new)} {k}\n" for k in find(old) if k not in known]
+    if lines:
+        text = path.read_text()
+        with open(path, "a") as f:
+            f.write(("" if not text or text.endswith("\n") else "\n") + "".join(lines))
+
+
+def rename_mesh(old, new):
+    """Appareil renommé dans le réseau maillé : sa déclaration garde ses réglages sous le nouveau
+    nom. `was` : anciens identifiants, encore acceptés. False s'il n'était pas déclaré."""
+    path = overrides_path()
+    data = _read_toml(path)
+    machines = data.get("machines")
+    mid = _mesh_entry(machines, old) if isinstance(machines, dict) else None
+    if mid is None or old == new:
+        return False
+    conf = {**machines[mid], "reseau": new}
+    key = mid
+    if mid.lower() == old.lower():             # un identifiant choisi à la main reste
+        key = new
+        conf["was"] = [w for w in dict.fromkeys([*(conf.get("was") or []), mid]) if w != new]
+        try:
+            _copy_host_keys(mid, new)
+        except (OSError, subprocess.SubprocessError):
+            pass                               # la clé sera apprise à la prochaine connexion
+    # une déclaration faite entre-temps sous le nouveau nom est remplacée
+    data["machines"] = {key if k == mid else k: conf if k == mid else v
+                        for k, v in machines.items() if k == mid or k != key}
     _write_private(path, toml_dump(data))
     return True
 

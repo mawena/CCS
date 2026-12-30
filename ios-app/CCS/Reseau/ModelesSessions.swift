@@ -277,7 +277,12 @@ struct Fournisseur: Equatable {
 /// `chat.providers`.
 struct ListeFournisseurs: LisibleJSON, Equatable {
     var providers: [Fournisseur] = []
-    init(json j: JSON) { providers = j.liste("providers").map { Fournisseur(json: $0) } }
+    /// Droits des nouveaux chats réglés sur la machine (« form.default_rights »).
+    var droits: String?
+    init(json j: JSON) {
+        providers = j.liste("providers").map { Fournisseur(json: $0) }
+        droits = j["form"]?.texteOuNul("default_rights")
+    }
 }
 
 /// `projects.account` : comptes, compte actif et compte conseillé pour un dossier.

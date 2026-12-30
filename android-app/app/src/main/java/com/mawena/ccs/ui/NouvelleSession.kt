@@ -120,6 +120,7 @@ fun FeuilleNouvelleSession(
     var compteTouche by remember { mutableStateOf(false) }
     var modeleIa by remember { mutableStateOf("") }
     var droits by remember { mutableStateOf("manual") }
+    var droitsTouches by remember { mutableStateOf(false) }
     var fournisseurs by remember { mutableStateOf<List<Fournisseur>>(emptyList()) }
     var fournisseur by remember { mutableStateOf("claude") }
     var message by remember { mutableStateOf<String?>(null) }
@@ -131,7 +132,10 @@ fun FeuilleNouvelleSession(
     }
     // Fournisseurs de modèles (Claude, OpenRouter, Venice…) : proposés s'il y en a plusieurs.
     LaunchedEffect(Unit) {
-        runCatching { client.appeler("chat.providers", ListeFournisseurs.serializer()) }.onSuccess { fournisseurs = it.providers }
+        runCatching { client.appeler("chat.providers", ListeFournisseurs.serializer()) }.onSuccess {
+            fournisseurs = it.providers
+            if (!droitsTouches && ChoixSession.DROITS.any { d -> d.first == it.form.droits }) droits = it.form.droits
+        }
     }
     LaunchedEffect(essaiDepots) {
         echecDepots = null
@@ -259,7 +263,7 @@ fun FeuilleNouvelleSession(
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Choix("Modèle", autre?.modeles() ?: ChoixSession.MODELES, modeleIa, { modeleIa = it }, Modifier.weight(1f))
-                Choix("Droits", ChoixSession.DROITS, droits, { droits = it }, Modifier.weight(1f))
+                Choix("Droits", ChoixSession.DROITS, droits, { droits = it; droitsTouches = true }, Modifier.weight(1f))
             }
             if (droits == "bypassPermissions") {
                 Text(
