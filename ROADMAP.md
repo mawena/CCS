@@ -153,6 +153,7 @@ version : `CHANGELOG.md` ; conceptions et plans : `docs/superpowers/`. Phases te
 - [x] Charge des PC du réseau maillé dans le calcul réparti
 - [ ] VPS renommé `mawena-srv-cloud-1` quand tous les PC auront la 3.6.0 (les versions d'avant cherchent l'ancien nom)
 - [x] Compactage au seuil de CCS pendant un long tour, moins de demandes en « Tout autoriser » (3.7.2)
+- [x] Demande d'un sous-agent : fausse attente et compactage bloqué corrigés (3.8.2)
 
 ## Phase 142 : application native Qt (3.7.0 à 3.8.1) (en cours)
 - [x] Paquet `ccs-natif` : premiers écrans fidèles au web (3.7.0) ; peut remplacer `ccs-bureau` (3.7.1)

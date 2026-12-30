@@ -5,6 +5,14 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnage
 
 ## [Non publié]
 
+## [3.8.2] - 2026-12-30
+
+### Corrigé
+
+- **« Attend ta réponse » alors qu'il n'y a rien à quoi répondre.** Quand un sous-agent demandait une autorisation, la fin du tour effaçait sa carte partout, mais la session restait marquée en attente. La session n'est plus en attente dès que Claude continue à travailler, et la demande du sous-agent reste en vue (« Un sous-agent demande ») jusqu'à la réponse. Une demande que Claude retire disparaît aussi.
+- **Compactage automatique bloqué** par cette même demande : la session n'était jamais considérée au repos et son contexte dépassait le seuil. CCS compacte maintenant même si un sous-agent attend une autorisation.
+- **Web sur téléphone** : l'état du chat ne passe plus sous les boutons de l'en-tête, qui défilent de côté.
+
 ## [3.8.1] - 2026-12-30
 
 ### Corrigé

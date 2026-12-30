@@ -83,6 +83,16 @@ class FilTest(unittest.TestCase):
         self.fil.receive(ev("UserSent", 2, text="du téléphone", nonce="autre"))
         self.assertEqual([x["texte"] for x in self.fil.items], ["salut", "du téléphone"])
 
+    def test_agent_request_survives_the_turn(self):
+        ask = lambda rid, agent: {"event": {"type": "PermissionRequest", "request_id": rid, "agent_id": agent,  # noqa: E731
+                                            "tool_name": "Bash", "input": {"command": "ls"}}}
+        for item in (ask("a", None), ask("b", "ag"), {"event": {"type": "TurnResult", "ok": True}}, ask("b", "ag")):
+            self.fil.receive(item)
+        self.assertEqual(list(self.fil.perms), ["b"])
+        self.assertEqual([i["id"] for i in self.fil.items if i["genre"] == "permission"], ["b"])
+        self.fil.receive({"event": {"type": "TurnResult", "interrupted": True}})
+        self.assertEqual(self.fil.perms, {})
+
     def test_history_goes_above(self):
         self.fil.receive(ev("Notice", 1, text="maintenant"))
         self.fil.history([{"role": "user", "text": "avant"},

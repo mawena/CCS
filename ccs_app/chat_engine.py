@@ -121,6 +121,14 @@ class StateChanged:
 
 
 @dataclass(frozen=True)
+class PermissionSettled:
+    """Une autorisation a été réglée (sur un appareil) ou retirée par la CLI (« cancelled » : sous-agent
+    arrêté, tour coupé) : les cartes disparaissent."""
+    request_id: str
+    decision: str = ""
+
+
+@dataclass(frozen=True)
 class UserSent:
     """Message de l'utilisateur reçu par le pont : les autres appareils l'affichent ; celui qui
     l'a envoyé le reconnaît à son `nonce` et ne le montre pas deux fois. `uuid` : identifiant du
@@ -447,6 +455,9 @@ class ChatSession:
         if isinstance(ev, proto.Compacting):
             self._compacting = ev.active
             forward = False
+        if isinstance(ev, proto.Unknown) and isinstance(ev.raw, dict) and ev.raw.get("type") == "control_cancel_request":
+            self._withdrawn(proc, str(ev.raw.get("request_id") or ""))
+            return
         if isinstance(ev, WORK_EVENTS) and not getattr(ev, "parent_id", None) \
                 and (not isinstance(ev, proto.Compacting) or ev.active):
             self._working_again(proc)
@@ -481,6 +492,11 @@ class ChatSession:
             self._emit(ev)
         if isinstance(ev, (proto.TurnResult, proto.LocalCommand)):
             self._finish_one(proc, ev)
+        if isinstance(ev, proto.TurnResult):     # les appareils effacent les demandes à la fin d'un tour
+            with self._lock:
+                left = list(self._perms.values())
+            for req in left:
+                self._emit(req)
         if isinstance(ev, proto.TurnResult) and not getattr(ev, "parent_id", None):
             self._arm_cache_timer(ev.usage)
 
@@ -524,10 +540,25 @@ class ChatSession:
         plusieurs secondes), et son tour arrive maintenant. On repasse « occupé » et on attend son
         `result` : c'est lui qui remettra l'état au repos (et éteindra l'indicateur)."""
         with self._lock:
-            if proc is not self._proc or self.state != "idle":
+            # demande d'un sous-agent de fond : la conversation continue sans attendre la réponse
+            aside = self.state == "permission" and self._perms and not self._main_waits()
+            if proc is not self._proc or (self.state != "idle" and not aside):
                 return
             self._expected = max(self._expected, 1)
         self._set_state("busy", proc)
+
+    def _main_waits(self):
+        """Une demande de la conversation elle-même (pas d'un sous-agent) attend-elle ? Sous verrou."""
+        return any(not req.agent_id for req in self._perms.values())
+
+    def _withdrawn(self, proc, request_id):
+        with self._lock:
+            known = self._perms.pop(request_id, None) is not None
+            back = known and not self._perms and self.state == "permission"
+        if known:
+            self._emit(PermissionSettled(request_id, "cancelled"))
+        if back:
+            self._set_state("busy", proc)
 
     def _finish_one(self, proc, ev):
         """Un `result` (tour ou commande locale) est arrivé : idle quand tous le sont. S'il reste
@@ -536,12 +567,16 @@ class ChatSession:
             if self._expected > 0:
                 self._expected -= 1
             done = self._expected == 0
-            if done:
-                self._perms.clear()
+            if done:                    # un sous-agent de fond attend toujours sa réponse
+                stopped = getattr(ev, "interrupted", False)
+                self._perms = {} if stopped else {k: r for k, r in self._perms.items() if r.agent_id}
+            aside = self.state == "permission" and not self._main_waits()
             at = self._clock()
         if done:
             self._set_state("idle", proc)
         else:
+            if aside:
+                self._set_state("busy", proc)
             timer = threading.Timer(SETTLE_S, self._settle, args=(proc, at))
             timer.daemon = True
             timer.start()
@@ -549,7 +584,7 @@ class ChatSession:
     def _settle(self, proc, result_at):
         """Filet : aucun signe de vie depuis le `result` → les messages restants ont été absorbés."""
         with self._lock:
-            if (proc is not self._proc or self._expected == 0 or self._perms or self._compacting
+            if (proc is not self._proc or self._expected == 0 or self._main_waits() or self._compacting
                     or self._activity_at > result_at):
                 return
             self._expected = 0
@@ -634,10 +669,10 @@ class ChatSession:
 
     def send_if_idle(self, text):
         """Envoi décidé par CCS (compactage automatique), seulement entre deux tours : processus
-        en vie, Claude au repos, aucune demande d'autorisation en attente. Sinon faux, et rien
-        n'est écrit. Ne lance ni ne relance jamais le processus."""
+        en vie, Claude au repos, aucune demande d'autorisation en attente (sauf celles des
+        sous-agents de fond). Sinon faux, et rien n'est écrit. Ne lance ni ne relance jamais le processus."""
         with self._lock:
-            if self.state != "idle" or self._proc is None or self._perms:
+            if self.state != "idle" or self._proc is None or self._main_waits():
                 return False
             self._forget_cache_timer()
             self._expected += 1
@@ -666,7 +701,7 @@ class ChatSession:
             req = self._perms.pop(request_id, None)
             if req is None:
                 return False
-            rest = bool(self._perms)
+            rest = bool(self._perms) or self.state != "permission"
         if not rest:
             self._set_state("busy")  # avant l'écriture : le fil de lecture peut conclure aussitôt
         return self._write(proto.answer_questions(request_id, req.input, answers))
@@ -676,7 +711,7 @@ class ChatSession:
             req = self._perms.pop(request_id, None)
             if req is None:
                 return False
-            rest = bool(self._perms)
+            rest = bool(self._perms) or self.state != "permission"
         if decision == "allow":
             line = proto.allow(request_id, req.input)
         elif decision == "always":

@@ -169,6 +169,9 @@
 .chat .permission pre { margin: 0; padding: var(--sp-3); border: 1px solid var(--line); border-radius: var(--radius-sm);
   background: var(--surface-2); font-family: var(--mono); font-size: var(--fs-xs); white-space: pre-wrap; overflow-wrap: anywhere;
   max-height: 260px; overflow: auto; }
+/* Demande d'un sous-agent : la conversation continue, la carte reste en vue jusqu'à la réponse. */
+.chat .permission.agent-ask { position: sticky; top: var(--sp-2); bottom: var(--sp-2); z-index: 3; box-shadow: var(--shadow-md, var(--shadow-sm)); }
+.chat .permission.agent-ask pre { max-height: 96px; }
 .chat .permission p.subtle { margin: 0; font-size: var(--fs-sm); }
 .chat .permission .row { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
 /* Boutons : le principal en aplat, les autres en contour neutre ; « Refuser » se lit en rouge. */
@@ -533,6 +536,16 @@ dl.shortcuts kbd { font: inherit; font-family: var(--mono); font-size: 0.82em; p
   .composer-foot .ctx-label, .composer-foot .ctx-tokens { display: none; }
 }
 @container chat (max-width: 460px) {
+  /* L'état passait sous les boutons : le titre garde sa place, les boutons défilent de côté. */
+  .chat-head .chat-title { flex: 1 0 40cqi; }
+  .chat-head .chat-actions { flex: 0 1 auto; overflow-x: auto; scrollbar-width: none; }
+  .chat-head .chat-actions > * { flex: none; }
+  /* Demande d'un sous-agent, toujours en vue : compacte. */
+  .chat .permission.agent-ask { padding: var(--sp-3); gap: var(--sp-2); }
+  .chat .permission.agent-ask pre { max-height: 60px; padding: var(--sp-2); }
+  .chat .permission.agent-ask > input, .chat .permission.agent-ask p.subtle { display: none; }
+  .chat .permission.agent-ask .row { flex-wrap: nowrap; }
+  .chat .permission.agent-ask .row button { flex: 1 1 0; min-width: 0; padding: 0 var(--sp-2); }
   .chat-head .chat-state { max-width: 40cqi; overflow: hidden; text-overflow: ellipsis; }
   .composer-foot .opt-summary, .composer-foot .context { display: none; }
   .chat .msg.user { max-width: 90%; }

@@ -154,16 +154,17 @@ def _recents(chat, n):
         return {"events": items, "recents": True}
     settled = {i["event"].get("request_id") for i in items if i["event"].get("type") == "PermissionSettled"}
     waiting = getattr(chat.engine, "_perms", None)
-    keep, last = [], {}
+    keep, last = {}, {}                      # une demande peut être rappelée à la fin d'un tour
+    shown = {i["event"].get("request_id") for i in late if i["event"].get("type") == "PermissionRequest"}
     for item in old:
         ev = item["event"]
         if ev.get("type") == "PermissionRequest":
             rid = ev.get("request_id")
-            if rid not in settled and (waiting is None or rid in waiting):
-                keep.append(item)
+            if rid not in settled and rid not in shown and (waiting is None or rid in waiting):
+                keep[rid] = item
         elif ev.get("type") in LAST_ONLY and not ev.get("parent_id"):
             last[ev["type"]] = item
-    return {"events": sorted(keep + list(last.values()), key=lambda i: i["seq"]) + late,
+    return {"events": sorted([*keep.values(), *last.values()], key=lambda i: i["seq"]) + late,
             "history_before": late[0]["ts"], "recents": True}
 
 
