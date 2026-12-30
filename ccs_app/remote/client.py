@@ -153,6 +153,11 @@ class LocalTransport:
                     raise ConnectionError("le pont local ne démarre pas") from None
 
 
+# Le serveur est cru mort après HEARTBEAT / 2 sans réponse : sur un réseau lent, une grosse réponse
+# (historique, projets) retient la sienne. Elle passe aussi compressée, comme dans un navigateur.
+HEARTBEAT = 80
+
+
 class _WebLink:
     def __init__(self, session, ws):
         self.session, self.ws = session, ws
@@ -188,7 +193,7 @@ class WebTransport:
             ws = await session.ws_connect(self.server.url + f"/api/ws?protocol={protocol.PROTOCOL}",
                                           max_msg_size=rpc.MAX_LINE,
                                           headers={"Authorization": f"Bearer {self.server.token}"},
-                                          heartbeat=30, timeout=20)
+                                          heartbeat=HEARTBEAT, compress=15, timeout=20)
         except aiohttp.WSServerHandshakeError as e:
             await session.close()
             if e.status in (401, 403):
@@ -393,6 +398,9 @@ class SyncBridgeClient:
     def stop(self):
         if not self._thread.is_alive():
             return
-        asyncio.run_coroutine_threadsafe(self.client.close(), self.loop).result(10)
+        try:
+            asyncio.run_coroutine_threadsafe(self.client.close(), self.loop).result(3)
+        except TimeoutError:                 # réseau lent, grosse réponse en route : on n'attend pas
+            pass
         self.loop.call_soon_threadsafe(self.loop.stop)
         self._thread.join(10)

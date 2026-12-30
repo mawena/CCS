@@ -407,6 +407,31 @@ class ChatBridgeTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(r["history_before"], chat.buf[0]["ts"])
         self.assertGreater(r["history_before"], listing["history_before"])
 
+    async def test_light_attach_keeps_what_waits(self):
+        """`recents` : derniers événements seulement, avec l'autorisation en attente et les derniers réglages."""
+        c = await self.client()
+        chat_id = (await c.call("chat.open", cwd=str(self.project)))["chat_id"]
+        await c.call("chat.send", chat_id=chat_id, text="bonjour")
+        self.assertTrue(await self.wait(lambda: "PermissionRequest" in self.types(c)))
+        chat = self.hub.chats[chat_id]
+        self.hub._record(chat, chat_protocol.PermissionRequest("vieille", "Bash", "Bash"))   # déjà réglée
+        for _ in range(5):
+            self.hub._record(chat, chat_protocol.Unknown({"type": "x"}))
+        full = await c.call("chat.attach", chat_id=chat_id, since=0)
+        r = await c.call("chat.attach", chat_id=chat_id, since=0, recents=3)
+        self.assertTrue(r["recents"])
+        self.assertNotIn("recents", full)
+        self.assertEqual(r["events"][-3:], full["events"][-3:])
+        self.assertEqual(r["history_before"], full["events"][-3]["ts"])
+        early = [e["event"] for e in r["events"][:-3]]
+        self.assertEqual([e["request_id"] for e in early if e["type"] == "PermissionRequest"],
+                         [self.find(c, "PermissionRequest")["request_id"]])
+        self.assertEqual(sum(e["type"] == "Hello" for e in early), 1)
+        self.assertEqual([e["seq"] for e in r["events"]], sorted(e["seq"] for e in r["events"]))
+        whole = await c.call("chat.attach", chat_id=chat_id, since=0, recents=500)
+        self.assertEqual(whole["events"], full["events"])
+        self.assertEqual(whole["history_before"], full["history_before"])
+
     async def test_busy_check_and_close(self):
         c = await self.client()
         chat_id = (await c.call("chat.open", cwd=str(self.project)))["chat_id"]

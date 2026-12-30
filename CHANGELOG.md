@@ -5,6 +5,20 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), versionnage
 
 ## [Non publié]
 
+## [3.8.1] - 2026-12-30
+
+### Corrigé
+
+- **Application native : historique et temps réel des sessions.** Sur une connexion lente, ouvrir un long chat faisait venir plusieurs Mo non compressés, puis la connexion était coupée (« Connexion perdue ») et le fil restait vide. L'application reprend maintenant les 150 derniers événements puis le journal, le tout compressé.
+- **Un événement arrivé pendant l'ouverture d'un chat** ne masque plus ceux d'avant.
+- **Historique relu après une coupure** s'il n'avait pas pu l'être.
+- La fermeture de l'application n'attend plus jusqu'à 10 s sur un réseau lent.
+
+### Modifié
+
+- **Administrateurs : tous les projets et toutes les sessions de toutes les machines en même temps.** Dans l'application native, chaque machine en ligne est reliée et dépliée d'office, avec quelques lignes chacune et « Voir plus ». Une machine repliée le reste.
+- Serveur : `chat.attach` accepte `recents` (derniers événements, autorisations en attente comprises), et laisse 30 s au lieu de 15 s aux réseaux lents pour répondre.
+
 ## [3.8.0] - 2026-12-30
 
 ### Ajouté

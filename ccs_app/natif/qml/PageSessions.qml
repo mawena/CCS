@@ -94,7 +94,8 @@ Item {
             { label: term ? "Fermer le terminal" : "Fermer le chat", icone: "x", danger: true, run: () => fermer(c) }, { label: "Fermer les autres onglets", icone: "x", danger: true, disabled: tous.length < 2, run: () => fermerAutres(c) }])
     }
     // ---- arbre des machines -----------------------------------------------------------------
-    function depliee(m) { return deplies[m.id] === undefined ? m.pilotee : deplies[m.id] }
+    // un administrateur voit tout d'emblée : chaque machine en ligne est reliée et dépliée, sauf repli voulu
+    function depliee(m) { return deplies[m.id] === undefined ? m.pilotee || (!!fen.admin.admin && (!!m.server || !!m.joignable)) : deplies[m.id] }
     function joignable(m) { return m.pilotee || (m.server || (m.online !== false && m.joignable !== false)) && !["coupe", "refuse"].includes(m.etat) }
     function etatMachine(m) {
         if (m.etat === "coupe") return m.raison ? "injoignable : " + m.raison : "connexion coupée"
@@ -107,8 +108,10 @@ Item {
     }
     function basculer(m) { const v = Object.assign({}, deplies); v[m.id] = !depliee(m); deplies = v; Api.retenir("arbre", v); if (v[m.id]) pont.relier(m.id) }
     // machines dépliées : reliées d'office, leurs sessions rejoignent les onglets
-    function rattacher() { if (pont.etat !== "pret") return; for (const m of machines) if (!m.pilotee && depliee(m) && !m.etat && (m.server || m.joignable)) pont.relier(m.id) }
+    function rattacher() { if (pont.etat !== "pret") return; for (const m of machines) if (!m.pilotee && (depliee(m) || fen.admin.admin) && !m.etat && (m.server || m.joignable)) pont.relier(m.id) }
     onMachinesChanged: Qt.callLater(rattacher)
+    readonly property bool toutVoir: !!fen.admin.admin
+    onToutVoirChanged: Qt.callLater(rattacher)
     Component.onCompleted: { const c = pont.montre(); if (c) montrer(c) }
     Connections {
         target: pont
