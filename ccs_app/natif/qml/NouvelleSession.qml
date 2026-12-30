@@ -7,6 +7,7 @@ Feuille {
     id: f
     titre: "Nouvelle session"; large: 620
     property string texte: ""
+    property string machine: ""
     property var form: ({ models: [["", "Par défaut"]], efforts: [["", "Par défaut"]], rights: [], default_rights: "manual", dangerous: [] })
     property var services: []
     property var dossiers: []
@@ -14,24 +15,30 @@ Feuille {
     property string actif: ""
     readonly property var service: services.find(s => s.name === fournisseur.valeur) || null
     readonly property bool autre: service !== null && service.name !== "claude"
-    function demander(dossier, premier) {
-        texte = premier; chemin.text = Api.court(dossier); erreur.text = ""; fournisseur.valeur = "claude"; modele.valeur = ""; effort.valeur = ""; open()
-        Api.appel("chat.providers", {}, (r, e) => { if (e) { erreur.text = e; return } if (r.form) { form = r.form; droits.valeur = form.default_rights } services = r.providers || [] })
-        Api.appel("projects.folders", {}, (r, e) => { if (!e) dossiers = (r.folders || []).map(x => x.path) })
+    function demander(dossier, premier, ou) {
+        machine = ou; dossiers = []; profils = []; services = []; texte = premier; chemin.text = Api.court(dossier); erreur.text = ""; fournisseur.valeur = "claude"; modele.valeur = ""; effort.valeur = ""; open()
+        Api.sur(machine, "chat.providers", {}, (r, e) => { if (e) { erreur.text = e; return } if (r.form) { form = r.form; droits.valeur = form.default_rights } services = r.providers || [] })
+        Api.sur(machine, "projects.folders", {}, (r, e) => { if (!e) dossiers = (r.folders || []).map(x => x.path) })
         lireCompte(); if (!dossier) chemin.forceActiveFocus()
     }
     function lireCompte() {
-        Api.appel("projects.account", { cwd: chemin.text.trim() || "~" }, (r, e) => { if (e) return; profils = r.profiles || []; actif = r.active || ""; compte.valeur = r.preferred || actif })
+        Api.sur(machine, "projects.account", { cwd: chemin.text.trim() || "~" }, (r, e) => { if (e) return; profils = r.profiles || []; actif = r.active || ""; compte.valeur = r.preferred || actif })
     }
     function ouvrir() {
         const d = chemin.text.trim(); if (!d) { erreur.text = "Choisis ou tape un dossier."; return }
         if (service && service.problem) { erreur.text = service.problem; return }
         const o = { model: modele.valeur, effort: autre ? "" : effort.valeur, rights: droits.valeur || form.default_rights, provider: autre ? service.name : "", texte: texte }
-        const go = () => { f.close(); pont.ouvrir(d, "", "", JSON.stringify(o)) }
-        if (profils.length > 1 && compte.valeur && compte.valeur !== actif) Api.appel("accounts.switch", { name: compte.valeur }, (r, e) => { if (e || !r.ok) erreur.text = e || "La bascule de compte a échoué : rien n'est ouvert."; else go() })
+        const go = () => { f.close(); pont.ouvrirSur(machine, d, "", "", JSON.stringify(o)) }
+        if (profils.length > 1 && compte.valeur && compte.valeur !== actif) Api.sur(machine, "accounts.switch", { name: compte.valeur }, (r, e) => { if (e || !r.ok) erreur.text = e || "La bascule de compte a échoué : rien n'est ouvert."; else go() })
         else go()
     }
     component Libelle: Texte { font.pixelSize: Theme.sm; font.weight: Font.Medium; color: Theme.encre2 }
+    RowLayout {
+        visible: machinesPossibles.length > 1; Layout.fillWidth: true; spacing: 12
+        readonly property var machinesPossibles: JSON.parse(pont.machines).filter(m => m.pilotee || m.server || m.joignable)
+        Libelle { text: "Machine" }
+        Choix { Layout.fillWidth: true; elements: parent.machinesPossibles.map(m => [m.id, m.name]); valeur: f.machine; onChoisi: v => f.demander("", f.texte, v) }
+    }
     Libelle { text: "Dossier" }
     Champ { id: chemin; Layout.fillWidth: true; placeholderText: "~/Repo/projet"; onAccepted: f.ouvrir(); onEditingFinished: f.lireCompte() }
     ListView {
@@ -59,5 +66,5 @@ Feuille {
     Texte { visible: f.form.dangerous.includes(droits.valeur); text: "Claude pourra tout faire sans rien demander."; color: Theme.attente; font.pixelSize: Theme.sm; Layout.fillWidth: true }
     Texte { visible: f.profils.length > 1 && compte.valeur !== f.actif; text: "La bascule s'applique à toutes les sessions ouvertes."; color: Theme.attente; font.pixelSize: Theme.sm; Layout.fillWidth: true }
     Texte { id: erreur; visible: text !== ""; color: Theme.erreur; font.pixelSize: Theme.sm; wrapMode: Text.Wrap; Layout.fillWidth: true }
-    boutons: [ Bouton { genre: "plat"; text: "Annuler"; onClicked: f.close() }, Bouton { genre: "primaire"; text: "Ouvrir un chat"; onClicked: f.ouvrir() } ]
+    boutons: [ Bouton { genre: "plat"; text: "Annuler"; onClicked: f.close() }, Bouton { text: "Terminal"; icone: "terminal"; onClicked: { f.close(); pont.ouvrirTerminal(f.machine, chemin.text.trim() || "~", "", "") } }, Bouton { genre: "primaire"; text: "Ouvrir un chat"; onClicked: f.ouvrir() } ]
 }

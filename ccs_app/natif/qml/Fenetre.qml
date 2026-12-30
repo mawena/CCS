@@ -14,13 +14,40 @@ ApplicationWindow {
     property var quota: null
     readonly property var pages: [
         ["accueil", "house", "Accueil"], ["sessions", "messages", "Sessions"], ["recherche", "search", "Recherche"],
-        ["reseau", "globe", "Réseau"], ["fichiers", "folder", "Fichiers"], ["comptes", "users", "Comptes"],
-        ["projets", "git-branch", "Projets"], ["journal", "activity", "Journal"], ["reglages", "settings", "Réglages"]]
+        ["reseau", "globe", "Réseau"], ["fichiers", "folder", "Fichiers"], ["jarvis", "mic", "Jarvis"], ["comptes", "users", "Comptes"],
+        ["analyse", "chart-column", "Analyse"], ["couts", "gauge", "Coûts"], ["projets", "git-branch", "Projets"],
+        ["market", "shopping-cart", "Market"], ["coffre", "lock", "Coffre"], ["journal", "activity", "Journal"], ["reglages", "settings", "Réglages"]]
+    readonly property bool pleinEcran: visibility === Window.FullScreen
+    readonly property var admin: JSON.parse(pont.admin)
+    signal relireListes()
+    signal recherche(string texte)
 
     function aller(nom) { page = nom }
-    function ouvrirConversation(c) { page = "sessions"; pont.ouvrir(c.cwd, c.session_id || "", c.title || "", "{}") }
-    function nouvelle(dossier, texte) { page = "sessions"; feuilleNouvelle.demander(dossier || "", texte || "") }
-    function dire(texte, niveau) { avis.montrer(texte, niveau || "info") }
+    function ouvrirConversation(c) { page = "sessions"; pont.ouvrirSur(c.machine === undefined ? pont.machine : c.machine, c.cwd, c.session_id || "", c.title || "", "{}") }
+    function nouvelle(dossier, texte, machine) { page = "sessions"; feuilleNouvelle.demander(dossier || "", texte || "", machine === undefined ? pont.machine : machine) }
+    // `action` facultative : { label, run }
+    function dire(texte, niveau, action) { avis.montrer(texte, niveau || "info", action) }
+    function menu(entrees, ou) { menuContexte.souris = curseur.point.position; menuContexte.ouvrir(entrees, ou) }
+    // o : { titre, corps, bouton, danger } ; suite() si confirmé
+    function confirmer(o, suite) { demande.poser("confirme", o, suite) }
+    // o : { titre, valeur, libelle, exemple, bouton, max, secret, verifier(texte, (erreur, valeur) => …) } ; suite(texte)
+    function demander(o, suite) { demande.poser("texte", o, suite) }
+    // o : { titre, choix: [{ value, label, primaire, danger }] } ; suite(value)
+    function choisir(o, suite) { demande.poser("choix", o, suite) }
+    function copier(texte) { pont.copier(texte); dire("Copié.") }
+    function chercher(texte) { page = "recherche"; if (texte) recherche(texte) }
+    function changerMachine() { feuilleMachines.montrer() }
+    function montrerPalette() { palette.montrer() }
+    function basculerPleinEcran() { visibility = pleinEcran ? Window.Windowed : Window.FullScreen }
+    function raccourcis() { feuilles.raccourcis() }
+    function cout(m, c, suite) { feuilles.cout(m, c, suite) }
+    function apercu(m, c) { feuilles.apercu(m, c) }
+    function renommerConversation(m, c, suite) { feuilles.renommer(m, c, suite) }
+    function supprimerConversation(m, c, suite) { feuilles.supprimer(m, c, suite) }
+    function exporter(m, c, format) { feuilles.exporter(m, c, format) }
+    function partager(m, c) { feuilles.partager(m, c) }
+    function corbeille(m, suite) { feuilles.corbeille(m, suite) }
+    function ajouterProjet(m, suite) { feuilles.ajouterProjet(m, suite) }
 
     Component.onCompleted: {
         Theme.choix = pont.pref("theme", "auto"); repli = pont.pref("repli", "") === "1"
@@ -41,12 +68,18 @@ ApplicationWindow {
         function onChatsChange() { bientot.restart() }
         function onEvenement(nom, d) { if (nom === "chat.event") bientot.restart() }
         function onToast(texte, niveau) { avis.montrer(texte, niveau) }
+        function onRaccourci(nom) { fen.touche(nom) }
         function onOuvert(chat) { fen.page = "sessions" }
     }
-    Shortcut { sequence: "Ctrl+K"; onActivated: fen.page = "recherche" }
-    Shortcut { sequence: "Ctrl+N"; onActivated: fen.nouvelle() }
-    Shortcut { sequence: "Ctrl+Q"; onActivated: fen.close() }
-    Shortcut { sequence: "F11"; onActivated: fen.visibility = fen.visibility === Window.FullScreen ? Window.Windowed : Window.FullScreen }
+    // ---- raccourcis : captés avant la page (pont.raccourci), comme sur le web ------------------
+    signal raccourci(string nom)
+    function touche(nom) {
+        if (nom === "palette") { palette.visible ? palette.close() : montrerPalette(); return }
+        if (demande.visible || palette.visible || menuContexte.visible || feuilleNouvelle.visible) return
+        if (nom === "nouvelle") nouvelle(); else if (nom === "aide") raccourcis(); else if (nom === "plein") basculerPleinEcran(); else if (nom === "quitter") close()
+        else if (nom === "barre" && page !== "sessions") montrerPalette(); else raccourci(nom)
+    }
+    HoverHandler { id: curseur }
 
     RowLayout {
         anchors.fill: parent; spacing: 0
@@ -67,7 +100,7 @@ ApplicationWindow {
                 Rectangle {
                     Layout.fillWidth: true; Layout.preferredHeight: 40; radius: 8; color: Theme.surface; border.width: 1; border.color: Theme.trait
                     HoverHandler { id: sr; cursorShape: Qt.PointingHandCursor }
-                    TapHandler { onTapped: fen.page = "recherche" }
+                    TapHandler { onTapped: fen.montrerPalette() }
                     Icone { nom: "search"; taille: 16; x: fen.repli ? 14 : 12; anchors.verticalCenter: parent.verticalCenter }
                     Texte { visible: !fen.repli; x: 36; anchors.verticalCenter: parent.verticalCenter; text: "Rechercher…"; font.pixelSize: Theme.sm; color: sr.hovered ? Theme.encre : Theme.encre2 }
                     Rectangle {
@@ -76,14 +109,15 @@ ApplicationWindow {
                     }
                 }
                 ListView {
+                    id: navigation
                     Layout.fillWidth: true; Layout.fillHeight: true; clip: true; spacing: 2; model: fen.pages; boundsBehavior: Flickable.StopAtBounds
                     delegate: Item {
                         id: nav
                         required property var modelData
                         readonly property bool actif: fen.page === modelData[0]
-                        width: ListView.view.width; height: 42
+                        width: ListView.view.width; height: Math.max(32, Math.min(42, Math.floor(navigation.height / fen.pages.length) - 2))
                         Rectangle { anchors.fill: parent; radius: 8; color: nav.actif ? Theme.surface2 : ns.hovered ? Theme.doux : "transparent" }
-                        Rectangle { visible: nav.actif; x: 0; y: 9; width: 3; height: 24; radius: 2; color: Theme.encre }
+                        Rectangle { visible: nav.actif; x: 0; anchors.verticalCenter: parent.verticalCenter; width: 3; height: 22; radius: 2; color: Theme.encre }
                         Icone { nom: nav.modelData[1]; taille: 20; x: 12; anchors.verticalCenter: parent.verticalCenter; couleur: nav.actif || ns.hovered ? Theme.encre : Theme.encre2 }
                         Texte { visible: !fen.repli; x: 44; anchors.verticalCenter: parent.verticalCenter; text: nav.modelData[2]; color: nav.actif || ns.hovered ? Theme.encre : Theme.encre2; font.weight: nav.actif ? Font.DemiBold : Font.Normal }
                         Rectangle {
@@ -100,7 +134,7 @@ ApplicationWindow {
                 Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: Theme.trait }
                 Bouton {
                     Layout.fillWidth: true; implicitHeight: 40; genre: "plat"; aGauche: true; icone: pont.source === "local" || pont.machine ? "monitor" : "cloud"
-                    text: fen.repli ? "" : pont.sourceNom; bulle: "Changer de machine"; onClicked: feuilleMachines.montrer()
+                    text: fen.repli ? "" : (pont.enTantQue ? pont.enTantQue + " · " : "") + pont.sourceNom; bulle: "Changer de machine"; onClicked: feuilleMachines.montrer()
                 }
                 Column {
                     visible: fen.quota !== null; Layout.fillWidth: true; spacing: 6; bottomPadding: 6
@@ -152,17 +186,23 @@ ApplicationWindow {
     }
     NouvelleSession { id: feuilleNouvelle }
     Machines { id: feuilleMachines }
+    Feuilles { id: feuilles }
+    Demande { id: demande }
+    Palette { id: palette }
+    MenuContexte { id: menuContexte }
     Rectangle {
         id: avis
         property string texte: ""; property string niveau: "info"
-        function montrer(t, n) { texte = t; niveau = n; opacity = 1; fin.restart() }
+        property var action: null
+        function montrer(t, n, a) { texte = t; niveau = n; action = a || null; opacity = 1; fin.restart() }
         z: 100; opacity: 0; visible: opacity > 0
         anchors { bottom: parent.bottom; horizontalCenter: parent.horizontalCenter; bottomMargin: 28 }
-        width: Math.min(at.implicitWidth + 52, fen.width - 80); height: at.implicitHeight + 24; radius: 12; color: Theme.surface2; border.width: 1; border.color: Theme.traitFort
+        width: Math.min(at.implicitWidth + 52 + (action ? ab.width + 8 : 0), fen.width - 80); height: at.implicitHeight + 24; radius: 12; color: Theme.surface2; border.width: 1; border.color: Theme.traitFort
         Behavior on opacity { NumberAnimation { duration: 160 } }
         Rectangle { x: 16; anchors.verticalCenter: parent.verticalCenter; width: 8; height: 8; radius: 4; color: avis.niveau === "error" ? Theme.erreur : avis.niveau === "warning" ? Theme.attente : Theme.succes }
-        Texte { id: at; x: 34; anchors.verticalCenter: parent.verticalCenter; width: Math.min(implicitWidth, fen.width - 132); text: avis.texte; font.pixelSize: Theme.sm; wrapMode: Text.Wrap }
-        Timer { id: fin; interval: avis.niveau === "error" ? 7000 : 3500; onTriggered: avis.opacity = 0 }
+        Texte { id: at; x: 34; anchors.verticalCenter: parent.verticalCenter; width: Math.min(implicitWidth, fen.width - 132 - (avis.action ? ab.width : 0)); text: avis.texte; font.pixelSize: Theme.sm; wrapMode: Text.Wrap }
+        Timer { id: fin; interval: avis.niveau === "error" || avis.action ? 8000 : 3500; onTriggered: avis.opacity = 0 }
         TapHandler { onTapped: avis.opacity = 0 }
+        Bouton { id: ab; visible: !!avis.action; petit: true; genre: "plat"; encre: Theme.encre; text: avis.action ? avis.action.label : ""; anchors { right: parent.right; rightMargin: 6; verticalCenter: parent.verticalCenter } onClicked: { avis.opacity = 0; avis.action.run() } }
     }
 }

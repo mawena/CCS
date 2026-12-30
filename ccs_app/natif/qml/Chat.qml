@@ -7,6 +7,8 @@ Item {
     id: c
     property var chat
     property bool affiche: false
+    property bool premier: false             // volet courant (vue partagée)
+    signal choisi()
     property var images: []
     readonly property var reglages: JSON.parse(chat.options)
     readonly property var taches: JSON.parse(chat.taches)
@@ -16,10 +18,13 @@ Item {
     readonly property var listeDroits: [["manual", "Demander"], ["acceptEdits", "Modifications acceptées"], ["plan", "Plan"], ["bypassPermissions", "Tout autoriser"]]
     readonly property var listeEfforts: [["", "Effort par défaut"], ["low", "Faible"], ["medium", "Moyen"], ["high", "Élevé"], ["xhigh", "Très élevé"], ["max", "Max"]]
     function envoyer() { if (!saisie.text.trim() && !images.length) return; chat.envoyer(saisie.text, JSON.stringify(images.map(i => ({ media_type: i.type, data: i.data })))); saisie.clear(); images = []; fil.positionViewAtBeginning() }
-    onAfficheChanged: if (affiche) saisie.forceActiveFocus()
-    Component.onCompleted: { saisie.text = pont.pref("brouillon/" + chat.sessionId, ""); if (affiche) saisie.forceActiveFocus() }
+    onPremierChanged: if (premier && affiche) saisie.forceActiveFocus()
+    onAfficheChanged: if (affiche && premier) saisie.forceActiveFocus()
+    Component.onCompleted: { saisie.text = pont.pref("brouillon/" + chat.sessionId, ""); if (affiche && premier) saisie.forceActiveFocus() }
     Component.onDestruction: if (chat && chat.sessionId) pont.garder("brouillon/" + chat.sessionId, saisie.text)
 
+    TapHandler { onPressedChanged: if (pressed) c.choisi() }
+    Connections { target: fen; enabled: c.premier && c.affiche; function onRaccourci(nom) { if (nom === "saisie" || nom === "barre") saisie.forceActiveFocus() } }
     ColumnLayout {
         anchors.fill: parent; spacing: 0
         RowLayout {
@@ -69,7 +74,7 @@ Item {
             Layout.fillWidth: false; Layout.preferredWidth: Math.min(c.colonne, c.width - 48); Layout.alignment: Qt.AlignHCenter; Layout.bottomMargin: 10; spacing: 4
             Rectangle {
                 visible: c.chat.etat === "stopped"; Layout.fillWidth: true; implicitHeight: 48; radius: 12; color: Theme.teinte(Theme.attente, 0.12)
-                RowLayout { anchors { fill: parent; leftMargin: 14; rightMargin: 8 } Texte { text: "Ce chat s'est arrêté."; font.pixelSize: Theme.sm; Layout.fillWidth: true } Bouton { petit: true; text: "Reprendre"; visible: c.chat.sessionId !== ""; onClicked: pont.ouvrir(c.chat.cwd, c.chat.sessionId, c.chat.titre, "{}") } }
+                RowLayout { anchors { fill: parent; leftMargin: 14; rightMargin: 8 } Texte { text: "Ce chat s'est arrêté."; font.pixelSize: Theme.sm; Layout.fillWidth: true } Bouton { petit: true; text: "Reprendre"; visible: c.chat.sessionId !== ""; onClicked: pont.ouvrirSur(c.chat.machine, c.chat.cwd, c.chat.sessionId, c.chat.titre, c.chat.options) } }
             }
             Rectangle {
                 Layout.fillWidth: true; implicitHeight: sa.implicitHeight; radius: 16; color: Theme.sombre ? Theme.surface2 : Theme.surface; border.width: 1; border.color: saisie.activeFocus ? Theme.traitFort : Theme.trait

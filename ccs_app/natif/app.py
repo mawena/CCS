@@ -29,7 +29,15 @@ def main(argv=None, pont=None, ready=None):
     except ImportError as e:
         print(f"ccs-natif : Qt 6 manque ({e}). Installe le paquet ccs-natif.", file=sys.stderr)
         return 1
-    from .pont import Pont
+    try:
+        from . import raccourcis
+        from .pont import Pont
+        from .terminal import VueTerminal
+    except ImportError as e:
+        print(f"ccs-natif : un module manque ({e}). Installe le paquet ccs-natif.", file=sys.stderr)
+        return 1
+    from PyQt6.QtQml import qmlRegisterType
+    qmlRegisterType(VueTerminal, "CCS.Natif", 1, 0, "VueTerminal")
 
     icons = json.loads((HERE / "icones.json").read_text(encoding="utf-8"))
 
@@ -73,6 +81,8 @@ def main(argv=None, pont=None, ready=None):
     engine.load(QUrl.fromLocalFile(str(HERE / "qml" / "Fenetre.qml")))
     if not engine.rootObjects():
         return 1
+    keys = raccourcis.Raccourcis(pont, engine.rootObjects()[0])
+    engine.rootObjects()[0].installEventFilter(keys)
     QTimer.singleShot(0, pont.demarrer)
     if ready:
         ready(app, engine, pont)

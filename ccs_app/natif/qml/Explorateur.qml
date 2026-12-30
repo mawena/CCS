@@ -5,6 +5,7 @@ import QtQuick.Layouts
 // Dossiers à gauche, aperçu à droite. `racine` : dossier de départ.
 RowLayout {
     id: x
+    property string machine: pont.machine
     property string racine: ""
     property string rel: ""
     property var entrees: []
@@ -15,12 +16,12 @@ RowLayout {
     function lire(r) {
         rel = r; echec = ""; if (!racine) return
         const d = racine
-        Api.appel("files.list", { root: d, rel: r }, (v, e) => { if (d !== racine || r !== rel) return; echec = e; entrees = e ? [] : v.entries })
+        Api.sur(machine, "files.list", { root: d, rel: r }, (v, e) => { if (d !== racine || r !== rel) return; echec = e; entrees = e ? [] : v.entries })
     }
     function voir(e) {
         const p = racine + "/" + e.path; fichier = p; contenu = null
-        if (/\.(png|jpe?g|gif|webp|svg)$/i.test(p)) Api.appel("files.image", { path: p }, (r, err) => { if (p === fichier) contenu = err ? { erreur: err } : { image: "data:" + r.mime + ";base64," + r.data } })
-        else Api.appel("files.read", { path: p }, (r, err) => { if (p === fichier) contenu = err ? { erreur: err } : r.kind === "text" ? { texte: r.text.slice(0, 400000), long: r.text.length > 400000 } : { erreur: "Aperçu impossible pour ce type de fichier." } })
+        if (/\.(png|jpe?g|gif|webp|svg)$/i.test(p)) Api.sur(machine, "files.image", { path: p }, (r, err) => { if (p === fichier) contenu = err ? { erreur: err } : { image: "data:" + r.mime + ";base64," + r.data } })
+        else Api.sur(machine, "files.read", { path: p }, (r, err) => { if (p === fichier) contenu = err ? { erreur: err } : r.kind === "text" ? { texte: r.text.slice(0, 400000), long: r.text.length > 400000 } : { erreur: "Aperçu impossible pour ce type de fichier." } })
     }
     onRacineChanged: { entrees = []; fichier = ""; contenu = null; lire("") }
     ColumnLayout {
